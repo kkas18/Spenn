@@ -4,7 +4,7 @@ import type { Food, PerkId } from './types';
  *  comes up at each level. */
 export interface Perk { max: number; every?: [number, number, number]; food?: Food; weight: number }
 export const PERKS: Record<PerkId, Perk> = {
-  cherry: { max: 3, every: [3, 3, 2], food: 'cherry', weight: 1.1 },
+  cherry: { max: 3, every: [3, 2, 2], food: 'cherry', weight: 1.1 },
   pie: { max: 3, every: [4, 4, 3], food: 'pai', weight: 1.1 },
   ice: { max: 3, every: [5, 4, 3], food: 'iskrem', weight: 1 },
   melon: { max: 3, every: [6, 5, 4], food: 'melon', weight: 1 },

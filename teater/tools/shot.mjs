@@ -2,10 +2,10 @@
 import { createRequire } from 'node:module';
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join } from 'node:path';
 const { chromium } = createRequire('/opt/node-tools/')('playwright');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.json': 'application/json', '.ogg': 'audio/ogg', '.png': 'image/png', '.css': 'text/css', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.json': 'application/json', '.ogg': 'audio/ogg', '.png': 'image/png', '.css': 'text/css', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.webp': 'image/webp' };
 export async function serve(root = 'dist') {
   const s = http.createServer(async (q, r) => {
-    try { const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); const f = await readFile(join(root, p === '/' ? 'index.html' : p)); r.writeHead(200, { 'content-type': MIME[extname(p)] ?? 'application/octet-stream' }); r.end(f); }
+    try { const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); const f = await readFile(join(root, p === '/' ? 'index.html' : p)); r.writeHead(200, { 'content-type': MIME[extname(p) || '.html'] ?? 'application/octet-stream' }); r.end(f); }
     catch { r.writeHead(404); r.end(); }
   });
   await new Promise(k => s.listen(0, k)); return { url: `http://localhost:${s.address().port}/`, close: () => s.close() };

@@ -74,6 +74,7 @@ export class Curtain {
             vec4 c0 = cloth(q); vec4 cx = cloth(q + vec2(0.0025, 0.0)); vec4 cy = cloth(q + vec2(0.0, 0.01));
             vec3 objectNormal = normalize(cross(cy.xyz - c0.xyz, cx.xyz - c0.xyz)) * uSide;
             if (objectNormal.z < 0.0) objectNormal = -objectNormal;
+            objectNormal *= -uSide;                              // the right half is seen from behind, and is turned round again
             vCloth = vec3(q, c0.w);`)
           .replace('#include <begin_vertex>', 'vec3 transformed = c0.xyz;');
         sh.fragmentShader = VELVET_HEAD + sh.fragmentShader.replace('#include <color_fragment>', VELVET_COL).replace('#include <opaque_fragment>', VELVET_OUT);

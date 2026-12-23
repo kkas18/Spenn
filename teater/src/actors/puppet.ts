@@ -116,6 +116,8 @@ export class Puppet {
     return { a, b, c, s, at: A, l1: A.distanceTo(B), l2: B.distanceTo(C), axis, goal: C.clone(), now: C.clone(), vel: V(), twist: 0 };
   }
 
+  /** Where a bone rests, in the creature's own space. */
+  restOf(b: string): THREE.Vector3 { return this.rest[b]!; }
   /** A point given in the creature's own space, in the space of its body bone. */
   toBody(p: THREE.Vector3): THREE.Vector3 { return p.sub(this.rest.body!); }
   /** A point on the stage, in the space of the body bone (as it stands now). */
@@ -137,7 +139,7 @@ export class Puppet {
   /** Where the head is now, on the stage. */
   headAt(out = V()): THREE.Vector3 { return this.bones.head!.getWorldPosition(out); }
 
-  update(dt: number): void {
+  update(dt: number, real = dt): void {
     if (dt <= 0) return;
     this.time += dt;
     const t = this.time, B = this.bones, R = this.rest, f = this.face, w = this.want;
@@ -222,7 +224,7 @@ export class Puppet {
     q1.setFromEuler(root.rotation).invert();
     t1.set(clamp(-this.vel.x * 0.22 - this.acc.x * 0.015, -1.1, 1.1), clamp(-this.vel.y * 0.12, -0.7, 1.2), clamp(-this.vel.z * 0.2, -1, 1)).applyQuaternion(q1);
     u.lerp(t1, g);
-    const L = this.look; L.uFlash.value = Math.max(0, L.uFlash.value - dt * 7);
+    const L = this.look; L.uFlash.value = Math.max(0, L.uFlash.value - real * 7);
     for (const s of L.uSplat.value) if (s.w > 0) s.w = Math.max(0, s.w - dt * 0.012);
   }
 

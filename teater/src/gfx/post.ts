@@ -59,7 +59,7 @@ void main() {
   }
   vec3 c;
   if (uKick > 0.001) {
-    vec2 o = m * uKick * 0.045;
+    vec2 o = m * uKick * 0.020;
     c = vec3(texture2D(tScene, uv + o).r, texture2D(tScene, uv).g, texture2D(tScene, uv - o).b);
   } else c = texture2D(tScene, uv).rgb;
   c += texture2D(tBloom, uv).rgb * uBloom;

@@ -27,7 +27,7 @@ export function roomLight(r: THREE.WebGLRenderer): THREE.Texture {
   const p = new THREE.PMREMGenerator(r), t = p.fromScene(s, 0.025).texture; p.dispose(); return t;
 }
 
-interface Guest { group: THREE.Group; look: Look; hop: Spring; phase: number; base: THREE.Vector3; hands: THREE.Mesh[] }
+interface Guest { group: THREE.Group; look: Look; hop: Spring; phase: number; base: THREE.Vector3; col: string }
 
 /** The house: everything that stays put while the sets come and go. */
 export class Stage {
@@ -37,7 +37,7 @@ export class Stage {
   readonly key: THREE.SpotLight;
   private rimA = new THREE.DirectionalLight('#7fc8ff', 1); private rimB = new THREE.DirectionalLight('#ff9ad8', 1); private hemi = new THREE.HemisphereLight('#aab8ff', '#4a2a4a', 1);
   private bulbs: THREE.InstancedMesh; private halos: THREE.InstancedMesh; private lit: number[] = Array(BULBS).fill(0) as number[];
-  applause = 0; private guests: Guest[] = []; cheer = 0;
+  private paws!: THREE.InstancedMesh; private arms!: THREE.InstancedMesh; applause = 0; private guests: Guest[] = []; cheer = 0;
   readonly beams: { m: THREE.Mesh; u: { uCol: { value: THREE.Color }; uGain: { value: number }; uTime: { value: number } }; to: THREE.Vector3; from: THREE.Vector3; gain: number }[] = [];
   party = 0; private t = 0; private mood: Mood | null = null; private bits = 1;
   readonly spot: THREE.Mesh; private spotAt = V(0, 0.02, 0); private spotGain = 0;
@@ -116,10 +116,12 @@ export class Stage {
       const k = kinds[(i * 7 + (z > 5 ? 2 : 0)) % 4]!, c = cols[kinds.indexOf(k)]![i % 2]!, m = model(k), look = makeLook(c, c, c, m.ex.fur ?? 0.07), g = new THREE.Group();
       g.add(new THREE.Mesh(m.geo, skinMaterial(look)));
       if (m.coat && q.name !== 'low' && Math.abs(x) < 3.4) { const coat = new THREE.Mesh(m.coat, coatMaterial(look)); coat.frustumCulled = false; g.add(coat); }
-      const hm = new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }), hands = [1, -1].map((s) => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), hm); h.position.set(0.5 * s, -0.6, -0.2); g.add(h); return h; });
-      const base = V(x, y + fx.f(-0.06, 0.06), z); g.position.copy(base); g.scale.setScalar(fx.f(0.86, 1.02)); g.rotation.y = -x * 0.10; this.group.add(g);
-      this.guests.push({ group: g, look, hop: new Spring(0, 120, 7), phase: fx.f(9), base, hands });
+            const base = V(x, y + fx.f(-0.06, 0.06), z); g.position.copy(base); g.scale.setScalar(fx.f(0.86, 1.02)); g.rotation.y = -x * 0.10; this.group.add(g);
+      this.guests.push({ group: g, look, hop: new Spring(0, 120, 7), phase: fx.f(9), base, col: c });
     });
+    // Paws and arms, all in two draw calls.
+    const n = this.guests.length * 2, mat = new THREE.MeshStandardMaterial({ roughness: 0.9 }); this.paws = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 14, 10), mat, n); this.arms = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.095, 0.15, 1, 10, 1, true).translate(0, 0.5, 0), mat, n);
+    this.guests.forEach((q, i) => { for (const k of [0, 1]) { this.paws.setColorAt(i * 2 + k, tmp.set(q.col).multiplyScalar(1.15)); this.arms.setColorAt(i * 2 + k, tmp.set(q.col)); } }); this.paws.frustumCulled = this.arms.frustumCulled = false; this.group.add(this.paws, this.arms);
   }
 
   mount(name: SetName): void {
@@ -166,9 +168,10 @@ export class Stage {
       if (wild > 0.25 && fx.chance(dt * 2.4 * wild)) g.hop.kick(2.4 * wild);
       const h = Math.max(-0.12, g.hop.step(dt, 0)), up = clamp(wild * 1.3 - 0.15), clap = Math.sin(t * 17 + g.phase);
       g.group.position.set(g.base.x, g.base.y + h * 0.16 + Math.sin(t * 1.3 + g.phase) * 0.012, g.base.z); g.group.rotation.z = Math.sin(t * 0.8 + g.phase) * 0.035 + (wild > 0.3 ? Math.sin(t * 7 + g.phase) * 0.07 * wild : 0);
-      g.hands.forEach((o, k) => { const s = k ? -1 : 1; o.position.set(s * (0.52 - up * (0.22 + 0.16 * clap)), -0.62 + up * 1.15 + h * 0.1, -0.22 - up * 0.1); });
+      if (up > 0.02) { g.group.updateMatrixWorld(); const i = this.guests.indexOf(g); for (const k of [0, 1]) { const s = k ? -1 : 1; hand.set(s * (0.56 - up * (0.26 + 0.16 * clap)), -0.70 + up * 1.28 + h * 0.1, -0.20 - up * 0.12).applyMatrix4(g.group.matrixWorld); elbow.set(s * 0.44, -0.72, -0.02).applyMatrix4(g.group.matrixWorld); this.paws.setMatrixAt(i * 2 + k, M4.makeTranslation(hand.x, hand.y, hand.z)); tmpV.copy(hand).sub(elbow); const l = tmpV.length(); Q.setFromUnitVectors(up1, tmpV.normalize()); this.arms.setMatrixAt(i * 2 + k, M4.compose(elbow, Q, size.set(1, l, 1))); } }
     }
+    this.paws.visible = this.arms.visible = clamp(wild * 1.3 - 0.15) > 0.02; if (this.paws.visible) this.paws.instanceMatrix.needsUpdate = this.arms.instanceMatrix.needsUpdate = true;
     void velvet;
   }
 }
-const tmp = new THREE.Color(), tmp2 = new THREE.Color(), tmpV = V(), down = V(0, -1, 0);
+const tmp = new THREE.Color(), tmp2 = new THREE.Color(), tmpV = V(), down = V(0, -1, 0), up1 = V(0, 1, 0), hand = V(), elbow = V(), size = V(1, 1, 1), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();

@@ -161,7 +161,7 @@ def title():
             v = v + [cx, y0, 0]; m = len(v)
             parts.append({'v': v, 'n': n, 'uv': np.zeros((m, 2)), 'f': t,
                           'col': np.tile(lin(GOLD if k == 0 else '#ffffff'), (m, 1)), 'mask': np.tile([0, 0, 0] if k == 0 else [1, 0, 0], (m, 1)).astype(float),
-                          'fur': np.full(m, METAL if k == 0 else 0.0), 'gloss': np.full(m, 0.8 if k == 0 else 0.55), 'bone': bone, 'ao': np.ones(m)})
+                          'fur': np.full(m, METAL if k == 0 else 0.0), 'gloss': np.full(m, 0.42 if k == 0 else 0.55), 'bone': bone, 'ao': np.ones(m)})
         # The bulbs follow the middle of each stroke.
         v, n, t = face; res = 220
         lo, hi = v[:, :2].min(0) - .1, v[:, :2].max(0) + .1

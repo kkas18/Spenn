@@ -34,8 +34,9 @@ export interface Actor {
   /** Tumbling through the air, and which way it faces (0 to the house). */
   angle: number; spin: number; yaw: number;
   frozen: number; hot: number;
-  /** How many it has taken with it; how often it was hit on the way down. */
-  chain: number; air: number;
+  /** Its number in the chain, how many it has taken with it by itself, and
+   *  how often it was hit on the way down. */
+  chain: number; took: number; air: number;
   /** Seconds since it was last hit; seconds it has been aimed at. */
   hurt: number; aimed: number;
   /** Its own timers (ink, catching, vanishing, burping). */

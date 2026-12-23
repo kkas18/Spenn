@@ -23,7 +23,7 @@ const FIRST: Record<number, [Creature, number, number, number?][]> = {
 const COST: Partial<Record<Creature, number>> = { lodden: 1, prikk: 1.5, flaks: 1.4, dusk: 1.4, gele: 1.6, klump: 2, blekk: 2.4, slenga: 2.4, abra: 2.6 };
 
 export function write(n: number, d: Dice, mode: Mode): Act {
-  const easy = mode === 'lett', cap = Math.min(easy ? 5 : 9, (easy ? 2 : 3) + Math.floor(n / 2));
+  const easy = mode === 'lett', cap = Math.min(easy ? 5 : 11, (easy ? 2 : 4) + Math.floor(n / 2));
   const cue = (kind: Creature, gap: number, lane: number, k = 1): Cue => ({ kind, gap: gap * (easy ? 1.35 : 1), x: LANES[lane]! + d.f(-0.18, 0.18), n: k });
   if (FIRST[n]) return { n, cap, boss: false, pinata: n >= 2, cues: FIRST[n]!.map(([k, g, l, m]) => cue(k, g, l, m)) };
   const cues: Cue[] = [], boss = isBoss(n);
@@ -32,7 +32,7 @@ export function write(n: number, d: Dice, mode: Mode): Act {
     for (let i = 0; i < 2 + Math.floor(n / 5) * 2; i++) cues.push(cue(d.pick(n > 5 ? ['lodden', 'prikk', 'flaks', 'dusk'] as const : ['lodden', 'prikk', 'flaks'] as const), 7.5, d.pick([0, 4]), i % 2 ? 1 : 3));
     return { n, cap, boss, pinata: false, cues };
   }
-  let left = 8 + n * 1.9; const pool = (Object.keys(COST) as Creature[]).filter((k) => CAST[k].from <= n), gap = Math.max(0.75, 2.3 - n * 0.11); let was: Creature | null = null, lane = 2, inkers = 0;
+  let left = 9 + n * 2.1 + Math.max(0, n - 6) * 1.2; const pool = (Object.keys(COST) as Creature[]).filter((k) => CAST[k].from <= n), gap = Math.max(0.34, 1.9 - n * 0.135); let was: Creature | null = null, lane = 2, inkers = 0;
   while (left > 0) {
     // Lodden is always about; the others in turn, never the same twice.
     let k: Creature = d.chance(0.26) ? 'lodden' : d.pick(pool); if (k === was && k !== 'lodden') k = d.pick(pool); if (k === 'blekk' && ++inkers > 2) k = 'lodden';

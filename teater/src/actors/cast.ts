@@ -39,6 +39,6 @@ export const CAST: Record<Creature, Role> = {
     suits: [{ a: '#17b3a6', b: '#ffdfb4', c: '#6b2f3f', iris: '#e8862a', brow: '#0f6a66' }] },
   dusk: { no: 'Fru Dusk', en: 'Mrs Fluff', size: 1, hp: 1, points: 25, from: 3, pace: 0.62, moods: ['smug', 'glad', 'wow'], pitch: 1.35, growl: 0,
     suits: [{ a: '#ff93c0', b: '#fff6ee', c: '#b02f63', iris: '#3f8fd8', print: [2, 1, 9, 1] }] },
-  kong: { no: 'Kong Rap', en: 'King Burp', size: 1.12, hp: 14, points: 400, from: 5, pace: 0.16, moods: ['angry', 'laugh', 'smug'], pitch: 0.4, growl: 1,
+  kong: { no: 'Kong Rap', en: 'King Burp', size: 1.12, hp: 14, points: 250, from: 5, pace: 0.16, moods: ['angry', 'laugh', 'smug'], pitch: 0.4, growl: 1,
     suits: [{ a: '#7447d6', b: '#ffcf7a', c: '#3d1f72', iris: '#ff9a1f', brow: '#2c1258' }] },
 };

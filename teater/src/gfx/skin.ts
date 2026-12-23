@@ -115,8 +115,14 @@ vec3 creatureColour() {
     float edge = s.w * (0.72 + 0.5 * texture2D(tNoise, vec2(ang * 0.32, s.x + s.y)).z + 0.25 * n.w);
     float run = smoothstep(0.0, 1.0, texture2D(tNoise, vec2((d.x + d.z) * 1.7 + s.y, 0.3)).y);
     d.y = d.y < 0.0 ? d.y / (1.0 + 1.3 * run) : d.y;
-    float k = smoothstep(edge, edge * 0.86, length(d));
-    c = mix(c, uSplatCol[i] * (0.8 + 0.4 * n.z), k);
+    float k = smoothstep(edge, edge * 0.86, length(d)) * smoothstep(0.3, 0.7, m);  // on the coat, never in the mouth
+    vec3 juice = uSplatCol[i] * (0.8 + 0.4 * n.z);
+    if (juice.g < 0.2) {                                  // tomato, melon, chilli: there are seeds in it
+      vec2 q = vRest.xy * 7.5 + vRest.z * 3.0, id = floor(q); vec4 r = texture2D(tNoise, (id + 0.5) * 0.173);
+      q = fract(q) - 0.5 + (r.xy - 0.5) * 0.9; float w = r.z * 6.2831853; q = vec2(cos(w) * q.x - sin(w) * q.y, sin(w) * q.x + cos(w) * q.y);
+      juice = mix(juice, uSplatCol[i].b > 0.05 ? vec3(0.03, 0.01, 0.02) : vec3(1.0, 0.72, 0.28), smoothstep(0.21, 0.15, length(q * vec2(1.0, 1.75))) * 0.9);
+    }
+    c = mix(c, juice, k);
     gWet = max(gWet, k);
   }
   return c;
