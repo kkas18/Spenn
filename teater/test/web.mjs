@@ -20,6 +20,9 @@ if (part === 'run') {
   await pull(g, 206, 600, 206, 720); await g.pass(0.6); is(await until(g, 'act', 6), 'the first throw lifts the curtain'); is((await see(g)).act === 1, 'act 1');
   await g.pass(0.6); const b4 = (await see(g)).shots; await pull(g, 206, 560, 190, 740); await g.pass(0.5); is((await see(g)).shots === b4 + 1, 'pull and let go: one shot', await see(g)); await tap(g, 100, 500); await g.pass(0.5); is((await see(g)).shots === b4 + 1, 'a single tap neither shoots nor pauses');
   is((await words(g, '.hint'))[0] === 'Dra ned og slipp', 'but it brings a hint', await words(g, '.hint'));
+  // Chrome before 2024 draws a text stroke on top of the letters. Many phones still have that.
+  const ink = await g.run(() => { const all = [...document.querySelectorAll('#ui *, #air *')].map((e) => [e.className, getComputedStyle(e)]); return { stroked: all.filter(([, c]) => parseFloat(c.webkitTextStrokeWidth) > 0).map(([n]) => n), edge: getComputedStyle(document.querySelector('.hint')).textShadow.split('rgb').length - 1 }; });
+  is(!ink.stroked.length && ink.edge >= 12, 'the edge of the letters lies behind them, also in older browsers', ink);
   const lean = async (to) => { const m = g.p.mouse; await m.move(206, 560); await m.down(); for (let i = 1; i <= 4; i++) { await m.move(206 + (to * i) / 4, 560 + i * 40); await g.pass(0.05); } await g.pass(0.8); const x = await g.run(() => window.game.probe.wd.eye.x); await m.up(); await g.pass(0.8); return x; };
   const left = await lean(110), right = await lean(-110); is(left < -0.7 && right > 0.7, 'the painted layers slide with the aim, to both sides', [left, right]);
   is(await until(g, 'choose', 75, (t) => g.play(t)), 'act 1 can be played to its end', await see(g)); await g.pass(1.6); s = await see(g); is(s.saved.run?.act === 2, 'the run is saved at act 2', s.saved.run);

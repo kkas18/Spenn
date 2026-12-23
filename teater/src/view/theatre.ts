@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Sound } from '../audio/sound';
-import { clamp, damp, fx } from '../core/math';
+import { clamp, damp, ease, fx } from '../core/math';
 import { Bits, PARTY } from '../gfx/bits';
 import { Eye, VIEW } from '../gfx/camera';
 import { Lens } from '../gfx/lens';
@@ -172,7 +172,7 @@ export class Theatre {
     // ---- things
     for (const q of wd.things) { let tv = this.things.get(q.id); if (!tv) { tv = new ThingView(q, this.scene); this.things.set(q.id, tv); } tv.update(wdt, party); } for (const [id, tv] of this.things) if (!wd.things.some((q) => q.id === id)) { tv.dispose(); this.things.delete(id); }
     let near = 0; for (const a of wd.actors) if (!a.ko && (a.phase === 'run' || a.phase === 'grab' || a.phase === 'dive' || a.phase === 'hop' || a.phase === 'eat')) near = Math.max(near, 1 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 3.5) + 0.3);
-    this.plate.set(Math.max(0, wd.plate - this.plate.coming)); this.plate.update(wdt, bits, clamp(near)); this.hatches.update(wdt); this.hooks.update(wdt);
+    this.plate.set(Math.max(0, wd.plate - this.plate.coming)); this.plate.update(wdt, bits, clamp(near), ease.io(1 - clamp((stage.curtain.open.x - 0.22) / 0.4))); this.hatches.update(wdt); this.hooks.update(wdt);
     let low: Actor | null = null; for (const a of wd.actors) if ((a.phase === 'hang' || a.phase === 'float') && a.z > -2.6 && a.y - a.foot < 2.1 && (!low || a.y < low.y)) low = a; stage.danger(low ? v.set(low.x, 0, low.z + 0.1) : null, low ? 0.75 : 0);
     // A king taking a deep breath draws everything loose toward him.
     for (const a of wd.actors) if (a.gag === 'inhale') for (let i = 0; i < 2; i++) { const an = fx.f(6.28), rr = fx.f(2.4, 3.6), px = a.x + Math.cos(an) * rr, py = a.y + Math.sin(an) * rr, q = 1 / 0.45; bits.add(3, px, py, a.z + 2, (a.x - px) * q, (a.y - 0.2 - py) * q, -1.2 * q, 0.035, 0.42, '#e8f4ff', { alpha: 0.6 }); }

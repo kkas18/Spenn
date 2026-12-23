@@ -12,6 +12,8 @@ export const PLATE = { x: 0, y: 0.62, z: 1.3 }, SLING = { x: 0, y: 1.55, z: 7.35
 export const BACK = -7.5, HILL = -2.95;
 const G = 21, SWING = 17, SHOT_G = 20, BEHIND = HILL + 0.4;
 /** How long food is in the air on its way to something this far off. */
+/** How fast one that is in a hurry comes down, until it is in the picture. */
+const RUSH = 8;
 export const flight = (d: number): number => 0.30 + d * 0.0175;
 /** Where one can hide behind the hill and still be seen from the seats (the gong stands to the right). */
 const HIDES = [-2.35, -1.25, -0.15, 0.9];
@@ -29,7 +31,7 @@ const GAGS: Record<Creature, Gag[]> = {
 };
 export const FOOD: Record<Food, { r: number; dmg: number }> = { tomat: { r: 0.24, dmg: 1 }, cherry: { r: 0.14, dmg: 1 }, pai: { r: 0.27, dmg: 1 }, iskrem: { r: 0.24, dmg: 1 }, melon: { r: 0.50, dmg: 2 }, chili: { r: 0.18, dmg: 1 }, rakett: { r: 0.2, dmg: 1 } };
 
-export interface Snapshot { v: 1; mode: Mode; act: number; score: number; plate: number; perks: Record<PerkId, number>; seed: number; hits: number; shots: number; kos: number; bestStreak: number; time: number }
+export interface Snapshot { v: 1; mode: Mode; act: number; score: number; plate: number; perks: Record<PerkId, number>; seed: number; hits: number; shots: number; kos: number; bestStreak: number; time: number; /** Not in runs saved before v9.0 was finished. */ applause?: number }
 
 export class World {
   time = 0; tick = 0; actTime = 0;
@@ -63,10 +65,10 @@ export class World {
     this.pinataAt = this.act.pinata ? this.dice.f(8, 15) : Infinity;
     this.ev({ t: 'act', n });
   }
-  /** The time in front of the curtain. */
-  idle(): void { this.lobby = true; this.state = 'play'; this.actors = []; this.shots = []; this.things = []; this.reload = 0; this.echo = null; this.show = 0; this.applause = 0; this.next = this.after = 'tomat'; this.aim.on = false; }
-  save(): Snapshot { return { v: 1, mode: this.mode, act: this.act.n, score: this.score, plate: this.plate, perks: { ...this.perks }, seed: this.seed, hits: this.hits, shots: this.shotsFired, kos: this.kos, bestStreak: this.bestStreak, time: this.time }; }
-  static load(s: Snapshot): World { const w = new World(s.seed, s.mode); w.score = s.score; w.plate = s.plate; w.perks = { ...noPerks(), ...s.perks }; w.hits = s.hits; w.shotsFired = s.shots; w.kos = s.kos; w.bestStreak = s.bestStreak; w.time = s.time; w.act.n = s.act; return w; }
+  /** The time in front of the curtain. The applause is kept: it takes more than one act to light all the lamps. */
+  idle(): void { this.lobby = true; this.state = 'play'; this.actors = []; this.shots = []; this.things = []; this.reload = 0; this.echo = null; this.show = 0; this.next = this.after = 'tomat'; this.aim.on = false; }
+  save(): Snapshot { return { v: 1, mode: this.mode, act: this.act.n, score: this.score, plate: this.plate, perks: { ...this.perks }, seed: this.seed, hits: this.hits, shots: this.shotsFired, kos: this.kos, bestStreak: this.bestStreak, time: this.time, applause: Math.round(this.applause * 1000) / 1000 }; }
+  static load(s: Snapshot): World { const w = new World(s.seed, s.mode); w.score = s.score; w.plate = s.plate; w.perks = { ...noPerks(), ...s.perks }; w.hits = s.hits; w.shotsFired = s.shots; w.kos = s.kos; w.bestStreak = s.bestStreak; w.time = s.time; w.applause = clamp(Number(s.applause) || 0); w.act.n = s.act; return w; }
 
   /** Three to choose from (never one that is full). */
   offer(): PerkId[] {
@@ -152,7 +154,7 @@ export class World {
     if (this.reload <= 0 && this.wantShot) this.fire(this.aim.x, this.aim.y);
     if (this.echo && (this.echo.t -= h) <= 0) { const e = this.echo; this.echo = null; if (this.state === 'play') this.fire(e.x, e.y, true); }
     if (this.show > 0) { this.show -= h; if (this.show <= 0) { this.show = 0; this.applause = 0; this.ev({ t: 'show', on: false }); } }
-    else this.applause = Math.max(0, this.applause - h * 0.006);
+    else if (this.state === 'play' && !this.lobby) this.applause = Math.max(0, this.applause - h * 0.006);
     const p = this.state === 'play' ? this.pick(this.aim.x, this.aim.y) : null; this.aimId = this.aim.on && p ? p.id : 0;
     if (this.state === 'play' && !this.lobby) this.direct(h);
     for (const a of this.actors) this.move(a, h);
@@ -163,12 +165,16 @@ export class World {
     if (this.state === 'play' && !this.lobby) this.judge(h);
   }
 
+  /** How many there still are to shoot at, on the stage and behind it. */
+  private get more(): number { return this.act.cues.reduce((n, c) => n + c.n, 0) + this.actors.filter((a) => !a.ko).length; }
+
   private judge(h: number): void {
     const held = this.actors.some((a) => a.bun || a.phase === 'grab');
     if (this.plate <= 0 && !held) { this.state = 'over'; this.ev({ t: 'over' }); for (const a of this.actors) if (this.solid(a)) this.setGag(a, 'laugh', 9); return; }
-    const busy = this.act.cues.length > 0 || this.actors.length > 0;
+    // Over as soon as nobody is left who can do any harm: those already hit fall, see stars and are fetched while the applause begins.
+    const busy = this.act.cues.length > 0 || this.actors.some((a) => !a.ko || a.bun || (a.boss && a.phase !== 'exit'));
     this.quiet = busy ? 0 : this.quiet + h;
-    if (this.quiet > 0.8) { this.state = 'clear'; if (this.show > 0) { this.show = 0; this.applause = 0; this.ev({ t: 'show', on: false }); } this.ev({ t: 'clear', n: this.act.n }); }
+    if (this.quiet > 0.9) { this.state = 'clear'; if (this.show > 0) { this.show = 0; this.applause = 0; this.ev({ t: 'show', on: false }); } this.ev({ t: 'clear', n: this.act.n }); }
   }
 
   // ------------------------------------------------------------ who comes on
@@ -176,11 +182,12 @@ export class World {
   private direct(h: number): void {
     const act = this.act, on = this.actors.filter((a) => a.phase !== 'down' && a.phase !== 'exit' && !a.ko && !a.small).length;
     if (this.actTime > this.pinataAt && this.show <= 0) { this.pinataAt = Infinity; const t = this.thing('pinata', this.dice.sign() * 1.35, 10.6, 0.1, 0.44); t.state = 'in'; t.hp = 3; this.things.push(t); }
-    if (!act.cues.length || this.show > 0) return;
-    const c = act.cues[0]!; if (on >= act.cap && c.kind !== 'kong') return;
-    this.cueT -= h * (on === 0 ? 3.5 : on === 1 && !act.boss ? 1.7 : 1);
+    if (!act.cues.length) return;
+    const c = act.cues[0]!, show = this.show > 0; if ((on >= act.cap || (show && this.show < 0.8)) && c.kind !== 'kong') return;
+    // An empty stage is filled at once, and in showtime everybody wants to be on.
+    this.cueT -= h * (show ? 9 : on === 0 ? 6 : on === 1 && !act.boss ? 1.7 : 1);
     if (this.cueT > 0) return;
-    act.cues.shift(); if (c.peek) this.hide(c.kind, c.x); else this.enter(c.kind, c.x, c.n, c.row);
+    act.cues.shift(); if (c.peek && !show) this.hide(c.kind, c.x); else this.enter(c.kind, c.x, c.n, c.row);
     if (act.cues.length) this.cueT = act.cues[0]!.gap;
   }
 
@@ -188,9 +195,11 @@ export class World {
   private hide(kind: Creature, x: number): void { const a = this.make(kind, HIDES.reduce((b, l) => (Math.abs(l - x) < Math.abs(b - x) ? l : b)), 2); a.z = HILL - 0.22; a.phase = 'peek'; a.pan = false; a.y = -a.ry - 0.6; a.b = this.dice.f(0.5, 0.9); a.a = this.mode === 'lett' ? 3 : 2; this.actors.push(a); const first = !this.met.has(kind); this.met.add(kind); this.ev({ t: 'enter', id: a.id, first }); }
   private enter(kind: Creature, x: number, n = 1, row = 0): void {
     const rope: Rope | null = kind === 'flaks' || kind === 'dusk' ? null : { ax: x, len: 1.0, th: this.dice.f(-0.05, 0.05), om: 0, drive: kind === 'slenga' ? 0.30 : kind === 'kong' ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.act.n, 8) * 0.012), tick: 0 };
+    const low = this.show > 0 ? this.dice.f(4.4, 7.2) : 0;
     for (let i = 0; i < n; i++) {
       const a = this.make(kind, x, row, false); if (i) a.z = this.actors[this.actors.length - 1]!.z; a.rope = rope; a.off = i * 0.98; a.nextGag = this.dice.f(1.6, 3.6);
-      if (rope) { rope.len = Math.max(rope.len, 0.9); this.hangAt(a); } else { a.phase = kind === 'flaks' ? 'fly' : 'float'; a.y = 9.9; a.a = this.dice.f(6.28); a.b = kind === 'flaks' ? 8.6 - this.dice.f(1.4) : x; }
+      if (kind !== 'kong') a.rush = this.show > 0 ? low : 8.3;
+      if (rope) { rope.len = Math.max(rope.len, 0.9); this.hangAt(a); } else { a.phase = kind === 'flaks' ? 'fly' : 'float'; a.y = 9.9; a.a = this.dice.f(6.28); a.b = kind === 'flaks' ? (this.show > 0 ? Math.max(low, 5.4) : 8.6 - this.dice.f(1.4)) : x; }
       if (kind === 'flaks') a.x = a.vx = 0;
       this.actors.push(a); const first = !this.met.has(kind); this.met.add(kind); this.ev({ t: 'enter', id: a.id, first: first && i === 0 });
       if (kind === 'abra' && rope) { rope.len = this.dice.f(1.6, 3.4) + 0.6; this.hangAt(a); this.ev({ t: 'puff', id: a.id, x: a.x, y: a.y, z: a.z }); }
@@ -199,7 +208,7 @@ export class World {
   private make(kind: Creature, x: number, row = 0, small = false): Actor {
     const c = CAST[kind], b = BODY[kind], k = c.size * (small ? 0.62 : 1), d = this.dice, boss = kind === 'kong';
     const hp = boss ? Math.round((this.mode === 'lett' ? 9 : 13) + Math.max(0, this.act.n / 5 - 1) * 5) : c.hp + (this.act.n > 9 && c.hp > 1 ? 1 : 0) + (this.act.n > 14 ? 1 : 0);
-    const a: Actor = { id: this.ids++, kind, suit: d.i(c.suits.length), size: k, rx: b[0] * k, ry: b[1] * k, foot: b[2] * k, x, y: 10.4, z: boss ? -0.7 : ROWS[row]!.z + d.f(-0.2, 0.2), vx: 0, vy: 0, vz: 0, phase: 'hang', t: 0, hp, max: hp, pan: kind === 'klump' || ((kind === 'lodden' || kind === 'slenga') && this.act.n > 5 && d.chance(Math.min(0.6, (this.act.n - 5) * 0.09) * (this.mode === 'lett' ? 0.5 : 1))), umbrella: kind === 'dusk', bun: false, ko: false, small, boss, rope: null, off: 0, face: d.pick(c.moods), gag: null, gagT: 0, nextGag: 3, angle: 0, spin: 0, yaw: 0, frozen: 0, hot: 0, chain: 0, took: 0, air: 0, hurt: 9, aimed: 0, a: boss ? 4.5 : d.f(2.5, 5), b: 0, held: null, exit: d.pick(['trap', 'trap', 'hook', 'poof'] as const), side: d.sign() };
+    const a: Actor = { id: this.ids++, kind, suit: d.i(c.suits.length), size: k, rx: b[0] * k, ry: b[1] * k, foot: b[2] * k, x, y: 10.4, z: boss ? -0.7 : ROWS[row]!.z + d.f(-0.2, 0.2), vx: 0, vy: 0, vz: 0, phase: 'hang', t: 0, hp, max: hp, pan: kind === 'klump' || ((kind === 'lodden' || kind === 'slenga') && this.act.n > 5 && d.chance(Math.min(0.6, (this.act.n - 5) * 0.09) * (this.mode === 'lett' ? 0.5 : 1))), umbrella: kind === 'dusk', bun: false, ko: false, small, boss, rope: null, off: 0, face: d.pick(c.moods), gag: null, gagT: 0, nextGag: 3, angle: 0, spin: 0, yaw: 0, frozen: 0, hot: 0, chain: 0, took: 0, air: 0, hurt: 9, aimed: 0, a: boss ? 4.5 : d.f(2.5, 5), b: 0, held: null, exit: d.pick(['trap', 'trap', 'hook', 'poof'] as const), side: d.sign(), rush: 0 };
     return a;
   }
   private thing(kind: Thing['kind'], x: number, y: number, z: number, r: number): Thing { return { id: this.ids++, kind, x, y, z, vx: 0, vy: 0, vz: 0, r, hp: 1, state: 'rest', t: 0, spin: 0, angle: 0 }; }
@@ -208,7 +217,8 @@ export class World {
 
   private grip(a: Actor): number { return a.ry + (a.boss ? 0.55 : a.kind === 'gele' ? 0.05 : 0.42) * a.size; }
   private hangAt(a: Actor): void { const R = a.rope!, L = R.len - a.off + this.grip(a), x = R.ax + Math.sin(R.th) * L, y = TOP - Math.cos(R.th) * L; a.vx = (x - a.x) / STEP; a.vy = (y - a.y) / STEP; a.x = x; a.y = y; }
-  private pace(a: Actor): number { return CAST[a.kind].pace * 1.34 * Math.min(4.4, 1 + 0.10 * (this.act.n - 1) + 0.11 * Math.max(0, this.act.n - 5)) * (this.mode === 'lett' ? 0.62 : 1); }
+  /** How fast they come on. It never stops rising: every run ends some time. */
+  private pace(a: Actor): number { const n = this.act.n, late = (k: number): number => Math.max(0, n - k); return CAST[a.kind].pace * 1.34 * (1 + 0.10 * (n - 1) + 0.11 * late(5) + 0.05 * late(9) + 0.10 * late(18)) * (this.mode === 'lett' ? 0.62 : 1); }
   private setGag(a: Actor, g: Gag, s: number): void { a.gag = g; a.gagT = s; this.ev({ t: 'gag', id: a.id, gag: g }); }
   private still(a: Actor): boolean { return a.frozen > 0 || this.show > 0 || this.hush > 0; }
 
@@ -252,7 +262,7 @@ export class World {
         this.think(a, h); if (a.phase !== 'hang') return;
         const R = a.rope!, slow = a.gag === 'nap' ? 0.35 : a.gag === 'swing' || a.gag === 'shield' ? 0.9 : a.gag === 'hold' ? 0.5 : a.gag ? 0.12 : 1;
         if (R.tick !== this.tick) {
-          R.tick = this.tick; if (!this.still(a)) R.len += this.pace(a) * slow * h;
+          R.tick = this.tick; if (a.rush && a.y > a.rush && a.frozen <= 0) R.len += RUSH * h; else { a.rush = 0; if (!this.still(a)) R.len += this.pace(a) * slow * h; }
           const L = Math.max(1.2, R.len), w = Math.sqrt(SWING / L), amp = Math.hypot(R.th, R.om / w), goal = this.still(a) ? 0.02 : R.drive;
           R.om += (-(SWING / L) * Math.sin(R.th) - 0.10 * R.om + (goal - amp) * 1.1 * w * Math.sign(R.om || 1) * (amp > goal ? 0.7 : 1)) * h; R.th = clamp(R.th + R.om * h, -0.9, 0.9);
           // Nobody swings further than into the folds of the curtain, which give a little and throw them back.
@@ -284,7 +294,7 @@ export class World {
         return;
       }
       case 'float': {
-        this.think(a, h); if (!this.still(a)) a.a += h; const x0 = a.x; const v = this.still(a) ? 0 : this.pace(a) * (a.gag === 'wave' ? 0.4 : 1);
+        this.think(a, h); if (!this.still(a)) a.a += h; const x0 = a.x; if (a.rush && a.y <= a.rush) a.rush = 0; const v = a.rush && a.frozen <= 0 ? RUSH : this.still(a) ? 0 : this.pace(a) * (a.gag === 'wave' ? 0.4 : 1);
         a.y -= v * h; const E = 2.6 * wide(a.z); a.x = clamp(a.b + Math.sin(a.a * 0.95) * 0.95, -E, E); a.vx = (a.x - x0) / h; a.vy = -v; a.angle = -a.vx * 0.10;
         if (a.y - a.foot <= 0) this.touch(a);
         return;
@@ -462,8 +472,9 @@ export class World {
   }
   private hitOk(clap: number): void { const m = this.mult; this.streak++; this.hits++; this.bestStreak = Math.max(this.bestStreak, this.streak); if (this.mult > m) this.ev({ t: 'streak', mult: this.mult }); this.please(clap); }
   private please(k: number): void {
-    if (this.show > 0 || this.state !== 'play') return; this.applause += k * (1 + 0.28 * this.perks.fans) * (this.mode === 'lett' ? 1.15 : 1) / ((1 + 0.06 * (this.act.n - 1)) * (1 + 0.8 * this.showsNow));
-    if (this.applause >= 1) { this.applause = 1; this.show = 6.5; this.shows++; this.showsNow++; this.ev({ t: 'show', on: true }); for (const a of this.actors) a.gag = null; }
+    if (this.show > 0 || this.state !== 'play') return; this.applause = Math.min(1, this.applause + k * (this.shows ? 1 : 1.7) * (1 + 0.28 * this.perks.fans) * (this.mode === 'lett' ? 1.15 : 1) / ((1 + 0.09 * (this.act.n - 1)) * (1 + 0.8 * this.showsNow)));
+    // All the lamps are lit: showtime, if there are enough left to make a show of. If not, it waits for the next act.
+    if (this.applause >= 1 && this.more >= 4) { this.show = 6.5; this.cueT = Math.min(this.cueT, 0.3); this.shows++; this.showsNow++; this.ev({ t: 'show', on: true }); for (const a of this.actors) a.gag = null; }
   }
 
   /** Loses its grip. Whatever it had goes with it. */

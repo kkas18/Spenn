@@ -43,6 +43,8 @@ export interface Actor {
   hurt: number; aimed: number;
   /** Its own timers (ink, catching, vanishing, burping). */
   a: number; b: number; held: Food | null; exit: 'trap' | 'hook' | 'poof'; side: 1 | -1;
+  /** In a hurry to get on: how far down it comes before it takes its time (0: no hurry). */
+  rush: number;
 }
 
 export interface Shot { id: number; food: Food; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number; dmg: number; pierce: number; bounce: number; home: number; prey: number; hit: number[]; lead: boolean; /** Nobody nearer than `over` is hit, and no sheet nearer than `to`: it flies over their heads. */ over: number; to: number }

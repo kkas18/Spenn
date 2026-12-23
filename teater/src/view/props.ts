@@ -40,7 +40,9 @@ export class Plate {
   returnFrom(x: number, y: number, z: number, done: () => void): void { const m = propMesh('bolle'); m.scale.setScalar(0.9); m.rotation.x = 0.42; this.group.parent!.add(m); this.back.push({ m, t: 0, from: V(x, y, z), done }); }
   get coming(): number { return this.back.length; }
   jolt(k: number): void { this.wob.kick(k); }
-  update(dt: number, bits: Bits, scared: number): void {
+  /** `shut`: how far the curtain is drawn. It closes behind the plate, which is moved nearer to the lamps out of its folds. */
+  update(dt: number, bits: Bits, scared: number, shut: number): void {
+    this.at.set(PLATE.x, 0.14 * shut, PLATE.z + 0.62 * shut); this.group.position.copy(this.at);
     this.t += dt; const w = this.wob.step(dt, 0); this.group.rotation.z = w * 0.05 + scared * 0.03 * Math.sin(this.t * 38); this.group.scale.set(1 - w * 0.02, 1 + w * 0.04, 1);
     this.buns.forEach((m, i) => { const s = this.pops[i]!.step(dt, 1); this.spot(i, this.buns.length, v); m.position.lerp(v, m.position.lengthSq() === 0 ? 1 : 1 - Math.exp(-10 * dt)); m.position.y = v.y + 0.02 * Math.sin(this.t * 30 + i) * scared; m.scale.setScalar(0.86 * s); });
     for (const b of this.back) { b.t += dt / 0.55; const k = clamp(b.t); v.set(this.at.x, 0.75, this.at.z); b.m.position.lerpVectors(b.from, v, ease.io(k)); b.m.position.y += Math.sin(k * Math.PI) * 1.5; b.m.rotation.z = k * TAU; bits.sparks(b.m.position, 0.7, '#ffd98a', 0.8, 0.035, 0); if (k >= 1) { b.m.removeFromParent(); b.done(); bits.stars(v, 5, 2.4, 0.09); } }

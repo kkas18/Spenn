@@ -94,7 +94,7 @@ export class ActorView {
         const gg = a.gag;
         if (dance) { lean = Math.sin(s.time * 9 + a.id) * 0.32; yaw = 0.38 * Math.sign(Math.sin(s.time * 4.5 + a.id)); p.dangle = 3; p.wag = 0.9; ht = Math.sin(s.time * 9 + a.id + 1) * 0.25; }
         else if (gg === 'wave') { hands = 1; const w = Math.sin(t * 13); goal(F, side(F) * (0.62 + 0.22 * w) * R / 0.6, top + 0.35, 0.28, 0.4 * w); lean = -0.10 * side(F); ht = 0.18 * side(F); p.wag = 0.6; }
-        else if (gg === 'tease') { hands = 1; const w = Math.sin(t * 22); goal(F, side(F) * 0.14 + 0.03 * w, top * 0.62, R + 0.24, 0.8 * w); ht = 0.24 * Math.sin(t * 7); nod = 0.12; p.wag = 0.8; f = wary ? 'smug' : 'tease'; }
+        else if (gg === 'tease') { hands = 1; const w = Math.sin(t * 22); goal(F, side(F) * (R * 0.98 + 0.08 * w), top * 0.80, 0.22, 0.9 * w * side(F)); ht = 0.24 * Math.sin(t * 7); nod = 0.12; p.wag = 0.8; f = wary ? 'smug' : 'tease'; }
         else if (gg === 'butt') { hands = 1; back = true; yaw = -0.2 * side(F); lean = 0.24 * Math.sin(t * 15); p.wag = 1.1; nod = 0.25; goal(F, side(F) * 0.40, -0.28 + 0.14 * Math.abs(Math.sin(t * 15)), -R * 0.9); hturn = -1.0 * side(F); }
         else if (gg === 'laugh') { hands = 1; const w = Math.sin(t * 24); goal(F, side(F) * 0.24, -0.12, R * 1.02); nod = -0.16 + 0.05 * w; p.squash.to = 1; if (dt > 0) p.squash.kick(w * 28 * dt); p.dangle = 2.6; ht = 0.10 * w; if (a.boss) hands = 2; }
         else if (gg === 'swing') { nod = a.rope ? clamp(a.rope.om * 0.5, -0.6, 0.6) : 0; p.dangle = 2.2; f = 'laugh'; }

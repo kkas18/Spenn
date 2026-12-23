@@ -57,7 +57,7 @@ void main() {
  *  ripple when somebody throws a tomato at them. */
 export class Curtain {
   readonly group = new THREE.Group();
-  readonly open = new Spring(0, 22, 8.2);
+  readonly open = new Spring(0, 30, 9.6);
   private lag = [new Spring(0, 34, 3.6), new Spring(0, 34, 3.6)];
   private hits = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 9, 0));
   private u: { uOpen: { value: number }; uLag: { value: number } }[] = [];

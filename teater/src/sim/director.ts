@@ -34,14 +34,14 @@ export function write(n: number, d: Dice, mode: Mode): Act {
   const cue = (kind: Creature, gap: number, lane: number, row: number, k = 1): Cue => { const peek = row > 2, r = Math.min(row, 2); return { kind, gap: gap * (easy ? 1.35 : 1), x: (LANES[lane]! + d.f(-0.18, 0.18)) * ROWS[r]!.wide * (peek ? 0.8 : 1), n: peek ? 1 : k, row: r, peek }; };
   /** Somewhat more often near than far, and never the same row three times running. */
   let rows: number[] = []; const row = (kind: Creature): number => { if (PEEKERS.includes(kind) && kind !== 'klump' && d.chance(0.20)) return 3; let r = d.pick([0, 0, 0, 1, 1, 1, 2, 2]); if (rows.length > 1 && rows.every((q) => q === r)) r = (r + 1 + d.i(2)) % 3; rows = [...rows.slice(-1), r]; return r; };
-  if (FIRST[n]) return { n, cap, boss: false, pinata: n >= 2, cues: FIRST[n]!.map(([k, g, l, r, m]) => cue(k, g, l, r, m)) };
+  if (FIRST[n]) return { n, cap, boss: false, pinata: n >= 2, cues: FIRST[n]!.map(([k, g, l, r, m]) => cue(k, g * 1.2, l, r, m)) };
   const cues: Cue[] = [], boss = isBoss(n);
   if (boss) {
     cues.push({ kind: 'kong', gap: 0.6, x: 0, n: 1, row: 0, peek: false });
     for (let i = 0; i < 2 + Math.floor(n / 5) * 2; i++) cues.push(cue(d.pick(n > 5 ? ['lodden', 'prikk', 'flaks', 'dusk'] as const : ['lodden', 'prikk', 'flaks'] as const), 7.5, d.pick([0, 4]), i % 2, i % 2 ? 1 : 3));
     return { n, cap, boss, pinata: false, cues };
   }
-  let left = 9 + n * 2.1 + Math.max(0, n - 6) * 1.2; const pool = (Object.keys(COST) as Creature[]).filter((k) => CAST[k].from <= n), gap = Math.max(0.34, 1.9 - n * 0.135); let was: Creature | null = null, lane = 2, inkers = 0;
+  let left = 11 + n * 2.6 + Math.max(0, n - 6) * 1.2; const pool = (Object.keys(COST) as Creature[]).filter((k) => CAST[k].from <= n), gap = Math.max(0.34, 1.9 - n * 0.135); let was: Creature | null = null, lane = 2, inkers = 0;
   while (left > 0) {
     // Lodden is always about; the others in turn, never the same twice.
     let k: Creature = d.chance(0.26) ? 'lodden' : d.pick(pool); if (k === was && k !== 'lodden') k = d.pick(pool); if (k === 'blekk' && ++inkers > 2) k = 'lodden';

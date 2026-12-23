@@ -59,7 +59,7 @@ it('Lett is kinder: more buns, larger sight, slower', () => {
 });
 // ---- the stage in depth: three rows, scenery between them, a hill to hide behind
 /** What a test may touch that a game may not. */
-interface Inside { enter(kind: Creature, x: number, n?: number, row?: number): void; hide(kind: Creature, x: number): void }
+interface Inside { enter(kind: Creature, x: number, n?: number, row?: number): void; hide(kind: Creature, x: number): void; pace(a: Actor): number }
 /** An empty stage with these on it, hanging still at the height given: kind, x, y, row. */
 function stage(list: [Creature, number, number, number][], mode: Mode = 'vanlig'): { w: World; a: Actor[] } {
   const w = new World(7, mode); w.begin(1); w.act.cues.length = 0; w.act.cues.push({ kind: 'lodden', gap: 999, x: 0, n: 1, row: 0, peek: false }); (w as unknown as { cueT: number }).cueT = 999; w.things.length = 0;
@@ -68,6 +68,27 @@ function stage(list: [Creature, number, number, number][], mode: Mode = 'vanlig'
 }
 const seen = (w: World, a: Actor): [number, number] => { const e = w.eye, s = e.z / (e.z - a.z); return [e.x + (a.x - e.x) * s, e.y + (a.y - e.y) * s]; };
 const run = (w: World, secs: number): Ev[] => { const out: Ev[] = []; for (let t = 0; t < secs; t += STEP) { w.update(STEP); out.push(...w.drain()); } return out; };
+// ---- the tempo: no waiting for nothing
+it('the act is over as soon as nobody can do harm any more', () => {
+  const { w, a } = stage([['lodden', 0, 5, 0]]); w.act.cues.length = 0; [w.aim.x, w.aim.y] = seen(w, a[0]!); w.release(); let hit = -1, clear = -1;
+  for (let t = 0; t < 6 && clear < 0; t += STEP) { w.update(STEP); for (const e of w.drain()) { if (e.t === 'hit' && e.ko) hit = t; if (e.t === 'clear') clear = t; } }
+  is(hit >= 0, 'it was not hit'); is(clear >= 0 && clear - hit < 1.3, `${(clear - hit).toFixed(1)} s from the last hit to the end of the act`);
+});
+it('showtime: the rest of the queue comes streaming, and the stage is seldom empty', () => {
+  const kos: number[] = []; let on = 0, bare = 0, acts = 0;
+  for (let s = 1; s <= 14; s++) acts += play(s, HANDS.casual, 'vanlig', 10, (w, e) => {
+    for (const x of e) { if (x.t === 'show' && x.on) kos.push(0); if (x.t === 'hit' && x.ko && kos.length && w.show > 0) kos[kos.length - 1]!++; }
+    if (w.show > 0) { on++; if (!w.actors.some((a) => !a.ko && w.solid(a) && a.y < 9.3)) bare++; }
+  }).act;
+  console.log(`      showtime ${kos.length} times in ${acts} acts, ${q(kos, 0.5)} knocked out each time, the stage empty ${Math.round((100 * bare) / on)} % of it`);
+  is(kos.length >= acts * 0.12, `only ${kos.length} shows in ${acts} acts`); is(q(kos, 0.5) >= 5, `only ${q(kos, 0.5)} knocked out in a show`); is(bare < on * 0.35, `the stage is empty ${Math.round((100 * bare) / on)} % of the show`);
+});
+it('the applause lasts from act to act, and in what is saved', () => {
+  const w = new World(4); w.begin(2); w.applause = 0.6; w.idle(); run(w, 3); same(w.applause, 0.6, 'after the interval'); const s = w.save(); same(World.load(JSON.parse(JSON.stringify(s))).applause, 0.6, 'loaded'); delete s.applause; same(World.load(s).applause, 0, 'saved before there was such a thing');
+});
+it('they come on faster and faster, with no end to it', () => {
+  const { w, a } = stage([['lodden', 0, 5, 0]]); let was = 0; for (let n = 1; n <= 80; n++) { w.act.n = n; const p = (w as unknown as Inside).pace(a[0]!); is(p > was, `act ${n} is no faster than the one before`); was = p; }
+});
 it('three rows: further in is smaller to hit, worth more, and nobody in front is in the way', () => {
   for (const row of [0, 1, 2]) {
     const { w, a } = stage([['lodden', 0, 5, row]]); const [x, y] = seen(w, a[0]!); is(Math.abs(a[0]!.z - ROWS[row]!.z) < 0.25, `row ${row} is at ${a[0]!.z}`); same(w.pick(x, y)?.id, a[0]!.id, `row ${row}: found where it is seen`);

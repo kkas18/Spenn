@@ -48,7 +48,8 @@ export function play(seed: number, hand: Hand, mode: 'vanlig' | 'lett' = 'vanlig
       if (t > 240) { out.stuck = `act ${n}: still going after 240 s (${w.actors.map((a) => a.kind + ':' + a.phase).join(' ')})`; return out; }
     }
     out.act = n; out.acts.push({ n, secs: t, lost: plate - w.plate, score: w.score - score });
-    if (w.state === 'over') break; const o = w.offer(); if (o.length) w.take(d.pick(o)); w.drain();
+    // Between two acts the same happens as in the game (main.ts, offer and open): what is lost there has to be lost here.
+    if (w.state === 'over') break; const o = w.offer(); w.idle(); w.act.n = n; if (o.length) w.take(d.pick(o)); w.idle(); w.act.n = n + 1; w.drain();
   }
   return out;
 }
