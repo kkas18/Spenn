@@ -24,8 +24,8 @@ export const NEAR = 0.72; const SLOW = 0.45, COOL = 0.6, BLIND = 0.6;
 const WING = 3.9, IN = 2.0, DEEP = -0.9, SNATCH = 0.4, SHARE = 0.34;
 /** A shadow that is nobody's: how long it can stand the light, and how long it is gone then. */
 const FAKE = 0.24, BACK = 3.2;
-/** Where he likes to be. */
-const NOOKS: readonly (readonly [number, number])[] = [[-1.85, 5.7], [1.85, 5.7], [0, 4.9], [-1.75, 4.0], [1.75, 4.0], [0, 3.0], [-1.85, 2.3], [1.8, 2.7]];
+/** Where he likes to be (never behind the sandbags), and how near each other two shadows may be. */
+const APART = 1.5, NOOKS: readonly (readonly [number, number])[] = [[-1.2, 5.6], [1.2, 5.6], [0, 4.9], [-1.75, 4.0], [1.75, 4.0], [0, 3.0], [-1.85, 2.3], [1.8, 2.7]];
 
 const half = (a: Actor): boolean => a.hp <= a.max / 2;
 /** He gets quicker when half of him is gone, and every time he comes back. */
@@ -47,13 +47,14 @@ function snuff(w: World, a: Actor): void { w.gloom = true; a.a = TIME[w.mode].fi
 
 /** Gets his shadow round him, and is off. When half of him is gone it falls into three, and he is in one of them (not in Lett). */
 function wrap(w: World, a: Actor): void {
-  const p = go(a, 'slip', 0), T = TIME[w.mode], l = nooks(w, a.x, a.y); a.phase = 'shade'; a.t = 0; a.gag = null; a.face = 'smug'; p.burn = 0; p.z = BLIND; w.beam.r = T.lamp[half(a) ? 1 : 0] * 0.95 ** laps(w); [p.x, p.y] = l[0]!;
-  p.twins = half(a) && w.mode === 'vanlig' ? l.slice(1, 3 + Math.min(1, laps(w))).map(([tx, ty]) => ({ x: a.x, y: a.y, tx, ty, wait: stay(w), burn: 0, gone: 0 })) : []; w.ev({ t: 'shade', id: a.id });
+  const p = go(a, 'slip', 0), T = TIME[w.mode]; a.phase = 'shade'; a.t = 0; a.gag = null; a.face = 'smug'; p.burn = 0; p.z = BLIND; w.beam.r = T.lamp[half(a) ? 1 : 0] * 0.95 ** laps(w); [p.x, p.y] = nooks(w, a.x, a.y)[0]!;
+  p.twins = []; if (half(a) && w.mode === 'vanlig') for (let i = 2 + Math.min(1, laps(w)); i > 0; i--) { const [tx, ty] = nooks(w, a.x, a.y, [{ x: p.x, y: p.y }, ...p.twins.map((q) => ({ x: q.tx, y: q.ty }))])[0]!; p.twins.push({ x: a.x, y: a.y, tx, ty, wait: stay(w), burn: 0, gone: 0 }); }
+  w.ev({ t: 'shade', id: a.id });
 }
 const stay = (w: World): number => w.dice.f(...TIME[w.mode].stay);
-/** The places a good way from here where nobody is or is going, in any order. */
+/** The places a good way from here where nobody is or is going, in any order (if there is none, the one with the most room). */
 function nooks(w: World, x: number, y: number, taken: readonly { x: number; y: number }[] = []): (readonly [number, number])[] {
-  const l = NOOKS.filter((n) => Math.hypot(n[0] - x, n[1] - y) > 1.9 && !taken.some((q) => Math.hypot(n[0] - q.x, n[1] - q.y) < 0.5)); for (let i = l.length - 1; i > 0; i--) { const k = w.dice.i(i + 1); [l[i], l[k]] = [l[k]!, l[i]!]; } return l.length ? l : [NOOKS[2]!];
+  const far = NOOKS.filter((n) => Math.hypot(n[0] - x, n[1] - y) > 1.9), room = (n: readonly [number, number]): number => Math.min(9, ...taken.map((q) => Math.hypot(n[0] - q.x, n[1] - q.y))), l = far.filter((n) => room(n) > APART); for (let i = l.length - 1; i > 0; i--) { const k = w.dice.i(i + 1); [l[i], l[k]] = [l[k]!, l[i]!]; } return l.length ? l : [far.sort((m, n) => room(n) - room(m))[0]!];
 }
 /** So much nearer to where it is going. True: it is there. */
 function glide(o: { x: number; y: number }, x: number, y: number, v: number, h: number): boolean { const dx = x - o.x, dy = y - o.y, l = Math.hypot(dx, dy), s = Math.min(l, Math.min(v, 0.4 + l * 5) * h); if (l > 1e-4) { o.x += dx / l * s; o.y += dy / l * s; } return l < 0.06; }
