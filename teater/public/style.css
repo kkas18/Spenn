@@ -48,7 +48,7 @@ h1, h2, h3, p { margin: 0; }
 .fresh { position: absolute; left: 50%; top: calc(var(--top) + 23%); transform: translateX(-50%); background: var(--red); color: var(--paper); padding: .36rem 1.4rem .42rem; font-family: Gluten; font-weight: 800; font-size: 1.3rem; line-height: 1.05; text-align: center; white-space: nowrap; animation: ribbon 2.6s both; clip-path: polygon(0 0, 100% 0, calc(100% - .7rem) 50%, 100% 100%, 0 100%, .7rem 50%); }
 .fresh small { display: block; font: 800 .82rem Nunito; opacity: .92; }
 .hint { position: absolute; left: 50%; bottom: calc(var(--bottom) + 31%); transform: translateX(-50%); text-align: center; font-size: 1.4rem; line-height: 1.12; width: max-content; max-width: 94vw; text-wrap: balance; animation: fade .3s; }
-.hint.low { bottom: calc(var(--bottom) + 1.3rem); } .hint.high { bottom: auto; top: 30%; }
+.hint.low { bottom: calc(var(--bottom) + 1.3rem); } .hint.mid { bottom: calc(var(--bottom) + 37.5%); } .hint.high { bottom: auto; top: 30%; }
 .finger { position: absolute; left: 50%; bottom: calc(var(--bottom) + 13%); width: 3.6rem; margin-left: 2.4rem; animation: pull 1.9s infinite; filter: drop-shadow(0 .16rem .1rem #0007); }
 .paged .hint, .paged .finger, .paged .fresh, .paged .card { visibility: hidden; }
 .finger.tap { bottom: 48%; margin-left: 0; animation: tap 1.2s infinite; }
