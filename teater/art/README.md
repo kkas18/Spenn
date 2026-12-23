@@ -10,7 +10,7 @@ changed in the source and built again.
 | File | What it holds |
 | --- | --- |
 | `sdf.py` | rounded shapes and how they melt together |
-| `creatures.py` | the ten monsters: bodies, bones, fur, faces |
+| `creatures.py` | the ten monsters, the puppeteer with his doll, and the one with the big shadow: bodies, bones, fur, faces |
 | `props.py` | food, frying pan, umbrella, gong, slingshot and so on |
 | `scene.py` | footlights, the crest, the moon, the audience and the title |
 | `textures.py` | the sheet of splats |

@@ -4,6 +4,52 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v9.2 – Lys, vekt og tre sjefer i Spenn Teater
+
+Spillet er mer spennende og krever mer, med ny lyssetting, roligere farger og bedre fysikk.
+«Lett» er ikke blitt vanskeligere.
+
+### Lys og farger
+
+- **Salen blir mørk når teppet går opp**, så scenen er det lyseste i bildet.
+- **Lyset kommer fra månen eller sola** i kulissen og gir figurene en ren lyskant. En lyskaster
+  følger den som er etter bollene, og smell, raketter og gongen lyser opp scenen.
+- **Fargene er roligere innover i kulissene.** Slottet er blågrått, så kongen synes. Hvert
+  monster kler seg etter kulissen, og en ny test måler at ingen forsvinner i den.
+
+### Fysikk
+
+- **Mat og monstre har vekt.** Hvor du treffer, bestemmer hvor monsteret flyr, og de lette
+  flyr lengst. Siktet viser veien og hvem det tar med seg i fallet.
+- **Tauet kan skytes av** rett over hendene. Da faller alle som henger i det.
+- **De som henger ved siden av hverandre, dulter borti hverandre.**
+
+### Akter med en vri (fra akt 6, aldri i «Lett»)
+
+- **Strømbrudd:** lampene går, og siktet er lykta di. Den som blir blendet, går saktere.
+- **Storm:** vinden tar med seg siktet, maten og tauene, og lynet slår ned i den som har kjele
+  på hodet.
+- **Et rødt skilt for deg som våger mer.** Skyt på det mellom to akter. Da får neste akt
+  halvparten flere monstre og en vri, mot dobbel poengsum, og en bolle hvis ingen går tapt.
+
+### Tre sjefer på rundgang
+
+- **Kong Rap** (akt 5, 20 …) er farligere: han tar fart på husken og stuper ned etter en bolle.
+  Treff ham før han slipper seg ned. Når han har lite igjen, kommer han til fots.
+- **Dukkeføreren Snorre** (akt 10, 25 …) styrer tredukker fra en bod under taket. Mat preller
+  av på dem, så du må skyte av trådene. Når den siste dukken er borte, faller han over kanten og
+  henger etter foten. Da kan du treffe ham.
+- **Skyggen Lusken** (akt 15, 30 …) blåser ut lampene og gjemmer seg i skyggen sin. Maten går
+  rett gjennom den. Hold lyset på skyggen til den sprekker, så kan du treffe ham. Når han har
+  halvparten igjen, blir det tre skygger, og bare den som gliser, er ekte.
+- I «Lett» er lyset større, dukkene færre og sjefene tregere.
+
+### Rettet
+
+- Traff to matbiter geleen i samme øyeblikk, ble den usynlig og fortsatte å dele seg.
+- I showtime venter nye monstre i kulissen når over 32 er på scenen.
+- Glorien rundt vegglampene sto midt på scenen på brede skjermer.
+
 ## v9.1 – Noe å gå etter i Spenn Teater
 
 Dagens utfordring, oppdrag og prestasjoner er flyttet over fra det gamle spillet og gjort om,

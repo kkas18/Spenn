@@ -24,7 +24,8 @@ Stabilitet og spillfølelse kommer først, deretter bilde og lyd, så utvidelser
 | 7 | Kode og motor | Vurdert: ytelse målt per del, motoren blir på 4.3 (se beslutninger) |
 | 8 | Sluttkontroll og levering | Ferdig for denne runden (v8.5). Det som gjenstår, er å prøve spillet på en telefon |
 | 9 | Varig moro for voksne: bygg din runde (v8.9), raske økter (v8.10), mål som varer | v8.9 og v8.10 ferdig. Mål som varer er ikke bestilt ennå |
-| 10 | Nytt spill, tegnet i 2D med dybde: Spenn Teater (v9.0), med dagens utfordring, oppdrag og prestasjoner (v9.1) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 10» nederst |
+| 10 | Nytt spill, tegnet i 2D med dybde: Spenn Teater (v9.0), med dagens utfordring, oppdrag og prestasjoner (v9.1) | Ferdig. Se «Trinn 10» |
+| 11 | Lys, vekt og tre sjefer i Spenn Teater (v9.2) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 11» nederst |
 
 Rekkefølgen følger det du har bedt om underveis. Etter v8.0 ba du om et visuelt løft og
 et spill man vil spille om og om igjen, så det visuelle (trinn 2) og det som får deg til
@@ -1239,9 +1240,112 @@ dagens utfordring over midnatt, vinner oppdrag, tepper og medaljer, og sjekker a
   veien imellom. Da ble draget for kort. Også dette viste seg på bildene fra den simulerte
   telefonen. Nå teller stedet der fingeren slapp, og testen der krever at et drag starter spillet.
 
+Det som gjenstår, står til slutt i trinn 11.
+
+## Trinn 11: lys, vekt og tre sjefer i teateret (v9.2)
+
+**Bakgrunn.** Ønsket var et mer spennende og utfordrende spill, med bedre fysikk, lyssetting
+og harmoniske farger. Arbeidet ble delt i tre: lys og farger, fysikk, og mer spenning. «Lett»
+skulle ikke bli vanskeligere. Hva som er nytt, står i `CHANGELOG.md`. Her står det som er målt.
+
+Tallene er fra botspillere. «Før» er v9.1 med de samme tre typene spillere.
+
+### Lys og farger
+
+En drakt regnes som vanskelig å se når minst en femdel av kulissen har nesten samme farge
+(avstand under 0,13 i OKLab, et fargerom der like steg ser like store ut).
+
+| | Før | Nå |
+|---|---|---|
+| Drakter som er vanskelige å se i en kulisse de brukes i | 17 av 90 | 0 av 91 |
+
+### Fysikk
+
+Siktet viser hvor monsteret vil fly. Så ofte ble det slik:
+
+| Siktet viste | Slik gikk det |
+|---|---|
+| Veien monsteret flyr | 81 % av 519 |
+| Hvem det treffer i fallet | 84 % av 113 |
+| Hvilket tau som ryker | 93 % av 420 |
+
+Det kan ikke stemme hver gang, for monstrene flytter seg mens maten er i lufta.
+
+### Sjefene
+
+En vanlig spiller i «Vanlig», 100 forsøk på hver akt, før og nå. Før var Kong Rap eneste sjef.
+
+| Akt | Sjef | Tid til sjefen er slått, midt på | Forsøk der en bolle går tapt |
+|---|---|---|---|
+| 5 | Kong Rap | 10 → 20 s | 3 → 19 % |
+| 10 | Snorre (før: Kong Rap) | 10 → 27 s | 2 → 22 % |
+| 15 | Lusken (før: Kong Rap) | 12 → 32 s | 12 → 49 % |
+| 20 | Kong Rap | 14 → 30 s | 45 → 41 % |
+
+For et barn i «Lett» går en bolle tapt i 0, 1, 2 og 22 % av forsøkene i de samme fire aktene.
+Før var det 0, 2, 13 og 27 %.
+
+### Hele runder
+
+Akten runden endte i, for de svakeste 10 %, midt på og de beste 10 %:
+
+| | Før | Nå | Lengde midt på |
+|---|---|---|---|
+| Vanlig, barn (240 runder) | 2 – 3 – 6 | 2 – 3 – 5 | 1,3 → 1,3 min |
+| Vanlig, vanlig spiller (240) | 8 – 13 – 20 | 6 – 12 – 19 | 4,9 → 4,6 min |
+| Vanlig, ivrig (60, stopper ved akt 40) | 19 – 35 – 40 | 21 – 34 – 40 | 14,0 → 13,5 min |
+| Lett, barn (240) | 13 – 18 – 23 | 16 – 19 – 24 | 11,1 → 11,0 min |
+| Dagens utfordring, vanlig spiller (240) | 9 – 16 – 23 | 8 – 16 – 23 | 5,5 → 5,6 min |
+
+Runden varer altså omtrent like lenge som før. Det nye er hvor det er farlig: hos sjefene, og
+når spilleren selv velger å våge mer. Et barn i «Vanlig» kommer fortsatt ikke langt. «Lett» er
+laget for det.
+
+**Å våge mer.** Her er det spilt 240 runder av hver, med en vanlig spiller:
+
+| | Våger aldri | Våger hver gang |
+|---|---|---|
+| Mister en bolle, akt 6–9 | 18 % av aktene | 24 % |
+| Mister en bolle, akt 15 og senere | 46 % | 54 % |
+| Akten runden ender i | 6 – 12 – 19 | 6 – 13 – 22 |
+| Poeng, midt på | 36 900 | 123 700 |
+
+Bollen man kan vinne, veier omtrent opp for faren, så det er poengene som er grunnen til å våge.
+
+### Ytelse
+
+Tiden det tar å tegne ett bilde på middels grafikk, mot v9.1. Målt i nettleser uten skjermkort,
+fem øyeblikk i hver akt, med de to utgavene annenhver gang:
+
+| Akt | Tegnetid | Tegnekall | Trekanter |
+|---|---|---|---|
+| 1 | +11 % | 120 → 120 | 226 000 → 226 000 |
+| 4 | +5 % | 122 → 122 | 245 000 → 245 000 |
+| 7, i strømbrudd | +10 % | 136 → 138 | 264 000 → 266 000 |
+| 8, i storm | +13 % | 141 → 150 | 262 000 → 281 000 |
+| 9 | +15 % | 130 → 135 | 242 000 → 247 000 |
+| 10, Snorre | +7 % | 127 → 147 | 243 000 → 263 000 |
+| 15, Lusken | −8 % | 126 → 107 | 237 000 → 194 000 |
+
+I akt 1 tegnes like mye som før, så der er det lyset som koster. På en telefon kan forholdet være
+et annet, for der tegner et eget skjermkort. Spillet går fortsatt selv ned et trinn hvis bildene
+kommer for sent.
+
+### Tester
+
+45 regeltester (før 21), 18 for oppdrag og medaljer, 7 for tekst og lagring, 75 lyder, 290
+sjekker i nettleser (før 211) og fargemålingen. Sjefene har fått 53 av sjekkene i nettleseren.
+
+Feil som ble funnet på veien:
+
+- **Geleen kunne bli usynlig og fortsette å dele seg**, når to matbiter traff i samme øyeblikk.
+- **Glorien rundt vegglampene** ble tegnet midt på scenen på brede skjermer. Den var der også
+  i v9.1, men ble først lagt merke til da scenen ble mørk.
+- **Skyggen til Lusken** sto av og til bak en sandsekk, så øynene ikke syntes.
+
 ### Gjenstår
 
-- Spillet er **ikke prøvd på en fysisk telefon**. Hvor jevnt det går, hvor varm telefonen
-  blir, og hvordan lyd og vibrasjon kjennes, vet vi ikke før noen har prøvd.
+- Spillet er **ikke prøvd på en fysisk telefon**. Hvor jevnt det går med det nye lyset, hvor
+  varm telefonen blir, og hvordan lyd og vibrasjon kjennes, vet vi ikke før noen har prøvd.
 - Dager på rad og hurtigstart finnes bare i det gamle spillet.
 - Trinn 5 (lyd) gjelder v8. Det nye spillet har nye stemmer og ellers de samme lydene.

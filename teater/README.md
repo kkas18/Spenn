@@ -20,6 +20,8 @@ vanlige Spenn-appen. Den rører verken appen, rekordene eller innstillingene der
 | Skyte | dra hvor som helst, sikt og slipp | trykk på monsteret |
 | Boller | 3 | 5 |
 | Tempo | øker for hver akt | roligere hele veien |
+| Strømbrudd og storm | fra akt 6, eller når du våger | aldri |
+| Våge mer for større premie | fra akt 4 | nei |
 | Pause | dobbelttrykk eller Tilbake | to fingre eller Tilbake |
 
 Du trenger bare å sikte på monsteret slik du ser det. Maten finner selv riktig dybde, og de
@@ -28,7 +30,15 @@ som henger foran, er ikke i veien. Treff lenger bak gir flere poeng.
 Et monster som når gulvet, løper etter en bolle. Treffer du tyven før den er ute av
 scenen, kommer bollen tilbake. Når alle lampene foran scenen lyser, er det showtime: resten
 av køen strømmer inn, og du skyter raketter så fort du orker. Etter hver akt skyter du ned
-skiltet med oppgraderingen du vil ha. Hver femte akt kommer Kong Rap.
+skiltet med oppgraderingen du vil ha.
+
+Hver femte akt kommer en sjef, og de tre bytter på:
+
+| Sjef | Akt | Slik slår du ham |
+|---|---|---|
+| Kong Rap | 5, 20, 35 … | Treff ham mens han tar fart på husken, før han slipper seg ned etter en bolle |
+| Dukkeføreren Snorre | 10, 25, 40 … | Skyt av trådene til tredukkene. Når den siste er borte, faller han og kan treffes |
+| Skyggen Lusken | 15, 30, 45 … | Hold lyset på skyggen til den sprekker. Da kan han treffes til han har fått den på igjen |
 
 ### Noe å gå etter
 
@@ -58,9 +68,9 @@ brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og 
 
 | Mappe | Innhold |
 |---|---|
-| `src/sim/` | Reglene: tau, kast, akter, monstrenes oppførsel, oppgraderinger, dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
-| `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet |
-| `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), kulissene i malte lag, søl, røyk og kameraet |
+| `src/sim/` | Reglene: tau, kast, vekt, akter og vrier, monstrenes oppførsel, sjefene (`kong.ts`, `snorre.ts`, `lusken.ts`), oppgraderinger, dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
+| `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet, dukkeførerens bod og skyggen |
+| `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), lyset (`light.ts`), uværet, kulissene i malte lag, søl, røyk og kameraet |
 | `src/actors/` | Hvem som er hvem, og hvordan ansikt, armer og bein beveger seg |
 | `src/audio/` | Lyder: stemmene lages i farten, resten er korte klipp |
 | `src/ui/` | Meny, innstillinger, sidene om dagens utfordring, oppdrag og medaljer, og ordene på skjermen, på norsk og engelsk |
@@ -82,16 +92,17 @@ seg hver for seg, og det er det som gir dybden.
 ```bash
 npm run check         # typene
 npm run test:rules    # reglene, lagringen, tekstene og lydene, ca. 15 sekunder
-npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, dagens utfordring, oppdrag og fem skjermformer
+npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, vrier, sjefer, oppdrag, fem skjermformer og fargene
 ```
 
 | Test | Hva den passer på |
 |---|---|
-| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen |
+| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen. Fysikken holder det siktet lover. Hver sjef har sine egne tester |
 | `test/goals.ts` | Dagens utfordring er lik for alle på samme dag. Oppdragene låser seg aldri og rører ikke rundens terninger. Hver medalje kan vinnes, og bare når den er fortjent |
 | `test/words.ts` | Lagret fremgang tåler skadet innhold, og alt er skrevet på begge språk |
-| `test/sounds.ts` | Hver av de 70 lydene: ingen klipping, ingen klikk, stemmene like sterke |
-| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i fire deler: `run`, `lett`, `goals` og `screens`. `SLOW=6` foran gjør maskinen seks ganger tregere |
+| `test/sounds.ts` | Hver av de 75 lydene: ingen klipping, ingen klikk, stemmene like sterke |
+| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i sju deler: `run`, `lett`, `goals`, `dare`, `bosses`, `screens` og `colours`. `SLOW=6` foran gjør maskinen seks ganger tregere |
+| `test/colours.mjs` | Delen `colours`: hver drakt målt mot hver kulisse den brukes i, så ingen forsvinner i bakgrunnen |
 | `test/career.ts` | Ingen test, men en måling: hvor fort oppdrag, tepper og medaljer kommer for den som spiller runde etter runde |
 | `test/phone.sh` | Appen på en telefon (i CI: en simulert): installer, start, skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |
 
