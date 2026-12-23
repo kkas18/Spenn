@@ -73,6 +73,11 @@ it('three rows: further in is smaller to hit, worth more, and nobody in front is
     const { w, a } = stage([['lodden', 0, 5, row]]); const [x, y] = seen(w, a[0]!); is(Math.abs(a[0]!.z - ROWS[row]!.z) < 0.25, `row ${row} is at ${a[0]!.z}`); same(w.pick(x, y)?.id, a[0]!.id, `row ${row}: found where it is seen`);
     w.aim = { on: true, x, y }; w.release(); const ev = run(w, 1.2); is(ev.some((e) => e.t === 'hit' && e.ko), `row ${row}: hit`); is(w.score >= [10, 12, 15][row]!, `row ${row}: ${w.score} points`); same(ev.some((e) => e.t === 'score' && e.label === 'far'), row === 2, `row ${row}: called a long shot`);
   }
+  // The view leans with the aim, and straightens up again while the food is on its way: still the one that was seen.
+  for (const row of [0, 1, 2]) for (const side of [-1.8, 1.8]) for (const at of [-2.2, 0.4, 2.2]) {
+    const { w, a } = stage([['lodden', at, 5, row]]); w.eye.x = side; const [x, y] = seen(w, a[0]!); same(w.pick(x, y)?.id, a[0]!.id, `row ${row}, leaning ${side}: found where it is seen`);
+    w.aim = { on: true, x, y }; w.release(); w.eye.x = 0; is(run(w, 1.2).some((e) => e.t === 'hit' && e.ko), `row ${row}, leaning ${side}, at ${at}: hit`);
+  }
   // Two in the same place on the screen but for a head: the food flies over the one in front.
   const { w, a } = stage([['klump', 0, 4.2, 0], ['prikk', 0, 6.9, 2]]); const [x, y] = seen(w, a[1]!); same(w.pick(x, y)?.id, a[1]!.id, 'aims at the far one'); w.aim = { on: true, x, y }; w.release(); run(w, 1.2); is(a[1]!.ko || a[1]!.id < 0, 'the far one is hit'); is(!a[0]!.ko && a[0]!.hp === a[0]!.max, 'the near one is not');
 });

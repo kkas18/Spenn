@@ -24,16 +24,17 @@ const cushion = (): THREE.Mesh => sheet([{ shape: soft([[-0.34, 0.10], [-0.38, 0
 export class Sling {
   readonly group = new THREE.Group(); private branch: THREE.Mesh; private bands: Strand[] = []; private pouch = leather(); private at = REST.clone(); private vel = V(); private goal = REST.clone();
   private load: THREE.Mesh | null = null; private loadKind: Food | null = null; private pop = new Spring(1, 260, 14); private bend = new Spring(0, 160, 8); private lean = new Spring(0, 120, 10); private near = new Spring(0, 160, 16);
-  private tray: { m: THREE.Mesh; kind: Food; pop: Spring } | null = null; private cushion = cushion(); private twang = 0; private t = 0; shown = new Spring(1, 60, 11);
+  private tray: { m: THREE.Mesh; kind: Food; pop: Spring } | null = null; private cushion = cushion(); private twang = 0; private t = 0; private side = 0; private from = V(); shown = new Spring(1, 60, 11);
   constructor(scene: THREE.Object3D) {
     this.branch = propMesh('sprettert'); this.branch.position.set(0, 0.55, Z); this.branch.castShadow = false; this.group.add(this.branch, this.pouch, this.cushion); this.cushion.position.set(1.02, 0.30, Z);
     for (let i = 0; i < 2; i++) { const b = new Strand('#e0442f', 0.055, false); b.u.uLine.value = 0.020; this.bands.push(b); this.group.add(b.mesh); } scene.add(this.group);
   }
   /** Lets fly. */
   snap(): void { this.vel.addScaledVector(v.copy(REST).sub(this.at), 34); this.twang = 1; this.bend.kick(-7); this.near.kick(-5); if (this.load) { this.load.removeFromParent(); this.load = null; this.loadKind = null; } }
-  /** `pull` 0..1, `aim` on the stage. */
-  update(dt: number, wd: World, pull: number, ax: number, ay: number, show: number): void {
-    this.t += dt; const s = this.shown.step(dt), off = (1 - s) * -3.2; this.group.position.y = off; this.group.visible = s > 0.02;
+  /** `pull` 0..1, `aim` on the stage. It is held in the hand, so it comes along
+   *  some of the way when the head (`ex`) leans: what is next stays in the picture. */
+  update(dt: number, wd: World, pull: number, ax: number, ay: number, show: number, ex: number): void {
+    this.t += dt; const s = this.shown.step(dt), off = (1 - s) * -3.2, side = this.side = ex * 0.13; this.group.position.set(side, off, 0); this.group.visible = s > 0.02;
     // Drawn straight away from what is aimed at, in the picture; a little nearer and larger too.
     const l = Math.max(Math.hypot(ax, ay - FORK), 0.5), tx = ax / l, ty = (ay - FORK) / l; this.goal.set(REST.x - tx * 0.92 * pull, REST.y - ty * 0.92 * pull, REST.z);
     const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n, k = pull > 0 ? 900 : 1500, c = pull > 0 ? 46 : 26;
@@ -42,7 +43,7 @@ export class Sling {
     this.branch.rotation.z = lean * 0.07; this.branch.scale.set(1 - 0.05 * bend, 1 - 0.015 * bend, 1);
     this.pouch.position.set(this.at.x, this.at.y, Z + 0.24); this.pouch.rotation.z = turn; this.pouch.scale.setScalar(big);
     [1, -1].forEach((sd, i) => {
-      const u = this.bands[i]!.u, a = u.uA.value.set(sd * TIP.x * this.branch.scale.x, TIP.y, 0).applyAxisAngle(FRONT, this.branch.rotation.z).add(this.branch.position), e = u.uC.value.set(sd * 0.275 * big, 0.075 * big, 0).applyAxisAngle(FRONT, turn).add(this.at); a.y += off; e.y += off; a.z = Z + 0.18; e.z = Z + 0.20;
+      const u = this.bands[i]!.u, a = u.uA.value.set(sd * TIP.x * this.branch.scale.x, TIP.y, 0).applyAxisAngle(FRONT, this.branch.rotation.z).add(this.branch.position), e = u.uC.value.set(sd * 0.275 * big, 0.075 * big, 0).applyAxisAngle(FRONT, turn).add(this.at); a.x += side; e.x += side; a.y += off; e.y += off; a.z = Z + 0.18; e.z = Z + 0.20;
       const len = Math.hypot(e.x - a.x, e.y - a.y), th = clamp(0.058 / Math.sqrt(Math.max(len, 0.5)), 0.030, 0.062), q = this.twang * 0.11 * Math.sin(this.t * 110 + i * 1.7); u.uThick.value = th; u.uEnd.value = th * big; u.uB.value.lerpVectors(a, e, 0.5); u.uB.value.x += ((e.y - a.y) / len) * q; u.uB.value.y -= ((e.x - a.x) / len) * q;
     });
     // ---- what lies in it, and what comes next
@@ -54,7 +55,7 @@ export class Sling {
     if (this.tray && this.tray.kind !== next) { this.tray.m.removeFromParent(); this.tray = null; } if (next && !this.tray) { this.tray = { m: foodMesh(next), kind: next, pop: new Spring(0.2, 200, 12) }; this.tray.m.castShadow = false; this.group.add(this.tray.m); }
     if (this.tray && next) { const p = this.tray.pop.step(dt, 1), sz = foodSize(next) * 0.70; this.tray.m.position.set(1.02, 0.36 + SITS[next] * 0.70 + 0.012 * Math.sin(this.t * 2.2), Z - 0.06); this.tray.m.scale.set(sz * p, sz * (2 - p) * clamp(p * 3), sz * p); this.tray.m.rotation.z = Math.sin(this.t * 1.1) * 0.05; }
   }
-  get pouchAt(): THREE.Vector3 { return this.at; }
+  get pouchAt(): THREE.Vector3 { return this.from.set(this.at.x + this.side, this.at.y, this.at.z); }
 }
 const FRONT = V(0, 0, 1), SITS: Record<Food, number> = { tomat: 0.20, cherry: 0.12, pai: 0.19, iskrem: 0.33, melon: 0.30, chili: 0.24, rakett: 0.3 };
 const foodSize = (f: Food): number => DISH[f].size * (f === 'melon' ? 0.72 : 1);

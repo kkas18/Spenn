@@ -177,10 +177,10 @@ export class Theatre {
     // A king taking a deep breath draws everything loose toward him.
     for (const a of wd.actors) if (a.gag === 'inhale') for (let i = 0; i < 2; i++) { const an = fx.f(6.28), rr = fx.f(2.4, 3.6), px = a.x + Math.cos(an) * rr, py = a.y + Math.sin(an) * rr, q = 1 / 0.45; bits.add(3, px, py, a.z + 2, (a.x - px) * q, (a.y - 0.2 - py) * q, -1.2 * q, 0.035, 0.42, '#e8f4ff', { alpha: 0.6 }); }
     // ---- the player
-    this.sling.update(dt, wd, aim.pull, wd.aim.x, wd.aim.y, wd.show); this.sight.update(dt, wd, this.sling.pouchAt, aim.on, wd.show > 0 ? 'rakett' : wd.next);
+    this.sling.update(dt, wd, aim.pull, wd.aim.x, wd.aim.y, wd.show, eye.x); this.sight.update(dt, wd, this.sling.pouchAt, aim.on, wd.show > 0 ? 'rakett' : wd.next);
     // ---- the house
     if (party > 0.4) { this.cannon -= dt; if (this.cannon < 0) { this.cannon = 0.5; bits.rain(12); } } this.clapT = Math.max(0, this.clapT - dt); this.snd.clap(clamp(Math.max(stage.cheer * 0.55, party * 0.7, clamp(this.clapT) * 1)) * (wd.state === 'over' ? 0 : 1));
-    bits.update(wdt); this.splats.update(wdt); this.lens.update(dt); stage.update(dt); this.eye.calm = this.soft; this.eye.aim(aim.on ? clamp(wd.aim.x / 3) : 0, aim.on ? clamp((wd.aim.y - 4.5) / 4, -1, 1) : 0); this.eye.update(dt);
+    bits.update(wdt); this.splats.update(wdt); this.lens.update(dt); stage.update(dt); this.eye.calm = this.soft; this.eye.aim(aim.on ? clamp(wd.aim.x / 3, -1, 1) : 0, aim.on ? clamp((wd.aim.y - 4.5) / 4, -1, 1) : 0); this.eye.update(dt);
     this.pop.tick(dt); const u = this.post.u; this.flash = Math.max(0, this.flash - dt * 1.4); this.kick = damp(this.kick, 0, 7, dt); u.uFlash.value = this.soft ? this.flash * 0.3 : this.flash; u.uKick.value = this.soft ? 0 : this.kick; u.uTime.value = this.time; u.uLens.value = this.lens.on; this.wiped = Math.max(0, this.wiped - dt);
   }
   /** A finger over the glass. */
