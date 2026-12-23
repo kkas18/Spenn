@@ -183,6 +183,8 @@ export class Theatre {
     this.sling.update(dt, wd, aim.pull, wd.aim.x, wd.aim.y, wd.show, eye.x); this.sight.update(dt, wd, this.sling.pouchAt, aim.on, wd.show > 0 ? 'rakett' : wd.next);
     // ---- the house
     if (party > 0.4) { this.cannon -= dt; if (this.cannon < 0) { this.cannon = 0.5; bits.rain(12); } } this.clapT = Math.max(0, this.clapT - dt); this.snd.clap(clamp(Math.max(stage.cheer * 0.55, party * 0.7, clamp(this.clapT) * 1)) * (wd.state === 'over' ? 0 : 1));
+    // A new curtain comes down over the old one, and its edge scatters sparks.
+    const edge = stage.curtain.edge; if (edge !== null) { bits.sparks(v.set(fx.f(-3.3, 3.3), edge + 0.1, 2.0), 3, fx.pick(['#fff3c0', '#ffd76a', '#ffffff']), 3.2, 0.055, 9); if (fx.chance(0.4)) bits.stars(v.set(fx.f(-3, 3), edge + 0.2, 2.0), 1, 2.2, 0.12); }
     bits.update(wdt); this.splats.update(wdt); this.lens.update(dt); stage.update(dt); this.eye.calm = Puppet.calm = this.soft; this.eye.aim(aim.on ? clamp(wd.aim.x / 3, -1, 1) : 0, aim.on ? clamp((wd.aim.y - 4.5) / 4, -1, 1) : 0); this.eye.update(dt);
     this.pop.tick(dt); const u = this.post.u; this.flash = Math.max(0, this.flash - dt * 1.4); this.kick = damp(this.kick, 0, 7, dt); u.uFlash.value = this.soft ? this.flash * 0.3 : this.flash; u.uKick.value = this.soft ? 0 : this.kick; u.uTime.value = this.time; u.uLens.value = this.lens.on; this.wiped = Math.max(0, this.wiped - dt);
   }

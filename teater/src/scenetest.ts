@@ -1,5 +1,5 @@
 /** Development only: the empty stage, or with some of the cast in their rows.
- *  ?set=natt&open=1&party=0&app=.5&cast=1&lean=0 */
+ *  ?set=natt&open=1&party=0&app=.5&cast=1&lean=0&cloth=3 */
 import * as THREE from 'three';
 import { Creature, CREATURES, HOUSE, loadModels, model, PROPS, setDetail } from './actors/models';
 import { CAST } from './actors/cast';
@@ -17,7 +17,7 @@ const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-perf
   initShared(); const tier = TIERS[(q.get('q') ?? 'high') as Quality['name']], scene = new THREE.Scene(); scene.background = new THREE.Color('#1a0a20');
   await loadModels([...HOUSE, ...CREATURES, ...PROPS], () => {}); setDetail(tier.light);
   const st = new Stage(scene, tier), eye = new Eye(), post = new Post(r); eye.resize(W, H); post.resize(W, H); st.fit((16 - 2.1) * eye.tan * W / H);
-  st.mount((q.get('set') ?? 'natt') as SetName, q.has('easy')); post.shade(st.set!.mood.shade); st.curtain.open.set(num('open', 1)); st.applause = num('app', 0.5); st.party = num('party', 0); eye.aim(num('lean', 0), 0);
+  st.mount((q.get('set') ?? 'natt') as SetName, q.has('easy')); post.shade(st.set!.mood.shade); st.curtain.open.set(num('open', 1)); if (q.has('was')) st.curtain.dress(num('was', 0)); if (q.has('cloth')) st.curtain.dress(num('cloth', 0), num('secs', 0)); st.applause = num('app', 0.5); st.party = num('party', 0); eye.aim(num('lean', 0), 0);
   const ps: Puppet[] = [];
   if (q.get('cast')) {
     const list: [Creature, number, number, number, FaceName, number][] = q.get('cast') === '2' ? [['kong', 0, 5.6, -0.7, 'laugh', 0], ['prikk', -2.5, 5.2, -4.6, 'glad', 0], ['gele', 2.4, 4.6, -4.6, 'wow', 0], ['dusk', 2.2, 7.0, -1.9, 'smug', 0], ['abra', -2.2, 7.4, -1.9, 'smug', 0]]
