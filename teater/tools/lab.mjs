@@ -7,6 +7,8 @@ export async function lab({ w = 412, h = 892, q = 'high', dpr = 1, query = '', s
   const s = await serve(), b = await launch(), c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, locale: lang, hasTouch: touch }), p = await c.newPage(), errors = [];
   p.on('console', (m) => { if (!['error', 'warning'].includes(m.type()) || /GPU stall|useProgram|AudioContext|swiftshader/i.test(m.text())) return; const t = m.text(), e = t.match(/ERROR: .*/g), at = t.match(/^> .*$/m); const line = e ? [...e.slice(0, 3), at?.[0]].join('\n') : t.slice(0, 500); if (!errors.includes(line)) { errors.push(line); console.log(m.type(), line); } });
   p.on('pageerror', (e) => { const line = `PAGEERROR ${e.message}\n${(e.stack ?? '').split('\n').slice(1, 5).join('\n')}`; if (!errors.includes(line)) { errors.push(line); console.log(line); } });
+  // SLOW=6: as if the machine were six times slower.
+  if (process.env.SLOW) await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
   // Words fly by the page's own clock; here they follow the game's.
   await p.addInitScript(() => {
     const real = window.setTimeout.bind(window), due = []; let now = 0; window.setTimeout = (f, ms = 0, ...a) => { if (!window.__lab) return real(f, ms, ...a); due.push({ at: now + ms, f: () => f(...a) }); return 1e6 + due.length; };
