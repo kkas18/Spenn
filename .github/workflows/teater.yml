@@ -114,8 +114,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # Simulated phones sometimes die of themselves. Then, and only then, the
-      # app gets one more. An app that fails has failed. (Drawing with
+      # Simulated phones sometimes die of themselves, or never come because the
+      # download broke off (then there is no file called began). Then, and only
+      # then, the app gets one more. An app that fails has failed. (Drawing with
       # swiftshader_indirect made the whole phone hang, twice of two.)
       - name: Start, play, pause and come back
         id: first
@@ -133,13 +134,13 @@ jobs:
           working-directory: teater
           script: bash test/phone.sh out/spenn-teater.apk out/phone
       - name: The app itself failed
-        if: steps.first.outcome == 'failure' && hashFiles('teater/out/phone/gone') == ''
+        if: steps.first.outcome == 'failure' && hashFiles('teater/out/phone/began') != '' && hashFiles('teater/out/phone/gone') == ''
         run: exit 1
       - name: Put the dead phone away
-        if: steps.first.outcome == 'failure' && hashFiles('teater/out/phone/gone') != ''
+        if: steps.first.outcome == 'failure' && (hashFiles('teater/out/phone/began') == '' || hashFiles('teater/out/phone/gone') != '')
         run: pkill -9 -f qemu-system || true
-      - name: The phone died - once more on another
-        if: steps.first.outcome == 'failure' && hashFiles('teater/out/phone/gone') != ''
+      - name: The phone died or never came - once more on another
+        if: steps.first.outcome == 'failure' && (hashFiles('teater/out/phone/began') == '' || hashFiles('teater/out/phone/gone') != '')
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

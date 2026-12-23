@@ -5,7 +5,8 @@
 #
 # Every question to the phone has a time limit. A simulated phone that stops
 # answering is told apart from an app that fails: it ends with 3, leaves a file
-# called gone, and says what the machine knows about it.
+# called gone, and says what the machine knows about it. A file called began says
+# that there was a phone at all.
 set -uo pipefail
 APK=$1; OUT=$2; APP=no.kkas18.spenn.teater; mkdir -p "$OUT"; bad=0; LIVE=
 say() { echo "$1  $2"; [ "$1" = ok ] || bad=1; }
@@ -23,6 +24,7 @@ page() { grep "/Spenn " "$OUT/logcat.txt"; }
 ready() { [ "$(page | grep -c " ready")" -ge 1 ]; }
 playing() { page | grep -E "stays lit|may go dark" | tail -1 | grep -q "stays lit"; }  # the screen stays lit during an act, and only then
 
+date > "$OUT/began"
 T=120 a wait-for-device || gone "before we began"
 a logcat -c; adb logcat -v brief > "$OUT/logcat.txt" 2>/dev/null & LIVE=$!
 T=180 a install -r -g "$APK" && say ok installed || { there || gone "while installing"; say FAIL "not installed"; }
