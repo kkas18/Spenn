@@ -50,6 +50,7 @@ fysikken er nye. «Lett» er ikke blitt vanskeligere.
 - Traff to matbiter geleen i samme øyeblikk, ble den usynlig og fortsatte å dele seg.
 - I showtime venter nye monstre i kulissen når over 32 er på scenen.
 - Glorien rundt vegglampene sto midt på scenen på brede skjermer.
+- Teksten i menyen lå oppå tittelen mens bokstavene dalte ned.
 
 ## v9.1 – Noe å gå etter i Spenn Teater
 

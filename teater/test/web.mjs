@@ -16,8 +16,8 @@ const twice = (g, x, y) => g.run(([x, y]) => { const c = document.getElementById
 
 if (part === 'colours') await import('./colours.mjs');
 if (part === 'run') {
-  const g = await lab({ q: 'low' }); await g.pass(1.5); let s = await see(g);
-  is(s.state === 'menu', 'starts in the menu', s); is((await words(g, '.menu .prompt'))[0] === 'Dra og slipp for å starte', 'says what to do'); is((await words(g, '.menu .go .main')).length === 0, 'nothing to go on with the first time');
+  const g = await lab({ q: 'low' }), clear = () => g.run(() => +getComputedStyle(document.querySelector('.menu .prompt')).opacity); await g.pass(0.5); const soon = await clear(); await g.pass(1.5); let s = await see(g);
+  is(s.state === 'menu', 'starts in the menu', s); is(soon < 0.1 && (await clear()) > 0.95, 'the words wait until the title hangs still', [soon, await clear()]); is((await words(g, '.menu .prompt'))[0] === 'Dra og slipp for å starte', 'says what to do'); is((await words(g, '.menu .go .main')).length === 0, 'nothing to go on with the first time');
   await pull(g, 206, 600, 206, 720); await g.pass(0.6); is(await until(g, 'act', 6), 'the first throw lifts the curtain'); is((await see(g)).act === 1, 'act 1');
   await g.pass(0.6); const b4 = (await see(g)).shots; await pull(g, 206, 560, 190, 740); await g.pass(0.5); is((await see(g)).shots === b4 + 1, 'pull and let go: one shot', await see(g)); await tap(g, 100, 500); await g.pass(0.5); is((await see(g)).shots === b4 + 1, 'a single tap neither shoots nor pauses');
   is((await words(g, '.hint'))[0] === 'Dra ned og slipp', 'but it brings a hint', await words(g, '.hint'));

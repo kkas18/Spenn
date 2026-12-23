@@ -53,6 +53,8 @@ export class UI {
   hush(): void { for (const e of this.told) e.remove(); this.told = []; }
 
   // ---- before the curtain
+  /** The title hangs still, so what to do can be read below it. */ private hung = false;
+  hangs(on: boolean): void { if (on !== this.hung) this.menuEl.classList.toggle('hung', (this.hung = on)); }
   menu(on: boolean): void {
     const M = this.menuEl, s = this.saved, m = s.mode, best = s.best[m], run = s.run?.mode === m ? s.run : null; M.classList.toggle('away', !on); M.inert = !on; if (!on) return; M.replaceChildren(); if (best.score > 0) M.append(h('div', 'best', t('best'), h('b', '', num(best.score)), t('act', { n: best.act }).toLowerCase()));
     const g = h('button', 'round gear'); g.setAttribute('aria-label', t('settings')); g.append(svg(GEAR)); this.tap(g, () => this.acts.settings()); M.append(g);

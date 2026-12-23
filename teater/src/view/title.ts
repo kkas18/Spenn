@@ -33,6 +33,8 @@ export class Title {
   fit(half: number): void { this.k = Math.min(1.2, (half * 2 * 0.95) / this.wide); this.group.scale.setScalar(this.k); }
   show(on: boolean): void { this.drop.to = on ? 0 : 1; if (on) this.letters.forEach((l) => { l.swing.kick(fx.f(-1.6, 1.6)); l.tip.kick(fx.f(-1, 1)); }); }
   get up(): boolean { return this.drop.x > 0.97; }
+  /** Down, and done bouncing: from now on there is room for words below it. */
+  get still(): boolean { return this.drop.to === 0 && Math.abs(this.drop.x) < 0.03 && Math.abs(this.drop.v) < 0.25; }
   /** Something hit the sign (x on the stage). */
   hit(x: number, power = 1): boolean { let any = false; this.letters.forEach((l, i) => { const d = x / this.k - l.rest.x; if (Math.abs(d) < 0.75) { l.swing.kick(-Math.sign(d || 1) * 3.4 * power); l.tip.kick(-5 * power); this.flare[i] = 1; any = true; } else l.swing.kick((-Math.sign(d) * 0.9 * power) / Math.abs(d)); }); return any; }
   update(dt: number): void {

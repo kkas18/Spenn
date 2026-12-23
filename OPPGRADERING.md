@@ -1333,7 +1333,7 @@ kommer for sent.
 
 ### Tester
 
-45 regeltester (før 21), 18 for oppdrag og medaljer, 7 for tekst og lagring, 75 lyder, 290
+45 regeltester (før 21), 18 for oppdrag og medaljer, 7 for tekst og lagring, 75 lyder, 291
 sjekker i nettleser (før 211) og fargemålingen. Sjefene har fått 53 av sjekkene i nettleseren.
 
 Feil som ble funnet på veien:

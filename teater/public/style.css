@@ -80,7 +80,7 @@ h1, h2, h3, p { margin: 0; }
 .menu .go .ticket { font-size: min(1.4rem, 5.6vw); min-height: 3.7rem; padding-inline: 1.7rem; text-wrap: balance; } .menu .go.two .ticket { flex: 1 1 0; min-width: 0; font-size: min(1.3rem, 5.4vw); padding-inline: 1.2rem; min-height: 4rem; }
 /* The day's own dish, stuck on the corner of the ticket. */
 .menu .daily .medal { --d: 2.7rem; position: absolute; right: -.35rem; top: -1.25rem; transform: rotate(9deg); }
-.menu .prompt { position: absolute; left: 3%; top: 31.5%; width: 94%; text-align: center; text-wrap: balance; font-size: 1.38rem; line-height: 1.1; } .menu .prompt p { animation: breathe 2.2s ease-in-out infinite; } .menu .prompt small { display: block; font-size: 1rem; max-width: 18rem; margin: .45rem auto 0; color: var(--gold); }
+.menu .prompt { position: absolute; left: 3%; top: 31.5%; width: 94%; text-align: center; text-wrap: balance; font-size: 1.38rem; line-height: 1.1; opacity: 0; transition: opacity .3s; } .menu.hung .prompt { opacity: 1; } .menu .prompt p { animation: breathe 2.2s ease-in-out infinite; } .menu .prompt small { display: block; font-size: 1rem; max-width: 18rem; margin: .45rem auto 0; color: var(--gold); }
 .modes { position: absolute; left: 50%; bottom: .9rem; transform: translateX(-50%); width: max-content; }
 /* On each side of the slingshot: what there is to go for. */
 .nook { position: absolute; bottom: 9.6%; width: max-content; display: grid; justify-items: center; gap: .3rem; transition: transform .09s; } .nook.left { left: max(.6rem, calc(50% - 15rem)); } .nook.right { right: max(.5rem, calc(50% - 15rem)); } .nook:active { transform: translateY(.14rem); }
@@ -154,4 +154,4 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 9.5rem; h
 /* Little height: lower buttons on the pages, and beside each other when the phone lies on its side. */
 @media (max-height: 660px) { .page .ticket { min-height: 2.8rem; font-size: 1.25rem; } .page .ticket.main { min-height: 3.2rem; font-size: 1.5rem; } .page .stack { gap: .55rem; } .page .lead { margin-bottom: .5rem; } .page .total { font-size: 3.3rem; } }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) { .page { width: min(100%, 34rem); } .page .stack { grid-template-columns: 1fr 1fr; } .page .stack > .pair, .page .stack > :only-child { grid-column: 1 / -1; } .page .ticket.main { font-size: 1.25rem; min-height: 2.8rem; } .day .bill img { max-height: 36vh; } }
-@media (prefers-reduced-motion: reduce) { .menu .prompt, .finger { animation-duration: 4s; } }
+@media (prefers-reduced-motion: reduce) { .menu .prompt p, .finger { animation-duration: 4s; } }
