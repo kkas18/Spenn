@@ -1129,6 +1129,8 @@ telefonen enn flate bilder ville gjort.
 - Maten bruker litt lengre tid til de bakerste (inntil 0,09 sekunder), så avstanden merkes
   uten at det blir urettferdig.
 - De som lander bak bakken, må hoppe over den før bollene er innen rekkevidde.
+- Lagene flytter seg med siktet: himmelen inntil 15 % av skjermbredden fra side til side,
+  den bakerste rekken 10 %. «Rolig kamera» halverer det.
 
 ### Hva som er målt
 
@@ -1157,11 +1159,12 @@ Målingen stopper ved akt 25. Det er tall fra boter. En person avgjør om det er
 
 ### Tester
 
-16 regeltester, 4 for tekst og lagring, 70 lyder og 107 sjekker i nettleser, der hele turen
+16 regeltester, 4 for tekst og lagring, 70 lyder og 108 sjekker i nettleser, der hele turen
 også er kjørt på en maskin som er gjort seks ganger tregere. Fem av regeltestene er nye og
 gjelder dybden. Testen for dobbelttrykk fant en feil da den ble kjørt på en treg maskin: to
 raske trykk ble målt når telefonen fikk tid til å behandle dem, ikke når fingeren traff.
-Det er rettet.
+Gjennomsynet av filmen fant en til: siktet du mot venstre, sto lagene stille. Begge er
+rettet og har fått hver sin test.
 
 ### Gjenstår
 

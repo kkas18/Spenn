@@ -115,7 +115,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       # Simulated phones sometimes die of themselves. Then, and only then, the
-      # app gets one more, drawn in another way. An app that fails has failed.
+      # app gets one more. An app that fails has failed. (Drawing with
+      # swiftshader_indirect made the whole phone hang, twice of two.)
       - name: Start, play, pause and come back
         id: first
         continue-on-error: true
@@ -128,7 +129,7 @@ jobs:
           cores: 3
           ram-size: 4096M
           disable-animations: false
-          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -camera-back none -gpu swiftshader_indirect
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -camera-back none -gpu swangle_indirect
           working-directory: teater
           script: bash test/phone.sh out/spenn-teater.apk out/phone
       - name: The app itself failed
@@ -174,16 +175,31 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: spenn-teater }
+      - uses: actions/download-artifact@v4
+        with: { name: spenn-teater-phone, path: phone }
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           TAG=spenn-teater
-          NOTES="Spenn Teater, siste bygg: ${GITHUB_SHA::7} fra ${GITHUB_REF_NAME}. Last ned spenn-teater.apk og åpne den på telefonen. Den legger seg ved siden av den vanlige Spenn-appen og rører den ikke."
+          # What it looked like on the phone it was just tried on (the second one, if the first died).
+          D=phone; if [ -s phone/again/3_play.png ]; then D=phone/again; fi
+          PICS=
+          for n in 1_menu 2_act 3_play; do
+            if [ -s "$D/$n.png" ]; then
+              cp "$D/$n.png" "telefon-$n.png"
+              PICS="$PICS <img width=\"230\" src=\"https://github.com/$GH_REPO/releases/download/$TAG/telefon-$n.png\">"
+            fi
+          done
+          NOTES="Spenn Teater, tegnet i 2D med dybde. Siste bygg: ${GITHUB_SHA::7} fra ${GITHUB_REF_NAME}. Last ned spenn-teater.apk og åpne den på telefonen. Den legger seg ved siden av den vanlige Spenn-appen og rører den ikke.
+
+          $PICS
+
+          Bildene er fra testen av dette bygget på en simulert telefon."
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --prerelease --latest=false --target "$GITHUB_SHA" --title "Spenn Teater – siste bygg" --notes "$NOTES"
           else
             gh release edit "$TAG" --notes "$NOTES"
           fi
-          gh release upload "$TAG" spenn-teater.apk --clobber
+          gh release upload "$TAG" spenn-teater.apk telefon-*.png --clobber
