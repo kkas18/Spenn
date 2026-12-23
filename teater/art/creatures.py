@@ -62,11 +62,11 @@ def side(name, s):
     return name + ('L' if s > 0 else 'R')
 
 
-def arm(f, s, sh, L1, L2, r, skin, hand, palm=0.1, fingers=3, k=0.09, spread=27, fl=0.13, thumb=True):
-    """Straight out to the side; a mitten hand with stubby fingers."""
+def arm(f, s, sh, L1, L2, r, skin, hand, palm=0.1, fingers=3, k=0.09, spread=27, fl=0.13, thumb=True, pair=''):
+    """Straight out to the side; a mitten hand with stubby fingers. `pair`: for whoever has more than two."""
     x, y, z = sh
     a, b, c = (x * s, y, z), ((x + L1) * s, y, z), ((x + L1 + L2) * s, y, z)
-    n = [side('armA', s), side('armB', s), side('hand', s)]
+    n = [side('armA' + pair, s), side('armB' + pair, s), side('hand' + pair, s)]
     w = limb(n, [a, b, c, ((x + L1 + L2 + palm * 1.9) * s, y, z)], 0.28)
     skin.w = w; hand.w = w
     f.add(chain(f.p, [a, b, c], [r * 1.2, r * 0.95, r * 0.9], 0.05), k, skin)
@@ -82,11 +82,11 @@ def arm(f, s, sh, L1, L2, r, skin, hand, palm=0.1, fingers=3, k=0.09, spread=27,
         f.add(cone(f.p, o + v * palm * 0.5, o + v * (palm * 0.5 + fl * 0.75), palm * 0.44, palm * 0.40), 0.03, hand)
 
 
-def arm_bones(sh, L1, L2):
+def arm_bones(sh, L1, L2, pair=''):
     out = []
     for s in (1, -1):
         for nm, x in (('armA', sh[0]), ('armB', sh[0] + L1), ('hand', sh[0] + L1 + L2)):
-            out.append((side(nm, s), 'body', (x * s, sh[1], sh[2])))
+            out.append((side(nm + pair, s), 'body', (x * s, sh[1], sh[2])))
     return out
 
 
@@ -696,4 +696,132 @@ def kong():
     ], 'extras': {'eyes': eyes, 'brow': [0.33, 1.02, 0.96, 0.27, 0.085], 'top': 1.30, 'radius': 1.30, 'fur': 0.20, 'foot': -1.72}}
 
 
-ALL = {'lodden': lodden, 'klump': klump, 'prikk': prikk, 'blekk': blekk, 'flaks': flaks, 'gele': gele, 'abra': abra, 'slenga': slenga, 'dusk': dusk, 'kong': kong}
+# ---------------------------------------------------------------- Snorre: works his dolls with four hands, and never looks where he puts his feet
+
+def snorre():
+    up, lo, L1, L2 = (0.25, 0.10, 0.0), (0.24, -0.14, 0.03), 0.50, 0.50
+    hip, l1, l2 = (0.12, -0.66, 0.0), 0.27, 0.26
+    my, mz, mw, mh, b = 0.40, 0.25, 0.20, 0.075, 0.75
+    eyes = [(0.135, 0.735, 0.225, 0.150), (-0.135, 0.735, 0.225, 0.150)]
+    navy = '#26305f'
+
+    def torso(p):
+        d = pear(p, ((0, -0.42, 0.0), (0.29, 0.33, 0.25)), ((0, -0.05, 0.0), (0.27, 0.36, 0.22)), k=0.14)
+        return smin(d, cone(p, (0, 0.10, 0.0), (0, 0.42, 0.0), 0.12, 0.13), 0.10)[0]
+
+    def body(f):
+        p = f.p
+        d = smin(torso(p), pear(p, ((0, 0.52, 0.02), (0.31, 0.25, 0.27)), ((0, 0.76, 0.0), (0.33, 0.27, 0.27)), k=0.14), 0.05)[0]
+        f.add(d, 0.1, Skin(SKIN, mask=P1, fur=0.0, gloss=0.3, w=split_head(0.44, 0.55, 0.07)))
+        for s in (1, -1):
+            for sh, pair in ((up, ''), (lo, '2')):
+                arm(f, s, sh, L1, L2, 0.052, Skin(SKIN, mask=P2, fur=0.0, gloss=0.1), Skin(SKIN, mask=P1, fur=0.0, gloss=0.3), palm=0.095, fingers=3, fl=0.13, pair=pair)
+            leg(f, s, hip, l1, l2, 0.062, Skin(SKIN, mask=P2, fur=0, gloss=0.1), Skin(SKIN, mask=P3, fur=0, gloss=0.9), size=(0.11, 0.085, 0.25), toes=0)
+        # A sailor's shirt and trousers below it: both are a print (skin.ts), or their edges would be smeared.
+        f.paint(step(0.15, 0.13, p[..., 1]) * step(0.40, 0.36, np.abs(p[..., 0])) * step(-1.10, -1.06, p[..., 1]), Skin(SKIN, mask=P2, fur=0.0, gloss=0.1))
+        open_mouth(f, my, mz, mw, mh, 0.17, b, front=0.1, lipcol=P1, puff=0.015)
+        sockets(f, eyes)
+
+    def extra(f):                                                                            # nose, moustache, neckerchief
+        p = f.p
+        f.add(ell(p, (0, 0.555, 0.325), (0.088, 0.105, 0.12)), 0.01, Skin(SKIN, mask=P1, fur=0, gloss=0.75, w={'head': 1}))
+        for s in (1, -1):
+            pts, rs = curve([(0.02 * s, 0.470, 0.345), (0.15 * s, 0.440, 0.330), (0.30 * s, 0.470, 0.270), (0.42 * s, 0.570, 0.235), (0.43 * s, 0.690, 0.225), (0.345 * s, 0.715, 0.235), (0.325 * s, 0.645, 0.245)], [0.046, 0.044, 0.034, 0.026, 0.021, 0.017, 0.013], 4)
+            f.add(chain(p, pts, rs, 0.02), 0.01, Skin('#1f1a3d', fur=0, gloss=0.65, w={side('lip', s): 1}))
+        f.add(torus(p, (0, 0.165, 0.01), 0.165, 0.058, rot(x=90 + 9)), 0.02, Skin(SKIN, mask=P3, fur=0, gloss=0.3, w={'body': 1}))
+        f.add(sphere(p, (0.03, 0.105, 0.225), 0.052), 0.02, Skin(SKIN, mask=P3, fur=0, gloss=0.3, w={'body': 1}))
+        for dx, dy in ((-0.075, -0.15), (0.115, -0.13)):
+            f.add(cone(p, (0.03, 0.09, 0.235), (0.03 + dx, 0.09 + dy, 0.262), 0.026, 0.056), 0.012, Skin(SKIN, mask=P3, fur=0, gloss=0.3, w={'body': 1}))
+
+    def beret(f):
+        p = f.p; h = Skin(SKIN, mask=P3, fur=0, gloss=0.35, w={'hat': 1})
+        f.add(torus(p, (0, 0.945, 0.0), 0.245, 0.034, rot(x=90, z=0)), 0.01, Skin(navy, fur=0, gloss=0.3, w={'hat': 1}))
+        q = (p - A(-0.075, 1.035, -0.01)) @ rot(z=11)
+        f.add(ell(q, (0, 0, 0), (0.415, 0.125, 0.37)), 0.05, h)
+        f.add(cone(p, (-0.10, 1.13, -0.01), (-0.075, 1.225, -0.01), 0.024, 0.030), 0.02, h)
+
+    hands = [((1.36 * s, y, 0.0), 0.25) for s in (1, -1) for y in (up[1], lo[1])]
+    bones = base(-0.35, (0, 0.40, -0.06)) + mouth_bones(my, mw, b, 0.27, 0.06, 0.25, my - .03) + [('hat', 'head', (0, 0.93, 0))] + \
+        arm_bones(up, L1, L2) + arm_bones(lo, L1, L2, '2') + leg_bones(hip, l1, l2)
+    return {'bones': bones, 'parts': [
+        {'fn': body, 'lo': (-1.66, -1.30, -0.36), 'hi': (1.66, 1.06, 0.44), 'res': 230, 'tris': 7600, 'uv': True, 'keep': near_mouth(my, mz, mw, mh, b, hands)},
+        {'fn': extra, 'lo': (-.52, -.16, -.26), 'hi': (.52, .80, .48), 'res': 170, 'tris': 2300},
+        {'fn': beret, 'lo': (-.56, .88, -.46), 'hi': (.42, 1.28, .44), 'res': 110, 'tris': 1100},
+        tongue_part(my - 0.032, 0.06, 0.25, 0.085, 0.45),
+        teeth_part([(x, my + 0.052 + 0.6 * x * x, 0.292, 0.027, 0.032, 'head', 0.25) for x in (-0.036, 0.036)]),
+    ], 'extras': {'eyes': eyes, 'brow': [0.140, 0.925, 0.265, 0.115, 0.034], 'top': 0.98, 'radius': 0.42, 'fur': 0.0, 'foot': -1.26}}
+
+
+# ---------------------------------------------------------------- His dolls: turned wood, painted, with a ball in every joint
+
+def dukke():
+    sh, L1, L2 = (0.215, 0.02, 0.0), 0.20, 0.19
+    hip, l1, l2 = (0.105, -0.34, 0.0), 0.20, 0.20
+    my, mz, mw, mh, b = 0.225, 0.235, 0.125, 0.052, 0.4
+    eyes = [(0.108, 0.420, 0.190, 0.103), (-0.108, 0.420, 0.190, 0.103)]
+
+    def body(f):
+        p = f.p
+        d = pear(p, ((0, 0.385, 0), (0.290, 0.250, 0.255)), ((0, 0.235, 0.02), (0.225, 0.150, 0.215)), k=0.10)
+        f.add(d, 0.01, Skin(SKIN, mask=P1, fur=0.0, gloss=0.5, w=split_head(0.25, 0.4, 0.05)))
+        f.add(cone(p, (0, 0.10, 0), (0, 0.02, 0), 0.085, 0.085), 0.02, Skin(SKIN, mask=P1, fur=0.0, gloss=0.5, w={'body': 1}))
+        # The coat: a bell with a straight edge below.
+        r = np.sqrt(p[..., 0] ** 2 + (p[..., 2] * 1.12) ** 2); y = p[..., 1]
+        bell = np.maximum(r - 0.150 - 0.105 * np.clip((0.06 - y) / 0.42, 0, 1) ** 1.2, np.maximum(y - 0.075, -0.335 - y)) * 0.86
+        f.add(bell, 0.03, Skin(SKIN, mask=P2, fur=0.0, gloss=0.25, w={'body': 1}))
+        open_mouth(f, my, mz, mw, mh, 0.12, b, front=0.1, lipcol=P1, puff=0.0)
+        sockets(f, eyes)
+
+    def hem(f):
+        p = f.p; r = np.sqrt(p[..., 0] ** 2 + (p[..., 2] * 1.12) ** 2); y = p[..., 1]
+        f.add(np.maximum(np.abs(r - 0.228) - 0.038, np.maximum(y + 0.272, -0.342 - y)) * 0.86, 0.01, Skin(SKIN, mask=P3, fur=0.0, gloss=0.5, w={'body': 1}))
+
+    def limbs(f):
+        p = f.p
+        for s in (1, -1):
+            x, y, z = sh; a, e, h = (x * s, y, z), ((x + L1) * s, y, z), ((x + L1 + L2) * s, y, z)
+            w = limb([side(n, s) for n in ('armA', 'armB', 'hand')], [a, e, h, ((x + L1 + L2 + 0.14) * s, y, z)], 0.05)
+            f.add(cone(p, a, ((x + L1 - 0.055) * s, y, z), 0.072, 0.062), 0.004, Skin(SKIN, mask=P2, fur=0, gloss=0.25, w=w))
+            f.add(sphere(p, e, 0.056), 0.004, Skin(SKIN, mask=P1, fur=0, gloss=0.5, w=w))
+            f.add(cone(p, ((x + L1 + 0.06) * s, y, z), ((x + L1 + L2 - 0.05) * s, y, z), 0.040, 0.048), 0.004, Skin(SKIN, mask=P1, fur=0, gloss=0.5, w=w))
+            f.add(ell(p, ((x + L1 + L2 + 0.045) * s, y, z), (0.090, 0.078, 0.070)), 0.004, Skin(SKIN, mask=P1, fur=0, gloss=0.5, w=w))
+            f.add(cone(p, ((x + L1 + L2 + 0.03) * s, y + 0.05, z + 0.03), ((x + L1 + L2 + 0.065) * s, y + 0.115, z + 0.05), 0.030, 0.028), 0.02, Skin(SKIN, mask=P1, fur=0, gloss=0.5, w=w))
+            x, y, z = hip; a, e, h = (x * s, y, z), (x * s, y - l1, z), (x * s, y - l1 - l2, z)
+            w = limb([side(n, s) for n in ('legA', 'legB', 'foot')], [a, e, h, (x * s, y - l1 - l2 - 0.05, z + 0.16)], 0.05)
+            f.add(cone(p, a, (x * s, y - l1 + 0.062, z), 0.052, 0.050), 0.004, Skin(SKIN, mask=P1, fur=0, gloss=0.5, w=w))
+            f.add(sphere(p, e, 0.056), 0.004, Skin(SKIN, mask=P1, fur=0, gloss=0.5, w=w))
+            f.add(cone(p, (x * s, y - l1 - 0.062, z), h, 0.046, 0.060), 0.004, Skin(SKIN, mask=P3, fur=0, gloss=0.6, w=w))
+            q = (x * s * 1.02, y - l1 - l2 - 0.030, z + 0.075)
+            f.add(np.maximum(ell(p, q, (0.094, 0.082, 0.160)), -(p[..., 1] - (q[1] - 0.050))), 0.02, Skin(SKIN, mask=P3, fur=0, gloss=0.6, w=w))
+
+    def hat(f):                                                                              # a soldier's cap with a peak, a band and an eye to hang from
+        p = f.p; r = np.sqrt(p[..., 0] ** 2 + p[..., 2] ** 2); y = p[..., 1]; w = {'hat': 1}
+        f.add(np.maximum(r - 0.212 - 0.16 * (y - 0.57), np.maximum(y - 0.745, 0.555 - y)) * 0.95, 0.01, Skin(SKIN, mask=P2, fur=0, gloss=0.25, w=w))
+        f.add(torus(p, (0, 0.590, 0), 0.216, 0.032, rot(x=90)), 0.006, Skin(SKIN, mask=P3, fur=0, gloss=0.8, w=w))
+        f.add(np.maximum(ell(p, (0, 0.566, 0.150), (0.190, 0.030, 0.185)), 0.10 - p[..., 2]), 0.006, Skin(SKIN, mask=P3, fur=0, gloss=0.8, w=w))
+        f.add(torus(p, (0, 0.800, 0), 0.046, 0.017), 0.006, Skin(SKIN, mask=P3, fur=0, gloss=0.8, w=w))
+
+    def dots(f):                                                                             # nose, cheeks, buttons, and the slits beside the chin
+        p = f.p
+        f.add(sphere(p, (0, 0.325, 0.285), 0.052), 0.004, Skin('#f0503c', fur=0, gloss=0.9, w={'head': 1}))
+        for s in (1, -1):
+            f.add(ell((p - A(0.196 * s, 0.312, 0.165)) @ rot(y=46 * s), (0, 0, 0), (0.050, 0.046, 0.020)), 0.004, Skin('#f58a6e', fur=0, gloss=0.2, w={'head': 1}))
+            f.add(cone(p, (0.100 * s, 0.176, 0.206), (0.086 * s, 0.112, 0.176), 0.007, 0.007), 0.002, Skin('#5a2a22', fur=0, gloss=0.0, w={'jaw': 1}))
+        for i in range(3):
+            y = 0.015 - i * 0.098
+            f.add(sphere(p, (0, y, (0.150 + 0.105 * max(0, (0.06 - y) / 0.42) ** 1.2) / 1.12 + 0.004), 0.027), 0.004, Skin('#ffd95a', fur=0, gloss=0.9, w={'body': 1}))
+
+    hands = [((0.65 * s, 0.02, 0.0), 0.12) for s in (1, -1)]
+    bones = base(-0.12, (0, 0.13, 0.0)) + mouth_bones(my, mw, b, 0.24, 0.05, 0.21, my - .02) + [('hat', 'head', (0, 0.56, 0))] + arm_bones(sh, L1, L2) + leg_bones(hip, l1, l2)
+    return {'bones': bones, 'parts': [
+        {'fn': body, 'lo': (-.34, -.38, -.32), 'hi': (.34, .66, .34), 'res': 120, 'tris': 2600, 'uv': True, 'keep': near_mouth(my, mz, mw, mh, b)},
+        {'fn': hem, 'lo': (-.29, -.36, -.27), 'hi': (.29, -.25, .27), 'res': 110, 'tris': 420},
+        {'fn': limbs, 'lo': (-.78, -.86, -.12), 'hi': (.78, .18, .28), 'res': 170, 'tris': 2600},
+        {'fn': hat, 'lo': (-.27, .52, -.27), 'hi': (.27, .89, .38), 'res': 90, 'tris': 900},
+        {'fn': dots, 'lo': (-.28, -.24, .08), 'hi': (.28, .40, .36), 'res': 110, 'tris': 620},
+        tongue_part(my - 0.022, 0.05, 0.21, 0.055, 0.45),
+        teeth_part([(x, my + 0.036 + 0.4 * x * x, 0.262, 0.030, 0.026, 'head', 0.0) for x in (-0.032, 0.032)]),
+    ], 'extras': {'eyes': eyes, 'brow': [0.108, 0.532, 0.225, 0.090, 0.026], 'top': 0.60, 'radius': 0.30, 'fur': 0.0, 'foot': -0.80}}
+
+
+ALL = {'lodden': lodden, 'klump': klump, 'prikk': prikk, 'blekk': blekk, 'flaks': flaks, 'gele': gele, 'abra': abra, 'slenga': slenga, 'dusk': dusk, 'kong': kong, 'snorre': snorre, 'dukke': dukke}

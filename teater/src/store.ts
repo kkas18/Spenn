@@ -1,4 +1,4 @@
-import { CAST } from './actors/cast';
+import { ENSEMBLE } from './actors/cast';
 import type { Creature } from './actors/models';
 import { isDay } from './sim/day';
 import { CLOTHS, cloths, FeatId, FEATS, fill, missions, newQuests, QUEST_IDS, Quests, SLOTS } from './sim/goals';
@@ -52,7 +52,7 @@ export function mend(x: unknown): Saved {
   const y = obj(s.day), on = isDay(y.on) ? y.on : 0, r = run(y.run); d.day = { on, best: on ? best(y.best) : none(), run: r && on && r.day === on ? r : null, days: int(y.days, 1e5), last: isDay(y.last) ? y.last : 0 };
   for (const m of MODES) d.quests[m] = quests(obj(s.quests)[m], d.plays);
   const w = obj(s.won); for (const id of FEATS) if (isDay(w[id])) d.won[id] = w[id];
-  d.cast = (Object.keys(CAST) as Creature[]).filter((k) => list(s.cast).includes(k)); d.cloth = Math.min(int(s.cloth, CLOTHS.length - 1), cloths(missions(Object.values(d.quests))) - 1);
+  d.cast = ENSEMBLE.filter((k) => list(s.cast).includes(k)); d.cloth = Math.min(int(s.cloth, CLOTHS.length - 1), cloths(missions(Object.values(d.quests))) - 1);
   d.news = list(s.news).filter((q): q is string => typeof q === 'string' && (q in d.won || (/^c\d$/.test(q) && Number(q[1]) < cloths(missions(Object.values(d.quests)))))).slice(0, 40); return d;
 }
 export function read(): Saved { try { return mend(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return fresh(); } }

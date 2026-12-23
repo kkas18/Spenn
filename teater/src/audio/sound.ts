@@ -33,7 +33,7 @@ export class Sound {
     if (this.made) return; this.made = true; const jobs: [string, () => Float32Array][] = [];
     const words: [S.Word, number][] = [['laugh', 3], ['ouch', 3], ['fall', 2], ['tease', 1], ['wow', 1], ['grab', 1], ['yay', 1], ['boo', 1]];
     for (const k of ['pop', 'fizz', 'poof', 'boing', 'drape', 'ding', 'down', 'up', 'applause', 'cheer'] as Made[]) jobs.push([k, MAKE[k]]);
-    for (const c of ['lodden', 'prikk', 'klump', 'flaks', 'gele', 'dusk', 'slenga', 'blekk', 'abra', 'kong'] as Creature[]) for (const [w, n] of words) for (let i = 0; i < n; i++) jobs.push([`${c}:${w}_${i}`, () => S.say(w, CAST[c].pitch, CAST[c].growl, i)]);
+    for (const c of ['lodden', 'prikk', 'klump', 'flaks', 'gele', 'dusk', 'slenga', 'blekk', 'abra', 'kong', 'snorre', 'dukke'] as Creature[]) for (const [w, n] of words) for (let i = 0; i < n; i++) jobs.push([`${c}:${w}_${i}`, () => S.say(w, CAST[c].pitch, CAST[c].growl, i)]);
     for (const k of Object.keys(MAKE) as Made[]) if (!jobs.some((j) => j[0] === k)) jobs.push([k, MAKE[k]]); jobs.push(['klump:snore_0', () => S.say('snore', 0.6, 0.9)]);
     const run = (): void => { const t = performance.now(); while (jobs.length && performance.now() - t < 5) { const [k, f] = jobs.shift()!; this.put(k, f()); } if (jobs.length) setTimeout(run, 12); }; run();
   }

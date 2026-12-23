@@ -1,4 +1,4 @@
-import { CAST } from '../actors/cast';
+import { ENSEMBLE } from '../actors/cast';
 import type { Creature } from '../actors/models';
 import { PERK_IDS } from './perks';
 import type { World } from './world';
@@ -89,7 +89,7 @@ export type FeatId = (typeof FEATS)[number];
 /** What is remembered from run to run: which kinds have been sent off, and on how many days the challenge of the day has been played. */
 export interface Life { cast: readonly Creature[]; days: number }
 /** The numbers in the rules, so the texts can say the same. */
-export const FEAT = { chain: 7, air: 5, clean: 5, stars: 3, shots: 40, late: 15, days: 7, cast: Object.keys(CAST).length } as const;
+export const FEAT = { chain: 7, air: 5, clean: 5, stars: 3, shots: 40, late: 15, days: 7, cast: ENSEMBLE.length } as const;
 const IF: Record<Exclude<FeatId, 'nose'>, (w: World, l: Life, end: boolean) => boolean> = {
   first: (w) => w.state === 'clear' || w.act.n > 1,
   mouth: (w) => w.tally.mouth > 0, bag: (w) => w.tally.bag > 0, show: (w) => w.tally.shows > 0, king: (w) => w.tally.kings > 0, burp: (w) => w.tally.gulps > 0,

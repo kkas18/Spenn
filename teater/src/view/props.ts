@@ -72,7 +72,7 @@ class Candle {
 export class ThingView {
   readonly mesh = new THREE.Group(); private body: THREE.Object3D; private rope: RopeView | null = null; private swing = new Spring(0, 60, 2.2); private glow = 0; private t = 0; private flat = 0;
   constructor(readonly th: Thing, scene: THREE.Object3D) {
-    if (th.kind === 'krone') this.body = crown();
+    if (th.kind === 'krone') this.body = crown(); else if (th.kind === 'lue') this.body = beret();
     else if (th.kind === 'gong') {
       const rod = (r: number, l: number): THREE.BufferGeometry => new THREE.CapsuleGeometry(r, l, 4, 12), red = '#c23a48', m = new Made(); this.body = propMesh('gong'); this.body.scale.setScalar(1.0);
       for (const s of [1, -1]) m.add(rod(0.060, 2.06).translate(s * 0.80, -0.30, 0), red).add(rod(0.062, 0.36).rotateZ(Math.PI / 2).translate(s * 0.80, -1.36, 0), red).add(new THREE.SphereGeometry(0.095, 14, 12).translate(s * 1.0, 0.80, 0), GOLD); m.add(rod(0.066, 1.86).rotateZ(Math.PI / 2).translate(0, 0.80, 0.01), red);
@@ -92,11 +92,14 @@ export class ThingView {
     else this.mesh.rotation.z = t.state === 'rest' ? damp(this.mesh.rotation.z, Math.round(this.mesh.rotation.z / TAU) * TAU + 0.12, 8, dt) : t.angle;
     if (this.rope?.loose) { this.rope.update(dt); if (this.rope.gone) this.rope.mesh.visible = false; }
     // What lies about is cleared away after a while.
-    if (t.state === 'rest' && (t.kind === 'panne' || t.kind === 'sekk' ? t.r === 0 : t.kind === 'krone')) { this.flat += dt; const k = smooth(4.0, 4.6, this.flat); this.mesh.scale.setScalar(1 - k); this.mesh.visible = k < 1; }
+    if (t.state === 'rest' && (t.kind === 'panne' || t.kind === 'sekk' ? t.r === 0 : t.kind === 'krone' || t.kind === 'lue')) { this.flat += dt; const k = smooth(4.0, 4.6, this.flat); this.mesh.scale.setScalar(1 - k); this.mesh.visible = k < 1; }
   }
   dispose(): void { this.mesh.removeFromParent(); this.rope?.dispose(); }
 }
-let crownGeo: THREE.BufferGeometry | null = null;
+let beretGeo: THREE.BufferGeometry | null = null, crownGeo: THREE.BufferGeometry | null = null;
+function beret(): THREE.Mesh {
+  beretGeo ??= new Made().add(new THREE.SphereGeometry(0.50, 26, 16).scale(1, 0.46, 1).translate(0, 0.02, 0), '#ffc02e').add(new THREE.CylinderGeometry(0.34, 0.35, 0.10, 26, 1).translate(0, -0.20, 0), '#d98a1c').add(new THREE.CapsuleGeometry(0.035, 0.10, 4, 8).rotateZ(-0.3).translate(0.02, 0.29, 0), '#d98a1c').geo(); const c = madeMesh(beretGeo, { gloss: 0.15 }); c.rotation.x = 0.22; c.castShadow = true; return c;
+}
 function crown(): THREE.Mesh {
   if (!crownGeo) {
     const m = new Made().add(new THREE.CylinderGeometry(0.47, 0.43, 0.24, 28, 1), GOLD), n = 7; m.add(new THREE.TorusGeometry(0.44, 0.035, 8, 28).rotateX(Math.PI / 2).translate(0, -0.11, 0), '#ffdc7a');

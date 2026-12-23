@@ -1,5 +1,5 @@
-// node test/web.mjs <run|lett|goals|dare|screens|colours> : the real page in a real browser, with
-// a finger on the glass. Needs a built dist/ (npm run build). The six parts
+// node test/web.mjs <run|lett|goals|dare|bosses|screens|colours> : the real page in a real browser,
+// with a finger on the glass. Needs a built dist/ (npm run build). The seven parts
 // have nothing to do with each other and can go at the same time.
 import { lab } from '../tools/lab.mjs';
 const part = process.argv[2] ?? 'run', t0 = Date.now(); let bad = 0, n = 0;
@@ -105,6 +105,37 @@ if (part === 'dare') {
   await g.run(() => { const w = window.game.probe.wd; w.act.twist = ['dark', 'storm']; w.gale.t = 0; w.bolt.t = 2; for (const a of w.actors) a.pan = true; }); await g.play(5, { think: 0.2, rest: 0.2 }); await g.run(() => window.game.drop()); is((await g.run(() => { const w = window.game.probe.wd; return w.dark && w.wind !== 0 && w.sight.x !== w.aim.x && window.game.th.storm.wetness > 0.5; })), 'dark and wet');
   const b4 = await D(); await g.run(() => { const w = window.game.probe.wd; w.plate = 4; w.had = 4; w.actors = []; w.act.cues = []; w.shots = []; }); is(await until(g, 'clear', 6), 'the act ends', await D()); said = ''; for (let i = 0; i < 10; i++) { await g.pass(0.2); said ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') ?? ''; } s = await D(); is(s.plate === 5 && said.endsWith('Våget og vunnet: en bolle til'), 'nothing lost: one bun more', [said, s.plate]); is(s.score >= b4.score + 700 && !s.dared && !(await words(g, '.twice')).length, 'and that was that', [b4.score, s]);
   await g.run(() => { const w = window.game.probe.wd; w.plate = 6; }); is(await until(g, 'choose', 9), 'the next signs'); await g.pass(2.4); s = await D(); is(s.sign && !s.sign.on, 'the red one is off again', s); await tap(g, s.sign.x, s.sign.y); await g.pass(0.5); is((await D()).sign.on, 'a tap does it too'); await g.pass(0.4); await g.run(() => { const w = window.game.probe.wd; w.perks.cherry = 3; w.next = 'cherry'; }); await tap(g, s.sign.x, s.sign.y); await g.pass(1); is(!(await D()).sign.on, 'five cherries at once are one answer'); await g.run(() => { const w = window.game.probe.wd; w.perks.twice = 3; w.twice = 98; w.next = 'tomat'; }); await tap(g, s.sign.x, s.sign.y); await g.pass(1.2); is((await D()).sign.on, 'and so are two tomatoes'); is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors); await g.close();
+}
+if (part === 'bosses') {
+  // Every fifth act somebody comes who cannot be beaten like the others: what is said, what is seen, and that he goes again.
+  const g = await lab({ q: 'low', save: { v: 1, set, seen: ['vanlig', 'lett', 'bun', 'wipe', 'dark', 'storm', 'wind', 'dare'], plays: 9 } }), ERR = () => g.errors.filter((e) => !/KHR_parallel/.test(e));
+  await g.run(() => {
+    // Food at a point on the stage, from where one stands, as if the pull had been just right.
+    window.at = (x, y, z) => { const w = window.game.probe.wd, e = w.eye, s = e.z / (e.z - z); w.aim.on = false; w.aim.x = e.x + (x - e.x) * s; w.aim.y = e.y + (y - e.y) * s; w.reload = 0; return w.release(); };
+    window.boss = () => window.game.probe.wd.actors.find((a) => a.boss);
+  });
+  const boss = () => g.run(() => { const w = window.game.probe.wd, a = window.boss(); return { state: window.game.probe.state, act: w.act.n, plate: w.plate, boss: a && { kind: a.kind, phase: a.phase, hp: a.hp, ko: a.ko, now: a.plot?.now }, dolls: w.actors.filter((o) => o.doll && !o.ko).length }; });
+  const see1 = async (cond, most, step = 0.1) => { for (let t = 0; t < most; t += step) { if (await g.run(([c]) => !!new Function('a', 'w', `return (${c});`)(window.boss(), window.game.probe.wd), [cond])) return true; await g.pass(step); } return false; };
+  const said = async (what, most = 1.5) => { for (let t = 0; t < most; t += 0.1) { if ((await words(g, '.pop')).some((q) => q.includes(what))) return true; await g.pass(0.1); } return false; };
+  const icons = [], WHO = [
+    ['kong', 5, 'Kongen kommer', 'Kongen tar fart! Treff ham før han slipper seg ned.', 'Kongen er slått!', async () => { is(await see1("a.plot?.now === 'swing'", 30), 'the king takes a run-up', await boss()); }],
+    ['snorre', 10, 'Dukkeføreren kommer', 'Dukkene er av tre. Skyt av trådene deres!', 'Dukkeføreren er slått!', async () => {
+      is(await see1("a.phase === 'bridge' && w.actors.filter((o) => o.doll?.job === 'hang').length > 1", 12), 'the puppeteer stands on his bridge, with his puppets', await boss()); is(await g.run(() => !!window.game.th.bridge?.group.visible), 'which is there'); const n = (await boss()).dolls;
+      for (let i = 0; i < 9 && (await boss()).dolls; i++) { await see1("w.actors.some((o) => o.doll && !o.ko && o.doll.job !== 'come')", 4); await g.run(() => { const w = window.game.probe.wd, o = w.actors.find((q) => q.doll && !q.ko && q.doll.job !== 'come'), R = o?.rope; if (R) window.at(R.ax + (o.x - R.ax) * 0.45, R.top + (o.y - R.top) * 0.45, o.z); }); await g.pass(0.7); }
+      is(!(await boss()).dolls, `their strings can be shot off (${n})`, await boss()); is(await said('Nå detter han!', 2), 'and then he falls'); is(await see1("a.phase === 'dangle'", 4), 'and hangs there by a foot', await boss()); await g.pass(0.5); const b4 = await boss(); await g.run(() => { const a = window.boss(); window.at(a.x, a.y, a.z); }); await g.pass(0.7); is((await boss()).boss.hp < b4.boss.hp, 'where he can be hit', [b4, await boss()]);
+    }],
+  ];
+  for (const [kind, n, card, hint, end, how] of WHO) {
+    await g.run((n) => { window.game.jump(n - 1, { cherry: 1 }, 'vanlig', 11); const w = window.game.probe.wd; w.plate = w.had = 5; w.actors = []; w.act.cues = []; }, n); is(await until(g, 'choose', 9), `before act ${n}`); await g.pass(1.2); const q = await g.run(() => window.game.probe.signs[0]); await pull(g, q.x, q.y, q.x + 10, q.y + 10);
+    let text = ''; for (let i = 0; i < 24 && (await boss()).state !== 'act'; i++) { await g.pass(0.25); text ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') ?? ''; } is(text === `Akt ${n}${card}`, 'the card says who is coming', text);
+    is(await see1('a && a.y < 7.6', 9), `${kind} is there`, await boss()); is((await boss()).boss?.kind === kind, 'it is he', await boss()); await g.pass(0.3); const bar = await g.run(() => { const b = document.querySelector('.boss, .king, .bar'); return b && !b.hidden && b.querySelector('svg').outerHTML; }); is(bar && !icons.includes(bar), 'with a bar of his own', String(bar).slice(0, 60)); icons.push(bar);
+    let tip = ''; for (let i = 0; i < 90 && !tip; i++) { await g.pass(0.2); tip = (await words(g, '.hint'))[0] ?? ''; await g.run(() => { const w = window.game.probe.wd; w.plate = Math.max(w.plate, 3); }); } is(tip === hint, 'the first time one is told what to do', tip);
+    await g.run(() => { const w = window.game.probe.wd; w.plate = 5; w.act.cues = []; for (const o of w.actors) if (!o.boss && !o.doll) o.hp = 0; w.actors = w.actors.filter((o) => o.boss || o.doll); }); await how();
+    await g.run(() => { const a = window.boss(), w = window.game.probe.wd; a.hp = 1; w.strike(a, 'tomat', 1, 0.3, 0.2, a.x, a.y, a.z + 0.4, false); }); is(await said(end, 2), 'beaten, and that is said', await words(g, '.pop')); is((await boss()).boss?.ko !== false, 'he is', await boss()); await g.pass(0.3); is(await g.run(() => [...document.querySelectorAll('.boss, .king, .bar')].every((b) => b.hidden || !b.getClientRects().length)), 'and the bar goes');
+    await g.run(() => { const w = window.game.probe.wd; w.act.cues = []; }); is(await until(g, 'choose', 14), 'the act ends', await boss()); is(await g.run(() => !window.game.th.bridge), 'and the stage is empty again');
+    await g.run((n) => window.game.jump(n, { cherry: 1 }, 'vanlig', 12), n); let again = 0; for (let i = 0; i < 40; i++) { await g.pass(0.25); if ((await words(g, '.hint'))[0] === hint) again++; } is(!again, 'the second time one knows', again); is(!ERR().length, 'no errors on the way', ERR());
+  }
+  await g.close();
 }
 if (part === 'screens') {
   // Nothing may stick out, whatever the screen, language and size of text.

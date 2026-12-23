@@ -4,7 +4,7 @@ import type { Mode } from '../sim/types';
 import type { World } from '../sim/world';
 import type { Best, Saved, Settings } from '../store';
 import { PERK_COLOUR } from '../view/icons';
-import { CROWN, featPic, FINGER, GEAR, h, perkPic, poster, questPic, sample, svg } from './dom';
+import { CROSS, CROWN, featPic, FINGER, GEAR, h, perkPic, poster, questPic, sample, svg } from './dom';
 import { featsPage, got, missionsPage, posterPage, Press, sheet, task } from './programme';
 import { clothName, dayName, featName, Key, num, questText, t } from './text';
 
@@ -17,7 +17,7 @@ export interface Acts { press(): void; goOn(): void; mode(m: Mode): void; resume
 
 /** Everything on the screen that is print rather than play. */
 export class UI {
-  private hud = h('div', 'hud away'); private pts = h('b'); private mult = h('span', 'mult'); private where = h('span'); private twice = h('em', 'twice', '×2'); private way = h('i'); private bar = h('div', 'king'); private hp = h('i'); private lag = h('s'); private menuEl = h('div', 'menu away'); private hintEl: HTMLElement | null = null; private veil: HTMLElement | null = null; private stack: (() => HTMLElement)[] = []; private shown = 0; private to = 0; private m = 1; private hintKey = ''; private told: HTMLElement[] = [];
+  private who = 'kong'; private hud = h('div', 'hud away'); private pts = h('b'); private mult = h('span', 'mult'); private where = h('span'); private twice = h('em', 'twice', '×2'); private way = h('i'); private bar = h('div', 'king'); private hp = h('i'); private lag = h('s'); private menuEl = h('div', 'menu away'); private hintEl: HTMLElement | null = null; private veil: HTMLElement | null = null; private stack: (() => HTMLElement)[] = []; private shown = 0; private to = 0; private m = 1; private hintKey = ''; private told: HTMLElement[] = [];
   private press: Press = { ticket: (k, f, main, o) => this.ticket(k, f, main, o), tap: (b, f) => this.tap(b, f) };
   constructor(private root: HTMLElement, private acts: Acts, private saved: Saved) {
     const l = h('div', 'points', this.pts, this.mult), r = h('div', 'where', this.twice, this.where, h('div', 'way', this.way)); this.hud.append(l, r); this.bar.append(svg(CROWN), h('div', 'hp', this.lag, this.hp)); this.bar.hidden = this.twice.hidden = true; root.append(this.hud, this.bar, this.menuEl); this.mult.hidden = true; this.pts.textContent = '0'; this.menuEl.inert = true;
@@ -39,7 +39,8 @@ export class UI {
   stake(on: boolean): void { this.twice.hidden = !on; }
   /** The way through the act; not wanted between two of them. */
   between(on: boolean): void { this.hud.classList.toggle('between', on); }
-  king(k: number | null): void { this.bar.hidden = k === null; if (k !== null) this.hp.style.transform = this.lag.style.transform = `scaleX(${Math.max(0, k).toFixed(3)})`; }
+  /** What is left of the boss, and which of them it is. */
+  king(k: number | null, who = 'kong'): void { this.bar.hidden = k === null; if (k !== null && this.who !== who) { this.who = who; this.bar.firstElementChild!.replaceWith(svg(who === 'snorre' ? CROSS : CROWN)); } if (k !== null) this.hp.style.transform = this.lag.style.transform = `scaleX(${Math.max(0, k).toFixed(3)})`; }
   update(dt: number): void { if (this.shown === this.to) return; const d = this.to - this.shown, s = Math.sign(d) * Math.max(1, Math.abs(d) * Math.min(1, dt * 9)); this.shown = Math.abs(s) >= Math.abs(d) ? this.to : this.shown + s; this.pts.textContent = num(this.shown); }
   card(text: string, sub = '', ms = 1800, cls = ''): HTMLElement { this.root.querySelectorAll('.card').forEach((e) => e.remove()); const e = h('div', `card ${cls}`); [...text].forEach((c, i) => { const s = h('span', '', c === ' ' ? '\u00a0' : c); s.style.setProperty('--i', String(i)); e.append(s); }); if (sub) e.append(h('small', '', sub)); e.style.setProperty('--ms', `${ms}ms`); e.style.setProperty('--n', String(Math.max(6, text.length))); this.root.append(e); setTimeout(() => e.remove(), ms); return e; }
   fresh(name: string): void { this.root.querySelectorAll('.fresh').forEach((e) => e.remove()); const e = h('div', 'fresh', h('small', '', t('fresh')), name); this.root.append(e); setTimeout(() => e.remove(), 2600); }

@@ -19,19 +19,25 @@ export type Phase =
   | 'down'      // flat on the floor, seeing stars
   | 'exit'      // through the trapdoor, or fetched by the hook
   | 'land' | 'run' | 'grab' | 'flee' | 'hop' | 'eat'
-  | 'swoop';    // the king on his swing, down past the buns and up again
+  | 'swoop'     // the king on his swing, down past the buns and up again
+  | 'bridge'    // Snorre on his bridge, where nobody reaches him
+  | 'dangle';   // and under it, upside down in his own threads
 
 export type Gag = 'wave' | 'tease' | 'butt' | 'laugh' | 'swing' | 'nap' | 'puff' | 'hold' | 'shield' | 'ears' | 'inhale' | 'burp' | 'cough' | 'yum'
-  | 'gloat' | 'giddy';   // shows off what it has got hold of; does not know up from down
+  | 'gloat' | 'giddy'    // shows off what it has got hold of; does not know up from down
+  | 'bow' | 'duck';      // takes the applause; gets out of the way of something
 
 /** What a boss is up to (bosses.ts): which part of its number, how long it has been at it and is to be, how many hits it
  *  still takes to stop it, which number it is in the row, where it set off, and whether the moment that counts is over. */
-export type Move = 'plain' | 'greet' | 'rest' | 'breathe' | 'swing' | 'sweep' | 'gloat' | 'giddy' | 'stomp';
+export type Move = 'plain' | 'greet' | 'rest' | 'breathe' | 'swing' | 'sweep' | 'gloat' | 'giddy' | 'stomp' | 'dolls' | 'totter' | 'dangle' | 'climb';
 export interface Plot { now: Move; t: number; T: number; need: number; n: number; x: number; y: number; z: number; over: boolean }
 
-/** A rope from the flies. Those on it share it: `tick` keeps it from being
+/** A rope from the flies (or from `top`, if it is tied lower down). Those on it share it: `tick` keeps it from being
  *  moved twice. `drive` is how far it is made to swing (radians). */
-export interface Rope { ax: number; len: number; th: number; om: number; drive: number; tick: number }
+export interface Rope { ax: number; len: number; th: number; om: number; drive: number; tick: number; top?: number }
+
+/** One of Snorre's dolls: where it hangs, what it is made to do and for how long now, and how long a knock holds it up. */
+export interface Doll { home: number; job: 'come' | 'hang' | 'down' | 'take' | 'up'; t: number; held: number }
 
 export interface Actor {
   id: number; kind: Creature; suit: number; size: number;
@@ -59,12 +65,12 @@ export interface Actor {
   gape: number;
   /** Knocked off: into whom it flies, and how long until it is there (0: nobody). */
   to: number; eta: number;
-  /** Bosses only. */ plot?: Plot;
+  /** Bosses only. */ plot?: Plot; /** Dolls only: of wood, so only their threads can be hit to any purpose. */ doll?: Doll;
 }
 
 export interface Shot { id: number; food: Food; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number; dmg: number; pierce: number; bounce: number; home: number; prey: number; hit: number[]; lead: boolean; /** How the wind bends its way. */ ax: number; /** Where on the one aimed at the sight was (from its middle, in half widths and heights), when that is what counts and not where the food happens to land. */ lean?: [number, number]; /** What the sight showed when it was let go: who would fall, and into whom. */ vow?: [number, number]; /** The one whose rope the sight was locked on. */ cut?: number; /** Nobody nearer than `over` is hit, and no sheet nearer than `to`: it flies over their heads. */ over: number; to: number }
 
-export interface Thing { id: number; kind: 'sekk' | 'panne' | 'pinata' | 'gong' | 'bolle' | 'krone'; x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; hp: number; state: 'rest' | 'fall' | 'gone' | 'in'; t: number; spin: number; angle: number }
+export interface Thing { id: number; kind: 'sekk' | 'panne' | 'pinata' | 'gong' | 'bolle' | 'krone' | 'lue'; x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; hp: number; state: 'rest' | 'fall' | 'gone' | 'in'; t: number; spin: number; angle: number }
 
 /** The painted sheets, as far as food is concerned; whoever has painted them answers. */
 export interface Scenery {
@@ -74,7 +80,7 @@ export interface Scenery {
 
 export type PerkId = 'cherry' | 'pie' | 'ice' | 'melon' | 'chili' | 'bounce' | 'quick' | 'calm' | 'bun' | 'fans' | 'nose' | 'twice';
 
-export type Label = 'far' | 'mouth' | 'chain' | 'air' | 'saved' | 'pan' | 'bag' | 'shatter' | 'crash' | 'crown' | 'streak' | 'umbrella' | 'caught' | 'rope' | 'zap' | 'brake';
+export type Label = 'far' | 'mouth' | 'chain' | 'air' | 'saved' | 'pan' | 'bag' | 'shatter' | 'crash' | 'streak' | 'umbrella' | 'caught' | 'rope' | 'zap' | 'brake' | 'tangle';
 
 export type Ev =
   | { t: 'act'; n: number } | { t: 'enter'; id: number; first: boolean }
@@ -98,5 +104,7 @@ export type Ev =
   | { t: 'static'; id: number } | { t: 'bolt'; id: number; x: number; y: number; z: number }  // lightning is on its way to somebody (0: nobody), and strikes
   | { t: 'gong' } | { t: 'burp'; id: number } | { t: 'inhale'; id: number }
   | { t: 'huff'; id: number } | { t: 'sweep'; id: number } | { t: 'brake'; id: number }  // the king gathers himself, comes down on his swing, is stopped
+  | { t: 'wood'; id: number; food: Food; x: number; y: number; z: number; k: number }  // food against wood: a doll (id) or the front of the bridge (0)
+  | { t: 'duck'; id: number } | { t: 'haul'; id: number } | { t: 'tangle'; id: number } | { t: 'climb'; id: number }  // Snorre ducks, sends a doll down, falls off his bridge, scrambles up again
   | { t: 'peek'; id: number } | { t: 'laugh'; id: number } | { t: 'gag'; id: number; gag: Gag }
   | { t: 'show'; on: boolean } | { t: 'clear'; n: number; /** Dared, and lost nothing. */ /** What daring brought: a bun, or points if the plate is full. */ won: 'bun' | 'bonus' | null } | { t: 'over' };

@@ -213,6 +213,44 @@ it('when he has had enough he jumps down and goes for the buns; when he falls th
 it('Lett: the king is the one he always was, and only burps', () => {
   for (let s = 1; s <= 6; s++) { const { w, k } = king('lett'); for (let i = 0; i < s; i++) w.dice.f(); const ev = run(w, 16); is(!ev.some((e) => e.t === 'huff' || e.t === 'sweep' || e.t === 'grab'), 'he comes for a bun'); is(ev.filter((e) => e.t === 'inhale').length >= 1 && !k.ko, 'he does not burp'); }
 });
+/** Snorre on his bridge, with new dolls out and none of them sent for a bun yet. */
+function puppets(mode: Mode = 'vanlig'): { w: World; s: Actor; dolls: () => Actor[] } {
+  const { w } = stage([], mode); (w as unknown as Inside).enter('snorre', 0); const s = w.actors[0]!, dolls = (): Actor[] => w.actors.filter((a) => a.doll && !a.ko); for (let t = 0; t < 6 && (s.plot!.now !== 'dolls' || dolls().some((a) => a.doll!.job === 'come')); t += STEP) { w.update(STEP); w.drain(); } s.plot!.T = 99; run(w, 0.7); return { w, s, dolls };
+}
+/** Lets go with the sight on this place, and tells what came of it. */
+const shoot = (w: World, x: number, y: number, z: number, secs = 0.8): Ev[] => { const e = w.eye, k = e.z / (e.z - z); w.aim = { on: false, x: e.x + (x - e.x) * k, y: e.y + (y - e.y) * k }; w.reload = 0; w.next = 'tomat'; w.release(); return run(w, secs); };
+const thread = (a: Actor): [number, number, number] => { const R = a.rope!, up = R.len * 0.6; return [R.ax + Math.tan(R.th) * up, R.top! - up, a.z]; };
+it('Snorre: out of reach on his bridge, and his dolls are of wood; but their threads can be shot off', () => {
+  const { w, s, dolls } = puppets(); same(dolls().length, 3, 'dolls'); is(dolls().every((a) => Math.abs(a.y - 3.65) < 0.3), 'they do not hang where they should');
+  for (let y = 5.9; y < 8.4; y += 0.2) { const l = w.target(s.x * 16 / 16.75, 6 + (y - 6) * 16 / 16.75); is(l[3] !== s.id, 'he can be aimed at'); }
+  let ev = shoot(w, s.x, s.y + 0.5, s.z, 1.4); is(ev.some((e) => e.t === 'duck'), 'he does not duck'); is(!ev.some((e) => e.t === 'hit'), 'he is hit on his bridge'); is(ev.some((e) => e.t === 'miss'), 'that was no miss');
+  ev = shoot(w, 0.8, 6.2, -0.55); is(ev.some((e) => e.t === 'wood' && e.id === 0), 'the front of the bridge does not stop food');
+  const d = dolls()[1]!; w.streak = 7; ev = shoot(w, d.x, d.y - 0.1, d.z); is(ev.some((e) => e.t === 'wood' && e.id === d.id), 'no sound of wood'); is(!d.ko && !ev.some((e) => e.t === 'hit' || e.t === 'miss') && w.streak === 7, 'a doll can be hurt, or the streak is lost');
+  for (let n = 3; n > 0; n--) { const a = dolls()[0]!, was = w.tally.rope, l = w.target(...((): [number, number] => { const [x, y, z] = thread(a), k = 16 / (16 - z); return [x * k, 6 + (y - 6) * k]; })()); same(l[4], a.id, 'the sight does not take the thread'); ev = shoot(w, ...thread(a), 0.62); is(ev.some((e) => e.t === 'cut' && e.ids.includes(a.id)) && a.ko && w.tally.rope === was + 1, `thread ${4 - n} holds`); }
+  is(s.plot!.now === 'totter' || s.plot!.now === 'dangle', `he stands as safely as before: ${s.plot!.now}`);
+});
+it('Snorre: a doll sent for a bun comes up with it unless its thread is cut', () => {
+  const send = (): ReturnType<typeof puppets> & { d: Actor; had: number } => { const p = puppets(), had = p.w.plate; p.s.plot!.T = 0; run(p.w, 0.05); const d = p.dolls().find((a) => a.doll!.job === 'down')!; is(!!d, 'none is sent'); p.s.plot!.T = 99; run(p.w, 1.9); is(d.bun && p.w.plate === had - 1, `no bun: ${d.doll!.job}`); return { ...p, d, had }; };
+  const a = send(), lost = run(a.w, 3); is(lost.some((e) => e.t === 'stolen' && e.id === a.s.id) && a.w.plate === a.had - 1 && !a.d.bun, 'he does not get the bun'); is(run(a.w, 1) && a.d.doll!.job === 'hang' && Math.abs(a.d.y - 3.65) < 0.4, 'it does not go back to its place');
+  const b = send(), ev = shoot(b.w, ...thread(b.d), 0.7); is(ev.some((e) => e.t === 'cut') && ev.some((e) => e.t === 'saved') && b.w.plate === b.had, 'the bun is not saved');
+  // A knock on the wood holds it up.
+  const c = puppets(); c.s.plot!.T = 0; run(c.w, 0.05); const d = c.dolls().find((q) => q.doll!.job === 'down')!, u = d.doll!.t; smack(c.w, d); run(c.w, 0.3); is(d.doll!.t - u < 0.02, 'it is not held up');
+});
+/** With all his threads cut. */
+const fallen = (mode: Mode = 'vanlig', hp = 0): ReturnType<typeof puppets> => { const p = puppets(mode); if (hp) p.s.hp = hp; for (const a of p.dolls()) { a.ko = true; a.id = -a.id; } run(p.w, 1.5); is(p.s.phase === 'dangle' && p.w.solid(p.s), `he does not hang there: ${p.s.phase} ${p.s.plot!.now}`); return p; };
+it('Snorre: with the last thread he falls, hangs upside down for a while, and is up again with new dolls', () => {
+  const a = fallen(); run(a.w, 0.6); is(Math.cos(a.s.angle) < -0.8 && a.s.y > 3.2 && a.s.y < 4.8, `not upside down: ${a.s.angle.toFixed(1)} at ${a.s.y.toFixed(1)}`); const ev = run(a.w, 7); is(ev.some((e) => e.t === 'climb') && a.s.phase === 'bridge' && a.s.plot!.now === 'dolls', 'he stays there'); same(a.dolls().length, 4, 'dolls the second time');
+  const b = fallen(), full = b.s.hp; let n = 0; while (b.s.plot!.now === 'dangle' && n < 40) { smack(b.w, b.s); n++; run(b.w, 0.1); } is(n >= full / 2 && n <= full / 2 + 1, `up again after ${n} hits of ${full}`); is(b.s.hp > 0 && b.s.hp <= full / 2, `${b.s.hp} left`);
+  const c = fallen('vanlig', 1); (c.w as unknown as Inside).enter('lodden', 1.5); c.w.act.cues.push({ kind: 'lodden', gap: 9, x: 0, n: 1, row: 0, peek: false }); smack(c.w, c.s); is(c.s.ko && c.w.actors.every((q) => q.ko), 'the others stay on'); is(run(c.w, 6).some((e) => e.t === 'clear') && c.w.act.cues.length === 0, 'the act goes on'); same(c.w.tally.kings, 1, 'bosses counted');
+});
+it('Snorre: a melon or a rocket tears a doll off, ice stops it, and in showtime he falls as soon as the last is gone', () => {
+  const a = puppets(), [d, e, f] = a.dolls() as [Actor, Actor, Actor], I = a.w as unknown as Inside; I.strike(d, 'melon', 2, 0.3, 0, d.x, d.y, d.z, false); is(d.ko, 'a melon does not'); e.frozen = 2; const y = e.y; run(a.w, 1); is(Math.abs(e.y - y) < 0.15, 'ice does not stop it');
+  a.w.show = 5; I.strike(e, 'rakett', 1, 0.3, 0, e.x, e.y, e.z, false); I.strike(f, 'rakett', 1, 0.3, 0, f.x, f.y, f.z, false); run(a.w, 1.2); is(a.w.show > 3 && a.s.phase === 'dangle', `showtime: he is still up there (${a.s.plot!.now})`); a.s.hp = 99; for (let i = 0; i < 12; i++) smack(a.w, a.s); run(a.w, 1); is(a.s.phase === 'dangle' && a.s.plot!.now === 'dangle', 'he gets himself up in showtime');
+});
+it('Lett: Snorre has two dolls and all the time in the world, and a tap on a doll is a tap on its thread', () => {
+  const { w, dolls, s } = puppets('lett'); same(dolls().length, 2, 'dolls'); let on = 0, all = 0; for (const a of dolls()) for (let i = 0; i < 40; i++) { const k = 16 / (16 - a.z), x = (a.x + Math.cos(i) * a.rx * 0.9 * (i / 40)) * k, y = 6 + (a.y + Math.sin(i) * a.ry * 0.9 * (i / 40) - 6) * k; all++; if (w.target(x, y)[4] === a.id) on++; } same(on, all, 'taps that take the thread');
+  const a = dolls()[0]!, ev = shoot(w, a.x, a.y, a.z, 0.7); is(ev.some((e) => e.t === 'cut'), 'the thread holds'); s.plot!.T = 0; run(w, 1.5); is(w.plate === 5, 'the bun is gone already');
+});
 it('Lett: whoever is tapped gets hit, also on the move', () => {
   // The rest is taken by somebody, or something, that stands in the way.
   let hit = 0, all = 0; for (const n of [3, 6, 9, 12]) for (let seed = 1; seed <= 3; seed++) {

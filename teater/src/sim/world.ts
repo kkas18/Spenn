@@ -1,15 +1,15 @@
 import { clamp, Dice, lerp } from '../core/math';
 import { CAST, wardrobe } from '../actors/cast';
 import type { Creature } from '../actors/models';
-import { boss, cast, lower, play, strength, struck, sweep, WORTH } from './bosses';
+import { boss, cast, doll, hangs, lower, perch, play, prize, strength, struck, sweep, WORTH } from './bosses';
 import { HELP_LEVEL, kit, LEAD_LEVEL } from './day';
 import { Act, LANES, ROWS, setOf, twists, write } from './director';
 import { noPerks, PERK_IDS, PERKS } from './perks';
-import { BACK, EDGE, EYE, HILL, PLATE, RUSH, SIDE, SLING, STEP, TOP, wide, WING } from './place';
+import { BACK, BRIDGE, EDGE, EYE, HILL, PLATE, RUSH, SHOT_G, SIDE, SLING, STEP, tie, TOP, wide, WING } from './place';
 import type { Actor, Ev, Food, Gag, Label, Mode, PerkId, Rope, Scenery, Shot, Thing } from './types';
 
 export { BACK, EYE, HILL, PLATE, SLING, STEP, TOP };
-const G = 21, SWING = 17, SHOT_G = 20, BEHIND = HILL + 0.4;
+const G = 21, SWING = 17, BEHIND = HILL + 0.4;
 /** How near one that was knocked off must pass to be led into somebody, and how hard a push it takes to lose the grip. */
 const HELP = 0.4, LOSE = 3.6;
 /** So long the lamps are on before they go out; the most buns there is room for on the plate as a prize; and how wide a light the player has in the dark. */
@@ -26,19 +26,23 @@ const HIDES = [-2.35, -1.25, -0.15, 0.9];
 /** Half width, half height, feet below the middle. */
 const BODY: Record<Creature, [number, number, number]> = {
   lodden: [0.60, 0.62, 0.95], klump: [0.76, 0.84, 1.10], prikk: [0.32, 0.36, 0.52], blekk: [0.52, 0.56, 0.95], flaks: [0.42, 0.42, 0.54],
-  gele: [0.56, 0.58, 0.62], abra: [0.36, 0.74, 1.0], slenga: [0.46, 0.52, 0.76], dusk: [0.46, 0.55, 1.13], kong: [1.28, 1.30, 1.72],
+  gele: [0.56, 0.58, 0.62], abra: [0.36, 0.74, 1.0], slenga: [0.46, 0.52, 0.76], dusk: [0.46, 0.55, 1.13], kong: [1.28, 1.30, 1.72], snorre: [0.46, 0.98, 1.26], dukke: [0.36, 0.60, 0.80],
 };
 const GAGS: Record<Creature, Gag[]> = {
   lodden: ['wave', 'tease', 'butt', 'laugh', 'swing'], klump: ['nap', 'laugh', 'butt'], prikk: ['wave', 'laugh', 'swing'], blekk: ['wave', 'laugh'], flaks: ['tease', 'laugh'],
-  gele: ['wave', 'laugh', 'swing'], abra: ['wave', 'laugh'], slenga: ['tease', 'laugh', 'wave'], dusk: ['shield', 'wave'], kong: ['laugh'],
+  gele: ['wave', 'laugh', 'swing'], abra: ['wave', 'laugh'], slenga: ['tease', 'laugh', 'wave'], dusk: ['shield', 'wave'], kong: ['laugh'], snorre: ['laugh'], dukke: ['wave'],
 };
 /** `kg`: how hard it pushes, with a tomato as one. */
 export const FOOD: Record<Food, { r: number; dmg: number; kg: number }> = { tomat: { r: 0.24, dmg: 1, kg: 1 }, cherry: { r: 0.14, dmg: 1, kg: 0.5 }, pai: { r: 0.27, dmg: 1, kg: 1.1 }, iskrem: { r: 0.24, dmg: 1, kg: 0.9 }, melon: { r: 0.50, dmg: 2, kg: 3 }, chili: { r: 0.18, dmg: 1, kg: 0.8 }, rakett: { r: 0.2, dmg: 1, kg: 1.2 } };
 /** What they weigh, with Lodden as one. */
-export const MASS: Record<Creature, number> = { lodden: 1, klump: 2.4, prikk: 0.5, blekk: 1.2, flaks: 0.55, gele: 0.9, abra: 0.85, slenga: 0.95, dusk: 0.7, kong: 9 };
+export const MASS: Record<Creature, number> = { lodden: 1, klump: 2.4, prikk: 0.5, blekk: 1.2, flaks: 0.55, gele: 0.9, abra: 0.85, slenga: 0.95, dusk: 0.7, kong: 9, snorre: 9, dukke: 0.6 };
 const mass = (a: Actor): number => MASS[a.kind] * (a.small ? 0.4 : 1);
 /** How much of a rope can be shot off: so far up from the hands of whoever holds it. */
 export const FREE = 1.5;
+/** A doll hangs in a whole bundle of threads, and they can be shot off anywhere: so far to the side of the middle one. */
+const BUNDLE = 0.30, bare = (a: Actor): number => (a.doll ? 9 : FREE);
+/** What the bosses have on their heads, and lose. */
+const HATS: Partial<Record<Creature, Thing['kind']>> = { kong: 'krone', snorre: 'lue' };
 /** How somebody sets off when it has lost its grip, and into whom it flies and when (0: nobody). */
 export interface Flight { vx: number; vy: number; vz: number; to: number; T: number }
 
@@ -143,15 +147,15 @@ export class World {
   pick(x: number, y: number, slack = this.mode === 'lett' ? 0.62 : 0.3): Actor | null {
     let best: Actor | null = null, bd = Infinity; const e = this.eye;
     for (const a of this.actors) {
-      if (!this.solid(a)) continue;
-      const s = e.z / (e.z - a.z), px = e.x + (a.x - e.x) * s - x, py = e.y + (a.y - e.y) * s - y, d = Math.hypot(px / (a.rx * s + slack), py / (a.ry * s + slack)); if (d >= 1) continue;
+      if (!this.solid(a) || this.behind(a)) continue;
+      const s = e.z / (e.z - a.z), px = e.x + (a.x - e.x) * s - x, py = e.y + (a.y - e.y) * s - y, k = a.doll && this.mode === 'vanlig' ? 0.06 : slack, d = Math.hypot(px / (a.rx * s + k), py / (a.ry * s + k)); if (d >= 1) continue;
       // Who stands in front hides the others.
       const v = d - (a.bun ? 0.3 : 0) - (Math.hypot(px / (a.rx * s), py / (a.ry * s)) < 0.9 ? 0.5 + a.z * 0.06 : 0); if (v < bd) { bd = v; best = a; }
     }
     return best;
   }
   /** Can be aimed at and hit. */
-  solid(a: Actor): boolean { return a.id > 0 && a.phase !== 'down' && a.phase !== 'exit' && a.y < 9.9 && !(a.phase === 'peek' && a.y < 0.30) && !(a.phase === 'over' && a.t < a.b); }
+  solid(a: Actor): boolean { return a.id > 0 && a.phase !== 'bridge' && a.doll?.job !== 'come' && a.phase !== 'down' && a.phase !== 'exit' && a.y < 9.9 && !(a.phase === 'peek' && a.y < 0.30) && !(a.phase === 'over' && a.t < a.b); }
   private at(x: number, y: number, z: number): [number, number, number] { const e = this.eye, k = (e.z - z) / e.z; return [e.x + (x - e.x) * k, e.y + (y - e.y) * k, z]; }
   /** How far something is from (x, y) at the depth z, as it looks from the seats. */
   private gap(o: { x: number; y: number; z: number }, x: number, y: number, z: number): number { const e = this.eye, k = (e.z - z) / (e.z - o.z); return Math.hypot(e.x + (o.x - e.x) * k - x, e.y + (o.y - e.y) * k - y); }
@@ -159,19 +163,23 @@ export class World {
   /** The rope just above somebody's hands that the sight rests on. Those that share it hang below each other: `who` is the uppermost. */
   private line(x: number, y: number): { who: Actor; x: number; y: number } | null {
     let best: { who: Actor; x: number; y: number } | null = null, bd = this.mode === 'lett' ? 0.42 : 0.27;
-    for (const a of this.actors) { if (!this.top(a)) continue; const p = this.at(x, y, a.z), R = a.rope!, up = TOP - p[1], free = (R.len - a.off) * Math.cos(R.th) - up, at = R.ax + Math.tan(R.th) * up, d = Math.abs(p[0] - at); if (free > 0.04 && free < FREE && d < bd) { bd = d; best = { who: a, x: at, y: p[1] }; } }
+    for (const a of this.actors) { if (!this.top(a) || this.behind(a)) continue; const p = this.at(x, y, a.z), R = a.rope!, up = tie(R) - p[1], free = (R.len - a.off) * Math.cos(R.th) - up, at = R.ax + Math.tan(R.th) * up, d = Math.abs(p[0] - at) - (a.doll ? BUNDLE * 0.65 : 0); if (up > 0 && free > 0.04 && free < bare(a) && d < bd) { bd = d; best = { who: a, x: at, y: p[1] }; } }
     return best;
   }
   /** Holds on to a rope with nobody between it and the ceiling. */
-  private top(a: Actor): boolean { return a.phase === 'hang' && !!a.rope && !a.boss && !a.ko && a.id > 0 && !this.actors.some((o) => o !== a && o.rope === a.rope && o.off > a.off && o.phase === 'hang'); }
+  private top(a: Actor): boolean { return a.phase === 'hang' && !!a.rope && !a.boss && !a.ko && a.id > 0 && a.doll?.job !== 'come' && !this.actors.some((o) => o !== a && o.rope === a.rope && o.off > a.off && o.phase === 'hang'); }
 
   /** Where food goes that is let go with the sight here: a place, who is aimed at (0: nobody), and whose rope. */
   target(x: number, y: number): [number, number, number, number, number] {
     if (this.lobby) return [...this.at(x, y, 1.7), 0, 0];
     const a = this.pick(x, y);
+    // In Lett it is enough to tap a doll: it is its threads that are meant.
+    if (a?.doll && this.mode === 'lett' && this.top(a)) { const R = a.rope!, end = tie(R) - Math.cos(R.th) * R.len, at = clamp(this.at(x, y, a.z)[1], end + 0.4, tie(R) - 0.3); return [R.ax + Math.tan(R.th) * (tie(R) - at), at, a.z, 0, a.id]; }
     if (a) { const p = this.at(x, y, a.z), m = this.mode === 'lett' ? 0.8 : 0.35; return [lerp(p[0], a.x, m), lerp(p[1], a.y, m), a.z, a.id, 0]; }
     const l = this.line(x, y); if (l) return [lerp(this.at(x, y, l.who.z)[0], l.x, this.mode === 'lett' ? 0.9 : 0.4), l.y, l.who.z, 0, l.who.id];
     for (const t of this.things) if (t.state === 'rest' || t.state === 'in') { const p = this.at(x, y, t.z); if (Math.hypot(p[0] - t.x, p[1] - t.y) < t.r + 0.25) return [lerp(p[0], t.x, 0.5), lerp(p[1], t.y, 0.5), t.z, 0, 0]; }
+    // Up at Snorre's: it goes where one points, whatever good that does.
+    const up = this.actors.find((o) => o.phase === 'bridge' && !o.ko); if (up) { const p = this.at(x, y, BRIDGE.z); if (Math.abs(p[0]) < BRIDGE.wide && p[1] > BRIDGE.low + up.plot!.y) return [...p, 0, 0]; }
     // Nobody there: what is painted behind, or the floor in front of it.
     const e = this.eye, far = this.scenery?.depth(x, y) ?? BACK, k = e.y / Math.max(e.y - y, 0.1), z = e.z - e.z * k; return z > far ? [e.x + (x - e.x) * k, 0, z, 0, 0] : [...this.at(x, y, far), 0, 0];
   }
@@ -186,7 +194,7 @@ export class World {
     const help = this.show > 0 || this.mode === 'lett' ? 1.1 : HELP; let best = Infinity, off = 0;
     const v = vow ? this.find(vow) : undefined; if (v && v !== a && !v.ko && this.solid(v) && Math.abs(v.x - a.x) < 4.5 && v.y < a.y + 1.5) { f.to = v.id; f.T = clamp(0.22 + Math.hypot(v.x - a.x, v.y - a.y) * 0.085, 0.25, 0.7); off = 1; }
     else for (const o of this.actors) {
-      if (o === a || o.ko || o.boss || o.id < 0 || o.phase === 'peek' || !this.solid(o)) continue;
+      if (o === a || o.ko || o.boss || o.doll || o.phase === 'peek' || !this.solid(o)) continue;
       for (let t = 0.1; t < 1.1; t += 0.04) {
         const y = a.y + f.vy * t - (G * t * t) / 2; if (y < 0.4) break; if (Math.abs(o.z - a.z) / t > 9) continue;
         const d = Math.hypot((a.x + f.vx * t - o.x - o.vx * t * 0.6) / (a.rx + o.rx), (y - o.y - Math.min(0, o.vy) * t * 0.6) / (a.ry + o.ry)) - 0.7, k = t * 0.6 + Math.max(0, d); if (d < help && k < best) { best = k; off = d; f.to = o.id; f.T = t; }
@@ -292,7 +300,7 @@ export class World {
   // ------------------------------------------------------------ who comes on
 
   private direct(h: number): void {
-    const act = this.act, on = this.actors.filter((a) => a.phase !== 'down' && a.phase !== 'exit' && !a.ko && !a.small).length;
+    const act = this.act, on = this.actors.filter((a) => a.phase !== 'down' && a.phase !== 'exit' && !a.ko && !a.small && !a.doll).length;
     if (this.actTime > this.pinataAt && this.show <= 0) { this.pinataAt = Infinity; const t = this.thing('pinata', this.dice.sign() * 1.35, 10.6, 0.1, 0.44); t.state = 'in'; t.hp = 3; this.things.push(t); }
     if (!act.cues.length) return;
     const c = act.cues[0]!, show = this.show > 0; if ((on >= act.cap || this.actors.length > CROWD || (show && this.show < 0.8)) && !boss(c.kind)) return;
@@ -306,20 +314,20 @@ export class World {
   /** Behind the hill, waiting to pop up. */
   private hide(kind: Creature, x: number): void { const a = this.make(kind, HIDES.reduce((b, l) => (Math.abs(l - x) < Math.abs(b - x) ? l : b)), 2); a.z = HILL - 0.22; a.phase = 'peek'; a.pan = false; a.y = -a.ry - 0.6; a.b = this.dice.f(0.5, 0.9); a.a = this.mode === 'lett' ? 3 : 2; this.actors.push(a); const first = !this.met.has(kind); this.met.add(kind); this.ev({ t: 'enter', id: a.id, first }); }
   private enter(kind: Creature, x: number, n = 1, row = 0): void {
-    const rope: Rope | null = kind === 'flaks' || kind === 'dusk' ? null : { ax: x, len: 1.0, th: this.dice.f(-0.05, 0.05), om: 0, drive: kind === 'slenga' ? 0.30 : boss(kind) ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.act.n, 8) * 0.012), tick: 0 };
+    const rope: Rope | null = kind === 'flaks' || kind === 'dusk' || kind === 'snorre' ? null : { ax: x, len: 1.0, th: this.dice.f(-0.05, 0.05), om: 0, drive: kind === 'slenga' ? 0.30 : boss(kind) ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.act.n, 8) * 0.012), tick: 0 };
     const low = this.show > 0 ? this.dice.f(4.4, 7.2) : 0;
     for (let i = 0; i < n; i++) {
       const a = this.make(kind, x, row, false); if (i) a.z = this.actors[this.actors.length - 1]!.z; a.rope = rope; a.off = i * 0.98; a.nextGag = this.dice.f(1.6, 3.6);
       if (!a.boss) a.rush = this.show > 0 ? low : 8.3;
       if (rope) { rope.len = Math.max(rope.len, 0.9); this.hangAt(a); } else { a.phase = kind === 'flaks' ? 'fly' : 'float'; a.y = 9.9; a.a = this.dice.f(6.28); a.b = kind === 'flaks' ? (this.show > 0 ? Math.max(low, 5.4) : 8.6 - this.dice.f(1.4)) : x; }
-      if (kind === 'flaks') a.x = a.vx = 0;
+      if (kind === 'flaks') a.x = a.vx = 0; if (kind === 'snorre') { a.phase = 'bridge'; a.plot!.y = 4.4; a.y = BRIDGE.stand + 4.4; }
       this.actors.push(a); const first = !this.met.has(kind); this.met.add(kind); this.ev({ t: 'enter', id: a.id, first: first && i === 0 });
       if (kind === 'abra' && rope) { rope.len = this.dice.f(1.6, 3.4) + 0.6; this.hangAt(a); this.ev({ t: 'puff', id: a.id, x: a.x, y: a.y, z: a.z }); }
     }
   }
-  private make(kind: Creature, x: number, row = 0, small = false): Actor {
+  make(kind: Creature, x: number, row = 0, small = false): Actor {
     const c = CAST[kind], b = BODY[kind], k = c.size * (small ? 0.62 : 1), d = this.dice, chief = boss(kind), wear = wardrobe(kind, setOf(this.act.n));
-    const hp = chief ? Math.round(strength(this.act.n, this.mode)) : c.hp + (this.act.n > 9 && c.hp > 1 ? 1 : 0) + (this.act.n > 14 ? 1 : 0);
+    const hp = boss(kind) ? strength(kind, this.act.n, this.mode) : c.hp + (this.act.n > 9 && c.hp > 1 ? 1 : 0) + (this.act.n > 14 ? 1 : 0);
     const a: Actor = { id: this.ids++, kind, suit: wear[d.i(wear.length)] ?? 0, size: k, rx: b[0] * k, ry: b[1] * k, foot: b[2] * k, x, y: 10.4, z: chief ? -0.7 : ROWS[row]!.z + d.f(-0.2, 0.2), vx: 0, vy: 0, vz: 0, phase: 'hang', t: 0, hp, max: hp, pan: kind === 'klump' || ((kind === 'lodden' || kind === 'slenga') && this.act.n > 5 && d.chance(Math.min(0.6, (this.act.n - 5) * 0.09) * (this.mode === 'lett' ? 0.5 : 1))), umbrella: kind === 'dusk', bun: false, ko: false, small, boss: chief, rope: null, off: 0, face: d.pick(c.moods), gag: null, gagT: 0, nextGag: 3, angle: 0, spin: 0, yaw: 0, frozen: 0, hot: 0, chain: 0, took: 0, air: 0, hurt: 9, aimed: 0, lit: 0, a: chief ? 4.5 : d.f(2.5, 5), b: 0, held: null, exit: d.pick(['trap', 'trap', 'hook', 'poof'] as const), side: d.sign(), rush: 0, gape: 0, to: 0, eta: 0 };
     if (chief) cast(this, a); return a;
   }
@@ -327,8 +335,8 @@ export class World {
 
   // ------------------------------------------------------------ how they move
 
-  grip(a: Actor): number { return a.ry + (a.boss ? 0.55 : a.kind === 'gele' ? 0.05 : 0.42) * a.size; }
-  private hangAt(a: Actor): void { const R = a.rope!, L = R.len - a.off + this.grip(a), x = R.ax + Math.sin(R.th) * L, y = TOP - Math.cos(R.th) * L; a.vx = (x - a.x) / STEP; a.vy = (y - a.y) / STEP; a.x = x; a.y = y; }
+  grip(a: Actor): number { return a.kind === 'dukke' ? 0.84 * a.size : a.ry + (a.boss ? 0.55 : a.kind === 'gele' ? 0.05 : 0.42) * a.size; }
+  private hangAt(a: Actor): void { const R = a.rope!, L = R.len - a.off + this.grip(a), x = R.ax + Math.sin(R.th) * L, y = tie(R) - Math.cos(R.th) * L; a.vx = (x - a.x) / STEP; a.vy = (y - a.y) / STEP; a.x = x; a.y = y; }
   /** How fast they come on. It never stops rising: every run ends some time. */
   private pace(a: Actor): number { const n = this.act.n, late = (k: number): number => Math.max(0, n - k); return CAST[a.kind].pace * 1.34 * (1 + 0.10 * (n - 1) + 0.11 * late(5) + 0.05 * late(9) + 0.10 * late(18)) * (this.mode === 'lett' ? 0.62 : 1); }
   /** Who gets the lamp in its eyes has to grope its way. */
@@ -339,8 +347,7 @@ export class World {
   private think(a: Actor, h: number): void {
     a.aimed = this.aimId === a.id ? a.aimed + h : Math.max(0, a.aimed - h * 3);
     if (a.gag && (a.gagT -= h) <= 0) { const g = a.gag; a.gag = null; a.face = this.dice.pick(CAST[a.kind].moods); this.after_(a, g); }
-    if (this.still(a) || this.state !== 'play') return;
-    if (a.boss) { play(this, a, h); return; }
+    if (this.state !== 'play') return; if (a.boss) { play(this, a, h, this.still(a)); return; } if (this.still(a)) return;
     if (a.kind === 'blekk' && a.y < 8.4 && a.y > 1.6 && !a.gag && (a.a -= h) < 0) { a.a = this.dice.f(6, 8.5); this.setGag(a, 'puff', 1.25); a.face = 'angry'; return; }
     if (a.kind === 'abra' && a.aimed > 0.55 && a.hp > 0 && (a.a -= h) < 0 && !a.gag) { a.a = this.dice.f(4, 6); if (this.dice.chance(0.6)) { this.vanish(a); return; } }
     if (a.gag || (a.nextGag -= h) > 0 || a.y > 8.7 || a.y - a.foot < 1.4) return;
@@ -369,14 +376,14 @@ export class World {
         this.think(a, h); if (a.phase !== 'hang') return;
         const R = a.rope!, slow = a.gag === 'nap' ? 0.35 : a.gag === 'swing' || a.gag === 'shield' ? 0.9 : a.gag === 'hold' ? 0.5 : a.gag ? 0.12 : 1;
         if (R.tick !== this.tick) {
-          R.tick = this.tick; if (a.rush && a.y > a.rush && a.frozen <= 0) R.len += RUSH * h; else { a.rush = 0; if (!this.still(a)) R.len += ((a.boss ? lower(a) : null) ?? this.pace(a) * slow * this.dazed(a)) * h; }
+          R.tick = this.tick; if (a.doll) { if (!this.still(a)) doll(this, a, h); } else if (a.rush && a.y > a.rush && a.frozen <= 0) R.len += RUSH * h; else { a.rush = 0; if (!this.still(a)) R.len += ((a.boss ? lower(a) : null) ?? this.pace(a) * slow * this.dazed(a)) * h; }
           // (The king pumps his swing to get up speed.)
           const L = Math.max(1.2, R.len), S0 = a.boss && a.gag === 'swing' ? SWING * 2.2 : SWING, w = Math.sqrt(S0 / L), amp = Math.hypot(R.th, R.om / w), goal = this.still(a) ? 0.02 : R.drive;
           // The wind takes them along, but dies down towards the curtain.
           if (this.wind && a.frozen <= 0) R.om += (this.wind * PULL * clamp((SIDE * wide(a.z) - 0.35 - (R.ax + Math.sin(R.th) * (L + this.grip(a))) * Math.sign(this.wind)) / 1.2) * Math.cos(R.th)) / L / Math.min(2, this.load(R)) ** 0.5 * h;
           R.om += (-(S0 / L) * Math.sin(R.th) - 0.10 * R.om + (goal - amp) * 1.1 * w * Math.sign(R.om || 1) * (amp > goal ? 0.7 : 1)) * h; R.th = clamp(R.th + R.om * h, -0.9, 0.9);
           // Nobody swings further than into the folds of the curtain, which give a little and throw them back.
-          const S = SIDE * wide(a.z), B = L + this.grip(a), x = R.ax + Math.sin(R.th) * B; if (Math.abs(x) > S) { R.th = Math.asin(clamp((S * Math.sign(x) - R.ax) / B, -0.78, 0.78)); if (x * R.om > 0) { const v = Math.abs(R.om) * B; R.om *= -0.45; if (v > 1.2 && a.z > -0.9) this.ev({ t: 'brush', x: SIDE * Math.sign(x), y: TOP - Math.cos(R.th) * B, k: Math.min(1, v / 5) }); } }
+          const S = SIDE * wide(a.z), B = L + this.grip(a), x = R.ax + Math.sin(R.th) * B; if (Math.abs(x) > S) { R.th = Math.asin(clamp((S * Math.sign(x) - R.ax) / B, -0.78, 0.78)); if (x * R.om > 0) { const v = Math.abs(R.om) * B; R.om *= -0.45; if (v > 1.2 && a.z > -0.9) this.ev({ t: 'brush', x: SIDE * Math.sign(x), y: tie(R) - Math.cos(R.th) * B, k: Math.min(1, v / 5) }); } }
         }
         this.hangAt(a);
         if (a.kind === 'slenga' && !this.still(a) && !a.gag && a.y < 8 && a.t > 3.6 && Math.abs(R.th) > 0.2 && Math.abs(R.om) < 0.12 && a.y > 2.6) this.leap(a);
@@ -427,6 +434,8 @@ export class World {
         return;
       }
       case 'swoop': sweep(this, a, h); return;
+      case 'bridge': this.think(a, h); if (a.phase === 'bridge') perch(this, a, h, this.still(a)); return;
+      case 'dangle': this.think(a, h); if (a.phase === 'dangle') hangs(a, h); return;
       case 'fall': return this.tumble(a, h);
       case 'down': if (a.t > (a.boss ? 1.7 : a.z < BEHIND ? 0.3 : 0.95)) { if (a.z < BEHIND) a.exit = 'poof'; a.phase = 'exit'; a.t = 0; this.ev({ t: 'exit', id: a.id }); } return;
       case 'exit': if (a.t > 0.8) this.leave(a); return;
@@ -519,14 +528,14 @@ export class World {
     if (prey && this.solid(prey) && s.vz < 0 && s.z > prey.z + 0.4) { const T = (prey.z - s.z) / s.vz, k = s.home * Math.min(1, h * 14), ex = s.x + s.vx * T + s.ax * T * T / 2, ey = s.y + s.vy * T - SHOT_G * T * T / 2; s.vx += (prey.x - ex) / T * k; s.vy += (prey.y - ey) / T * k; }
     // A rope swings on while the food is in the air: what the sight was locked on is what is hit.
     const line = s.cut && s.vz < 0 ? this.find(s.cut) : undefined;
-    if (line && this.top(line) && s.z > line.z + 0.3) { const R = line.rope!, T = (line.z - s.z) / s.vz, k = Math.min(1, h * 16), ey = s.y + s.vy * T - SHOT_G * T * T / 2, low = TOP - Math.cos(R.th) * (R.len - line.off) + 0.22, y = clamp(ey, low, low + FREE - 0.45); s.vx += (R.ax + Math.tan(R.th + R.om * T * 0.8) * (TOP - y) - s.x - s.vx * T - s.ax * T * T / 2) / T * k; s.vy += (y - ey) / T * k; }
+    if (line && this.top(line) && s.z > line.z + 0.3) { const R = line.rope!, T = (line.z - s.z) / s.vz, k = Math.min(1, h * 16), ey = s.y + s.vy * T - SHOT_G * T * T / 2, low = tie(R) - Math.cos(R.th) * (R.len - line.off) + 0.22, y = clamp(ey, low, line.doll ? Math.max(low, tie(R) - 0.15) : low + FREE - 0.45); s.vx += (R.ax + Math.tan(R.th + R.om * T * 0.8) * (tie(R) - y) - s.x - s.vx * T - s.ax * T * T / 2) / T * k; s.vy += (y - ey) / T * k; }
     s.vy -= SHOT_G * h; s.vx += s.ax * h; s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
     for (const a of this.actors) {
       if (a.z > s.over || !this.solid(a) || s.hit.includes(a.id)) continue;
       const q = s.r * 0.75, dx = (s.x - a.x) / (a.rx + q), dy = (s.y - a.y) / (a.ry + q), dz = (s.z - a.z) / (a.rx * 0.8 + q);
       if (dx * dx + dy * dy + dz * dz < 1) { this.arrive(s, a); if (s.id < 0) return; }
     }
-    if (this.snip(s, z0)) return;
+    if (this.snip(s, z0) || this.board(s, z0)) return;
     for (const t of this.things) if (t.z < s.over && (t.state === 'rest' || t.state === 'in') && Math.hypot(s.x - t.x, s.y - t.y, (s.z - t.z) * 0.8) < t.r + s.r * 0.6) { this.thump(t, s); if (!s.pierce) { this.gone(s); return; } }
     if (this.lobby && this.meets?.(s)) { this.gone(s); return; }
     if (s.z < 1.6 && z0 >= 1.6 && (this.lobby || Math.abs(s.x) > 2.78)) { this.ev({ t: 'splat', food: s.food, x: s.x, y: s.y, z: 1.6, on: 'curtain' }); this.miss(s); return; }
@@ -541,16 +550,27 @@ export class World {
     if (!empty || !s.lead || s.food === 'rakett' || this.show > 0) return;
     if (this.streak >= 6) this.ev({ t: 'streak', mult: 1 }); this.streak = 0; if (!this.lobby) this.tally.missed++; this.ev({ t: 'miss' });
     // The nearest ones think that was very funny.
-    const l = this.actors.filter((a) => a.phase === 'hang' && !a.gag && !a.boss && a.frozen <= 0).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y)).slice(0, 2);
+    const up = this.actors.find((a) => a.phase === 'bridge' && !a.gag); if (up) { this.setGag(up, 'laugh', 0.9); up.face = 'laugh'; this.ev({ t: 'laugh', id: up.id }); }
+    const l = this.actors.filter((a) => a.phase === 'hang' && !a.gag && !a.boss && !a.doll && a.frozen <= 0).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y)).slice(0, 2);
     for (const a of l) if (this.dice.chance(0.7)) { this.setGag(a, 'laugh', 0.9); a.face = 'laugh'; this.ev({ t: 'laugh', id: a.id }); }
   }
 
+  /** How far up Snorre's bridge is, if it is there. */
+  private get bridge(): number | null { const a = this.actors.find((o) => o.kind === 'snorre' && !o.ko); return a ? a.plot!.y : null; }
+  /** Whether it stands between us and somebody. */
+  behind(a: Actor): boolean { const up = this.bridge; if (up === null || a.z > BRIDGE.cloth) return false; const e = this.eye, k = (e.z - BRIDGE.cloth) / (e.z - a.z), y = e.y + (a.y - e.y) * k; return Math.abs(e.x + (a.x - e.x) * k) < BRIDGE.wide && y > BRIDGE.low + up; }
+  /** The board in front of him stops food, and so does the cloth behind him. */
+  private board(s: Shot, z0: number): boolean {
+    const up = s.z < BRIDGE.board && z0 > BRIDGE.cloth ? this.bridge : null; if (up === null || Math.abs(s.x) > BRIDGE.wide) return false;
+    for (const [z, low, high] of [[BRIDGE.board, BRIDGE.low, BRIDGE.high], [BRIDGE.cloth, BRIDGE.high, 99]] as const) if (s.z <= z && z0 > z && s.y > low + up && s.y < high + up) { this.ev({ t: 'wood', id: 0, food: s.food, x: s.x, y: s.y, z, k: FOOD[s.food].kg }); this.miss(s); return true; }
+    return false;
+  }
   /** Food that goes through a rope just above somebody's hands tears it off, and everybody on it comes down. */
   private snip(s: Shot, z0: number): boolean {
     for (const a of this.actors) {
-      if (a.z > s.over || a.z > z0 || a.z < s.z || !this.top(a) || s.hit.includes(-a.id)) continue; const R = a.rope!, up = TOP - s.y, free = (R.len - a.off) * Math.cos(R.th) - up, x = R.ax + Math.tan(R.th) * up; if (free < 0 || free > FREE || Math.abs(s.x - x) > 0.06 + s.r * 0.6) continue;
+      if (a.z > s.over || a.z > z0 || a.z < s.z || !this.top(a) || s.hit.includes(-a.id)) continue; const R = a.rope!, up = tie(R) - s.y, free = (R.len - a.off) * Math.cos(R.th) - up, x = R.ax + Math.tan(R.th) * up; if (up < 0 || free < 0 || free > bare(a) || Math.abs(s.x - x) > (a.doll ? BUNDLE : 0.06) + s.r * 0.6) continue;
       const l = this.actors.filter((o) => o.rope === R && o.phase === 'hang').sort((p, q) => q.off - p.off); s.hit.push(-a.id); this.tally.rope++; this.ev({ t: 'cut', ids: l.map((o) => o.id), food: s.food, x, y: s.y, z: a.z }); this.hitOk(0.03); if (l.length > 1) this.tally.most = Math.max(this.tally.most, l.length);
-      l.forEach((o, i) => { const vx = o.vx * 0.35; o.hp = 0; o.pan = false; o.hurt = 0; if (o.z < -3 && !o.small) this.tally.far++; this.points(o, i ? undefined : 'rope', 1.5, i || l.length < 2 ? undefined : l.length); if (i) this.please(0.01); this.topple(o, 0, i, { vx, vy: 0, vz: 0, to: 0, T: 0 }); o.gape = 0.42 + i * 0.05; o.face = 'wow'; o.spin = Math.sign(vx || 1) * 1.2; });
+      l.forEach((o, i) => { const vx = o.vx * 0.35; o.hp = 0; o.pan = false; o.hurt = 0; if (o.z < -3 && !o.small) this.tally.far++; this.points(o, i ? undefined : 'rope', 1.5, i || l.length < 2 ? undefined : l.length); if (i) this.please(0.01); this.topple(o, 0, i, { vx, vy: 0, vz: 0, to: 0, T: 0 }); o.gape = o.doll ? 0.10 : 0.42 + i * 0.05; o.face = 'wow'; o.spin = Math.sign(vx || 1) * 1.2; });
       if (s.pierce) return false; this.gone(s); return true;
     }
     return false;
@@ -567,15 +587,15 @@ export class World {
     }
     // Straight into an open mouth?
     const open = a.gag === 'laugh' || a.gag === 'tease' || a.gag === 'inhale' || a.face === 'scream' || a.face === 'laugh', mouth = open && !a.ko && Math.abs(s.x - a.x) < a.rx * 0.42 && up < 0.35 && up > -0.6;
-    this.strike(a, s.food, s.dmg * (a.boss && a.gag === 'inhale' && mouth ? 3 : 1), hx, own ? own[1] : up, s.x, s.y, s.z, mouth, s.vow?.[0] === a.id ? s.vow[1] : 0);
+    this.strike(a, s.food, s.dmg * prize(a, mouth), hx, own ? own[1] : up, s.x, s.y, s.z, mouth, s.vow?.[0] === a.id ? s.vow[1] : 0);
     if (s.food === 'pai') this.blast(s, [0, 1.25, 1.6, 2.0][this.perks.pie]!, a);
     if (s.food === 'rakett') this.blast(s, 1.0, a);
-    if (s.food === 'iskrem') { const r = [0, 1.2, 1.6, 2.1][this.perks.ice]!; for (const o of this.actors) if (o !== a && this.solid(o) && !o.ko && this.gap(o, s.x, s.y, s.z) < r + o.rx) this.chill(o); }
+    if (s.food === 'iskrem') { const r = [0, 1.2, 1.6, 2.1][this.perks.ice]!; for (const o of this.actors) if ((o !== a || o.doll) && this.solid(o) && !o.ko && this.gap(o, s.x, s.y, s.z) < r + o.rx) this.chill(o); }
     if (s.bounce > 0 && s.id > 0) { const n = this.nearest(s.x, s.y, s.z, 4.2, s.hit); if (n) { s.bounce--; const d = Math.hypot(n.x - s.x, n.y - s.y, (n.z - s.z) * 0.6), T = 0.20 + d * 0.055; s.ax = 0; s.vx = (n.x + n.vx * T - s.x) / T; s.vy = (n.y + clamp(n.vy, -3, 1) * T - s.y) / T + SHOT_G * T / 2; s.vz = (n.z + 0.2 * Math.sign(s.z - n.z) - s.z) / T; s.t = 0; s.prey = n.id; s.over = n.z + 0.9; s.to = n.z - 0.4; return; } }
     stop();
   }
   /** Whoever is nearest, as it looks from the seats. */
-  private nearest(x: number, y: number, z: number, r: number, not: number[]): Actor | null { let b: Actor | null = null, bd = r; for (const o of this.actors) { if (!this.solid(o) || o.ko || not.includes(o.id)) continue; const d = this.gap(o, x, y, z); if (d < bd) { bd = d; b = o; } } return b; }
+  private nearest(x: number, y: number, z: number, r: number, not: number[]): Actor | null { let b: Actor | null = null, bd = r; for (const o of this.actors) { if (!this.solid(o) || o.ko || o.doll || not.includes(o.id)) continue; const d = this.gap(o, x, y, z); if (d < bd) { bd = d; b = o; } } return b; }
   private blast(s: Shot, r: number, not: Actor | null): void { this.ev({ t: 'boom', food: s.food, x: s.x, y: s.y, z: s.z, r }); for (const o of this.actors) if (o !== not && this.solid(o) && !s.hit.includes(o.id) && this.gap(o, s.x, s.y, s.z) < r + o.rx * 0.6) { s.hit.push(o.id); this.strike(o, s.food, 1, clamp((s.x - o.x) / r, -1, 1) || -0.3, clamp((s.y - o.y) / r, -1, 1), lerp(o.x, s.x, 0.4), lerp(o.y, s.y, 0.4), o.z, false); } }
   private chill(a: Actor): void { if (a.boss) return; a.frozen = 2.6 + this.perks.ice * 0.4; a.gag = null; a.held = null; this.ev({ t: 'freeze', id: a.id }); }
   /** What hangs on a rope, all in all. */
@@ -589,6 +609,8 @@ export class World {
     if (a.phase === 'fall' && a.ko) {                                                                 // once more, on the way down
       a.air++; this.tally.air++; this.tally.high = Math.max(this.tally.high, a.air + 1); a.gape = 0; a.to = 0; a.vy = 7.2 - hy * 0.8; a.vx = clamp((-hx * 3.4 * kg) / mass(a) ** 0.5, -5, 5); a.spin = -a.spin * 1.2 || 6; this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: 1, ko: false, power: 0.8 }); this.points(a, 'air', 1 + a.air, a.air + 1); this.hitOk(0.024); return;
     }
+    // A doll is of wood: that only sets it swinging. What is heavy enough tears it off, threads and all.
+    if (a.doll) { if (food !== 'melon' && food !== 'rakett') { a.hurt = 0; a.doll.held = Math.max(a.doll.held, 0.35); this.push(a, dir, 0.6 * kg); this.ev({ t: 'wood', id: a.id, food, x, y, z, k: kg }); return; } dmg = a.hp; }
     const ice = a.frozen > 0; if (ice) { a.frozen = 0; dmg += 1; this.ev({ t: 'shatter', id: a.id }); }
     if (a.pan) { a.pan = false; const p = this.thing('panne', a.x, a.y + a.ry, a.z + 0.2, 0.42); p.state = 'fall'; p.vx = dir * 2; p.vy = 6; p.spin = 8; this.things.push(p); this.ev({ t: 'block', id: a.id, food, x, y, z, by: 'pan' }); }
     if (mouth) this.tally.mouth++; a.hp -= dmg; a.hurt = 0; if (a.held) { a.held = null; a.gag = null; } const ko = a.hp <= 0;
@@ -621,17 +643,17 @@ export class World {
 
   /** Loses its grip, and sets off the way it was knocked. Whatever it had goes with it. */
   private topple(a: Actor, dir: number, chain: number, f?: Flight): void {
-    const wasHang = a.phase === 'hang' || a.phase === 'float' || a.phase === 'fly' || a.phase === 'leap'; a.phase = 'fall'; a.t = 0; a.ko = true; a.chain = Math.max(a.chain, chain); a.gag = null; a.held = null; this.kos++; this.felled.add(a.kind); if (a.boss) this.tally.kings++;
+    const wasHang = a.phase === 'hang' || a.phase === 'float' || a.phase === 'fly' || a.phase === 'leap'; a.phase = 'fall'; a.t = 0; a.ko = true; a.chain = Math.max(a.chain, chain); a.gag = null; a.held = null; this.kos++; if (!CAST[a.kind].guest) this.felled.add(a.kind); if (a.boss) this.tally.kings++;
     a.vx = clamp(a.vx * 0.35, -2, 2) + dir * (wasHang ? 0.8 : 1.6); a.vy = a.boss ? 1.2 : wasHang ? 3.0 : 5.4; a.rope = null; const turn = this.dice.f(3, 6.5) * (a.boss ? 0.25 : 1); a.to = 0; if (f) { a.vx = f.vx; a.vy = f.vy; a.vz = f.vz; a.to = f.to; a.eta = f.T; } a.spin = f ? -(f.vx * 1.1 + Math.sign(f.vx || 1) * turn * 0.4) / Math.max(0.8, mass(a) ** 0.4) : -dir * turn || 4; a.face = 'scream';
     if (a.umbrella) a.umbrella = false;
     if (a.bun) this.free(a);
     // The end of a boss is the end of its act: nobody else comes on.
-    if (a.boss) { this.act.cues.length = 0; const c = this.thing('krone', a.x, a.y + 1.6, a.z, 0.5); c.state = 'fall'; c.vy = 7; c.vx = -dir * 1.5; c.spin = 4; this.things.push(c); for (const o of this.actors) if (o !== a && !o.ko && this.solid(o)) { o.hp = 0; this.points(o, undefined, 1); this.topple(o, Math.sign(o.x - a.x) || 1, 1); } }
+    if (a.boss) { this.act.cues.length = 0; const c = this.thing(HATS[a.kind]!, a.x, a.y + (Math.cos(a.angle) > 0 ? 1.6 : -0.9), a.z, 0.5); c.state = 'fall'; c.vy = 7; c.vx = -dir * 1.5; c.spin = 4; this.things.push(c); for (const o of this.actors) if (o !== a && !o.ko && this.solid(o)) { o.hp = 0; this.points(o, undefined, 1); this.topple(o, Math.sign(o.x - a.x) || 1, 1); } }
   }
   private split(a: Actor, dir: number): void {
     if (a.id < 0) return; this.ev({ t: 'split', id: a.id });
     for (const s of [1, -1]) { const b = this.make('gele', a.x + s * 0.3, 0, true); b.suit = a.suit; b.y = a.y; b.z = a.z; b.hp = b.max = 1; b.phase = 'hop'; b.vx = s * 2.0 + dir * 0.5; b.vy = 5.5; b.face = 'wow'; b.b = 1; this.actors.push(b); this.ev({ t: 'enter', id: b.id, first: false }); }
-    this.leave(a); this.kos++; this.felled.add(a.kind);
+    this.leave(a); this.kos++; if (!CAST[a.kind].guest) this.felled.add(a.kind);
   }
 
   /** Those that fall take others with them. */
@@ -663,7 +685,7 @@ export class World {
       const j = (1.55 * v) / (1 / ma + 1 / mb); A.om -= (s * j) / ma / la; B.om += (s * j) / mb / lb; const hit = Math.min(a.hurt, b.hurt); if (v < 0.7) continue;
       this.ev({ t: 'dunk', id: a.id, by: b.id, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: Math.max(a.z, b.z), k: Math.min(1, v / 4) });
       // Hard enough, and the lighter one loses its grip; but only when it was a hit that began it.
-      const c = ma < mb ? a : b, kick = j / Math.min(ma, mb), to = c === a ? -s : s; if (kick > LOSE && hit < 2.5 && !c.ko && this.state === 'play') { const all = l.filter((o) => o.rope === c.rope); all.forEach((o, n) => { o.hp = 0; o.pan = false; this.tally.knock++; this.ev({ t: 'knock', id: o.id, by: (c === a ? b : a).id, chain: n + 1 }); this.points(o, 'chain', 1.5, n + 2); this.please(0.012); this.topple(o, to, n + 1, { vx: to * Math.min(5, kick * 0.8), vy: 2, vz: 0, to: 0, T: 0 }); }); }
+      const c = ma < mb ? a : b, kick = j / Math.min(ma, mb), to = c === a ? -s : s; if (kick > LOSE && hit < 2.5 && !c.ko && !c.doll && this.state === 'play') { const all = l.filter((o) => o.rope === c.rope); all.forEach((o, n) => { o.hp = 0; o.pan = false; this.tally.knock++; this.ev({ t: 'knock', id: o.id, by: (c === a ? b : a).id, chain: n + 1 }); this.points(o, 'chain', 1.5, n + 2); this.please(0.012); this.topple(o, to, n + 1, { vx: to * Math.min(5, kick * 0.8), vy: 2, vz: 0, to: 0, T: 0 }); }); }
     }
   }
 
@@ -672,7 +694,7 @@ export class World {
   private thump(t: Thing, s: Shot): void {
     this.ev({ t: 'thing', id: t.id, what: 'hit', x: s.x, y: s.y, z: s.z }); s.hit.push(0);
     if (t.kind === 'sekk') { t.state = 'fall'; t.vy = 0; t.t = 0; }
-    if (t.kind === 'gong') { t.t = 0; if (this.gongRest <= 0) { this.gongRest = 11; this.hush = 2.3; this.ev({ t: 'gong' }); for (const a of this.actors) if (!a.ko && !a.boss && a.phase !== 'down' && a.phase !== 'exit') { this.setGag(a, 'ears', 2.3); a.face = 'ouch'; } } }
+    if (t.kind === 'gong') { t.t = 0; if (this.gongRest <= 0) { this.gongRest = 11; this.hush = 2.3; this.ev({ t: 'gong' }); for (const a of this.actors) if (!a.ko && !a.boss && !a.doll && a.phase !== 'down' && a.phase !== 'exit') { this.setGag(a, 'ears', 2.3); a.face = 'ouch'; } } }
     if (t.kind === 'pinata') { t.vx += clamp(t.x - s.x, -0.3, 0.3) * 6 + 0.8 * this.dice.sign(); this.hitOk(0.015); if ((t.hp -= s.dmg) <= 0) { this.please(0.14); this.ev({ t: 'score', x: t.x, y: t.y + 0.5, z: t.z, n: this.earn(60 * this.mult) }); this.ev({ t: 'thing', id: t.id, what: 'break', x: t.x, y: t.y, z: t.z }); t.state = 'gone'; } }
   }
   private drop(t: Thing, h: number): void {
@@ -681,7 +703,7 @@ export class World {
     if (t.state !== 'fall') return;
     t.vy -= G * h; t.x += t.vx * h; t.y += t.vy * h; t.angle += t.spin * h;
     for (const a of this.actors) {
-      if (a.ko || !this.solid(a) || a.boss || t.kind === 'krone' || (t.kind === 'panne' && t.t < 0.35) || this.gap(a, t.x, t.y, t.z) > (Math.min(a.rx, a.ry) + t.r * 0.8) * 0.95) continue;
+      if (a.ko || !this.solid(a) || a.boss || t.kind === 'krone' || t.kind === 'lue' || (t.kind === 'panne' && t.t < 0.35) || this.gap(a, t.x, t.y, t.z) > (Math.min(a.rx, a.ry) + t.r * 0.8) * 0.95) continue;
       if (a.umbrella && a.phase === 'float') { t.vy = 5; t.vx = this.dice.sign() * 2.5; continue; }
       this.ev({ t: 'knock', id: a.id, by: 0, chain: 1 }); if (t.kind === 'sekk') this.tally.bag++; this.hitOk(0.05); this.points(a, t.kind === 'sekk' ? 'bag' : 'pan', 2); a.hp = 0; a.pan = false; if (a.kind === 'gele' && !a.small) this.split(a, 1); else this.topple(a, Math.sign(a.x - t.x) || 1, 1); t.vy = 3;
     }

@@ -8,11 +8,12 @@ import { initShared } from './gfx/skin';
 import type { SetName } from './gfx/sets';
 import { today } from './sim/day';
 import { canDare, isBoss, setOf, twists } from './sim/director';
+import { bossOf } from './sim/plot';
 import { cloths, Done, earned, FeatId, mark, missions, nearest, owed, reach } from './sim/goals';
 import type { Ev, Mode, PerkId, Shot } from './sim/types';
 import { Snapshot, World } from './sim/world';
 import { Best, read, Saved, turn, write } from './store';
-import { clothName, dareName, getLang, perkName, perkText, setLang, setName, t, twistName } from './ui/text';
+import { bossHint, clothName, coming, dareName, getLang, perkName, perkText, setLang, setName, t, twistName } from './ui/text';
 import { Popups } from './ui/popups';
 import { UI } from './ui/ui';
 import { DISH } from './view/food';
@@ -81,7 +82,7 @@ class Game {
   /** Up with the curtain. */
   private open(n: number): void {
     this.state = 'opening'; this.wd.idle(); this.wd.act.n = n; this.set(setOf(n)); this.park({ ...this.wd.save(), act: n }); write(this.saved); this.ui.hudOn(true); this.ui.between(false); this.ui.act(n, 0); this.ui.streak(this.wd.mult); this.ui.points(this.wd.score, true); const boss = isBoss(n), bad = twists(n, this.wd.seed, this.wd.mode, this.wd.dared), dared = this.wd.dared && canDare(n, this.wd.mode); this.ui.stake(false);
-    this.later(0.12, () => { this.ui.card(t('act', { n }), boss ? t('coming') : dared ? t('dared', { w: twistName(bad).toLowerCase() }) : bad.length ? twistName(bad) : setName(setOf(n)), boss ? 2300 : bad.length ? 2100 : 1800, boss ? 'gold' : bad.length ? `twist${dared ? ' dare' : ''}` : ''); if (bad.includes('storm')) this.snd.make('thunder', { gain: 0.6, delay: 0.1 }); this.snd.make(boss ? 'roll' : 'drape', { gain: boss ? 0.8 : 0.7 }); if (!boss) this.snd.play('intro', { gain: 0.8, delay: 0.05 }); });
+    this.later(0.12, () => { this.ui.card(t('act', { n }), boss ? coming(bossOf(n)) : dared ? t('dared', { w: twistName(bad).toLowerCase() }) : bad.length ? twistName(bad) : setName(setOf(n)), boss ? 2300 : bad.length ? 2100 : 1800, boss ? 'gold' : bad.length ? `twist${dared ? ' dare' : ''}` : ''); if (bad.includes('storm')) this.snd.make('thunder', { gain: 0.6, delay: 0.1 }); this.snd.make(boss ? 'roll' : 'drape', { gain: boss ? 0.8 : 0.7 }); if (!boss) this.snd.play('intro', { gain: 0.8, delay: 0.05 }); });
     this.later(boss ? 1.0 : 0.3, () => { this.peek.clear(); this.th.stage.curtain.open.to = 1; if (boss) this.snd.make('drape', { gain: 0.6 }); this.th.stage.please(0.8); }); this.later(boss ? 1.8 : 0.95, () => this.play(n));
   }
   /** Where an unfinished run waits: the ordinary one, or that of the day. */
@@ -205,7 +206,7 @@ class Game {
     for (const a of this.after) a.t -= dt; const due = this.after.filter((a) => a.t <= 0); if (due.length) { this.after = this.after.filter((a) => a.t > 0); for (const a of due) a.f(); }
     const w = this.wd, pace = th.pace(dt) * (this.state === 'act' ? w.calm : 1), wdt = dt * pace; this.snd.rate = pace < 0.1 ? 1 : 0.4 + 0.6 * Math.min(1, pace); w.update(wdt); for (const e of w.drain()) this.event(e);
     th.update(dt, wdt, this.wd, this.aim); this.title.update(dt); this.peek.update(dt, this.wd.aim.x, this.wd.aim.y, this.aim.on); for (const [i, s] of this.signs.entries()) { s.hover(this.state === 'choose' && this.aim.on && s.has(this.wd.aim.x * 0.89, 6 + (this.wd.aim.y - 6) * 0.89)); s.update(dt, this.signs[i - 1]); } if (this.dare) { this.dare.hover(this.state === 'choose' && this.aim.on && this.dare.has(this.wd.aim.x * 0.89, 6 + (this.wd.aim.y - 6) * 0.89)); this.dare.update(dt); }
-    if (this.state === 'act') { const left = w.act.cues.reduce((s, c) => s + c.n, 0) + w.actors.filter((a) => !a.ko && !a.small).length; this.ui.act(w.act.n, 1 - left / this.total); this.ui.points(Math.floor(w.score)); this.ui.streak(w.mult); const k = w.actors.find((a) => a.boss); this.ui.king(k && !k.ko ? k.hp / k.max : null); if ((this.looked -= dt) < 0) { this.looked = 0.2; this.reap(); } if (!this.saved.seen.includes(w.mode) && w.actTime > 1.6) this.ui.hint(this.aim.on ? null : t(w.mode === 'lett' ? 'hintTap' : 'hintPull'), w.mode === 'lett' ? 'tap' : 'pull', 'low'); }
+    if (this.state === 'act') { const left = w.act.cues.reduce((s, c) => s + c.n, 0) + w.actors.filter((a) => !a.ko && !a.small && !a.doll).length; this.ui.act(w.act.n, 1 - left / this.total); this.ui.points(Math.floor(w.score)); this.ui.streak(w.mult); const k = w.actors.find((a) => a.boss); this.ui.king(k && !k.ko ? k.hp / k.max : null, k?.kind); if ((this.looked -= dt) < 0) { this.looked = 0.2; this.reap(); } if (!this.saved.seen.includes(w.mode) && w.actTime > 1.6) this.ui.hint(this.aim.on ? null : t(w.mode === 'lett' ? 'hintTap' : 'hintPull'), w.mode === 'lett' ? 'tap' : 'pull', 'low'); }
     this.ui.update(dt);
   }
   private event(e: Ev): void {
@@ -215,7 +216,7 @@ class Game {
       case 'over': this.fell(); break;
       case 'enter': { const a = this.wd.find(e.id); if (!a || !e.first) break; const k = `m:${a.kind}`; if (!this.saved.seen.includes(k)) { this.saved.seen.push(k); if (this.wd.act.n > 1 && !a.boss) this.ui.fresh(getLang() === 'no' ? CAST[a.kind].no : CAST[a.kind].en); } break; }
       case 'land': { const a = this.wd.find(e.id); if (a && !a.ko && !a.boss && !this.saved.seen.includes('bun')) { this.saved.seen.push('bun'); this.ui.hint(t('hintBun')); this.later(3.2, () => this.ui.hint(null)); } break; }
-      case 'huff': if (!this.saved.seen.includes('kong')) { this.saved.seen.push('kong'); this.ui.hint(t('hintKong'), null, 'low'); this.later(4.0, () => this.ui.hint(null)); } break;
+      case 'huff': case 'haul': { const k = bossOf(this.wd.act.n); if (!this.saved.seen.includes(k)) { this.saved.seen.push(k); this.ui.hint(bossHint(k), null, 'low'); this.later(4.0, () => this.ui.hint(null)); } break; }
       case 'show': if (e.on) this.air.make(this.ui.card(t('show'), '', 1250, 'gold show'), 1.2); break;
       default: break;
     }

@@ -31,7 +31,7 @@ const seatShape = (): THREE.BufferGeometry => sheet([
 export const air = (z: number): number => clamp((-z - 0.9) * 0.040, 0, 0.15);
 
 /** What there is of the world outside itself that a creature can see. */
-export interface Sight { bits: Bits; interest: THREE.Vector3; heed: number; shot: THREE.Vector3 | null; aimX: number; aimY: number; party: number; time: number; plate: THREE.Vector3; calm: boolean; real?: number; /** Into whom the one that is aimed at would fly. */ prey?: number }
+export interface Sight { bits: Bits; interest: THREE.Vector3; heed: number; shot: THREE.Vector3 | null; aimX: number; aimY: number; party: number; time: number; plate: THREE.Vector3; calm: boolean; real?: number; /** Into whom the one that is aimed at would fly. */ prey?: number; /** Snorre: what his four hands hold on to, and the doll he is busy with. */ hands?: readonly (THREE.Vector3 | null)[]; busy?: Actor | null }
 
 /** One creature: turns what the rules say about it into a performance. */
 export class ActorView {
@@ -40,7 +40,7 @@ export class ActorView {
   private pan: THREE.Mesh | null = null; private umbrella: THREE.Group | null = null; private canopy: Look | null = null; private bun: THREE.Mesh | null = null; private ice: THREE.Mesh | null = null; /** How far it has been turned over (half a turn: its back). */ private over = 0; private held: THREE.Mesh | null = null; private stars: THREE.Group | null = null;
   readonly seat: THREE.Mesh | null = null; private brolly = 0; private brollyKick = 0; private off = Math.random() * 9;
   /** What is left of its rope when it has been shot off; bumped into by somebody, and from which side. */ private stub: Strand | null = null; private limp = 0; private left_ = 0; private sore = 0; private from = 1;
-  readonly at = V();
+  readonly at = V(); private foot = [V(), V()];
 
   constructor(readonly a: Actor, scene: THREE.Object3D) {
     const role = CAST[a.kind], suit = role.suits[a.suit % role.suits.length]!;
@@ -49,7 +49,7 @@ export class ActorView {
     if (a.kind === 'dusk') {
       const g = new THREE.Group(), l = (this.canopy = makeLook('#f0487f', '#efdcc2', '#8a2f4f')); l.uCard = this.p.look.uCard; l.uFar = this.p.look.uFar; const m = new THREE.Mesh(model('paraply').geo, skinMaterial(l)); l.uPattern.value.set(5, 1, 1, 0); m.castShadow = true; m.position.y = 1.0; g.add(m); this.umbrella = g; this.p.group.add(g);
     }
-    if (a.boss) {
+    if (a.kind === 'kong') {
       this.seat = new THREE.Mesh((seatGeo ??= seatShape()), paintMaterial()); this.seat.castShadow = true; scene.add(this.seat);
     }
   }
@@ -61,19 +61,20 @@ export class ActorView {
   }
   /** Something hit it at this place on the stage. */
   hit(x: number, y: number, dir: number, power: number, col: string, r: number): void {
-    const { a, p } = this; p.hitBy(v1.set(dir, 0, 0), power); p.shine(a.boss ? 0.64 : 0.86);
-    if (a.kind === 'gele' && a.small) r *= 1.2; if (a.boss) r *= 1.45;
+    const { a, p } = this; p.hitBy(v1.set(dir, 0, 0), power); p.shine(a.boss ? 0.64 : 0.86); const king = a.kind === 'kong';
+    if (a.kind === 'gele' && a.small) r *= 1.2; if (king) r *= 1.45;
     const c = Math.cos(-p.group.rotation.z), s = Math.sin(-p.group.rotation.z), dx = x - a.x, dy = y - a.y; let lx = clamp((c * dx - s * dy) / a.rx, -0.92, 0.92), ly = clamp((s * dx + c * dy) / a.ry, -0.92, 0.92); if (Math.abs(lx) < 0.52 && ly < 0.42) { lx = 0.60 * Math.sign(lx || dir || 1); ly = Math.max(ly, -0.35) * 0.7 + 0.10; }   // on the cheek: round a nose and a mouth it does not look like food
     const l = Math.hypot(lx, ly); if (l > 0.92) { lx *= 0.92 / l; ly *= 0.92 / l; }
     const R = a.rx / a.size, Ry = a.ry / a.size; p.splat(v2.set(lx * R, ly * Ry, Math.sqrt(Math.max(0, 1 - lx * lx - ly * ly)) * R * 0.96), r / a.size, col);
   }
   /** Its rope is gone, but for this much of it in its hands. */
-  cut(len: number, col: THREE.Color): void { if (this.stub) return; const s = (this.stub = new Strand('#fff', 0.05)); s.u.uCol.value.copy(col); s.u.uFar.value = air(this.a.z); s.u.uLong.value = this.left_ = len; this.limp = 0; this.p.group.parent!.add(s.mesh); this.p.squash.kick(4); }
+  cut(len: number, col: THREE.Color, thick = 0.05): void { if (this.stub) return; const s = (this.stub = new Strand('#fff', thick)); s.u.uCol.value.copy(col); s.u.uFar.value = air(this.a.z); s.u.uLong.value = this.left_ = len; this.limp = 0; this.p.group.parent!.add(s.mesh); this.p.squash.kick(4); }
   /** Somebody has swung into it, pushing this way. */
   bumped(dir: number, k: number): void { this.p.hitBy(v1.set(dir, 0, 0), 0.3 + 0.6 * k); this.sore = 0.4 + 0.9 * k; this.from = -dir; }
   /** Hair on end: lightning is on its way. Struck: black with soot, and only the eyes are left. */
   bristle(): void { this.p.stir = 1; }
   zapped(): void { this.p.stir = 1.6; this.soot = 2.2; this.p.shine(1, 0.10); this.p.hitBy(v1.set(0.4, 0, 0), 1.5); }
+  /** Snorre: how far down behind his board he is. */ private low = 0; /** A doll: nobody is pulling at it. */ private slack = 0;
   private soot = 0; /** In which hand a boss holds what it has taken. */ private loot = 0;
   losePan(): void { if (this.pan) { this.pan.removeFromParent(); (this.pan.material as THREE.Material).dispose(); this.pan = null; this.p.hatUp.kick(3); } }
   bounceUmbrella(col: string): void { this.brollyKick = 1; const c = this.canopy; if (c) { c.uSplat.value[0]!.set(0.1, 0.46, 0.25, 0.44); c.uSplatCol.value[0]!.set(col); c.uFlash.value = 0.28; } }
@@ -84,8 +85,8 @@ export class ActorView {
     const { a, p } = this, froz = a.frozen > 0; this.t += dt; const t = this.t + this.off; if (a.phase !== this.phase) { this.turn(a.phase); this.phase = a.phase; this.since = 0; } this.since += dt;
     const g = p.group, k = a.size, dance = s.party > 0.3 && (a.phase === 'hang' || a.phase === 'run' || a.phase === 'fly' || a.phase === 'float' || a.phase === 'hop') && !froz;
     // ---- place
-    let y = a.y, z = a.z, x = a.x, rot = 0, scale = k; let yaw = clamp(-a.x * 0.06, -0.16, 0.16) + 0.05 * Math.sin(t * 0.7), back = false, spin = false;
-    p.tremble = 0; p.dangle = 1; p.walk = -1; p.wag = 0.25; p.flapAmp = damp(p.flapAmp, 0, 8, dt); let lean = 0, nod = 0, hn = 0, ht = 0, hturn = 0;
+    let y = a.y, z = a.z, x = a.x, rot = 0, scale = k, tall = 1; let yaw = clamp(-a.x * 0.06, -0.16, 0.16) + 0.05 * Math.sin(t * 0.7), back = false, spin = false;
+    p.footing[0] = p.footing[1] = null; p.hatUp.to = 0; p.tremble = 0; p.dangle = 1; p.walk = -1; p.wag = 0.25; p.flapAmp = damp(p.flapAmp, 0, 8, dt); let lean = 0, nod = 0, hn = 0, ht = 0, hturn = 0;
     p.vel.set(clamp(a.vx, -9, 9), clamp(a.vy, -14, 9), clamp(a.vz, -6, 6)); if (froz) p.vel.set(0, 0, 0);
     // ---- what it feels
     this.mood -= dt; let f: FaceName = a.face; const wary = a.aimed > 0.12 && !a.gag && !a.boss && !froz && a.phase !== 'fall' && a.phase !== 'down';
@@ -95,7 +96,7 @@ export class ActorView {
     const blind = a.lit > 0.12 && a.phase !== 'fall' && a.phase !== 'down' && a.phase !== 'over' && !a.ko; if (blind && a.hurt > 0.45) f = 'blind'; if (dance) f = 'laugh'; if (froz) f = 'shut';
     // ---- where it looks
     const look = p.gaze; if (a.aimed > 0.12 || a.phase === 'fall') look.set(-a.x * 0.07, 1.5 - a.y > -9 ? (2 - a.y) * 0.05 : 0, 1); else if (s.shot && Math.abs(s.shot.x - a.x) < 3) look.set((s.shot.x - a.x) * 0.25, (s.shot.y - a.y) * 0.25, 1); else if (this.sore > 0) look.set(this.from * 0.9, 0, 0.7); else if (s.heed > 0) look.set(clamp((s.interest.x - a.x) * 0.4, -1, 1), clamp((s.interest.y - a.y) * 0.4, -1, 1), 0.8); else look.set(Math.sin(t * 0.5) * 0.35, Math.sin(t * 0.37 + 2) * 0.16 - 0.12, 1);
-    const up = V(0, grip(a), 0.04), arms = p.arms; let hands = 0;                             // hands: 2 both on the rope, 1 one of them, 0 free
+    const gag = a.gag, up = V(0, grip(a), 0.04), arms = p.arms; let hands = 0;                             // hands: 2 both on the rope, 1 one of them, 0 free
     const R = p.ex.radius ?? 0.6, top = p.ex.top ?? 0.6, L = this.hand, F = 1 - L;
     const goal = (i: number, gx: number, gy: number, gz: number, tw = 0): void => { const m = arms[i]; if (m) { m.goal.copy(p.toBody(v3.set(gx, gy, gz))); m.twist = tw; } };
     const side = (i: number): number => arms[i]?.s ?? 1;
@@ -104,6 +105,13 @@ export class ActorView {
       case 'hang': {
         rot = a.rope ? a.rope.th : 0; hands = 2;
         const gg = a.gag;
+        if (a.doll) {
+          // Every move comes from above, in jerks: one hand up and the other knee, and the other way about.
+          const T = a.doll, hit = a.hurt < 0.35; this.slack = damp(this.slack, T.held > 0 ? 1 : 0, 16, dt);   // nobody at the other end: it hangs there
+          const pull = (i: number): number => { const u = (t * (T.job === 'hang' ? 1.15 : 1.9) + i * 0.5) % 1; return (1 - this.slack) * (u < 0.16 ? ease.out(u / 0.16) : u < 0.5 ? 1 : 1 - ease.out(clamp((u - 0.5) / 0.16))); }, near = T.job === 'take' ? 1 : T.job === 'down' ? smooth(0.55, 1.0, T.t) : 0;
+          hands = 0; rot *= 0.7; p.dangle = 2; for (const i of [0, 1]) { const u = pull(i), l = p.legs[i]!, len = l.l1 + l.l2; if (a.bun) goal(i, side(i) * 0.22, -0.06 + 0.05 * u, 0.62); else goal(i, lerp(side(i) * (0.46 + 0.14 * u), clamp((s.plate.x - a.x) / k, -0.6, 0.6) + side(i) * 0.16, near), lerp(-0.12 + 0.62 * u, -0.34, near), lerp(0.20, 0.55, near)); (p.footing[1 - i] = this.foot[1 - i]!).set(p.legs[1 - i]!.at.x + side(1 - i) * 0.05, l.at.y - len * (0.98 - 0.42 * u), l.at.z + 0.30 * u); }
+          ht = (pull(0) - 0.5) * 0.30; lean = (pull(0) - 0.5) * 0.16; nod = 0.32 * Math.max(near, this.slack); f = hit ? 'ouch' : a.bun ? 'laugh' : T.job === 'down' ? 'wow' : T.job === 'take' ? 'glad' : a.face; if (hit) { spin = true; p.dangle = 5; } break;
+        }
         if (dance) { lean = Math.sin(s.time * 9 + a.id) * 0.32; yaw = 0.38 * Math.sign(Math.sin(s.time * 4.5 + a.id)); p.dangle = 3; p.wag = 0.9; ht = Math.sin(s.time * 9 + a.id + 1) * 0.25; }
         else if (gg === 'wave') { hands = 1; const w = Math.sin(t * 13); goal(F, side(F) * (0.62 + 0.22 * w) * R / 0.6, top + 0.35, 0.28, 0.4 * w); lean = -0.10 * side(F); ht = 0.18 * side(F); p.wag = 0.6; }
         else if (gg === 'tease') { hands = 1; const w = Math.sin(t * 22); goal(F, side(F) * (R * 0.98 + 0.08 * w), top * 0.80, 0.22, 0.9 * w * side(F)); ht = 0.24 * Math.sin(t * 7); nod = 0.12; p.wag = 0.8; f = wary ? 'smug' : 'tease'; }
@@ -128,6 +136,27 @@ export class ActorView {
         const T = a.plot!, q = clamp(T.t / T.T), near = hump(clamp((q - 0.22) / 0.52)), g = a.side > 0 ? 0 : 1; hands = 1; rot = clamp((a.rope?.th ?? 0) * 0.8 - a.vx * 0.035 * hump(q), -0.6, 0.6); lean = -0.10 * a.side * hump(q); yaw = clamp(a.vx * 0.10, -0.6, 0.6); p.dangle = 6; nod = 0.30 * near;
         for (const i of [0, 1]) if (i === g) goal(i, a.bun ? side(i) * 1.42 : lerp(side(i) * 1.5, (s.plate.x - a.x) / k, near), a.bun ? 0.85 : lerp(0.5, clamp((s.plate.y + 0.1 - a.y) / k, -1.5, 0.4), near), a.bun ? 0.55 : lerp(0.3, 0.9, near)); f = a.hurt < 0.35 ? 'ouch' : T.over && !a.bun ? 'wow' : 'scream'; s.bits.wake(v1.set(a.x - Math.sign(a.vx) * a.rx * fx.f(0.5, 1), a.y + fx.f(-a.ry, a.ry) * 0.9, a.z - 0.2), a.vx, a.vy); break;
       }
+      case 'bridge': {
+        // On his knees behind the board, and every hand has something to do.
+        const T = a.plot!, duck = gag === 'duck', busy = s.busy; this.low = damp(this.low, duck ? 1 : 0, duck ? 24 : 10, dt); tall = 1 - 0.62 * this.low; y -= 0.77 * this.low * 0.62 * k; for (const i of [0, 1]) (p.footing[i] = this.foot[i]!).set(side(i) * 0.16, p.legs[i]!.at.y + 0.16, 0.25);
+        const rest = (i: number): void => goal(i, side(i) * (i < 2 ? 0.58 : 0.95), i < 2 ? 0.05 : -0.06, 0.4);
+        if (gag === 'bow') { const q = hump(clamp(1 - a.gagT / 0.9)), w = 1 - q; nod = 0.8 * q; hn = 0.35 * q; for (const i of [0, 1, 2, 3]) goal(i, side(i) * lerp(1.12, 0.55, q * (i < 2 ? 1 : 0.3)), (i < 2 ? 0.75 : 0.10) * w, 0.4); f = q > 0.4 ? 'shut' : 'glad'; }
+        else if (T.now === 'totter') { const w = t * 21, tip = smooth(T.T - 0.24, T.T, T.t); for (const i of [0, 1, 2, 3]) goal(i, side(i) * (0.72 + 0.32 * Math.cos(w + i * 1.6)), (i < 2 ? 0.42 : 0.05) + 0.42 * Math.sin(w + i * 1.6), 0.3); lean = 0.36 * Math.sin(t * 9.5) * (1 - tip); y += 0.34 * tip; nod = 0.5 * tip; p.hatUp.to = 0.25; f = tip > 0 ? 'scream' : 'scared'; look.set(0, -0.9, 0.7); }
+        else if (T.now === 'greet') { const w = Math.sin(t * 8); for (const i of [0, 1, 2, 3]) goal(i, side(i) * (1.0 + 0.10 * w), (i < 2 ? 0.80 : 0.22) + 0.10 * w, 0.35); f = 'glad'; }
+        else if (duck) { for (const i of [0, 1, 2, 3]) goal(i, side(i) * (i < 2 ? 0.26 : 0.40), top + (i < 2 ? 0.10 : -0.10), 0.35); f = 'laugh'; }
+        else {
+          for (const i of [0, 1, 2, 3]) { const h = s.hands?.[i]; if (h) goal(i, (h.x - x) / k, (h.y - y) / k, 0.45, 0.3 * Math.sin(t * 9.5 + i)); else rest(i); } lean = busy ? clamp((busy.x - a.x) * 0.06, -0.12, 0.12) + 0.05 * Math.sin(t * 9.5) : 0.04 * Math.sin(t * 2.2); ht = busy ? 0.10 * Math.sin(t * 4.7) : 0.06 * Math.sin(t * 1.7);
+          if (busy) { look.set(clamp((busy.x - a.x) * 0.5, -0.8, 0.8), -0.9, 0.6); hn = 0.16; } if (gag === 'laugh') { const w = Math.sin(t * 24); ht = 0.10 * w; nod = -0.10; if (dt > 0) p.squash.kick(w * 24 * dt); f = 'laugh'; }
+          else if (gag === 'yum') { const w = Math.sin(t * 17); goal(0, 0.16, 0.34 + 0.03 * w, 0.75); goal(1, -0.16, 0.34 + 0.03 * w, 0.75); f = w > 0 ? 'glad' : 'shut'; }
+        } break;
+      }
+      case 'dangle': {
+        // Upside down, and everything that can hang does; on his way up he climbs his own leg.
+        const up = a.plot!.now === 'climb', tied = a.side > 0 ? 0 : 1; this.low = 0; rot = a.angle; yaw = 0.30 * Math.sin(t * 2.1); p.hatUp.to = up ? 0 : 0.42; for (const i of [0, 1]) { const l = p.legs[i]!, len = l.l1 + l.l2; if (i === tied) (p.footing[i] = this.foot[i]!).set(l.at.x * 0.5, l.at.y - len * 0.99, 0); else (p.footing[i] = this.foot[i]!).set(side(i) * (0.34 + 0.08 * Math.sin(t * 6)), l.at.y - len * (0.55 + 0.16 * Math.sin(t * 6.7)), 0.3); }
+        for (const i of [0, 1, 2, 3]) { const w = t * (up ? 15 : 6.5) + i * 1.9; if (up) goal(i, side(i) * 0.20, -0.55 - 0.45 * Math.max(0, Math.sin(w)), 0.35); else goal(i, side(i) * (i < 2 ? 0.40 : 0.82) + 0.15 * Math.cos(w), (i < 2 ? 1.22 : 0.62) + 0.15 * Math.sin(w), 0.25); }
+        if (up && a.plot!.t / a.plot!.T > 0.62) for (const i of [0, 1, 2, 3]) { goal(i, side(i) * (i < 2 ? 0.55 : 0.9), 0.04, 0.4); if (i < 2) p.footing[i]!.set(side(i) * 0.16, p.legs[i]!.at.y + 0.16, 0.25); }   // over the rail: the rest of him comes after
+        ht = 0.16 * Math.sin(t * 4.3); f = a.hurt < 0.45 ? 'ouch' : up ? 'angry' : a.t < 0.6 ? 'scream' : Math.sin(t * 1.7) > 0.2 ? 'dizzy' : 'scared'; look.set(Math.sin(t * 2.6) * 0.6, 0.5, 0.8); break;
+      }
       case 'leap': { rot = a.angle; const q = clamp(a.t / a.b); goal(0, a.side * 0.75, 0.55 + 0.3 * q, 0.1); goal(1, a.side * 0.55, 0.75, 0.0); lean = -a.side * 0.5 * hump(q); p.dangle = 3; f = 'laugh'; yaw = a.side * 0.5; if (!arms.length) hands = 0; break; }
       case 'peek': {
         // Hangs on to the edge of the hill by its fingers.
@@ -147,9 +176,10 @@ export class ActorView {
       }
       case 'down': {
         // Sat up, seeing stars.
+        if (a.doll) { this.tilt = damp(this.tilt, 0.16 * (a.id % 2 ? 1 : -1), 9, dt); rot = this.tilt; this.lift = damp(this.lift, Math.max(0, a.ry * 0.74 - a.y), 12, dt); for (const i of [0, 1]) { goal(i, side(i) * 0.52, -0.44, 0.30); (p.footing[i] = this.foot[i]!).set(side(i) * 0.40, p.legs[i]!.at.y - 0.10, 0.45); } nod = 0.34; hn = 0.42; ht = 0.22 * (a.id % 2 ? 1 : -1); f = 'dizzy'; p.dangle = 0; break; }
         this.tilt = damp(this.tilt, 0, 9, dt); rot = this.tilt; this.lift = damp(this.lift, Math.max(0, a.ry * 0.86 - a.y), 12, dt); f = 'dizzy'; ht = Math.sin(t * 5) * 0.28; hn = Math.cos(t * 5) * 0.16; lean = Math.sin(t * 5) * 0.10; goal(0, side(0) * (R + 0.30), -a.ry / k * 0.72, 0.30); goal(1, side(1) * (R + 0.30), -a.ry / k * 0.72, 0.30); p.dangle = 0.2; yaw = clamp(-a.x * 0.12, -0.4, 0.4); this.halo(true); break;
       }
-      case 'exit': { rot = this.tilt; f = this.gone < 0.35 ? 'dizzy' : 'wow'; this.halo(this.gone < 0.12); [x, y, z, rot, scale] = this.leave(dt, x, y + this.lift, z, s); goal(0, side(0) * 0.45, top + 0.75, 0.1); goal(1, side(1) * 0.45, top + 0.75, 0.1); break; }
+      case 'exit': { rot = this.tilt; f = this.gone < 0.35 ? 'dizzy' : 'wow'; this.halo(this.gone < 0.12); [x, y, z, rot, scale] = this.leave(dt, x, y + this.lift, z, s); if (a.doll) { for (const i of [0, 1]) goal(i, side(i) * 0.50, -0.36, 0.25); nod = 0.3; hn = 0.4; p.dangle = 0.2; f = 'dizzy'; this.halo(false); break; } goal(0, side(0) * 0.45, top + 0.75, 0.1); goal(1, side(1) * 0.45, top + 0.75, 0.1); break; }
       case 'land': { lean = 0; goal(0, side(0) * (R + 0.6), 0.2, 0.2); goal(1, side(1) * (R + 0.6), 0.2, 0.2); yaw = 0; f = 'smug'; p.dangle = 0.1; break; }
       case 'run': case 'flee': {
         const v = Math.hypot(a.vx, 0.4), len = Math.abs((p.ex.foot ?? -1) + (R > 0.7 ? 0.7 : 0.45)) + 0.25; this.steps = (this.steps + dt * v / (len * k * 1.7)) % 1; if (!froz) p.walk = this.steps; yaw = a.yaw; const w = Math.sin(this.steps * TAU);
@@ -166,16 +196,18 @@ export class ActorView {
     else if (blind && !froz && !dance && !a.gag && a.phase === 'hang') { hands = 1; goal(F, side(F) * R * 0.10, top * 0.66 + 0.03 * Math.sin(t * 9), R * 1.12, 0.3 * side(F)); ht = -0.16 * side(F); lean = -0.05 * side(F); f = 'blind'; }
     // ---- arms on the rope
     const h2 = p.hold; if (a.kind === 'blekk') { p.salute = damp(p.salute, a.gag === 'wave' ? 1 : 0, 9, dt); p.saluteSide = F ? -1 : 1; if (a.phase === 'hang' || a.gape > 0) p.hold = (h2 ?? V()).copy(p.toBody(v3.set(0, grip(a) + 0.2, 0))); else p.hold = null; if (a.phase === 'fall') p.flapAmp = 1.2; else if (a.phase !== 'hang') p.flapAmp = 0.35; }
+    // The lower pair of arms does as the upper one, when it has nothing of its own to do.
+    if (arms.length > 2 && a.phase !== 'bridge' && a.phase !== 'dangle') for (const i of [2, 3]) { const m = arms[i]!, o = arms[i - 2]!; m.goal.copy(o.goal); m.goal.x += m.s * 0.12; m.goal.y -= 0.34; m.twist = o.twist; }
     if (hands > 0 && !a.boss) { const w = Math.sin(t * 1.3) * 0.02; goal(L, side(L) * 0.035, up.y + 0.13 + w, up.z); if (hands > 1) goal(F, side(F) * 0.035, up.y - 0.03 + w, up.z); }
     if (a.boss && (a.phase === 'hang' || a.phase === 'swoop')) { const free = a.phase === 'swoop' ? (a.side > 0 ? 0 : 1) : F; for (const i of [0, 1]) { if (hands < 2 && i === free) continue; goal(i, side(i) * 1.46, 0.42, 0.20); } if (a.bun) this.loot = free; }
     this.dress(dt, s, goal); this.trail(dt, rot);
     // ---- the whole of it
     if (a.kind === 'blekk') { const w = a.gag === 'puff' ? 0.34 * ease.out(1 - a.gagT / 1.25) : 0; this.swell = damp(this.swell, w, a.gag === 'puff' ? 10 : 22, dt); scale *= 1 + this.swell; }
-    if (a.kind === 'kong' && a.gag === 'inhale') scale *= 1 + 0.05 * Math.sin(t * 20) * 0.3 + 0.05;
+    if (a.boss && a.ko && p.bones.hat) p.bones.hat.scale.setScalar(0.001); if (a.kind === 'kong' && a.gag === 'inhale') scale *= 1 + 0.05 * Math.sin(t * 20) * 0.3 + 0.05;
     g.position.set(x, y + (a.phase === 'down' ? this.lift : 0), z); this.at.copy(g.position); p.look.uFar.value = air(z);
     // Turned over like a paper doll: thin for a moment, and then one sees the other side.
     if (spin) this.over += dt * 9; else { const half = Math.round(this.over / Math.PI), goal = ((half & 1) === (back ? 1 : 0) ? half : half + (this.over / Math.PI > half ? 1 : -1)) * Math.PI; this.over += clamp(goal - this.over, -dt * 17, dt * 17); }
-    const wide = Math.cos(this.over); p.back = wide < 0; g.scale.set(scale * Math.max(Math.abs(wide), 0.08), scale * (1 + 0.05 * (1 - Math.abs(wide))), scale); g.quaternion.setFromAxisAngle(ez, rot); g.rotation.z = rot;
+    const wide = Math.cos(this.over); p.back = wide < 0; g.scale.set(scale * Math.max(Math.abs(wide), 0.08), scale * tall * (1 + 0.05 * (1 - Math.abs(wide))), scale); g.quaternion.setFromAxisAngle(ez, rot); g.rotation.z = rot;
     p.yaw.to = yaw; p.lean.to = lean; p.nod.to = nod; p.headNod.to = hn; p.headTilt.to = ht; p.headTurn.to = hturn;
     if (a.phase !== 'hop') p.squash.to = 1;
     this.face = f; p.feel(FACES[this.face]);
@@ -224,7 +256,8 @@ export class ActorView {
       }
     }
     if (a.bun && !this.bun) { this.bun = propMesh('bolle', true, p.look); this.p.group.add(this.bun); p.squash.kick(5); } else if (!a.bun && this.bun) { this.bun.removeFromParent(); this.bun = null; }
-    if (this.bun && a.boss) { const m = p.arms[this.loot]!; this.bun.position.copy(m.now).add(p.restOf('body')).add(v1.set(m.s * 0.10, 0.20, 0.22)); this.bun.rotation.set(0.42, 0, 0.16 * Math.sin(this.t * 7)); this.bun.scale.setScalar(1.15 / a.size); }
+    if (this.bun && a.doll) { this.bun.position.set(0, 0.02 + 0.02 * Math.sin(this.t * 13), 0.60); this.bun.rotation.set(0.42, 0, 0.10 * Math.sin(this.t * 9)); this.bun.scale.setScalar(0.80 / a.size); }
+    else if (this.bun && a.boss) { const m = p.arms[this.loot]!; this.bun.position.copy(m.now).add(p.restOf('body')).add(v1.set(m.s * 0.10, 0.20, 0.22)); this.bun.rotation.set(0.42, 0, 0.16 * Math.sin(this.t * 7)); this.bun.scale.setScalar(1.15 / a.size); }
     else if (this.bun) { const top = p.ex.top ?? 0.6; this.bun.position.set(0, top + 0.30 + 0.03 * Math.sin(this.t * 15), 0.06); this.bun.rotation.set(0.42, 0, 0.14 * Math.sin(this.t * 9)); this.bun.scale.setScalar(0.95 / a.size); if (a.kind === 'flaks') this.bun.position.set(0, (p.ex.foot ?? -0.5) - 0.22, 0.1); }
     if (a.held && !this.held) { this.held = foodMesh(a.held, p.look); this.held.scale.multiplyScalar(1 / a.size); this.p.group.add(this.held); } else if (!a.held && this.held) { this.held.removeFromParent(); this.held = null; }
     if (this.held) { const m = p.arms[1 - this.hand]; if (m) this.held.position.copy(m.now).add(v1.set(m.s * 0.06, 0.10, 0.05)); this.held.rotation.z = Math.sin(this.t * 7) * 0.25; }

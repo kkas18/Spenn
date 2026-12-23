@@ -29,7 +29,7 @@ export const FACES = {
 export type FaceName = keyof typeof FACES;
 
 /** How far the jaw swings up before the mouth is shut (radians). */
-const JAW: Record<Creature, number> = { lodden: 0.5, klump: 0.27, prikk: 0.31, blekk: 0, flaks: 0.42, gele: 0.48, abra: 0.3, slenga: 0.36, dusk: 0.28, kong: 0.6 };
+const JAW: Record<Creature, number> = { lodden: 0.5, klump: 0.27, prikk: 0.31, blekk: 0, flaks: 0.42, gele: 0.48, abra: 0.3, slenga: 0.36, dusk: 0.28, kong: 0.6, snorre: 0.36, dukke: 0.30 };
 
 interface Limb { a: THREE.Bone; b: THREE.Bone; c: THREE.Bone; s: number; at: THREE.Vector3; l1: number; l2: number; axis: 'x' | 'y'; goal: THREE.Vector3; now: THREE.Vector3; vel: THREE.Vector3; twist: number }
 
@@ -69,6 +69,7 @@ export class Puppet {
   gaze = V(0, 0, 1);
   private gz = V(0, 0, 1); private blink = 1 + fx.f(3); private blinkT = 9; private saccade = 0; private sac = V();
   flap = 0; flapAmp = 0; walk = -1; dangle = 1; tremble = 0; wag = 0.25;
+  /** Where a foot is held, if something holds it (as the arms' goals, from the middle of the body). */ readonly footing: (THREE.Vector3 | null)[] = [null, null];
   time = fx.f(20); alive = true;
   readonly size: number;
   readonly mesh: THREE.SkinnedMesh;
@@ -87,9 +88,10 @@ export class Puppet {
     // Rest places in the model's own space.
     for (const o of b.mesh.skeleton.bones) { const p = V(); let n: THREE.Object3D | null = o; while (n && (n as THREE.Bone).isBone) { p.add(n.position); n = n.parent; } this.rest[o.name] = p; }
     const B = this.bones, R = this.rest, bodyAt = R.body!;
+    // (One of them has four arms: the other pair comes after the first.)
+    for (const k of ['', '2']) for (const s of [1, -1]) { const S = k + (s > 0 ? 'L' : 'R'); if (B['armA' + S]) this.arms.push(this.limb(B['armA' + S]!, B['armB' + S]!, B['hand' + S]!, s, 'x', bodyAt)); }
     for (const s of [1, -1]) {
       const S = s > 0 ? 'L' : 'R';
-      if (B['armA' + S]) this.arms.push(this.limb(B['armA' + S]!, B['armB' + S]!, B['hand' + S]!, s, 'x', bodyAt));
       if (B['legA' + S]) this.legs.push(this.limb(B['legA' + S]!, B['legB' + S]!, B['foot' + S]!, s, 'y', bodyAt));
     }
     const head = B.head!, h0 = R.head!, eyes = this.ex.eyes ?? [], one = eyes.length === 1;
@@ -210,7 +212,8 @@ export class Puppet {
     for (const a of this.arms) this.reach(a, dt, 150, 15);
     for (let i = 0; i < this.legs.length; i++) {
       const l = this.legs[i]!, len = l.l1 + l.l2;
-      if (this.walk >= 0) {
+      const held = this.footing[i]; if (held) { l.goal.copy(held); this.reach(l, dt, 150, 14); }
+      else if (this.walk >= 0) {
         const ph = this.walk * TAU + (i ? Math.PI : 0), st = Math.sin(ph), li = Math.max(0, Math.cos(ph));
         l.goal.set(l.at.x, l.at.y - len + li * len * 0.75, l.at.z + st * len * 0.95);
         l.now.lerp(l.goal, 1 - Math.exp(-40 * dt)); l.vel.set(0, 0, 0);

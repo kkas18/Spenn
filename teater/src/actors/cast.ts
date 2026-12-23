@@ -16,6 +16,7 @@ export interface Role {
   moods: FaceName[];
   /** What it sounds like: pitch and how much of a growl. */
   pitch: number; growl: number;
+  /** Not one of the ensemble, but with a number of its own (the bosses since the king, and what they bring). */ guest?: boolean;
 }
 
 export const CAST: Record<Creature, Role> = {
@@ -44,7 +45,13 @@ export const CAST: Record<Creature, Role> = {
     suits: [{ a: '#ff93c0', b: '#fff6ee', c: '#b02f63', iris: '#3f8fd8', print: [2, 1, 9, 1], not: ['godteri'] }, { a: '#8be6c6', b: '#fffaf0', c: '#c2386e', iris: '#8a4be0', print: [2, 1, 9, 1], not: ['hav'] }] },
   kong: { no: 'Kong Rap', en: 'King Burp', size: 1.12, hp: 14, points: 250, from: 5, pace: 0.16, moods: ['angry', 'laugh', 'smug'], pitch: 0.4, growl: 1,
     suits: [{ a: '#7447d6', b: '#ffcf7a', c: '#3d1f72', iris: '#ff9a1f', brow: '#2c1258', not: ['natt'] }] },
+  snorre: { guest: true, no: 'Dukkefører Snorre', en: 'Stringfellow', size: 1.16, hp: 21, points: 250, from: 10, pace: 0.16, moods: ['smug', 'glad', 'laugh'], pitch: 1.25, growl: 0.15,
+    suits: [{ a: '#ff7a63', b: '#fff1d6', c: '#ffc02e', iris: '#2f9b8f', brow: '#1f1a3d', print: [6, 1, 42, 1] }] },
+  dukke: { guest: true, no: 'Marionette', en: 'Marionette', size: 1.06, hp: 99, points: 60, from: 10, pace: 0.3, moods: ['glad', 'wow', 'shut'], pitch: 2.0, growl: 0,
+    suits: [{ a: '#f0b468', b: '#ef3f52', c: '#ffeec6', iris: '#5b3a26', brow: '#5a2f1c' }, { a: '#f0b468', b: '#ffcf3a', c: '#ffeec6', iris: '#5b3a26', brow: '#5a2f1c' }, { a: '#f0b468', b: '#2fb676', c: '#ffeec6', iris: '#5b3a26', brow: '#5a2f1c' }, { a: '#f0b468', b: '#a866ee', c: '#ffeec6', iris: '#5b3a26', brow: '#5a2f1c' }] },
 };
 
+/** The ensemble: everybody the medal is about. */
+export const ENSEMBLE = (Object.keys(CAST) as Creature[]).filter((k) => !CAST[k].guest);
 /** The suits (by number) that show up well in a set (test/colours.mjs). */
 export function wardrobe(kind: Creature, set: SetName): number[] { return CAST[kind].suits.flatMap((s, i) => (s.not?.includes(set) ? [] : [i])); }

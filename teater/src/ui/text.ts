@@ -1,6 +1,7 @@
 import type { SetName } from '../gfx/sets';
 import { asDate } from '../sim/day';
 import { FEAT, FeatId, QuestId } from '../sim/goals';
+import type { Boss } from '../sim/plot';
 import type { Label, PerkId, Twist } from '../sim/types';
 
 /** Everything that is written, in Norwegian and English. */
@@ -11,14 +12,13 @@ export const getLang = (): Lang => lang;
 const W = {
   start: ['Dra og slipp for å starte', 'Pull and let go to start'], startEasy: ['Trykk for å starte', 'Tap to start'], goOn: ['Fortsett fra akt {n}', 'Continue from act {n}'], anew: ['Start på nytt', 'Start over'],
   normal: ['Vanlig', 'Normal'], easy: ['Lett', 'Easy'], easyWhy: ['For de minste: trykk på monsteret, så flyr maten', 'For the little ones: tap a monster to throw'],
-  best: ['Rekord', 'Best'], act: ['Akt {n}', 'Act {n}'], boss: ['Kong Rap', 'King Burp'], score: ['Poeng', 'Score'],
+  best: ['Rekord', 'Best'], act: ['Akt {n}', 'Act {n}'], score: ['Poeng', 'Score'],
   pause: ['Pause', 'Paused'], resume: ['Fortsett', 'Resume'], again: ['Spill igjen', 'Play again'], menu: ['Meny', 'Menu'], settings: ['Innstillinger', 'Settings'], close: ['Lukk', 'Close'],
   over: ['Bollene er borte!', 'The buns are gone!'], overWhy: ['Monstrene tok siste bollen i akt {n}.', 'The monsters took the last bun in act {n}.'], record: ['Ny rekord!', 'New record!'], hits: ['Treff', 'Hits'], felled: ['Monstre av scenen', 'Monsters off stage'], streak: ['Lengste rekke', 'Longest streak'],
   clear: ['Bravo!', 'Bravo!'], perfect: ['Ingen boller tapt', 'No buns lost'], choose: ['Skyt på skiltet du vil ha', 'Shoot the sign you want'], chooseEasy: ['Trykk på skiltet du vil ha', 'Tap the sign you want'],
-  show: ['Showtime!', 'Showtime!'], wipe: ['Tørk av med fingeren!', 'Wipe it off with your finger!'], fresh: ['Ny på scenen', 'New on stage'], stolen: ['Stjålet!', 'Stolen!'], coming: ['Kongen kommer', 'The King is coming'],
+  show: ['Showtime!', 'Showtime!'], wipe: ['Tørk av med fingeren!', 'Wipe it off with your finger!'], fresh: ['Ny på scenen', 'New on stage'], stolen: ['Stjålet!', 'Stolen!'],
   dareYes: ['Du våger!', 'You dare!'], dareWhat: ['Flere monstre og dobbel poengsum.', 'More monsters and double points.'], darePrize: ['Mister du ingen boller, får du en til.', 'Lose no bun and you win one more.'], dared: ['Du våger: {w}', 'You dare: {w}'], dareFull: ['Mister du ingen boller, får du en bonus.', 'Lose no bun and you win a bonus.'], dareWon: ['Våget og vunnet: en bolle til', 'Dared and won: one more bun'], dareBonus: ['Våget og vunnet!', 'Dared and won!'], chooseDare: ['Velg et skilt. Tør du mer? Skyt på det røde først.', 'Pick a sign. Dare more? Shoot the red one first.'],
   hintDark: ['Siktet er lykta di. De som blendes, går saktere.', 'The sight is your lamp. Those it dazzles slow down.'], hintStorm: ['Vinden tar med seg maten. Siktet viser hvor den lander.', 'The wind bends your throw. The sight shows where it lands.'],
-  hintKong: ['Kongen tar fart! Treff ham før han slipper seg ned.', 'The King is taking a run-up! Hit him before he swoops.'],
   hintPull: ['Dra ned og slipp', 'Pull down and let go'], hintTap: ['Trykk på monsteret', 'Tap the monster'], hintBun: ['Pass på bollene! Treff tyven før den rekker ut.', 'Mind the buns! Hit the thief before it gets out.'],
   language: ['Språk', 'Language'], sound: ['Lyd', 'Sound'], music: ['Musikk i menyen', 'Music in the menu'], pull: ['Draglengde', 'Pull length'], short: ['Kort', 'Short'], mid: ['Middels', 'Medium'], long: ['Lang', 'Long'], big: ['Større tekst', 'Larger text'], calm: ['Rolig kamera', 'Calm camera'], shake: ['Vibrasjon', 'Vibration'], gfx: ['Grafikk', 'Graphics'], auto: ['Auto', 'Auto'], low: ['Lav', 'Low'], high: ['Høy', 'High'], on: ['På', 'On'], off: ['Av', 'Off'], how: ['Slik spiller du', 'How to play'], credits: ['Takk til', 'Credits'],
   how1: ['Dra ned hvor som helst på skjermen og slipp. Maten flyr dit siktet peker.', 'Pull down anywhere on the screen and let go. The food flies where the sight points.'], how2: ['Monstre som når gulvet, løper etter bollene. Treff dem før de er ute av scenen, så kommer bollen tilbake.', 'Monsters that reach the floor go for the buns. Hit them before they leave the stage and the bun comes back.'], how3: ['Treff på rad gir flere poeng. Lampene nederst viser applausen: når alle lyser, er det showtime.', 'Hits in a row score more. The lamps in front show the applause: when all are lit, it is showtime.'], how4: ['Prøv alt på scenen: sandsekker, gong, måne og teppe.', 'Try everything on stage: sandbags, the gong, the moon and the curtain.'], how5: ['Pause: trykk raskt to ganger (i Lett: med to fingre), eller bruk tilbakeknappen.', 'Pause: tap twice quickly (in Easy: with two fingers), or use the back button.'],
@@ -34,8 +34,18 @@ const W = {
 export type Key = keyof typeof W;
 export const t = (k: Key, o: Record<string, string | number> = {}): string => W[k][lang === 'no' ? 0 : 1].replace(/\{(\w+)\}/g, (_, q: string) => String(o[q] ?? ''));
 
-const LABEL: Record<Label, [string, string]> = { far: ['Langskudd!', 'Long shot!'], mouth: ['Midt i munnen!', 'Right in the mouth!'], chain: ['Domino', 'Domino'], air: ['Luftpost', 'Air mail'], saved: ['Reddet!', 'Saved!'], pan: ['Klonk!', 'Clonk!'], bag: ['Sekk i hodet!', 'Sandbagged!'], shatter: ['Knas!', 'Crack!'], crash: ['Overende!', 'Bowled over!'], crown: ['Kongen er slått!', 'The King is beaten!'], brake: ['Bremset!', 'Stopped!'], streak: ['På rad', 'In a row'], umbrella: ['Boing!', 'Boing!'], caught: ['Fanget!', 'Caught!'], rope: ['Klipp!', 'Snip!'], zap: ['Zapp!', 'Zap!'] };
+const LABEL: Record<Label, [string, string]> = { far: ['Langskudd!', 'Long shot!'], mouth: ['Midt i munnen!', 'Right in the mouth!'], chain: ['Domino', 'Domino'], air: ['Luftpost', 'Air mail'], saved: ['Reddet!', 'Saved!'], pan: ['Klonk!', 'Clonk!'], bag: ['Sekk i hodet!', 'Sandbagged!'], shatter: ['Knas!', 'Crack!'], crash: ['Overende!', 'Bowled over!'], brake: ['Bremset!', 'Stopped!'], tangle: ['Nå detter han!', 'Down he goes!'], streak: ['På rad', 'In a row'], umbrella: ['Boing!', 'Boing!'], caught: ['Fanget!', 'Caught!'], rope: ['Klipp!', 'Snip!'], zap: ['Zapp!', 'Zap!'] };
 export const label = (l: Label, k?: number): string => { const s = LABEL[l][lang === 'no' ? 0 : 1]; return k && k > 1 && (l === 'chain' || l === 'air' || l === 'rope') ? `${s} ×${k}` : l === 'chain' || l === 'air' ? `${s}!` : s; };
+
+/** The bosses: the card before their act, what is said when they are beaten, and what one ought to know the first time. */
+const BOSS: Record<Boss, Record<'coming' | 'beaten' | 'hint', [string, string]>> = {
+  kong: { coming: ['Kongen kommer', 'The King is coming'], beaten: ['Kongen er slått!', 'The King is beaten!'], hint: ['Kongen tar fart! Treff ham før han slipper seg ned.', 'The King is taking a run-up! Hit him before he swoops.'] },
+  snorre: { coming: ['Dukkeføreren kommer', 'The puppeteer is coming'], beaten: ['Dukkeføreren er slått!', 'The puppeteer is beaten!'], hint: ['Dukkene er av tre. Skyt av trådene deres!', 'The puppets are made of wood. Shoot their strings!'] },
+};
+const no = (): 0 | 1 => (lang === 'no' ? 0 : 1);
+export const coming = (k: Boss): string => BOSS[k].coming[no()];
+export const bossHint = (k: Boss): string => BOSS[k].hint[no()];
+export const beaten = (k: string): string => (BOSS[k as Boss] ?? BOSS.kong).beaten[no()];
 
 const SET: Record<SetName, [string, string]> = { natt: ['Under månen', 'Under the moon'], skog: ['Høstskogen', 'The autumn wood'], slott: ['Kongens slott', 'The royal castle'], hav: ['På de syv hav', 'On the seven seas'], godteri: ['Godterilandet', 'The land of sweets'] };
 export const setName = (s: SetName): string => SET[s][lang === 'no' ? 0 : 1];
@@ -69,7 +79,7 @@ const QUEST: Record<QuestId, (n: number) => [string, string]> = {
   act: (n) => [`Kom til akt ${n}`, `Reach act ${n}`],
   clean: (n) => [`Klar ${n} akter uten å miste en bolle`, `Clear ${n} acts without losing a bun`],
   shows: (n) => (n === 1 ? ['Få showtime', 'Get to showtime'] : [`Få showtime ${n} ganger`, `Get to showtime ${n} times`]),
-  king: (n) => (n === 1 ? ['Slå Kong Rap', 'Beat King Burp'] : [`Slå Kong Rap ${n} ganger`, `Beat King Burp ${n} times`]),
+  king: (n) => (n === 1 ? ['Slå en av sjefene', 'Beat one of the bosses'] : [`Slå ${n} sjefer`, `Beat ${n} bosses`]),
   mouth: (n) => [`Treff ${n} monstre midt i munnen`, `Hit ${n} monsters right in the mouth`],
   knock: (n) => [`Velt ${n} monstre med andre monstre`, `Knock over ${n} monsters with other monsters`],
   air: (n) => [`Treff monstre ${n} ganger mens de faller`, `Hit monsters ${n} times as they fall`],
@@ -95,7 +105,7 @@ const FEAT_SAYS: Record<FeatId, { name: [string, string]; how: [string, string] 
   air: { name: ['Sjonglør', 'Juggler'], how: [`Treff det samme monsteret ${word(FEAT.air, 0)} ganger før det lander`, `Hit the same monster ${word(FEAT.air, 1)} times before it lands`] },
   clean: { name: ['Fullt fat', 'Full plate'], how: [`Klar de ${word(FEAT.clean, 0)} første aktene uten å miste en bolle`, `Clear the first ${word(FEAT.clean, 1)} acts without losing a bun`] },
   chef: { name: ['Kjøkkensjef', 'Head chef'], how: [`Få ${word(FEAT.stars, 0)} stjerner på en oppgradering`, `Get ${word(FEAT.stars, 1)} stars on one upgrade`] },
-  cast: { name: ['Hele ensemblet', 'The whole cast'], how: [`Få alle de ${word(FEAT.cast, 0)} slagene monstre av scenen`, `Send all ${word(FEAT.cast, 1)} kinds of monsters off stage`] },
+  cast: { name: ['Hele ensemblet', 'The whole cast'], how: [`Få alle de ${word(FEAT.cast, 0)} faste monstrene av scenen`, `Send all ${word(FEAT.cast, 1)} regular monsters off stage`] },
   sharp: { name: ['Skarpskytter', 'Sharpshooter'], how: [`Treff med ni av ti skudd i en runde i Vanlig, minst ${FEAT.shots} skudd`, `Hit with nine shots out of ten in a Normal run, at least ${FEAT.shots} shots`] },
   late: { name: ['Nattforestilling', 'Late show'], how: [`Kom til akt ${FEAT.late}`, `Reach act ${FEAT.late}`] },
   guest: { name: ['Stamgjest', 'Regular guest'], how: [`Spill dagens utfordring på ${word(FEAT.days, 0)} forskjellige dager`, `Play the daily challenge on ${word(FEAT.days, 1)} different days`] },

@@ -1,17 +1,19 @@
 import { Dice } from '../src/core/math';
 import { canDare } from '../src/sim/director';
 import type { Actor, Ev } from '../src/sim/types';
-import { EYE, FOOD, TOP, World } from '../src/sim/world';
+import { tie } from '../src/sim/place';
+import { EYE, FOOD, World } from '../src/sim/world';
 
 /** A stand-in for somebody at the slingshot. `think` is the time it takes to
  *  find a target and drag, `miss` how far off the sight tends to be (metres),
  *  `wise` how often it thinks of where the one it hits will fly, or goes for
- *  the rope of those that are tough, `trim` how much of a gust it makes up for. */
-export interface Hand { think: number; miss: number; lead: number; wise: number; trim: number }
+ *  the rope of those that are tough, `trim` how much of a gust it makes up for,
+ *  `twig` how often it remembers that dolls are of wood, and only their threads are any good. */
+export interface Hand { think: number; miss: number; lead: number; wise: number; trim: number; twig: number }
 export const HANDS = {
-  child: { think: 1.55, miss: 1.25, lead: 0, wise: 0, trim: 0.3 },
-  casual: { think: 0.92, miss: 0.85, lead: 0.4, wise: 0.25, trim: 0.7 },
-  keen: { think: 0.62, miss: 0.50, lead: 0.8, wise: 0.8, trim: 0.92 },
+  child: { think: 1.55, miss: 1.25, lead: 0, wise: 0, trim: 0.3, twig: 0.7 },
+  casual: { think: 0.92, miss: 0.85, lead: 0.4, wise: 0.25, trim: 0.7, twig: 0.9 },
+  keen: { think: 0.62, miss: 0.50, lead: 0.8, wise: 0.8, trim: 0.92, twig: 1 },
 } satisfies Record<string, Hand>;
 
 export class Bot {
@@ -21,15 +23,15 @@ export class Bot {
   private worst(w: World): Actor | null {
     let b: Actor | null = null, bs = -Infinity;
     for (const a of w.actors) {
-      if (!w.solid(a) || a.ko || a.y > 9.3 || a.frozen > 0.8) continue;
-      const s = (a.bun ? 30 : 0) + (a.phase === 'run' || a.phase === 'grab' || a.phase === 'hop' ? 20 : 0) + (a.phase === 'dive' ? 24 : 0) - a.y + (a.gag === 'shield' ? -8 : 0) + (a.gag === 'puff' || a.gag === 'hold' ? 10 : 0) + (a.plot && a.plot.need > 0 && (a.plot.now === 'swing' || a.plot.now === 'sweep') ? 22 : 0) + this.d.f(1.5);
+      if (!w.solid(a) || a.ko || a.y > 9.3 || a.frozen > 0.8 || w.behind(a)) continue;
+      const s = (a.bun ? 30 : 0) + (a.phase === 'run' || a.phase === 'grab' || a.phase === 'hop' ? 20 : 0) + (a.phase === 'dive' ? 24 : 0) - a.y + (a.gag === 'shield' ? -8 : 0) + (a.gag === 'puff' || a.gag === 'hold' ? 10 : 0) + (a.plot && a.plot.need > 0 && (a.plot.now === 'swing' || a.plot.now === 'sweep') ? 22 : 0) + (a.phase === 'dangle' ? 16 : 0) + (a.doll ? (a.doll.job === 'down' || a.doll.job === 'take' ? 24 : 7) : 0) + this.d.f(1.5);
       if (s > bs) { bs = s; b = a; }
     }
     return b;
   }
   /** At which side of it, so that it flies into somebody; or at the rope above it. */
   private scheme(w: World, g: Actor): void {
-    this.plan = [0, 0]; this.cut = false; if (this.hand.wise <= 0 || !this.d.chance(this.hand.wise) || w.show > 0 || g.ko) return; const kg = FOOD[w.next].kg, on = g.rope ? w.actors.filter((o) => o.rope === g.rope).length : 0;
+    this.plan = [0, 0]; this.cut = false; if (g.doll) { this.cut = w.show <= 0 && this.d.chance(this.hand.twig); return; } if (this.hand.wise <= 0 || !this.d.chance(this.hand.wise) || w.show > 0 || g.ko) return; const kg = FOOD[w.next].kg, on = g.rope ? w.actors.filter((o) => o.rope === g.rope).length : 0;
     if (g.rope && !g.boss && g.phase === 'hang' && g.y < 8 && (on > 1 || g.hp > 1) && this.d.chance(0.5)) { this.cut = true; return; }
     if (g.hp > 1 || g.pan || g.boss) return; for (const [x, y] of [[0, 0], [-0.6, 0], [0.6, 0], [-0.5, -0.5], [0.5, -0.5]] as const) if (w.course(g, x, y, kg).to) { this.plan = [x * g.rx, y * g.ry]; return; }
   }
@@ -42,7 +44,7 @@ export class Bot {
     const g = this.goal; w.aim.on = !!g; if (!g) return;
     this.aimT += dt; const t = 0.42 * this.hand.lead, s = EYE.z / (EYE.z - g.z);
     let x = g.x + g.vx * t + this.plan[0] * 1.5, y = g.y + Math.max(-3, g.vy * t) + this.plan[1] * 1.5;
-    if (this.cut && g.rope) { const R = g.rope, th = R.th + R.om * t, above = w.actors.reduce((m, o) => (o.rope === R ? Math.max(m, o.off) : m), 0); y = TOP - Math.cos(th) * (R.len - above) + 0.8; x = R.ax + Math.tan(th) * (TOP - y); }
+    if (this.cut && g.rope) { const R = g.rope, th = R.th + R.om * t, above = w.actors.reduce((m, o) => (o.rope === R ? Math.max(m, o.off) : m), 0); y = tie(R) - Math.cos(th) * (R.len - above) + (g.doll ? Math.min(0.7, R.len * 0.6) : 0.8); x = R.ax + Math.tan(th) * (tie(R) - y); }
     w.aim.x = x * s + this.off[0] * (this.cut ? 0.5 : 1) - (w.sight.x - w.aim.x) * this.hand.trim; w.aim.y = EYE.y + (y - EYE.y) * s + this.off[1] * (this.cut ? 0.5 : 1);
     if (this.wait <= 0 && this.aimT > 0.12) { w.release(); this.wait = this.hand.think * this.d.f(0.8, 1.25); this.goal = null; }
   }
