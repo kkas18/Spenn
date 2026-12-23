@@ -3,7 +3,7 @@ import { fx, TAU } from '../core/math';
 
 /** Ink and food on the glass between the stage and the player. It runs down
  *  by itself and can be wiped off with a finger. The picture's red, green and
- *  blue are the paint, alpha how thick it lies; the post pass does the rest. */
+ *  blue are the paint, alpha how thick it lies; post.ts draws edge and light. */
 const W = 256, H = 560;
 /** A drop on its way down: where, how wide, how fast, how far yet, and how long it waits. */
 interface Run { x: number; y: number; r: number; v: number; far: number; wait: number; col: string }

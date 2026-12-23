@@ -22,7 +22,7 @@ const W = {
 export type Key = keyof typeof W;
 export const t = (k: Key, o: Record<string, string | number> = {}): string => W[k][lang === 'no' ? 0 : 1].replace(/\{(\w+)\}/g, (_, q: string) => String(o[q] ?? ''));
 
-const LABEL: Record<Label, [string, string]> = { mouth: ['Midt i munnen!', 'Right in the mouth!'], chain: ['Domino', 'Domino'], air: ['Luftpost', 'Air mail'], saved: ['Reddet!', 'Saved!'], pan: ['Klonk!', 'Clonk!'], bag: ['Sekk i hodet!', 'Sandbagged!'], shatter: ['Knas!', 'Crack!'], crash: ['Overende!', 'Bowled over!'], crown: ['Kongen er slått!', 'The King is beaten!'], streak: ['På rad', 'In a row'], umbrella: ['Boing!', 'Boing!'], caught: ['Fanget!', 'Caught!'] };
+const LABEL: Record<Label, [string, string]> = { far: ['Langskudd!', 'Long shot!'], mouth: ['Midt i munnen!', 'Right in the mouth!'], chain: ['Domino', 'Domino'], air: ['Luftpost', 'Air mail'], saved: ['Reddet!', 'Saved!'], pan: ['Klonk!', 'Clonk!'], bag: ['Sekk i hodet!', 'Sandbagged!'], shatter: ['Knas!', 'Crack!'], crash: ['Overende!', 'Bowled over!'], crown: ['Kongen er slått!', 'The King is beaten!'], streak: ['På rad', 'In a row'], umbrella: ['Boing!', 'Boing!'], caught: ['Fanget!', 'Caught!'] };
 export const label = (l: Label, k?: number): string => { const s = LABEL[l][lang === 'no' ? 0 : 1]; return k && k > 1 && (l === 'chain' || l === 'air') ? `${s} ×${k}` : l === 'chain' || l === 'air' ? `${s}!` : s; };
 
 const SET: Record<SetName, [string, string]> = { natt: ['Under månen', 'Under the moon'], skog: ['Høstskogen', 'The autumn wood'], slott: ['Kongens slott', 'The royal castle'], hav: ['På de syv hav', 'On the seven seas'], godteri: ['Godterilandet', 'The land of sweets'] };

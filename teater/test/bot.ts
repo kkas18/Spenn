@@ -18,7 +18,7 @@ export class Bot {
   private worst(w: World): Actor | null {
     let b: Actor | null = null, bs = -Infinity;
     for (const a of w.actors) {
-      if (a.phase === 'down' || a.phase === 'exit' || a.ko || a.y > 9.3 || a.frozen > 0.8) continue;
+      if (!w.solid(a) || a.ko || a.y > 9.3 || a.frozen > 0.8) continue;
       const s = (a.bun ? 30 : 0) + (a.phase === 'run' || a.phase === 'grab' || a.phase === 'hop' ? 20 : 0) + (a.phase === 'dive' ? 24 : 0) - a.y + (a.gag === 'shield' ? -8 : 0) + (a.gag === 'puff' || a.gag === 'hold' ? 10 : 0) + this.d.f(1.5);
       if (s > bs) { bs = s; b = a; }
     }
@@ -27,7 +27,7 @@ export class Bot {
   step(w: World, dt: number): void {
     if (w.state !== 'play') return;
     this.wait -= dt * (w.show > 0 ? 3 : 1);
-    if (this.goal && (this.goal.id < 0 || this.goal.phase === 'down')) this.goal = null;
+    if (this.goal && (this.goal.id < 0 || !w.solid(this.goal))) this.goal = null;
     if (!this.goal) { this.goal = this.worst(w); this.aimT = 0; const a = this.d.f(6.28), r = this.hand.miss * Math.sqrt(this.d.f()); this.off = [Math.cos(a) * r, Math.sin(a) * r]; }
     const g = this.goal; w.aim.on = !!g; if (!g) return;
     this.aimT += dt; const t = 0.42 * this.hand.lead, s = EYE.z / (EYE.z - g.z);

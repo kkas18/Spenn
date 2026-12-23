@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { coatGeometry, shared } from '../gfx/skin';
+import { inked } from '../gfx/ink';
 
 export interface Extras {
   eyes?: [number, number, number, number][];
@@ -11,8 +11,7 @@ export interface Extras {
   hat?: [number, number, number];
   /** The title's lamps: x, y, z and which letter. */ bulbs?: [number, number, number, number][]; width?: number;
 }
-export interface Model { root: THREE.Object3D; geo: THREE.BufferGeometry; ex: Extras; bones: string[]; coat?: THREE.InstancedBufferGeometry; /** Triangles: all of them, and the lighter set; for the body and for its coat. */ full: Two; low?: Two }
-type Two = [THREE.BufferAttribute, THREE.BufferAttribute | null];
+export interface Model { root: THREE.Object3D; geo: THREE.BufferGeometry; ex: Extras; bones: string[]; /** Triangles: all of them, and the lighter set (each with its line). */ full: THREE.BufferAttribute; low?: THREE.BufferAttribute }
 
 export const CREATURES = ['lodden', 'klump', 'prikk', 'blekk', 'flaks', 'gele', 'abra', 'slenga', 'dusk', 'kong'] as const;
 export const PROPS = ['tomat', 'pai', 'iskrem', 'melon', 'chili', 'bolle', 'panne', 'paraply', 'sekk', 'gong', 'pinata', 'sprettert'] as const;
@@ -33,29 +32,29 @@ async function file(name: string): Promise<ArrayBuffer> {
   return text ? Uint8Array.from(atob(((await r.json()) as { glb: string }).glb), (c) => c.charCodeAt(0)).buffer : r.arrayBuffer();
 }
 
-/** Loads and prepares the named models; `step` hears how far it has come. */
-export async function loadModels(names: readonly string[], shells: number, step: (k: number) => void): Promise<void> {
+/** Shadows are cast by the shape itself, not by the line round it. */
+export function shadowOnly(m: THREE.Mesh): void {
+  const g = m.geometry; m.onBeforeShadow = () => { g.setDrawRange(0, g.index!.count / 2); }; m.onAfterShadow = () => { g.setDrawRange(0, Infinity); };
+}
+
+/** Loads the named models and draws their lines and hair; `step` hears how
+ *  far it has come. */
+export async function loadModels(names: readonly string[], step: (k: number) => void): Promise<void> {
   const loader = new GLTFLoader();
   let n = 0;
   await Promise.all(names.map(async (name) => {
     const g = await loader.parseAsync(await file(name), '');
     const ex = (g.parser.json as { extras: Extras }).extras;
-    const mesh = g.scene.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
-    const geo = mesh.geometry;
-    geo.computeBoundingSphere();
-    const coat = ex.furIndex > 0 && shells > 0 ? coatGeometry(geo, ex.furIndex, shells) : undefined, full: Two = [geo.index!, coat?.index ?? null];
-    const li = ex.low ? ((await g.parser.getDependency('accessor', ex.low.index)) as THREE.BufferAttribute) : null; const low: Two | undefined = li ? [li, coat ? new THREE.BufferAttribute((li.array as Uint16Array).subarray(0, ex.low!.fur), 1) : null] : undefined;
-    store.set(name, { root: g.scene, geo, ex, bones: mesh.skeleton.bones.map((b) => b.name), coat, full, low });
+    const mesh = g.scene.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh, src = mesh.geometry;
+    const li = ex.low ? ((await g.parser.getDependency('accessor', ex.low.index)) as THREE.BufferAttribute) : null;
+    const { geo, lists } = inked(src, li ? [src.index!.array, li.array] : [src.index!.array], { index: ex.furIndex, len: ex.fur ?? 0 });
+    mesh.geometry = geo; src.dispose(); store.set(name, { root: g.scene, geo, ex, bones: mesh.skeleton.bones.map((b) => b.name), full: lists[0]!, low: lists[1] });
     step(++n / names.length);
   }));
 }
 
-/** From now on every coat is drawn in this many layers, and everything with
- *  all its triangles or with the lighter set. */
-export function setDetail(shells: number, light: boolean): void {
-  shared.uShells.value = shells;
-  for (const m of store.values()) { const [a, b] = (light && m.low) || m.full; if (m.geo.index !== a) m.geo.setIndex(a); if (m.coat) { m.coat.instanceCount = shells; if (b && m.coat.index !== b) m.coat.setIndex(b); } }
-}
+/** From now on everything is drawn with all its triangles or with the lighter set. */
+export function setDetail(light: boolean): void { for (const m of store.values()) { const i = (light && m.low) || m.full; if (m.geo.index !== i) m.geo.setIndex(i); } }
 
 /** A fresh skeleton and skin of a creature (geometry shared). */
 export function body(name: Creature | House): { root: THREE.Object3D; mesh: THREE.SkinnedMesh; model: Model } {

@@ -1,7 +1,7 @@
 import { CAST } from '../src/actors/cast';
 import type { Creature } from '../src/actors/models';
 import { Dice } from '../src/core/math';
-import { isBoss, LANES, setOf, write } from '../src/sim/director';
+import { isBoss, LANES, ROWS, setOf, write } from '../src/sim/director';
 import { PERK_IDS, PERKS } from '../src/sim/perks';
 import type { Mode } from '../src/sim/types';
 import { STEP, World } from '../src/sim/world';
@@ -14,7 +14,7 @@ const MODES: Mode[] = ['vanlig', 'lett'];
 it('every act up to 80 can be written, with those allowed on stage by then', () => {
   for (const m of MODES) for (let n = 1; n <= 80; n++) {
     const a = write(n, new Dice(n * 31), m); is(a.cues.length > 0, `act ${n} is empty`); is(a.boss === isBoss(n) && a.boss === (n % 5 === 0), `boss in act ${n}`);
-    for (const c of a.cues) { is(Math.abs(c.x) <= Math.max(...LANES) + 0.19, `act ${n}: ${c.kind} enters at ${c.x}`); is(c.gap >= 0 && c.gap < 12, `act ${n}: waits ${c.gap}`); is(CAST[c.kind].from <= Math.max(n, a.boss ? 5 : n), `act ${n}: ${c.kind} is too early`); }
+    for (const c of a.cues) { is(Math.abs(c.x) <= (Math.max(...LANES) + 0.19) * ROWS[c.row]!.wide, `act ${n}: ${c.kind} enters at ${c.x}`); is(c.gap >= 0 && c.gap < 12, `act ${n}: waits ${c.gap}`); is(CAST[c.kind].from <= Math.max(n, a.boss ? 5 : n), `act ${n}: ${c.kind} is too early`); }
     is(['natt', 'skog', 'slott', 'hav', 'godteri'].includes(setOf(n)), `set of act ${n}`);
   }
 });
@@ -28,7 +28,7 @@ it('sixty runs: nobody gets lost or stuck, and the numbers stay where they belon
   let most = 0; for (let s = 1; s <= 30; s++) for (const m of MODES) {
     const r = play(s, s % 3 ? HANDS.casual : HANDS.keen, m, 13, (w) => {
       most = Math.max(most, w.actors.length); is(w.plate >= 0 && w.plate <= 7, `plate ${w.plate}`); is(w.applause >= 0 && w.applause <= 1.001, `applause ${w.applause}`); is(w.mult >= 1 && w.mult <= 5, `times ${w.mult}`); is(Number.isFinite(w.score) && w.score >= 0, `score ${w.score}`); is(w.shots.length < 80, `${w.shots.length} shots`);
-      for (const a of w.actors) if (a.phase === 'hang') is(Math.abs(a.x) < 3.3, `${a.kind} swings out to ${a.x.toFixed(1)}`);
+      for (const a of w.actors) if (a.phase === 'hang') is(Math.abs(a.x) < 3.3 * (16 - a.z) / 16, `${a.kind} swings out to ${a.x.toFixed(1)}`);
       for (const a of w.actors) is(Math.abs(a.x) < 9 && a.y > -6 && a.y < 16 && Math.abs(a.z) < 9, `${a.kind} (${a.phase}) at ${a.x.toFixed(1)} ${a.y.toFixed(1)} ${a.z.toFixed(1)}`);
     }); is(!r.stuck, `seed ${s} ${m}: ${r.stuck}`);
   } is(most <= 40, `${most} on stage at once`);

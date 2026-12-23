@@ -4,6 +4,53 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v9.0 – Spenn Teater, på ny motor
+
+Et nytt spill i egen app, ved siden av det gamle. Grunnen er tilbakemeldingen om at
+figurene ikke så profesjonelle ut, at effektene og animasjonene var for svake, og at
+fiendene ble kjedelige for en seksåring. Den gamle motoren tegnet flate figurer med kode,
+og der var det ikke mer å hente. v8.10 er ikke endret og kan fortsatt spilles.
+
+Kildekoden og en forklaring ligger i [teater/](teater/README.md).
+
+### Motor og figurer
+
+- **Three.js og ekte 3D** i stedet for flate tegninger i Godot. Unity og Unreal lar seg
+  ikke kjøre der spillet bygges, og denne motoren gir samme spill i appen og i en
+  nettleser.
+- **Ti monstre modellert i Blender**, med skjelett, pels, øyne som følger maten, og munn
+  som faktisk åpner seg: Lodden, Klumpen, Prikken, Blekka, Flaksa, Geléo, Abra, Slenga,
+  Fru Dusk og Kong Rap.
+- **En teaterscene** med fløyelsteppe, lyskastere, publikum og fem kulisser: under månen,
+  i høstskogen, på de syv hav, i godterilandet og i kongens slott. På brede skjermer ser
+  du også losjene, med dyr som følger med i teaterkikkert.
+
+### Spillet
+
+- **Monstrene er ute etter bollene dine.** De firer seg ned, erter, sovner, gjemmer seg
+  bak paraply eller kasserolle, svinger seg mellom tauene og løper av gårde med en bolle.
+  Treffer du tyven i tide, kommer bollen tilbake.
+- **Du ser hva du har truffet med.** Mat som spruter, renner og blir sittende i pelsen,
+  monstre som deiser i gulvet med stjerner i øynene, og blekk på skjermen som du tørker av
+  med fingeren.
+- **Det meste på scenen kan treffes:** sandsekker som faller i hodet på dem, gongen,
+  månen, sola og en piñata.
+- **Showtime** når alle lampene foran scenen lyser, og **Kong Rap** i hver femte akt.
+- **Skyt ned skiltet** med oppgraderingen du vil ha. Tolv å velge i.
+- **Lett**, for de minste: trykk på monsteret, så flyr maten. Fem boller og roligere
+  tempo.
+
+### Beholdt fra v8
+
+Spretterten og følelsen i den, lydene, stillheten uten musikk mens du spiller, pause med
+dobbelttrykk eller Tilbake, valg av draglengde, rolig kamera, større tekst, vibrasjon,
+norsk og engelsk, og at en runde kan tas opp igjen der du slapp.
+
+### Ikke tatt med
+
+Dagens utfordring, oppdrag, prestasjoner, dager på rad og hurtigstart finnes bare i v8.10.
+Rekorder og fremgang derfra følger ikke med, for det er et annet spill med andre poeng.
+
 ## v8.10 – Raske økter
 
 Spillet passer nå bedre til korte økter, på bussen eller i en pause. En runde du går ut

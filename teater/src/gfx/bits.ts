@@ -2,79 +2,80 @@ import * as THREE from 'three';
 import { clamp, fx, TAU } from '../core/math';
 import { shared } from './skin';
 
-/** Everything small that flies: juice, crumbs, paper, smoke, stars, hair.
- *  One draw call for all of it. */
-export const enum K { drop, paper, puff, spark, star, tuft, ring, candy, crumb, ice, flame, note }
+/** Everything small that flies, drawn as in a cartoon: juice, crumbs, paper,
+ *  smoke that is eaten away, stars, hair, the flash of a blow. Flat colours
+ *  with a dark edge, one draw call for all of it. */
+export const enum K { drop, paper, puff, spark, star, tuft, ring, candy, crumb, ice, flame, note, burst, steam, dash }
 
 const VERT = /* glsl */ `
 attribute vec3 iPos, iVel; attribute vec4 iCol, iA;
-varying vec2 vQ; varying vec4 vCol; varying float vKind, vLife, vSeed, vTurn;
+varying vec2 vQ; varying vec4 vCol; varying float vKind, vLife, vSeed, vTurn, vSize;
 void main() {
   vKind = iA.z; vLife = iA.w; vCol = iCol; vQ = position.xy; vSeed = fract(iA.y * 0.7131); vTurn = 1.0;
   vec4 mv = viewMatrix * vec4(iPos, 1.0);
-  float s = iA.x, r = iA.y; vec2 q = position.xy;
-  if (vKind < 0.5 || vKind == 3.0) {                    // drops and sparks stretch along their way
-    vec2 v = (viewMatrix * vec4(iVel, 0.0)).xy; float l = length(v);
-    vec2 d = l > 0.01 ? v / l : vec2(1.0, 0.0);
-    float k = vKind == 3.0 ? 1.0 + min(l * 0.32, 7.0) : 1.0 + min(l * 0.055, 1.3);
-    q *= vec2(k, vKind == 3.0 ? 0.55 : 1.0 / sqrt(k));
-    q = vec2(d.x * q.x - d.y * q.y, d.y * q.x + d.x * q.y);
+  float s = iA.x, r = iA.y; vec2 q = position.xy; vSize = s;
+  if (vKind < 0.5 || vKind == 3.0 || vKind == 14.0) {   // drops, sparks and dashes stretch along their way
+    vec2 v = (viewMatrix * vec4(iVel, 0.0)).xy; float l = length(v); vec2 d = l > 0.01 ? v / l : vec2(1.0, 0.0);
+    float k = vKind == 3.0 ? 1.0 + min(l * 0.32, 6.0) : vKind == 14.0 ? 6.0 : 1.0 + min(l * 0.075, 1.5);
+    q *= vec2(k, vKind < 0.5 ? 1.0 / sqrt(k) : 0.62); q = vec2(d.x * q.x - d.y * q.y, d.y * q.x + d.x * q.y);
   } else {
-    if (vKind == 1.0 || vKind == 7.0) { vTurn = cos(r * 2.3 + vSeed * 9.0); q.y *= vKind == 1.0 ? 0.22 + 0.78 * abs(vTurn) : 1.0; q.x *= vKind == 1.0 ? 0.62 : 1.0; }
-    float c = cos(r), z = sin(r); q = vec2(c * q.x - z * q.y, z * q.x + c * q.y);
+    if (vKind == 1.0) { vTurn = cos(r * 2.3 + vSeed * 9.0); q *= vec2(0.62, 0.22 + 0.78 * abs(vTurn)); }
+    float c = cos(r), z = sin(r); if (vKind != 10.0 && vKind != 13.0) q = vec2(c * q.x - z * q.y, z * q.x + c * q.y);
   }
-  mv.xy += q * s;
-  gl_Position = projectionMatrix * mv;
-  if (abs(vKind - 2.0) < 0.5 || abs(vKind - 6.0) < 0.5) { vec4 b = projectionMatrix * (mv + vec4(0.0, 0.0, 0.4 + s * 2.6, 0.0)); gl_Position.z = b.z / b.w * gl_Position.w; }  // smoke and rings are not cut off by the floor
+  mv.xy += q * s; gl_Position = projectionMatrix * mv;
+  if (vKind == 2.0 || vKind == 6.0) { vec4 b = projectionMatrix * (mv + vec4(0.0, 0.0, 0.4 + s * 2.2, 0.0)); gl_Position.z = b.z / b.w * gl_Position.w; }  // smoke and rings are not cut off by the floor
 }`;
 
 const FRAG = /* glsl */ `
-varying vec2 vQ; varying vec4 vCol; varying float vKind, vLife, vSeed, vTurn;
-uniform sampler2D tNoise; uniform vec3 uKey, uRimA, uRimB;
+varying vec2 vQ; varying vec4 vCol; varying float vKind, vLife, vSeed, vTurn, vSize;
+uniform sampler2D tNoise; uniform vec3 uShadow; uniform float uTime;
+float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
+float hash(float p) { return fract(sin(p * 91.7) * 43758.5); }
 float star(vec2 p, float r, float k) { float a = atan(p.x, p.y), n = 6.2831853 / 5.0; a = mod(a + n * 0.5, n) - n * 0.5; vec2 q = length(p) * vec2(sin(abs(a)), cos(a)); vec2 e = vec2(sin(n * 0.5) * r * k, cos(n * 0.5) * r * k) - vec2(0.0, r); vec2 w = q - vec2(0.0, r); vec2 m = vec2(e.y, -e.x) / length(e); return dot(w, m); }
+float zed(vec2 p, float g) { float bar = min(abs(p.y) - 0.52 + g, 0.88 + g - max(abs(p.y), abs(p.x))), dia = min(0.24 + g - abs(p.x - p.y * 0.95), 0.80 - abs(p.y)); return max(bar, dia); }
 void main() {
-  float kind = floor(vKind + 0.5);                       // what is passed on is not always whole
-  vec2 q = vQ; float r = length(q); vec3 c = vCol.rgb; float a = 0.0, add = 0.0;
-  if (kind < 0.5) {                                     // a drop: a wet ball
-    if (r > 1.0) discard; float z = sqrt(1.0 - r * r); vec3 n = vec3(q, z);
-    float d = clamp(dot(n, normalize(vec3(-0.45, 0.65, 0.6))), 0.0, 1.0);
-    c = c * (0.30 + 0.85 * d) + c * uRimA * pow(1.0 - z, 2.0) * 0.6 + uKey * smoothstep(0.90, 0.97, dot(n, normalize(vec3(-0.35, 0.62, 0.70)))) * 0.85;
-    a = smoothstep(1.0, 0.86, r) * vCol.a;
-  } else if (kind == 1.0) {                             // paper
-    if (max(abs(q.x), abs(q.y)) > 0.94) discard; c *= 0.55 + 0.75 * abs(vTurn); c += step(0.93, abs(vTurn)) * 0.45; a = vCol.a;
-  } else if (kind == 2.0) {                             // a puff of smoke or dust
-    float t = 1.0 - vLife; vec2 o = vec2(vSeed * 7.0, vSeed * 3.0);
-    float n = texture2D(tNoise, q * 0.14 + o + vec2(0.0, -t * 0.05)).y * 0.6 + texture2D(tNoise, q * 0.30 + o * 1.7).z * 0.4;
-    float h = (1.0 - r * r) + (n - 0.5) * 0.9; if (h < 0.02) discard;
-    float k = smoothstep(0.05, 0.40, h); vec3 nn = normalize(vec3(q * 1.1 + (n - 0.5), 0.75));
-    c *= 0.55 + 0.6 * clamp(dot(nn, normalize(vec3(-0.4, 0.7, 0.5))), 0.0, 1.0); c += uRimB * 0.10 * r;
-    a = k * vCol.a * smoothstep(0.0, 0.35, vLife);
-  } else if (kind == 3.0) {                             // a spark
-    float g = pow(clamp(1.0 - r, 0.0, 1.0), 1.6); add = 1.0; c *= g * 3.2 * vCol.a * smoothstep(0.0, 0.4, vLife);
-  } else if (kind == 4.0) {                             // a cartoon star with a dark edge
-    float d = star(q, 0.92, 0.50); if (d < 0.0) discard; vec3 deep = c * 0.34;
-    c = mix(deep, c * (0.95 + 0.35 * q.y), smoothstep(0.07, 0.11, d)); a = smoothstep(0.0, 0.04, d) * vCol.a;
-  } else if (kind == 5.0) {                             // a tuft of hair
-    float x = q.x + 0.55 * q.y * q.y - 0.2; float w = 0.34 * (1.0 - smoothstep(-0.9, 0.95, q.y)); if (abs(q.y) > 0.95 || abs(x) > w) discard;
-    c *= 0.70 + 0.5 * smoothstep(-1.0, 1.0, q.y) - 0.35 * abs(x) / max(w, 0.01); a = vCol.a;
-  } else if (kind == 6.0) {                             // a ring of air
-    float w = mix(0.03, 0.20, vLife), an = atan(q.y, q.x), n = texture2D(tNoise, vec2(an * 0.32 + vSeed, vSeed * 5.0)).z;
-    float g = smoothstep(0.92, 0.89, r) * smoothstep(0.90 - w, 0.90, r) * mix(1.0, smoothstep(0.32, 0.62, n), 0.75); add = 1.0; c *= g * vCol.a * smoothstep(0.0, 0.5, vLife) * 1.5;
+  float kind = floor(vKind + 0.5), t = 1.0 - vLife, w = clamp(0.024 / max(vSize, 0.01), 0.05, 0.30), a = 0.0, d; vec2 q = vQ; float r = length(q);
+  vec3 c = vCol.rgb, ink = mix(c * 0.15, vec3(0.040, 0.008, 0.045), 0.45);
+  if (kind < 0.5) {                                     // a drop, its tail behind it
+    d = (q.x > 0.0 ? sqrt(max(1.0 - q.x * q.x, 0.0)) : (1.0 + q.x) * (1.0 - 0.45 * q.x)) - abs(q.y); if (d < 0.0) discard;
+    c = mix(c * uShadow, c, crisp(q.y + 0.32)); c = mix(c, vec3(1.0), crisp(0.20 - length(q - vec2(0.28, 0.34)))); c = mix(ink, c, crisp(d - w * 1.1)); a = vCol.a;
+  } else if (kind == 1.0) {                             // paper, light on one side
+    d = 0.95 - max(abs(q.x), abs(q.y)); if (d < 0.0) discard; c = mix(c * uShadow, min(c * 1.12 + 0.03, vec3(1.0)), crisp(vTurn)); a = vCol.a;
+  } else if (kind == 2.0) {                             // a cartoon cloud of smoke or dust, eaten away from one side
+    float an = atan(q.y, q.x); d = 0.78 + 0.17 * abs(sin(an * 2.5 + vSeed * 9.0)) + 0.04 * sin(an * 7.0 + vSeed * 30.0) - r;
+    vec2 e = q - 0.75 * vec2(cos(vSeed * 40.0), sin(vSeed * 40.0)); d = min(d, length(e) + 0.10 * sin(atan(e.y, e.x) * 5.0 + vSeed * 9.0) - mix(-0.25, 1.75, t * t * (1.6 - 0.6 * t))); if (d < 0.0) discard;
+    vec2 u = q + vec2(0.16, -0.20); c = mix(c * mix(uShadow, vec3(1.0), 0.45), c, crisp(0.62 + 0.10 * sin(atan(u.y, u.x) * 5.0 + vSeed * 12.0) - length(u))); c = mix(mix(c * 0.32, ink, 0.4), c, crisp(d - w)); a = vCol.a;
+  } else if (kind == 3.0) {                             // a streak of light
+    d = (1.0 - q.x * q.x) * smoothstep(0.0, 0.45, vLife) - abs(q.y) * 1.5; if (d < 0.0) discard; c = mix(c, vec3(1.0), crisp(d - 0.45)); a = vCol.a;
+  } else if (kind == 4.0) {                             // a star
+    d = star(q, 0.95, 0.52); if (d < 0.0) discard; c = mix(c * uShadow, c, crisp(q.y * 0.7 - q.x * 0.6 + 0.12)); c = mix(ink, c, crisp(d - w * 0.62)); a = vCol.a;
+  } else if (kind == 5.0) {                             // a lock of hair
+    float x = q.x + 0.55 * q.y * q.y - 0.2; d = 0.40 * (1.0 - smoothstep(-0.7, 0.98, q.y)) * smoothstep(-0.98, -0.7, q.y) - abs(x); if (d < 0.0) discard; c = mix(c * uShadow, c, crisp(0.02 - x)); c = mix(ink, c, crisp(d - w * 0.45)); a = vCol.a;
+  } else if (kind == 6.0) {                             // a ring of air that breaks up
+    float g = 0.015 + 0.13 * vLife, an = atan(q.y, q.x); d = g - abs(r - 0.93 + g + 0.03); float cut = crisp(0.62 + 0.62 * sin(an * 5.0 + vSeed * 20.0) + 0.3 * sin(an * 11.0) - t * 1.5); float k = crisp(d + 0.022) * cut; if (k < 0.01) discard; c = mix(ink, c, crisp(d)); a = k * vCol.a;
   } else if (kind == 7.0) {                             // a sweet in its paper
-    float b = length(q * vec2(1.0, 1.25)); vec2 w = vec2(abs(q.x), q.y); float wing = step(0.45, w.x) * step(abs(w.y), (w.x - 0.40) * 0.95) * step(w.x, 0.96);
-    if (b > 0.56 && wing < 0.5) discard; float s = smoothstep(-0.1, 0.1, sin((q.x + q.y * 0.5) * 11.0)); c = mix(c, vec3(1.0), s * 0.85 * step(b, 0.56));
-    c *= b < 0.56 ? 0.75 + 0.55 * clamp(q.y + 0.5, 0.0, 1.0) : 0.75; c += smoothstep(0.16, 0.05, length(q - vec2(-0.16, 0.20))) * 0.7; a = vCol.a;
+    float b = 0.56 - length(q * vec2(1.0, 1.25)), g = min(min(abs(q.x) - 0.40, 0.95 - abs(q.x)), (abs(q.x) - 0.36) * 0.95 - abs(q.y)); d = max(b, g); if (d < 0.0) discard;
+    vec3 p = mix(c, vec3(1.0, 0.97, 0.94), crisp(sin((q.x + q.y * 0.5) * 11.0))); p = mix(p * uShadow, p, crisp(q.y + 0.18)); p = mix(p, vec3(1.0), crisp(0.10 - length(q - vec2(-0.16, 0.20)))); c = b > 0.0 ? p : mix(c * uShadow, c, crisp(sin(atan(q.y, abs(q.x)) * 9.0))); c = mix(ink, c, crisp(max(b, g) - w * 0.8)); a = vCol.a;
   } else if (kind == 8.0) {                             // a crumb
-    float e = 0.72 + 0.22 * sin(atan(q.y, q.x) * 3.0 + vSeed * 20.0); if (r > e) discard; c *= 0.62 + 0.6 * clamp(0.5 + q.y * 0.6 - q.x * 0.35, 0.0, 1.0); a = vCol.a;
+    d = 0.74 + 0.22 * sin(atan(q.y, q.x) * 3.0 + vSeed * 20.0) - r; if (d < 0.0) discard; c = mix(c * uShadow, c, crisp(q.y * 0.8 - q.x * 0.4 + 0.15)); c = mix(ink, c, crisp(d - w * 0.9)); a = vCol.a;
   } else if (kind == 9.0) {                             // a splinter of ice
-    float e = max(abs(q.x) * 1.7 + abs(q.y) * 0.85, abs(q.y)); if (e > 0.95) discard; float f = step(0.0, q.x + q.y * 0.3); c = mix(c * 0.75, vec3(1.0), 0.25 + 0.5 * f); c += smoothstep(0.75, 0.95, e) * 0.35; a = 0.85 * vCol.a;
-  } else if (kind == 10.0) {                            // a tongue of flame
-    float t = 1.0 - vLife, n = texture2D(tNoise, vec2(q.x * 0.22 + vSeed, q.y * 0.16 - t * 0.7)).y; float h = 1.0 - r + (n - 0.5) * 0.9; if (h < 0.05) discard;
-    vec3 hot = mix(vec3(1.6, 0.22, 0.03), vec3(2.4, 1.35, 0.35), smoothstep(0.25, 0.8, h * vLife + 0.1)); c = hot * vCol.a; a = smoothstep(0.05, 0.3, h) * 0.45 * vLife; c *= smoothstep(0.05, 0.3, h) * vLife; add = 1.0;
-  } else {                                               // a Z
-    vec2 p = q * 1.15; float t = max(abs(p.y), abs(p.x)); if (t > 0.9) discard; float bar = step(0.52, abs(p.y)), dia = step(abs(p.x - p.y * 0.95), 0.30); if (bar + dia < 0.5) discard; a = vCol.a * smoothstep(0.0, 0.3, vLife);
+    d = 0.96 - max(abs(q.x) * 1.7 + abs(q.y) * 0.85, abs(q.y)); if (d < 0.0) discard; c = mix(c * 0.72, vec3(0.93, 0.99, 1.0), crisp(q.x + q.y * 0.3)); c = mix(vec3(0.03, 0.15, 0.32), c, crisp(d - w * 0.7)); a = vCol.a;
+  } else if (kind == 10.0) {                            // a tongue of flame in three tones
+    vec2 p = vec2(q.x * (1.0 + 0.55 * max(q.y, 0.0)), q.y); float n = texture2D(tNoise, vec2(q.x * 0.22 + vSeed, q.y * 0.16 - uTime * 0.5)).y, h = 1.0 - length(p) + (n - 0.5) * 1.0 - t * 0.5; if (h < 0.06) discard;
+    c = mix(vec3(0.86, 0.045, 0.010), vec3(1.0, 0.27, 0.015), crisp(h - 0.22)); c = mix(c, vec3(1.0, 0.76, 0.12), crisp(h - 0.44)); c = mix(c, vec3(1.0, 0.98, 0.78), crisp(h - 0.68)); a = 1.0;
+  } else if (kind == 11.0) {                            // a Z
+    d = zed(q * 1.08, 0.12); if (d < 0.0) discard; c = mix(vec3(0.045, 0.020, 0.10), c, crisp(zed(q * 1.08, 0.0))); a = vCol.a * step(0.06, vLife);
+  } else if (kind == 12.0) {                            // the flash of a blow: spikes, soon hollow
+    float an = atan(q.y, q.x) / 6.2831853 * 11.0 + vSeed * 11.0, i = floor(an), f = 1.0 - abs(fract(an) - 0.5) * 2.0, R = mix(0.50, 0.99 - 0.24 * hash(i + floor(vSeed * 50.0)), f); d = min(R - r, r - mix(-0.1, 1.05, smoothstep(0.30, 1.0, t))); if (d < 0.0) discard;
+    c = mix(c, vec3(1.0, 0.985, 0.92), crisp(R * 0.70 - r)); c = mix(ink, c, crisp(d - w)); a = vCol.a;
+  } else if (kind == 13.0) {                            // steam: one curling line
+    d = 0.15 * (1.0 - q.y * q.y) * smoothstep(0.0, 0.5, vLife) - abs(q.x - 0.30 * sin(q.y * 4.2 - uTime * 3.0 + vSeed * 6.0)); if (d < 0.0) discard; a = vCol.a * smoothstep(1.0, 0.8, vLife);
+  } else {                                              // a dash that shoots away from where something hit
+    d = (0.5 + 0.5 * q.x) * smoothstep(1.0, 0.82, q.x) * 0.9 * smoothstep(0.0, 0.7, vLife) - abs(q.y); if (d < 0.0) discard; c = mix(ink, c, crisp(d - 0.22)); a = vCol.a;
   }
-  if (add > 0.5) gl_FragColor = vec4(c, kind == 10.0 ? a : 0.0); else gl_FragColor = vec4(c * a, a);
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a);
 }`;
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -97,7 +98,7 @@ export class Bits {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const at = (n: number) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); b.setUsage(THREE.DynamicDrawUsage); return b; };
     this.ip = at(3); this.iv = at(3); this.ic = at(4); this.ia = at(4); g.setAttribute('iPos', this.ip); g.setAttribute('iVel', this.iv); g.setAttribute('iCol', this.ic); g.setAttribute('iA', this.ia); g.instanceCount = 0;
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { tNoise: shared.tNoise, uKey: { value: new THREE.Color('#fff2dc') }, uRimA: shared.uRimA, uRimB: shared.uRimB }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true, side: THREE.DoubleSide }));
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { tNoise: shared.tNoise, uShadow: shared.uShadow, uTime: shared.uTime }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true, side: THREE.DoubleSide }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
   }
   get alive(): number { return this.n; }
@@ -134,6 +135,10 @@ export class Bits {
   ring(p: THREE.Vector3, size: number, c: string, life = 0.4, alpha = 0.8): void { this.add(K.ring, p.x, p.y, p.z + 0.2, 0, 0, 0, size, life, c, { alpha, grow: 0.25 }); }
   sweets(p: THREE.Vector3, n: number): void { for (let i = n; i > 0; i--) { const a = fx.f(TAU), s = fx.f(1.5, 5); this.add(K.candy, p.x, p.y, p.z, Math.cos(a) * s, Math.sin(a) * s * 0.7 + 3.4, fx.f(-0.5, 2.6), fx.f(0.13, 0.20), fx.f(1.4, 2.4), fx.pick(PARTY), { fall: 12, drag: 0.4, spin: fx.f(-9, 9) }); } }
   ice(p: THREE.Vector3, n: number, power = 1): void { for (let i = this.many(n); i > 0; i--) { const a = fx.f(TAU), s = fx.f(1.5, 6) * power; this.add(K.ice, p.x + Math.cos(a) * 0.3, p.y + Math.sin(a) * 0.4, p.z + 0.1, Math.cos(a) * s, Math.sin(a) * s + 2, fx.f(0, 3), fx.f(0.07, 0.19), fx.f(0.6, 1.1), '#a8e8ff', { fall: 14, spin: fx.f(-14, 14) }); } }
+  /** The flash of a blow, and dashes that shoot out of it. */
+  burst(p: THREE.Vector3, size: number, c: string, life = 0.24): void { this.add(K.burst, p.x, p.y, p.z + 0.25, 0, 0, 0, size, life, c, { grow: 0.45, turn: fx.f(TAU) }); }
+  dashes(p: THREE.Vector3, n: number, c: string, from = 0.5, speed = 9, size = 0.055): void { const o = fx.f(TAU); for (let i = 0; i < n; i++) { const a = o + ((i + fx.f(-0.25, 0.25)) / n) * TAU, x = Math.cos(a), y = Math.sin(a), s = speed * fx.f(0.7, 1.2); this.add(K.dash, p.x + x * from, p.y + y * from, p.z + 0.22, x * s, y * s, 0, size * fx.f(0.7, 1.3), fx.f(0.16, 0.26), c, { drag: 7 }); } }
+  steam(p: THREE.Vector3): void { this.add(K.steam, p.x, p.y, p.z, 0, 0.42, 0, fx.f(0.15, 0.21), 1.5, '#fff6e8', { alpha: 0.55 }); }
   flame(p: THREE.Vector3, n: number, size = 0.22): void { for (let i = this.many(n); i > 0; i--) this.add(K.flame, p.x + fx.f(-0.15, 0.15), p.y + fx.f(-0.15, 0.15), p.z, fx.f(-0.5, 0.5), fx.f(0.6, 1.8), 0, size * fx.f(0.7, 1.4), fx.f(0.25, 0.5), '#ffffff', { grow: 0.4, spin: fx.f(-3, 3) }); }
   zed(p: THREE.Vector3): void { this.add(K.note, p.x, p.y, p.z, 0.35, 0.75, 0, 0.10, 1.5, '#dfe8ff', { grow: 2.0, turn: fx.f(-0.25, 0.25), spin: fx.f(-0.2, 0.2) }); }
 
@@ -142,7 +147,7 @@ export class Bits {
     for (let i = 0; i < this.n; i++) {
       if (this.delay[i]! > 0) { this.delay[i]! -= dt; a[i * 4 + 3] = 0; continue; }
       const age = (this.age[i]! += dt), k = 1 - age / this.life[i]!, j = i * 3; const kind = a[i * 4 + 2]!;
-      const floor = p[j + 1]! < 0.03 && v[j + 1]! < 0 && p[j + 2]! < 2.6 && kind !== K.puff && kind !== K.ring;
+      const floor = p[j + 1]! < 0.03 && v[j + 1]! < 0 && p[j + 2]! < 2.6 && kind !== K.puff && kind !== K.ring && kind !== K.dash;
       if (floor) {
         if (kind === K.drop) { if (this.onFloor && a[i * 4]! > 0.05 && fx.chance(0.35)) this.onFloor(p[j]!, p[j + 2]!, a[i * 4]!, col.setRGB(c[i * 4]!, c[i * 4 + 1]!, c[i * 4 + 2]!)); this.age[i] = 1e9; }
         else if (kind === K.paper) { p[j + 1] = 0.03; v[j] = v[j + 1] = v[j + 2] = 0; this.spin[i] = 0; this.fall[i] = 0; }
@@ -156,7 +161,7 @@ export class Bits {
       if (kind === K.paper) { v[j]! += Math.sin(age * 5 + i) * dt * 2.2; }
       p[j]! += v[j]! * dt; p[j + 1]! += v[j + 1]! * dt; p[j + 2]! += v[j + 2]! * dt; a[i * 4 + 1]! += this.spin[i]! * dt; a[i * 4 + 3] = k;
       const g = this.grow[i]!, s0 = this.size[i]!; let s = s0;
-      if (kind === K.puff || kind === K.note) s = s0 * (1 + (g - 1) * (1 - k * k)); else if (kind === K.ring) s = s0 * (g + (1 - g) * (1 - k * k * k)); else if (kind === K.flame) s = s0 * (g + (1 - g) * k); else s = s0 * clamp(k * 4) * clamp(0.4 + age * 14);
+      if (kind === K.puff || kind === K.note) s = s0 * (1 + (g - 1) * (1 - k * k)); else if (kind === K.ring || kind === K.burst) s = s0 * (g + (1 - g) * (1 - k * k * k * k)); else if (kind === K.flame) s = s0 * (g + (1 - g) * k); else s = s0 * clamp(k * 4) * clamp(0.4 + age * 14);
       a[i * 4] = s;
     }
     const n = this.n; (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = n; this.mesh.visible = n > 0; if (!n) return;

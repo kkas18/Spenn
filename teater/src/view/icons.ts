@@ -1,28 +1,44 @@
 import * as THREE from 'three';
-import { model } from '../actors/models';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
+import { looksWith } from '../gfx/made';
+import { disc, marks, rect, star, stroke } from '../gfx/shapes';
 import { eyeMaterial } from '../gfx/skin';
+import { inkShape } from '../gfx/ink';
 import type { PerkId } from '../sim/types';
-import { propMaterial, propMesh } from './food';
+import { propMesh } from './food';
 
 /** The thing on each sign, and the sign's colour. */
-export const PERK_COLOUR: Record<PerkId, string> = { cherry: '#d9263a', pie: '#c97a2a', ice: '#e0609c', melon: '#3f9a45', chili: '#e0501c', bounce: '#4fae2c', quick: '#2f7fc8', calm: '#5a4fc0', bun: '#b8692a', fans: '#d99a1c', nose: '#1f9a94', twice: '#b03a78' };
+export const PERK_COLOUR: Record<PerkId, string> = { cherry: '#e2324a', pie: '#d5822c', ice: '#ec6aa8', melon: '#3fa552', chili: '#ee5a22', bounce: '#4fb52c', quick: '#2f86d4', calm: '#6a5cd4', bun: '#c8742e', fans: '#e5a51e', nose: '#1fa49c', twice: '#c23e88' };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const flat = (cuts: Cut[]): THREE.Mesh => new THREE.Mesh(mergeGeometries(cuts.map(saw)), paintMaterial());
+/** A drop of slime with a face, a shell with its lamp, the moon asleep. */
+const blob = (x: number, y: number, r: number, a: string, b: string, z: number): Cut[] => [{ shape: disc(r, x, y, 30), top: a, low: b, z }, marks([stroke(x - r * 0.36, y + r * 0.44, r * 0.8, r * 0.20, 0.62, 0.2), disc(r * 0.07, x - r * 0.70, y + r * 0.02, 10)], '#ffffff', z + 0.01), marks([disc(r * 0.13, x - r * 0.24, y - r * 0.02, 12), disc(r * 0.13, x + r * 0.34, y - r * 0.02, 12), stroke(x + r * 0.05, y - r * 0.30, r * 0.50, r * 0.10, 0, -0.35)], '#2b0f2c', z + 0.012)];
+const lamp = (): Cut[] => { const n = 5, fan: [number, number][] = [[-0.16, -0.36], [0.16, -0.36]]; for (let i = 0; i <= n * 4; i++) { const a = -0.10 + (i / (n * 4)) * (Math.PI + 0.20), r = 0.52 + 0.045 * Math.abs(Math.sin((i / 4) * Math.PI)); fan.push([Math.cos(a) * r, -0.14 + Math.sin(a) * r]); }
+  return [{ shape: soft(fan, 3), top: '#ffe07a', low: '#e8902a' }, marks([-2, -1, 0, 1, 2].map((k) => { const a = Math.PI / 2 + k * 0.52; return stroke(Math.cos(a) * 0.28, -0.14 + Math.sin(a) * 0.28, 0.46, 0.035, a, 0); }), '#b8601e', 0.01), { shape: disc(0.19, 0, -0.12, 24), top: '#fff8d0', low: '#ffd45a', z: 0.02, glow: true, line: 0.026, ink: '#7a3a12' }, marks([stroke(-0.05, -0.05, 0.12, 0.045, 0.6)], '#ffffff', 0.03)]; };
+const moon = (): Cut[] => [{ shape: disc(0.46, 0, 0, 40), top: '#ffe9a0', low: '#ffb84a' }, marks([disc(0.07, 0.25, 0.22, 14), disc(0.05, -0.30, -0.18, 12), disc(0.04, 0.08, 0.34, 10)], '#f3b24e', 0.01), marks([stroke(-0.17, 0.05, 0.19, 0.042, 0, -0.35), stroke(0.15, 0.05, 0.19, 0.042, 0, -0.35), stroke(0, -0.15, 0.13, 0.045, 0, -0.35)], '#3a1238', 0.02), marks([disc(0.055, -0.28, -0.07, 12), disc(0.055, 0.27, -0.07, 12)], '#ff8f7a', 0.015),
+  ...([[0.42, 0.40, 0.17], [0.60, 0.60, 0.12]] as const).map(([x, y, s]): Cut => ({ shape: new THREE.Shape(([[-1, 1], [1, 1], [1, 0.55], [-0.2, -0.55], [1, -0.55], [1, -1], [-1, -1], [-1, -0.55], [0.2, 0.55], [-1, 0.55]] as const).map(([a, b]) => new THREE.Vector2(x + a * s * 0.55, y + b * s * 0.6))), top: '#ffffff', z: 0.03, line: 0.02, lit: 0 }))];
 export function perkIcon(k: PerkId): THREE.Object3D {
   const g = new THREE.Group(), put = (o: THREE.Object3D, s: number, x = 0, y = 0, z = 0): THREE.Object3D => { o.scale.setScalar(s); o.position.set(x, y, z); g.add(o); return o; };
+  // Tipped towards us, turned, and leaning: how each thing is seen best.
+  const pose = (o: THREE.Object3D, x: number, y: number, z: number): void => { o.rotation.set(x, y, z, 'ZXY'); };
   switch (k) {
-    case 'cherry': put(propMesh('tomat'), 0.85, -0.22, -0.12, 0.05); put(propMesh('tomat'), 0.85, 0.22, -0.12, -0.05); put(propMesh('tomat'), 0.85, 0, 0.20, 0); break;
-    case 'pie': put(propMesh('pai'), 1.35, 0, -0.06).rotation.x = 0.3; break;
-    case 'ice': put(propMesh('iskrem'), 1.25, 0, 0.02).rotation.z = 0.18; break;
-    case 'melon': put(propMesh('melon'), 0.86).rotation.z = 0.3; break;
-    case 'chili': put(propMesh('chili'), 1.15, 0, -0.03).rotation.z = -0.5; break;
-    case 'bun': put(propMesh('bolle'), 1.05, 0, -0.04).rotation.x = 0.55; break;
-    case 'quick': put(propMesh('sprettert'), 0.40, 0, 0.06).rotation.z = 0.12; break;
-    case 'fans': { const s = new THREE.Mesh(model('skjell').geo, propMaterial()); put(s, 1.75, 0, -0.12); const b = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd98a').multiplyScalar(1.5) })); put(b, 1, 0, -0.08, 0.20); break; }
-    case 'bounce': { for (const [x, y, s, c] of [[-0.16, -0.12, 0.27, '#6fe04a'], [0.24, 0.16, 0.17, '#ff6f8f']] as const) put(new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.12, clearcoat: 1, emissive: c, emissiveIntensity: 0.22 })), s, x, y); break; }
-    case 'calm': { const m = new THREE.Mesh(new THREE.SphereGeometry(0.40, 30, 22), new THREE.MeshStandardMaterial({ color: '#ffe39a', roughness: 0.7, emissive: '#c98a2a', emissiveIntensity: 0.25 })); put(m, 1); const dark = new THREE.MeshStandardMaterial({ color: '#4a2a5a' }); for (const s of [1, -1]) { const e = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.017, 8, 16, Math.PI), dark); put(e, 1, 0.14 * s, 0.07, 0.375).rotation.z = Math.PI; } put(new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.017, 8, 16, Math.PI), dark), 1, 0, -0.08, 0.385).rotation.z = Math.PI; break; }
+    case 'cherry': pose(put(propMesh('tomat', false), 0.92, 0, 0.21, -0.12), 0.35, 0.3, 0); pose(put(propMesh('tomat', false), 0.92, -0.23, -0.14, 0.02), 0.35, 0.8, 0.2); pose(put(propMesh('tomat', false), 0.92, 0.23, -0.16, 0.14), 0.35, -0.5, -0.2); break;
+    case 'pie': pose(put(propMesh('pai', false), 1.45, 0, -0.04), 0.95, 0.3, 0.12); break;
+    case 'ice': pose(put(propMesh('iskrem', false), 1.30, 0, 0.02), 0.12, 0, 0.18); break;
+    case 'melon': pose(put(propMesh('melon', false), 0.95), 0.2, 0.5, 0.3); break;
+    case 'chili': pose(put(propMesh('chili', false), 1.25, 0, -0.03), 0, 0, -0.5); break;
+    case 'bun': pose(put(propMesh('bolle', false), 1.20, 0, -0.03), 0.5, 0.2, 0.1); break;
+    case 'quick': { put(flat([{ shape: soft([[-0.075, -0.52], [0.075, -0.52], [0.085, -0.12], [0.36, 0.20], [0.40, 0.46], [0.27, 0.47], [0.22, 0.25], [0, 0.06], [-0.22, 0.25], [-0.27, 0.47], [-0.40, 0.46], [-0.36, 0.20], [-0.085, -0.12]], 4), top: '#d98a4a', low: '#8a4526' }, { shape: soft([[-0.36, 0.38], [0, -0.02], [0.36, 0.38], [0.33, 0.28], [0, -0.14], [-0.33, 0.28]], 4), top: '#ff5a6a', low: '#c8243f', z: 0.02, line: 0.02 }, marks([stroke(0, -0.30, 0.17, 0.035, 0, 0), stroke(0, -0.38, 0.17, 0.035, 0, 0)], '#ffe3b0', 0.02)]), 1.05); pose(put(propMesh('tomat', false), 0.70, 0.02, 0.02, 0.15), 0.42, 0.4, 0); break; }
+    case 'fans': put(flat(lamp()), 1.05, 0, 0.02); break;
+    case 'bounce': put(flat([...blob(0.25, 0.20, 0.20, '#ff9ab0', '#e0486a', 0), ...blob(-0.13, -0.10, 0.33, '#a4f06a', '#3fae34', 0.03)]), 1); break;
+    case 'calm': put(flat(moon()), 1.02, -0.05, -0.05); break;
     case 'nose': case 'twice': {
-      const two = k === 'twice'; for (const s of two ? [1, -1] : [0]) { const t = put(propMesh('tomat'), two ? 1.05 : 1.45, 0.23 * s, two ? 0.06 * s - 0.05 : -0.06); if (!two) for (const e of [1, -1]) { const u = { uGaze: { value: V(0.1, 0.1, 1).normalize() }, uPupil: { value: 0.6 }, uIris: { value: new THREE.Color('#2f9be0') }, uDizzy: { value: 0 } }; const m = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 16), eyeMaterial(u)); m.scale.setScalar(0.082); m.position.set(0.082 * e, 0.06, 0.225); t.add(m); } } break;
+      const two = k === 'twice'; for (const s of two ? [1, -1] : [0]) { const t = put(propMesh('tomat', false), two ? 1.15 : 1.55, 0.21 * s, two ? 0.09 * s - 0.03 : -0.05, two ? -0.08 * s : 0); pose(t, 0.35, two ? 0.6 * s : 0, 0); }
+      if (!two) for (const e of [1, -1]) { const look = looksWith(null, 0.022), m = new THREE.Mesh((eye ??= inkShape(new THREE.SphereGeometry(1, 22, 16))), eyeMaterial(look, { uGaze: { value: V(0.25, 0.2, 1).normalize() }, uPupil: { value: 0.6 }, uIris: { value: new THREE.Color('#2f9be0') }, uDizzy: { value: 0 }, uLid: { value: V(0.9, -1.2, 0) }, uPop: { value: 0.1 } })); m.scale.setScalar(0.125); m.position.set(0.125 * e, 0.05, 0.4); g.add(m); }
+      else put(flat([{ shape: star(0.15, 0.30, -0.27), top: '#ffe04a', low: '#ffa52a', line: 0.022 }]), 1, 0, 0, 0.2); break;
     }
   }
   return g;
 }
+let eye: THREE.BufferGeometry | null = null; void rect;

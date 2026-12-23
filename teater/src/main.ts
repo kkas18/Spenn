@@ -3,7 +3,7 @@ import { CREATURES, HOUSE, loadModels, PROPS, setDetail } from './actors/models'
 import { CAST } from './actors/cast';
 import { Sound } from './audio/sound';
 import { clamp, fx } from './core/math';
-import { Governor, guess, MAX_SHELLS, Quality, TIERS } from './gfx/quality';
+import { Governor, guess, Quality, TIERS } from './gfx/quality';
 import { initShared, shared } from './gfx/skin';
 import type { SetName } from './gfx/sets';
 import { isBoss, setOf } from './sim/director';
@@ -27,18 +27,18 @@ type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'fallen'
 
 class Game {
   private r!: THREE.WebGLRenderer; private th!: Theatre; private snd = new Sound(); private ui!: UI; private air = new Popups(document.getElementById('air')!); private title!: Title; private peek!: Peek; private signs: Sign[] = []; private offers: PerkId[] = [];
-  private wd = new World(1); private state: State = 'boot'; private paused = false; private t = 0; private last = 0; private saved: Saved = read(); private gov!: Governor; private dirty = true; private hidden = false; private lost = false; private lit = false; private total = 1; private hurt = 0; private helped = 0; private gpu = ''; private dpr = 1; private after: { t: number; f: () => void }[] = []; private mounted: SetName | null = null; private acted = false;
+  private wd = new World(1); private state: State = 'boot'; private paused = false; private t = 0; private last = 0; private saved: Saved = read(); private gov!: Governor; private dirty = true; private hidden = false; private lost = false; private lit = false; private total = 1; private hurt = 0; private helped = 0; private gpu = ''; private dpr = 1; private after: { t: number; f: () => void }[] = []; private mounted = ''; private acted = false;
   private aim = { on: false, pull: 0, x: 0, y: 0 }; private ptr: { id: number; x: number; y: number; t: number; far: number } | null = null; private lastTap = 0; private fingers = new Set<number>(); private twoAt = 0; private wiping = false;
 
   async boot(): Promise<void> {
     setLang(this.saved.set.lang); document.documentElement.lang = getLang(); UI.lamps(0); document.querySelector('#boot .say')!.textContent = t('loading');
     const canvas = document.getElementById('stage') as HTMLCanvasElement;
-    try { this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch { UI.bootFail('failed', false); return; }
-    const r = this.r; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = true;
+    try { this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false }); } catch { UI.bootFail('failed', false); return; }
+    const r = this.r; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
     const gl = r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''); const nav = navigator as Navigator & { deviceMemory?: number }; const pin = this.saved.set.gfx; const q = new URLSearchParams(location.search).get('q') as Quality['name'] | null; this.gov = new Governor(q ?? (pin === 'auto' ? guess(this.gpu, nav.hardwareConcurrency ?? 4, nav.deviceMemory ?? 4) : pin), pin !== 'auto' || !!q);
     initShared(); const tier = TIERS[this.gov.tier];
-    try { await Promise.all([loadModels([...HOUSE, ...CREATURES, ...PROPS], MAX_SHELLS, (k) => UI.lamps(k * 0.85)), document.fonts?.load('800 40px Gluten').catch(() => {}), document.fonts?.load('700 40px Nunito').catch(() => {})]); } catch { UI.bootFail('lost', true); return; }
-    setDetail(tier.shells, tier.light); this.th = new Theatre(r, tier, this.snd, this.air); this.title = new Title(this.th.scene); this.peek = new Peek(this.th.scene, this.th.stage.curtain); this.th.buzz = (ms) => this.buzz(ms); this.th.onInk = () => { if (!this.saved.seen.includes('wipe')) { this.saved.seen.push('wipe'); this.ui.hint(t('wipe'), null, 'high'); this.later(2.4, () => this.ui.hint(null)); } };
+    try { await Promise.all([loadModels([...HOUSE, ...CREATURES, ...PROPS], (k) => UI.lamps(k * 0.85)), document.fonts?.load('800 40px Gluten').catch(() => {}), document.fonts?.load('700 40px Nunito').catch(() => {})]); } catch { UI.bootFail('lost', true); return; }
+    setDetail(tier.light); this.th = new Theatre(r, tier, this.snd, this.air); this.title = new Title(this.th.scene); this.peek = new Peek(this.th.scene, this.th.stage.curtain); this.th.buzz = (ms) => this.buzz(ms); this.th.onInk = () => { if (!this.saved.seen.includes('wipe')) { this.saved.seen.push('wipe'); this.ui.hint(t('wipe'), null, 'high'); this.later(2.4, () => this.ui.hint(null)); } };
     this.ui = new UI(document.getElementById('ui')!, { press: () => { this.snd.wake(); this.snd.play('click', { gain: 0.6 }); }, goOn: () => this.start(true), mode: (m) => this.setMode(m), resume: () => this.pause(false), again: () => this.again(), menu: () => this.toMenu(), change: () => this.changed(), settings: () => this.ui.settings() }, this.saved.set);
     this.size(); this.apply(); this.set('natt'); UI.lamps(0.9); await warm(this.th); UI.lamps(1);
     this.listen(); this.toMenu(true); this.last = performance.now(); if (!new URLSearchParams(location.search).has('still')) requestAnimationFrame((n) => this.frame(n)); setTimeout(() => { UI.bootDone(); host?.ready?.(); }, 120); (window as unknown as { ready: boolean; game: Game }).ready = true; (window as unknown as { game: Game }).game = this;
@@ -47,7 +47,7 @@ class Game {
   // ------------------------------------------------------------ the course of the evening
 
   private later(s: number, f: () => void): void { this.after.push({ t: s, f }); }
-  private set(name: SetName): void { if (this.mounted === name) return; this.mounted = name; this.th.mount(name); }
+  private set(name: SetName): void { const easy = this.wd.mode === 'lett', k = `${name} ${easy}`; if (this.mounted === k) return; this.mounted = k; this.th.mount(name, easy); }
   private toMenu(first = false): void {
     this.after = []; this.ui.shut(); this.paused = false; this.clearSigns(); this.th.empty(); this.air.clear(); this.state = 'menu'; this.wd = new World(1, this.saved.mode); this.wd.idle(); this.wd.meets = (s) => this.met(s); this.th.stage.curtain.open.to = 0; if (first) this.th.stage.curtain.open.set(0); this.title.show(true); this.peek.clear(); this.peek.start(); this.ui.hudOn(false); this.ui.hint(null); this.drawMenu(); this.snd.tune(true); this.acted = false;
   }
@@ -97,7 +97,7 @@ class Game {
   private apply(): void {
     const s = this.saved.set; document.documentElement.classList.toggle('big', s.big); this.snd.setVolume(s.volume); this.snd.setMusic(s.music ? 0.7 : 0); this.th.soft = s.calm; const pinned = s.gfx !== 'auto'; if (pinned && this.gov.tier !== s.gfx) { this.gov = new Governor(s.gfx as Quality['name'], true); this.retune(); } else if (!pinned && this.gov.pinned && !new URLSearchParams(location.search).has('q')) { const nav = navigator as Navigator & { deviceMemory?: number }; this.gov = new Governor(guess(this.gpu, nav.hardwareConcurrency ?? 4, nav.deviceMemory ?? 4)); this.retune(); }
   }
-  private retune(): void { this.th.q = TIERS[this.gov.tier]; setDetail(this.th.q.shells, this.th.q.light); const k = this.th.stage.key.shadow; if (k.mapSize.x !== this.th.q.shadow) { k.mapSize.set(this.th.q.shadow, this.th.q.shadow); k.map?.dispose(); k.map = null; } for (const b of this.th.stage.beams) b.m.visible = this.th.q.beams; this.size(); }
+  private retune(): void { this.th.q = TIERS[this.gov.tier]; setDetail(this.th.q.light); const k = this.th.stage.key.shadow; if (k.mapSize.x !== this.th.q.shadow) { k.mapSize.set(this.th.q.shadow, this.th.q.shadow); k.map?.dispose(); k.map = null; } for (const b of this.th.stage.beams) b.m.visible = this.th.q.beams; this.size(); }
   private buzz(ms: number): void { if (!this.saved.set.buzz || ms < 8) return; if (host?.buzz) host.buzz(ms); else { try { navigator.vibrate?.(ms); } catch { /* not allowed */ } } }
   private pause(on: boolean): void { if (on === this.paused) return; if (on && (this.state === 'menu' || this.state === 'over' || this.state === 'boot' || this.state === 'fallen')) return; this.paused = on; this.dirty = true; this.drop(); if (on) { this.snd.play('pause', { gain: 0.7 }); this.snd.clap(0); this.ui.pause(this.wd.act.n, this.wd.score); } else { this.snd.play('resume', { gain: 0.7 }); this.ui.shut(); this.last = performance.now(); } }
   /** The back button. Says whether there was anything to go back from. */
@@ -134,7 +134,7 @@ class Game {
 
   // ------------------------------------------------------------ the picture
 
-  private size(): void { const w = innerWidth, h = innerHeight, q = TIERS[this.gov.tier]; this.dpr = Math.min(devicePixelRatio || 1, q.maxDpr) * this.gov.scale; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.th.resize(w, h, this.dpr); const half = this.th.eye.tan * (w / h); this.title.fit((16 - this.title.z) * half); Sign.fit((16 - 2.2) * half); this.dirty = true; }
+  private size(): void { const w = innerWidth, h = innerHeight, q = TIERS[this.gov.tier]; this.dpr = Math.min(devicePixelRatio || 1, q.maxDpr) * this.gov.scale; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.th.resize(w, h); const half = this.th.eye.tan * (w / h); this.title.fit((16 - this.title.z) * half); Sign.fit((16 - 2.2) * half); this.dirty = true; }
   private frame(now: number): void {
     requestAnimationFrame((n) => this.frame(n)); const lit = !this.paused && !this.hidden && this.state !== 'menu' && this.state !== 'over'; if (lit !== this.lit) { this.lit = lit; host?.awake?.(lit); } if (this.hidden) return; const ms = now - this.last; this.last = now; if (!this.paused && this.gov.frame(ms)) this.retune(); this.step(clamp(ms / 1000, 0, 0.05)); if (!this.paused || this.dirty) { this.dirty = false; this.th.draw(); }
   }

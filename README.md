@@ -1,5 +1,17 @@
 # Spenn
 
+Her ligger to spill:
+
+| Spill | Hva det er | Last ned til Android |
+|---|---|---|
+| **Spenn Teater** (v9, ny) | Ekte 3D: monstre firer seg ned på en teaterscene for å stjele bollene dine, og du skyter dem ned med mat | [spenn-teater.apk](https://github.com/kkas18/Spenn/releases/download/spenn-teater/spenn-teater.apk) |
+| **Spenn** (v8.10) | Det opprinnelige spillet i Godot, beskrevet under | [spenn.apk](https://github.com/kkas18/Spenn/releases/download/spenn-latest/spenn.apk) |
+
+De er to egne apper som kan være installert samtidig. Alt om det nye spillet står i
+[teater/README.md](teater/README.md).
+
+## Det opprinnelige spillet
+
 Et sprettert-arkadespill for Android i stående format. Fiender henger i snorer fra en
 bjelke og senker seg mot en linje. Du strekker strikken og skyter dem ned før de når
 linjen. Spillet er laget i Godot 4.3 (GDScript, GL Compatibility) og tegner alt selv, uten

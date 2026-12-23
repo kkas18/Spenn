@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Sound } from '../audio/sound';
 import { clamp, damp, fx } from '../core/math';
 import { Bits, PARTY } from '../gfx/bits';
-import { Eye } from '../gfx/camera';
+import { Eye, VIEW } from '../gfx/camera';
 import { Lens } from '../gfx/lens';
 import { Post } from '../gfx/post';
 import type { Quality } from '../gfx/quality';
@@ -10,20 +10,21 @@ import type { SetName } from '../gfx/sets';
 import { shared } from '../gfx/skin';
 import { Splats } from '../gfx/splats';
 import { WALL } from '../gfx/boxes';
-import { roomLight, Stage, VIEW } from '../gfx/stage';
-import type { Actor, Ev, Food, Rope } from '../sim/types';
-import { PLATE, TOP, World } from '../sim/world';
+import { Stage } from '../gfx/stage';
+import type { Actor, Ev, Food, Rope, Scenery } from '../sim/types';
+import { BACK, PLATE, TOP, World } from '../sim/world';
 import type { Popups } from '../ui/popups';
 import { label, shout, t as T } from '../ui/text';
-import { ActorView, Sight } from './actor';
+import { ActorView, air, Sight } from './actor';
 import { DISH, foodMesh } from './food';
 import { Hatches, Hooks, Plate, ThingView } from './props';
 import { RopeView } from './rope';
+import { Shades } from './shades';
 import { Sight3, Sling } from './sling';
-import { setDetail } from '../actors/models';
+import { Smear } from './smear';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), v = V(), w = V(), d = V();
-interface ShotView { m: THREE.Mesh; food: Food; age: number; last: THREE.Vector3; wasIn: boolean }
+interface ShotView { m: THREE.Mesh; food: Food; age: number; seen: [number, number]; tail: Smear }
 /** Something thrown at the player. */
 interface Fling { m: THREE.Mesh; from: THREE.Vector3; t: number; food: Food }
 
@@ -31,33 +32,37 @@ interface Fling { m: THREE.Mesh; from: THREE.Vector3; t: number; food: Food }
  *  worth looking at. */
 export class Theatre {
   readonly scene = new THREE.Scene(); readonly stage: Stage; readonly eye = new Eye(); readonly post: Post; readonly bits: Bits; readonly splats: Splats; readonly lens = new Lens();
-  readonly sling: Sling; readonly sight: Sight3; readonly plate: Plate; private hatches: Hatches; private hooks: Hooks;
+  readonly sling: Sling; readonly sight: Sight3; readonly plate: Plate; private hatches: Hatches; private hooks: Hooks; private shades = new Shades(); private said = new Map<string, number>();
   readonly actors = new Map<number, ActorView>(); private ropes = new Map<Rope, RopeView>(); private oldRopes: RopeView[] = []; private things = new Map<number, ThingView>(); private shots = new Map<number, ShotView>(); private flings: Fling[] = [];
   private s: Sight; private stop = 0; private slow = 0; private slowTo = 1; private hits = 0; time = 0; private flash = 0; private kick = 0; private clapT = 0; private cannon = 0; W = 1; H = 1; private wiped = 0; private drawn = 0; soft = false;
   onInk: (() => void) | null = null; buzz: (ms: number) => void = () => {};
 
   constructor(private r: THREE.WebGLRenderer, public q: Quality, private snd: Sound, private pop: Popups) {
-    this.scene.background = new THREE.Color('#12060f'); this.scene.environment = roomLight(r); this.scene.environmentIntensity = 0.55;
+    this.scene.background = new THREE.Color('#12060f');
     this.stage = new Stage(this.scene, q); this.post = new Post(r); this.bits = new Bits(q.name === 'low' ? 360 : q.name === 'mid' ? 560 : 800, q.name === 'low' ? 0.5 : q.name === 'mid' ? 0.8 : 1); this.scene.add(this.bits.mesh); this.splats = new Splats(new THREE.TextureLoader().load('img/sol.png')); this.scene.add(this.splats.mesh);
     this.bits.onFloor = (x, z, rr, c) => { if (fx.chance(0.5)) this.splats.put(x, 0.02, z, rr * fx.f(2, 3.6), c.clone(), true, 5); };
-    this.sling = new Sling(this.scene); this.sight = new Sight3(this.scene); this.plate = new Plate(this.scene); this.hatches = new Hatches(this.scene); this.hooks = new Hooks(this.scene); this.post.u.tLens.value = this.lens.tex;
+    this.scene.add(this.shades.mesh); this.sling = new Sling(this.scene); this.sight = new Sight3(this.scene); this.plate = new Plate(this.scene); this.hatches = new Hatches(this.scene); this.hooks = new Hooks(this.scene); this.post.u.tLens.value = this.lens.tex;
     this.s = { bits: this.bits, interest: V(), heed: 0, shot: null, aimX: 0, aimY: 0, party: 0, time: 0, plate: V(PLATE.x, PLATE.y, PLATE.z), calm: false };
   }
-  resize(wd: number, h: number, dpr: number): void { this.W = wd; this.H = h; this.eye.resize(wd, h); this.stage.fit((VIEW.camZ - WALL) * this.eye.tan * wd / h); this.post.resize(Math.round(wd * dpr), Math.round(h * dpr), this.q); }
-  mount(name: SetName): void { this.stage.mount(name); const m = this.stage.set!.mood; this.post.u.uTint.value.set(m.tint); this.post.u.uShade.value.set(m.shade); this.splats.clear(); }
+  resize(wd: number, h: number): void { this.W = wd; this.H = h; this.eye.resize(wd, h); this.stage.fit((VIEW.camZ - WALL) * this.eye.tan * wd / h); this.post.resize(wd, h); }
+  /** `easy` has fewer clouds to hide behind. */
+  mount(name: SetName, easy = false): void { this.stage.mount(name, easy); this.post.shade(this.stage.set!.mood.shade); this.splats.clear(); }
+  /** What the rules need to know about the scenery: what is seen at a place in the picture, and what food runs into. */
+  readonly scenery: Scenery = { depth: (x, y) => this.stage.set?.find(x, y, this.eye.cam.position)?.z ?? BACK, stops: (x, y, z0, z1) => this.stage.set?.stops(x, y, z0, z1) ?? null };
   /** Where a place on the stage is on the screen (CSS pixels). */
   onScreen(p: THREE.Vector3): [number, number] { w.copy(p).project(this.eye.cam); return [(w.x * 0.5 + 0.5) * this.W, (0.5 - w.y * 0.5) * this.H]; }
   /** What place at this depth is under a point on the screen. */
   onStage(px: number, py: number, z = 0): THREE.Vector3 { const c = this.eye.cam; w.set((px / this.W) * 2 - 1, 1 - (py / this.H) * 2, 0.5).unproject(c).sub(c.position); return V().copy(c.position).addScaledVector(w, (z - c.position.z) / w.z); }
 
   /** Forget everybody (between acts). */
-  empty(): void { for (const a of this.actors.values()) a.dispose(); this.actors.clear(); for (const q of [...this.ropes.values(), ...this.oldRopes]) q.dispose(); this.ropes.clear(); this.oldRopes = []; for (const x of this.things.values()) x.dispose(); this.things.clear(); for (const x of this.shots.values()) x.m.removeFromParent(); this.shots.clear(); for (const f of this.flings) f.m.removeFromParent(); this.flings = []; this.stage.danger(null, 0); }
+  empty(): void { for (const a of this.actors.values()) a.dispose(); this.actors.clear(); for (const q of [...this.ropes.values(), ...this.oldRopes]) q.dispose(); this.ropes.clear(); this.oldRopes = []; for (const x of this.things.values()) x.dispose(); this.things.clear(); for (const x of this.shots.values()) { x.m.removeFromParent(); x.tail.dispose(); } this.shots.clear(); for (const f of this.flings) f.m.removeFromParent(); this.flings = []; this.stage.danger(null, 0); }
 
   hold(s: number): void { this.stop = Math.max(this.stop, s); }
   drag(s: number, to = 0.3): void { this.slow = s; this.slowTo = to; }
   /** How fast the world may go just now. */
   pace(dt: number): number { if (this.stop > 0) { this.stop -= dt; return 0.02; } if (this.slow > 0) { this.slow -= dt; return this.slowTo; } return 1; }
   look(p: THREE.Vector3, s = 0.9): void { this.s.interest.copy(p); this.s.heed = s; }
+  private inPicture(p: THREE.Vector3): [number, number] { const [x, y] = this.onScreen(p); return [x / this.W, 1 - y / this.H]; }
   private word(p: THREE.Vector3, text: string, hue?: number): void { const [x, y] = this.onScreen(p); this.pop.bam(x, y, text, hue); }
   private talk(a: Actor, k: 'laugh' | 'tease' | 'ouch'): void { const vw = this.actors.get(a.id); if (!vw) return; const [x, y] = this.onScreen(v.set(a.x, vw.at.y + a.ry * 0.9, a.z)); if (y < 30) return; const left = x > this.W / 2; this.pop.bubble(x + (left ? -1 : 1) * a.rx * this.H * 0.05, y - 8, shout(k), left ? -1 : 1); }
 
@@ -70,24 +75,29 @@ export class Theatre {
       case 'shoot': { this.sling.snap(); eye.push.kick(1.4); snd.play(e.food === 'rakett' ? 'whoosh' : 'release', { gain: 0.8, rate: e.food === 'melon' ? 0.72 : e.food === 'cherry' ? 1.2 : 1, gap: 30 }); if (e.food === 'rakett') snd.make('fizz', { gain: 0.35, gap: 90 }); else snd.play('whoosh', { gain: 0.35, gap: 60, rate: 1.1 }); const s = wd.shots.find((q) => q.id === e.id); if (s) this.addShot(s.id, e.food); this.buzz(8); break; }
       case 'hit': {
         const a = at(e.id), vw = this.actors.get(e.id), D = DISH[e.food], p = v.set(e.x, e.y, e.z).clone(); if (!a) return; vw?.hit(e.x, e.y, e.dx, e.power, D.juice, D.splat * 0.62); d.set(e.dx, 0.3, 0.6);
-        bits.splash(p, d, e.ko ? 26 : 16, D.juice, e.food === 'melon' ? 1.5 : 1.1, e.food === 'melon' ? 0.10 : 0.075); if (D.crumbs) bits.crumbs(p, 9, D.crumbs, 1, e.food === 'tomat' || e.food === 'cherry' ? 0.042 : 0.07); if (vw && vw.p.ex.furIndex > 0 && (vw.p.ex.fur ?? 0) > 0.02) bits.tufts(p, e.ko ? 9 : 4, vw.colour, e.dx); if (a.kind === 'gele') bits.splash(p, d, 10, vw?.colour ?? '#5fdc3a', 0.9, 0.09); bits.ring(p, e.ko ? 1.5 : 0.95, '#fff2d0', 0.3, 0.55);
+        bits.splash(p, d, e.ko ? 26 : 16, D.juice, e.food === 'melon' ? 1.5 : 1.1, e.food === 'melon' ? 0.10 : 0.075); if (D.crumbs) bits.crumbs(p, 9, D.crumbs, 1, e.food === 'tomat' || e.food === 'cherry' ? 0.042 : 0.07); if (vw && vw.p.ex.furIndex > 0 && (vw.p.ex.fur ?? 0) > 0.02) bits.tufts(p, e.ko ? 9 : 4, vw.colour, e.dx); if (a.kind === 'gele') bits.splash(p, d, 10, vw?.colour ?? '#5fdc3a', 0.9, 0.09); bits.burst(p, e.ko ? 0.98 : 0.62, e.ko ? '#ffd12e' : '#ffe98a', e.ko ? 0.26 : 0.20); bits.dashes(p, e.ko ? 9 : 5, '#fff4d0', e.ko ? 0.85 : 0.55, e.ko ? 9 : 6.5); if (e.ko) bits.ring(p, 1.7, '#fff2d0', 0.34, 0.9); this.post.u.uAt.value.set(...this.inPicture(p));
         this.hits++; snd.play(e.food === 'chili' || e.food === 'rakett' ? 'squish' : 'splat', { x: e.x, gain: 0.85, rate: e.food === 'melon' ? 0.75 : 1 }); snd.play('squish', { x: e.x, gain: 0.5, delay: 0.02 }); snd.say(a.kind, e.ko ? 'fall' : 'ouch', a.x, 0.7, a.small); if (e.ko) snd.play('thud', { x: e.x, gain: 0.7 });
         this.hold(e.ko ? 0.062 : 0.036); eye.bang(e.ko ? 0.30 : 0.16); this.kick = Math.max(this.kick, e.ko ? 0.55 : 0.25); if (e.ko && fx.chance(0.35)) this.word(v.set(e.x + (e.x > 0 ? -0.6 : 0.6), e.y + 0.3, e.z), shout('splash'), 6); else if (!e.ko && fx.chance(0.4)) this.talk(a, 'ouch'); this.look(p); this.buzz(e.ko ? 26 : 14); if (e.ko) stage.please(0.08);
         if (a.boss) { eye.bang(0.4); if (e.ko) this.kingFalls(a); } break;
       }
-      case 'block': { const a = at(e.id), vw = this.actors.get(e.id), D = DISH[e.food], p = v.set(e.x, e.y, e.z).clone(); d.set(0, 0.4, 1); bits.splash(p, d, 14, D.juice, 1.1); if (e.by === 'pan') { snd.play('clank', { x: e.x, gain: 1 }); snd.play('metal', { x: e.x, gain: 0.5 }); bits.sparks(p, 12, '#ffe6a8', 7); bits.stars(p, 5, 4.5, 0.13); vw?.losePan(); vw?.hit(e.x, e.y, 0.2, 0.9, D.juice, 0.2); this.hold(0.05); eye.bang(0.25); } else { snd.make('boing', { x: e.x, gain: 0.7 }); vw?.bounceUmbrella(D.juice); if (a) this.talk(a, 'laugh'); } this.buzz(14); break; }
+      case 'block': { const a = at(e.id), vw = this.actors.get(e.id), D = DISH[e.food], p = v.set(e.x, e.y, e.z).clone(); d.set(0, 0.4, 1); bits.splash(p, d, 14, D.juice, 1.1); if (e.by === 'pan') { snd.play('clank', { x: e.x, gain: 1 }); snd.play('metal', { x: e.x, gain: 0.5 }); bits.burst(p, 0.7, '#fff6d8'); bits.sparks(p, 8, '#ffe6a8', 7); bits.stars(p, 5, 4.5, 0.13); vw?.losePan(); vw?.hit(e.x, e.y, 0.2, 0.9, D.juice, 0.2); this.hold(0.05); eye.bang(0.25); } else { snd.make('boing', { x: e.x, gain: 0.7 }); vw?.bounceUmbrella(D.juice); if (a) this.talk(a, 'laugh'); } this.buzz(14); break; }
       case 'splat': {
         const D = DISH[e.food], p = v.set(e.x, e.y, e.z).clone(); if (e.on === 'floor') { this.splats.put(e.x, 0.021, e.z, D.splat * 0.85, D.juice, true); d.set(0, 1.2, 0.3); bits.splash(p.setY(0.1), d, 12, D.juice, 0.9); snd.play('squish', { x: e.x, gain: 0.55 }); }
         else if (e.on === 'curtain') { stage.curtain.hit(e.x, e.y, 1); d.set(0, 0, 1.4); bits.splash(p, d, 14, D.juice, 0.8); snd.play('thud', { x: e.x, gain: 0.7 }); }
-        else { const what = stage.set?.hit(p, 1, D.juice) ?? null; d.set(0, 0.2, 1.6); bits.splash(p.setZ(p.z + 0.3), d, 14, D.juice, 1); snd.play('splat', { x: e.x, gain: 0.5 }); if (what === 'lamp') { this.word(v.set(e.x, e.y + 0.9, e.z + 0.5), shout('moon'), 45); snd.say('dusk', 'ouch', e.x, 0.6); stage.please(0.2); snd.make('crowdlaugh', { gain: 0.3, gap: 2500 }); } else { this.splats.put(e.x, e.y, what === 'flat' ? -1.35 : -4.02, D.splat * (what === 'flat' ? 0.75 : 1), D.juice, false, what === 'flat' ? 0.5 : 9); if (what === 'flat') snd.play('wood', { x: e.x, gain: 0.45 }); } }
+        else {
+          const set = stage.set, on = set?.at(e.x, e.y, e.z) ?? null; d.set(0, 0.2, 1.6); bits.splash(p.setZ(p.z + 0.2), d, 14, D.juice, 1); snd.play('splat', { x: e.x, gain: 0.5 });
+          if (on === 'lamp') { set!.lamp!.hit(e.x, e.y, D.juice); this.word(v.set(e.x, e.y + 0.9, e.z + 0.5), shout('moon'), 45); snd.say('dusk', 'ouch', e.x, 0.6); stage.please(0.2); snd.make('crowdlaugh', { gain: 0.3, gap: 2500 }); }
+          else if (on) { on.hit(e.x, 1); const r = set!.room(on, e.x, e.y, D.splat * 0.9); if (r > 0) this.splats.put(e.x, e.y, on.at.z, r, D.juice, false, 8, 0.4, on.group); snd.play('wood', { x: e.x, gain: 0.45 }); }
+          else this.splats.put(e.x, e.y, BACK - 0.06, D.splat, D.juice, false, 7);
+        }
         break;
       }
-      case 'boom': { const D = DISH[e.food], p = v.set(e.x, e.y, e.z).clone(); if (e.food === 'rakett') { const c = fx.pick(PARTY); bits.sparks(p, 30, c, 8.5, 0.055, 5); bits.sparks(p, 12, '#fff4d0', 4, 0.05); bits.stars(p, 4, 4, 0.13, PARTY); bits.ring(p, 1.5, c, 0.35, 0.8); bits.confetti(p, d.set(0, 0.5, 0.4), 6, 4, 1); snd.make('bang', { x: e.x, gain: 0.42, rate: fx.f(0.85, 1.3), gap: 90 }); eye.bang(0.14); this.flash = Math.max(this.flash, 0.05); } else { bits.ring(p, e.r * 1.15, '#fff6e0', 0.42, 0.9); d.set(0, 0.3, 0.8); bits.splash(p, d, 34, D.juice, 1.6, 0.10); if (D.crumbs) bits.crumbs(p, 14, D.crumbs, 1.4); bits.puff(p, 5, '#fff4de', 0.35, 2); snd.play('splat', { x: e.x, gain: 1, rate: 0.8 }); snd.play('breach', { x: e.x, gain: 0.45 }); eye.bang(0.35); } break; }
-      case 'knock': { const a = at(e.id), vw = this.actors.get(e.id); if (!a) return; const p = V(a.x, a.y + a.ry * 0.6, a.z + 0.3); vw?.p.hitBy(d.set(fx.f(-0.7, 0.7), 0, 0), 1.2); if (vw) vw.p.look.uFlash.value = 0.5; bits.stars(p, 6, 4.4, 0.14); if (vw && (vw.p.ex.fur ?? 0) > 0.02) bits.tufts(p, 5, vw.colour); snd.play('knock', { x: a.x, gain: 0.9 }); snd.play('thud', { x: a.x, gain: 0.8 }); snd.say(a.kind, 'ouch', a.x, 0.7, a.small); this.hold(0.045); eye.bang(0.22 + 0.06 * e.chain); if (e.chain > 1) snd.play('harp', { take: Math.min(5, e.chain - 1), gain: 0.5, gap: 20, rate: 1 }); if (e.chain >= 3) { this.drag(0.35, 0.4); stage.please(0.4); snd.make('ooh', { gain: 0.35, gap: 2000 }); } this.look(p); this.buzz(20); break; }
+      case 'boom': { const D = DISH[e.food], p = v.set(e.x, e.y, e.z).clone(); if (e.food === 'rakett') { const c = fx.pick(PARTY); bits.burst(p, 1.05, c, 0.24); bits.dashes(p, 12, c, 0.7, 10, 0.07); bits.sparks(p, 12, '#fff4d0', 5, 0.05); bits.stars(p, 4, 4, 0.13, PARTY); bits.ring(p, 1.5, c, 0.35, 0.8); bits.confetti(p, d.set(0, 0.5, 0.4), 6, 4, 1); snd.make('bang', { x: e.x, gain: 0.42, rate: fx.f(0.85, 1.3), gap: 90 }); eye.bang(0.14); this.flash = Math.max(this.flash, 0.05); } else { bits.burst(p, e.r * 0.85, '#fff6e0', 0.28); bits.dashes(p, 12, '#fffaf0', e.r * 0.7, 10, 0.07); bits.ring(p, e.r * 1.15, '#fff6e0', 0.42, 0.9); d.set(0, 0.3, 0.8); bits.splash(p, d, 34, D.juice, 1.6, 0.10); if (D.crumbs) bits.crumbs(p, 14, D.crumbs, 1.4); bits.puff(p, 5, '#fff4de', 0.35, 2); snd.play('splat', { x: e.x, gain: 1, rate: 0.8 }); snd.play('breach', { x: e.x, gain: 0.45 }); eye.bang(0.35); } break; }
+      case 'knock': { const a = at(e.id), vw = this.actors.get(e.id); if (!a) return; const p = V(a.x, a.y + a.ry * 0.6, a.z + 0.3); vw?.p.hitBy(d.set(fx.f(-0.7, 0.7), 0, 0), 1.2); if (vw) vw.p.look.uFlash.value = 0.5; bits.burst(p, 0.80, '#fff0b0', 0.22); bits.dashes(p, 7, '#fff4d0', 0.6, 8); bits.stars(p, 5, 4.4, 0.15); this.post.u.uAt.value.set(...this.inPicture(p)); if (vw && (vw.p.ex.fur ?? 0) > 0.02) bits.tufts(p, 5, vw.colour); snd.play('knock', { x: a.x, gain: 0.9 }); snd.play('thud', { x: a.x, gain: 0.8 }); snd.say(a.kind, 'ouch', a.x, 0.7, a.small); this.hold(0.045); eye.bang(0.22 + 0.06 * e.chain); if (e.chain > 1) snd.play('harp', { take: Math.min(5, e.chain - 1), gain: 0.5, gap: 20, rate: 1 }); if (e.chain >= 3) { this.drag(0.35, 0.4); stage.please(0.4); snd.make('ooh', { gain: 0.35, gap: 2000 }); } this.look(p); this.buzz(20); break; }
       case 'land': { const a = at(e.id); if (!a) return; const big = a.boss || a.kind === 'klump', k = clamp(e.hard / 14) * (big ? 1.6 : 1); if (e.hard > 3) { bits.puff(v.set(a.x, 0.08, a.z + 0.3), big ? 12 : 6, '#d8b99a', big ? 0.26 : 0.13, big ? 4.6 : 2.8, { flat: 0.3, life: 0.5, alpha: 0.75 }); snd.play(big ? 'breach' : 'thud', { x: a.x, gain: 0.35 + 0.5 * k, rate: big ? 0.8 : 1 }); eye.bang(k * 0.45); if (big) { this.plate.jolt(6); this.shakeSet(a.boss ? 1.6 : 0.8); if (a.boss) { this.hold(0.09); snd.play('metal', { gain: 0.6, rate: 0.6 }); } } this.buzz(big ? 45 : 12); } else snd.play('thud', { x: a.x, gain: 0.3 }); break; }
       case 'exit': { const a = at(e.id); if (!a) return; if (a.boss || a.exit === 'trap') { this.hatches.open(a.x, a.z, a.boss ? 1.9 : Math.max(0.62, a.rx * 1.25)); snd.play('wood', { x: a.x, gain: 0.7 }); snd.make('down', { x: a.x, gain: 0.35, delay: 0.12, gap: 250, rate: a.boss ? 0.7 : 1 }); } else if (a.exit === 'hook') { this.hooks.fetch(a.x, Math.max(a.y, a.ry), a.z, a.side); snd.play('whoosh', { x: a.x, gain: 0.6 }); snd.make('up', { x: a.x, gain: 0.3, delay: 0.32, gap: 250 }); } else snd.make('poof', { x: a.x, gain: 0.6, delay: 0.14 }); break; }
       case 'gone': { const vw = this.actors.get(e.id); vw?.dispose(); this.actors.delete(e.id); break; }
-      case 'score': { const [x, y] = this.onScreen(v.set(e.x, Math.min(e.y, 8.1), e.z)); this.pop.score(x, y, e.n, e.label ? label(e.label, e.k) : undefined, e.k ?? 0, e.label === 'chain' || e.label === 'air' || e.label === 'crash'); if (e.label === 'mouth') { snd.make('ding', { gain: 0.6, gap: 80 }); snd.make('munch', { gain: 0.5, delay: 0.1 }); stage.please(0.25); } else if (e.label === 'air') snd.make('ding', { gain: 0.6, rate: 1 + 0.12 * (e.k ?? 1), gap: 40 }); break; }
+      case 'score': { const [x, y] = this.onScreen(v.set(e.x, Math.min(e.y, 8.1), e.z)); const often = e.label === 'mouth' || e.label === 'far', now = this.time, tell = e.label && (!often || now - (this.said.get(e.label) ?? -9) > 2.2); if (tell && often) this.said.set(e.label!, now); const aside = wd.actors.some((a) => a.boss && !a.ko && Math.abs(a.x - e.x) < a.rx) ? (e.x >= 0 ? 1 : -1) * this.W * 0.30 : 0; this.pop.score(x + aside, y, e.n, tell ? label(e.label!, e.k) : undefined, e.k ?? 0, e.label === 'chain' || e.label === 'air' || e.label === 'crash'); if (e.label === 'mouth') { snd.make('ding', { gain: 0.6, gap: 80 }); snd.make('munch', { gain: 0.5, delay: 0.1 }); stage.please(0.25); } else if (e.label === 'air') snd.make('ding', { gain: 0.6, rate: 1 + 0.12 * (e.k ?? 1), gap: 40 }); break; }
       case 'miss': if (fx.chance(0.25)) snd.make('aww', { gain: 0.14, gap: 5000 }); break;
       case 'streak': if (e.mult > 1) { snd.play('streak', { gain: 0.7, rate: 0.9 + e.mult * 0.08 }); stage.please(0.2); } break;
       case 'grab': { const a = at(e.id); if (!a) return; this.plate.jolt(-5); snd.say(a.kind, 'grab', a.x, 0.9, a.small); snd.make('pop', { x: a.x, gain: 0.6 }); snd.make('ooh', { gain: 0.32, gap: 1500 }); break; }
@@ -106,6 +116,7 @@ export class Theatre {
       case 'brush': stage.curtain.hit(e.x, e.y, 0.35 + e.k * 0.8); snd.play('thud', { x: e.x, gain: 0.25 + e.k * 0.45 }); break;
       case 'gong': { snd.make('gong', { gain: 1 }); snd.make('gong', { gain: 0.5, rate: 1.5, gap: 0 }); const g = wd.things.find((q) => q.kind === 'gong'); if (g) for (let i = 0; i < 4; i++) bits.add(6, g.x, g.y, g.z + 0.3, 0, 0, 0, 1.4 + i * 1.3, 0.55 + i * 0.16, '#ffd98a', { alpha: 0.8, grow: 0.2, delay: i * 0.09 }); eye.bang(0.7); this.kick = 1; stage.please(0.3); this.buzz(70); break; }
       case 'inhale': snd.make('gulp', { gain: 1 }); break;
+      case 'peek': { const a = at(e.id); if (!a) return; snd.make('pop', { x: a.x, gain: 0.55, rate: 1.15, gap: 60 }); if (fx.chance(0.6)) snd.say(a.kind, fx.pick(['wow', 'laugh', 'yay'] as const), a.x, 0.5, a.kind === 'prikk'); break; }
       case 'burp': { const a = at(e.id); if (!a) return; snd.make('burp', { gain: 1.1 }); snd.play('breach', { gain: 0.4, rate: 0.6 }); eye.bang(1); this.kick = 1.4; this.shakeSet(1.2); this.buzz(120); const m = V(a.x, a.y - 0.15, a.z + a.rx); for (let i = 0; i < 5; i++) bits.add(6, m.x, m.y, m.z + i * 0.5, 0, -0.6, 7, 0.8 + i * 0.45, 0.65, '#c8ff8a', { alpha: 0.75, grow: 0.25, delay: i * 0.10 }); for (let i = 0; i < 26; i++) bits.add(2, m.x + fx.f(-0.3, 0.3), m.y + fx.f(-0.2, 0.2), m.z, fx.f(-3, 3), fx.f(-3.4, 1), fx.f(3, 8), fx.f(0.25, 0.5), fx.f(0.8, 1.4), fx.pick(['#b8e06a', '#d8f09a', '#98c850']), { drag: 1.6, grow: 2.2, alpha: 0.75, delay: fx.f(0.5) }); snd.make('crowdlaugh', { gain: 0.7, delay: 1.1, gap: 900 }); this.word(v.set(a.x, a.y + 1.9, a.z), 'BØØØRP!', 80); break; }
       case 'laugh': { const a = at(e.id); if (!a || a.y > 9) return; snd.say(a.kind, 'laugh', a.x, 0.6, a.small); if (fx.chance(0.55)) this.talk(a, 'laugh'); break; }
       case 'gag': { const a = at(e.id); if (!a || a.y > 9) return; if (e.gag === 'tease' || e.gag === 'butt') { snd.say(a.kind, 'tease', a.x, 0.55, a.small); if (fx.chance(0.6)) this.talk(a, 'tease'); } else if (e.gag === 'wave' && fx.chance(0.5)) snd.say(a.kind, 'yay', a.x, 0.4, a.small); else if (e.gag === 'puff') snd.make('gulp', { x: a.x, gain: 0.55, rate: 1.4 }); else if (e.gag === 'nap') snd.say(a.kind === 'klump' ? 'klump' : a.kind, 'snore', a.x, 0.7); else if (e.gag === 'yum') snd.make('munch', { gain: 0.9 }); break; }
@@ -127,41 +138,42 @@ export class Theatre {
   private shakeSet(k: number): void { for (const f of this.stage.set?.flats ?? []) { f.tip.kick(fx.f(0.5, 1.4) * k); f.turn.kick(fx.f(-0.6, 0.6) * k); } this.stage.curtain.hit(3, 5, k * 0.6); this.stage.curtain.hit(-3, 5, k * 0.6); }
   private kingFalls(a: Actor): void { this.drag(1.0, 0.28); this.eye.bang(1); this.flash = 0.2; this.stage.please(1.5); this.clapT = 3; const p = V(a.x, a.y, a.z + 0.6); this.bits.stars(p, 22, 8, 0.2, PARTY); this.bits.sparks(p, 40, '#ffe08a', 10, 0.06); this.bits.ring(p, 4, '#ffe6b0', 0.6, 1); this.snd.make('roll', { gain: 0.5 }); this.snd.make('cheer', { gain: 1, delay: 0.4, gap: 0 }); const [x, y] = this.onScreen(v.set(a.x, a.y + 1.8, a.z)); this.pop.score(x, y, 0, label('crown'), 3); this.buzz(200); }
 
-  private addShot(id: number, food: Food): void { const m = foodMesh(food); m.position.copy(this.sling.pouchAt); this.scene.add(m); this.shots.set(id, { m, food, age: 0, last: V(), wasIn: true }); }
+  private addShot(id: number, food: Food): void { const m = foodMesh(food); m.position.copy(this.sling.pouchAt); this.scene.add(m); const tail = new Smear(DISH[food].juice, (food === 'melon' ? 0.40 : food === 'cherry' ? 0.13 : 0.22)); this.scene.add(tail.mesh); this.shots.set(id, { m, food, age: 0, seen: [0, 0], tail }); }
 
   // ------------------------------------------------------------ every frame
 
   /** `dt` is real time, `wdt` the time that passed in the world. */
   update(dt: number, wdt: number, wd: World, aim: { pull: number; on: boolean; x: number; y: number }): void {
-    this.time += dt; shared.uTime.value = this.time; const { s, stage, bits } = this; const party = stage.party = damp(stage.party, wd.show > 0 ? 1 : 0, 6, dt); stage.applause = wd.show > 0 ? clamp(wd.show / 6.5) : wd.applause;
+    this.time += dt; shared.uTime.value = this.time; const { s, stage, bits } = this; const eye = this.eye.cam.position; wd.eye.x = eye.x; wd.eye.y = eye.y; wd.eye.z = eye.z; wd.scenery = wd.lobby ? null : this.scenery; const party = stage.party = damp(stage.party, wd.show > 0 ? 1 : 0, 6, dt); stage.applause = wd.show > 0 ? clamp(wd.show / 6.5) : wd.applause;
     s.party = party; s.time = this.time; s.real = dt; s.heed = Math.max(0, s.heed - dt); s.aimX = wd.aim.x; s.aimY = wd.aim.y; const first = wd.shots[0]; s.shot = first ? v.set(first.x, first.y, first.z).clone() : null;
     // ---- people
-    const seen = new Set<Rope>(), n = wd.actors.length;
+    const seen = new Set<Rope>();
     for (const a of wd.actors) {
       let vw = this.actors.get(a.id); if (!vw) { if (a.id < 0) continue; vw = new ActorView(a, this.scene); this.actors.set(a.id, vw); }
       vw.update(wdt, s);
-      if (a.rope && a.phase === 'hang') { const R = a.rope, up = a.boss ? 0 : (a.kind === 'gele' ? 0.05 : 0.42) * a.size + a.ry; let rv = this.ropes.get(R); if (!seen.has(R)) { seen.add(R); if (!rv) { rv = new RopeView(a.boss ? '#e8b04a' : ['#d9b27a', '#e0a0b0', '#a9c4e8', '#b8d9a0'][a.id % 4], a.boss ? 0.075 : a.kind === 'prikk' ? 0.032 : 0.044); this.ropes.set(R, rv); this.scene.add(rv.mesh); if (a.boss) { const r2 = new RopeView('#e8b04a', 0.075); this.scene.add(r2.mesh); rv.mesh.userData.twin = r2; } } }
+      if (a.rope && a.phase === 'hang') { const R = a.rope, up = a.boss ? 0 : (a.kind === 'gele' ? 0.05 : 0.42) * a.size + a.ry; let rv = this.ropes.get(R); if (!seen.has(R)) { seen.add(R); if (!rv) { rv = new RopeView(a.boss ? '#e8b04a' : ['#d9b27a', '#e0a0b0', '#a9c4e8', '#b8d9a0'][a.id % 4], a.boss ? 0.085 : a.kind === 'prikk' ? 0.036 : 0.050, air(a.z)); this.ropes.set(R, rv); this.scene.add(rv.mesh); if (a.boss) { const r2 = new RopeView('#e8b04a', 0.085, air(a.z)); this.scene.add(r2.mesh); rv.mesh.userData.twin = r2; } } }
         const sn = Math.sin(R.th), cs = Math.cos(R.th); if (a.boss) { const r2 = rv!.mesh.userData.twin as RopeView; for (const [q, sd] of [[rv!, 1], [r2, -1]] as const) { const ox = sd * 1.52 * a.size, oy = -1.30 * a.size; q.set(v.set(a.x + ox * 0.96, TOP + 2.5, a.z), V(a.x + cs * ox - sn * oy, a.y + sn * ox + cs * oy, a.z + 0.05), 0, wdt); } }
         else { const end = up - 0.30 * a.size, low = rv!.mesh.userData.low as number | undefined, y = a.y + cs * end; if (low === undefined || y < low || (rv!.mesh.userData.by as number) === a.id || !this.actors.has(rv!.mesh.userData.by as number)) { rv!.mesh.userData.low = y; rv!.mesh.userData.by = a.id; rv!.set(v.set(R.ax, TOP + 2.2, a.z - 0.03), V(a.x - sn * end, y, a.z - 0.03), R.om, wdt); } } }
     }
     for (const [R, rv] of this.ropes) if (!seen.has(R)) { rv.letGo(); this.oldRopes.push(rv); const tw = rv.mesh.userData.twin as RopeView | undefined; if (tw) { tw.letGo(); this.oldRopes.push(tw); } this.ropes.delete(R); this.snd.play('creak', { gain: 0.25, gap: 200 }); }
     this.oldRopes = this.oldRopes.filter((q) => { q.update(wdt); if (q.gone) q.dispose(); return !q.gone; });
     for (const [id, vw] of this.actors) if (id > 0 && !wd.find(id)) { vw.dispose(); this.actors.delete(id); }
-    setDetail(Math.round(this.q.shells * clamp(1.25 - n * 0.045, 0.6, 1)), this.q.light);
+    this.shades.update(wd.actors, wd.things, this.actors);
     // ---- food on its way
     for (const q of wd.shots) {
-      let sv = this.shots.get(q.id); if (!sv) { this.addShot(q.id, q.food); sv = this.shots.get(q.id)!; } sv.age += wdt; const m = sv.m; const back = q.vz < 0; if (back !== sv.wasIn && sv.age > 0.1) { /* it bounced */ } sv.wasIn = back; v.set(q.x, q.y, q.z); const k = clamp(sv.age / 0.07); if (k < 1) v.lerp(this.sling.pouchAt, (1 - k) * 0.6); d.copy(v).sub(sv.last); sv.last.copy(v); m.position.copy(v);
-      if (q.food === 'rakett') { d.set(q.vx, q.vy, q.vz).normalize(); m.quaternion.setFromUnitVectors(w.set(0, 1, 0), d); bits.sparks(m.position, 2.2, '#ffd27a', 1.6, 0.05, 2); bits.sparks(m.position, 0.8, fx.pick(PARTY), 1.6, 0.05, 2); }
-      else { if (q.food === 'pai') { m.rotation.set(0.75, m.rotation.y + wdt * 9, 0.12); } else { m.rotation.x -= wdt * (q.food === 'melon' ? 13 : 9); m.rotation.y += wdt * 4; } const J = DISH[q.food].juice; if (fx.chance(wdt * 55)) bits.add(q.food === 'chili' ? 10 : 0, v.x + fx.f(-0.08, 0.08), v.y + fx.f(-0.08, 0.08), v.z, q.vx * 0.12, q.vy * 0.12, q.vz * 0.1, fx.f(0.025, 0.055) * (q.food === 'melon' ? 1.7 : q.food === 'chili' ? 3 : 1), 0.45, J, { fall: 8 }); }
+      let sv = this.shots.get(q.id); if (!sv) { this.addShot(q.id, q.food); sv = this.shots.get(q.id)!; } sv.age += wdt; const m = sv.m; v.set(q.x, q.y, q.z); const k = clamp(sv.age / 0.07); if (k < 1) v.lerp(this.sling.pouchAt, (1 - k) * 0.6); m.position.copy(v); sv.tail.update(m.position, this.eye.cam.position, wdt);
+      const c = this.eye.cam.position, s16 = 16 / (c.z - v.z), at: [number, number] = [(v.x - c.x) * s16, (v.y - c.y) * s16], dx = at[0] - sv.seen[0], dy = at[1] - sv.seen[1]; if (sv.age > wdt * 1.5 && Math.hypot(dx, dy) > 1e-3 && q.food === 'rakett') m.rotation.z = Math.atan2(-dx, dy); sv.seen = at;
+      if (q.food === 'rakett') { bits.sparks(m.position, 1.6, '#ffd27a', 1.6, 0.05, 2); bits.sparks(m.position, 0.6, fx.pick(PARTY), 1.6, 0.05, 2); }
+      else { m.rotation.z -= wdt * (q.food === 'melon' ? 9 : q.food === 'pai' ? 7 : 13) * (q.vx < 0 ? -1 : 1); const J = DISH[q.food].juice; if (fx.chance(wdt * 40)) bits.add(q.food === 'chili' ? 10 : 0, v.x + fx.f(-0.08, 0.08), v.y + fx.f(-0.08, 0.08), v.z, q.vx * 0.12, q.vy * 0.12, q.vz * 0.1, fx.f(0.03, 0.06) * (q.food === 'melon' ? 1.7 : q.food === 'chili' ? 3 : 1), 0.45, J, { fall: 8 }); }
     }
-    for (const [id, sv] of this.shots) if (!wd.shots.some((q) => q.id === id)) { sv.m.removeFromParent(); this.shots.delete(id); }
+    for (const [id, sv] of this.shots) if (!wd.shots.some((q) => q.id === id)) { sv.m.removeFromParent(); sv.tail.dispose(); this.shots.delete(id); }
     // ---- what is thrown back
-    for (const f of this.flings) { f.t += dt / 0.55; const k = clamp(f.t); v.copy(this.eye.cam.position); v.z -= 1.2; v.y -= 0.2; f.m.position.lerpVectors(f.from, v, k ** 1.5); f.m.position.y += Math.sin(k * Math.PI) * 0.9; f.m.rotation.x += dt * 14; f.m.rotation.z += dt * 9; if (k >= 1) { f.m.removeFromParent(); this.lens.throwAt(fx.f(0.32, 0.68), fx.f(0.3, 0.55), 0.34, DISH[f.food].lens, 4.6); this.snd.play('splat', { gain: 1.2, rate: 0.8 }); this.eye.bang(0.6); this.buzz(50); this.onInk?.(); this.snd.make('crowdlaugh', { gain: 0.5, delay: 0.15, gap: 900 }); } } this.flings = this.flings.filter((f) => f.t < 1);
+    for (const f of this.flings) { f.t += dt / 0.55; const k = clamp(f.t); v.copy(this.eye.cam.position); v.z -= 1.2; v.y -= 0.2; f.m.position.lerpVectors(f.from, v, k ** 1.5); f.m.position.y += Math.sin(k * Math.PI) * 0.9; f.m.rotation.z += dt * 12; if (k >= 1) { f.m.removeFromParent(); this.lens.throwAt(fx.f(0.32, 0.68), fx.f(0.3, 0.55), 0.34, DISH[f.food].lens, 4.6); this.snd.play('splat', { gain: 1.2, rate: 0.8 }); this.eye.bang(0.6); this.buzz(50); this.onInk?.(); this.snd.make('crowdlaugh', { gain: 0.5, delay: 0.15, gap: 900 }); } } this.flings = this.flings.filter((f) => f.t < 1);
     // ---- things
     for (const q of wd.things) { let tv = this.things.get(q.id); if (!tv) { tv = new ThingView(q, this.scene); this.things.set(q.id, tv); } tv.update(wdt, party); } for (const [id, tv] of this.things) if (!wd.things.some((q) => q.id === id)) { tv.dispose(); this.things.delete(id); }
     let near = 0; for (const a of wd.actors) if (!a.ko && (a.phase === 'run' || a.phase === 'grab' || a.phase === 'dive' || a.phase === 'hop' || a.phase === 'eat')) near = Math.max(near, 1 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 3.5) + 0.3);
     this.plate.set(Math.max(0, wd.plate - this.plate.coming)); this.plate.update(wdt, bits, clamp(near)); this.hatches.update(wdt); this.hooks.update(wdt);
-    let low: Actor | null = null; for (const a of wd.actors) if ((a.phase === 'hang' || a.phase === 'float') && a.y - a.foot < 2.1 && (!low || a.y < low.y)) low = a; stage.danger(low ? v.set(low.x, 0, low.z + 0.1) : null, low ? 0.75 : 0);
+    let low: Actor | null = null; for (const a of wd.actors) if ((a.phase === 'hang' || a.phase === 'float') && a.z > -2.6 && a.y - a.foot < 2.1 && (!low || a.y < low.y)) low = a; stage.danger(low ? v.set(low.x, 0, low.z + 0.1) : null, low ? 0.75 : 0);
     // A king taking a deep breath draws everything loose toward him.
     for (const a of wd.actors) if (a.gag === 'inhale') for (let i = 0; i < 2; i++) { const an = fx.f(6.28), rr = fx.f(2.4, 3.6), px = a.x + Math.cos(an) * rr, py = a.y + Math.sin(an) * rr, q = 1 / 0.45; bits.add(3, px, py, a.z + 2, (a.x - px) * q, (a.y - 0.2 - py) * q, -1.2 * q, 0.035, 0.42, '#e8f4ff', { alpha: 0.6 }); }
     // ---- the player
@@ -175,5 +187,5 @@ export class Theatre {
   wipe(px: number, py: number, first: boolean): void { if (this.lens.wipe(px / this.W, py / this.H, first) && !first && this.wiped <= 0) { this.wiped = 0.16; this.snd.make('squeak', { gain: 0.4, rate: fx.f(0.85, 1.2) }); } }
   ready(): Promise<unknown> { return this.post.ready(this.scene, this.eye.cam); }
   /** On a weak phone the shadows are drawn anew every other time. */
-  draw(): void { const s = this.r.shadowMap; s.autoUpdate = !this.q.light; if (this.q.light) s.needsUpdate = (this.drawn++ & 1) === 0; this.post.render(this.scene, this.eye.cam); }
+  draw(): void { this.r.info.reset(); const s = this.r.shadowMap; s.autoUpdate = !this.q.light; if (this.q.light) s.needsUpdate = (this.drawn++ & 1) === 0; this.post.render(this.scene, this.eye.cam); }
 }

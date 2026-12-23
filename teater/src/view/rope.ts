@@ -1,32 +1,42 @@
 import * as THREE from 'three';
 import { Spring } from '../core/math';
+import { shared } from '../gfx/skin';
 
-/** A twisted rope between two points with a loose end below, bent by how it
- *  swings. All ropes share one shape; the graphics card does the bending. */
-const geo = new THREE.CylinderGeometry(1, 1, 1, 8, 26, true).translate(0, -0.5, 0);
-const HEAD = /* glsl */ `
-uniform vec3 uA, uB, uC; uniform float uThick, uLong; varying vec2 vTw;
-vec3 along(float t) { float s = 1.0 - t; return s * s * uA + 2.0 * s * t * uB + t * t * uC; }
-vec3 dirAt(float t) { return normalize(2.0 * (1.0 - t) * (uB - uA) + 2.0 * t * (uC - uB)); }
-`;
-export function ropeMaterial(col: string, u: Record<string, THREE.IUniform>): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 });
-  m.customProgramCacheKey = () => 'rope';
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.vertexShader = HEAD + sh.vertexShader
-      .replace('#include <beginnormal_vertex>', /* glsl */ `float t = -position.y; vec3 dn = dirAt(t); vec3 sx = normalize(cross(dn, vec3(0.0, 0.0, 1.0))); vec3 sz = cross(sx, dn); vec3 objectNormal = sx * normal.x + sz * normal.z;`)
-      .replace('#include <begin_vertex>', /* glsl */ `float knob = 1.0 + 0.9 * smoothstep(0.965, 0.985, t); vec3 transformed = along(t) + (sx * position.x + sz * position.z) * uThick * knob; vTw = vec2(atan(position.x, position.z) / 6.2831853, t * uLong);`);
-    sh.fragmentShader = 'varying vec2 vTw;\n' + sh.fragmentShader.replace('#include <color_fragment>', /* glsl */ `
-      float strand = fract(vTw.x * 3.0 + vTw.y * 5.2); float bulge = sin(strand * 3.14159); diffuseColor.rgb *= 0.42 + 0.75 * bulge; diffuseColor.rgb *= 0.92 + 0.14 * sin(vTw.y * 90.0 + strand * 9.0);`);
-  };
-  return m;
-}
-export class RopeView {
+/** A drawn line with some body to it: from one point to another, bent by a
+ *  third, with a dark edge. Ropes are laid of strands and end in a knot;
+ *  rubber is smooth with a light along it. */
+const N = 26, geo = ((): THREE.BufferGeometry => {
+  const g = new THREE.BufferGeometry(), p: number[] = [], ix: number[] = []; for (let i = 0; i <= N; i++) p.push(-1, i / N, 0, 1, i / N, 0); for (let i = 0; i < N; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;
+})();
+const VERT = /* glsl */ `
+uniform vec3 uA, uB, uC; uniform float uThick, uEnd, uLong, uLine, uTwist; varying vec2 vS;
+void main() {
+  float t = position.y, s = 1.0 - t; vec3 p = s * s * uA + 2.0 * s * t * uB + t * t * uC; vec2 d = 2.0 * s * (uB.xy - uA.xy) + 2.0 * t * (uC.xy - uB.xy); d /= max(length(d), 1e-4);
+  float r = mix(uThick, uEnd, t) * (1.0 + uTwist * 0.8 * smoothstep(0.962, 0.985, t)), w = r + uLine;
+  p.xy += vec2(d.y, -d.x) * position.x * w; vS = vec2(position.x * w / r, t * uLong); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}`;
+const FRAG = /* glsl */ `
+uniform vec3 uCol, uShadow, uHaze; uniform float uTwist, uDim, uFar; varying vec2 vS;
+float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
+void main() {
+  float x = vS.x; vec3 ink = mix(uCol * 0.16, vec3(0.05, 0.012, 0.055), 0.5), c = uCol;
+  if (uTwist > 0.5) { float b = fract(vS.y * 5.4 + x * 0.34); c = mix(uCol * uShadow, uCol, crisp(0.62 - b)); c = mix(c, min(uCol * 1.25 + 0.06, vec3(1.0)), crisp(0.24 - b) * crisp(-x - 0.05)); c = mix(ink, c, crisp(b - 0.10)); }
+  else { c = mix(uCol * uShadow, uCol, crisp(0.35 - x)); c = mix(c, vec3(1.0, 0.86, 0.80), crisp(0.16 - abs(x + 0.42)) * 0.75); }
+  c = mix(ink, c, crisp(1.0 - abs(x))); gl_FragColor = vec4(mix(c * uDim, uHaze, uFar), 1.0);
+  #include <colorspace_fragment>
+}`;
+export class Strand {
   readonly mesh: THREE.Mesh;
-  private u = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uThick: { value: 0.045 }, uLong: { value: 8 } };
+  readonly u = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uThick: { value: 0.05 }, uEnd: { value: 0.05 }, uLong: { value: 8 }, uLine: { value: 0.022 }, uTwist: { value: 1 }, uFar: { value: 0 }, uCol: { value: new THREE.Color() }, uShadow: shared.uShadow, uHaze: shared.uHaze, uDim: shared.uDim };
+  constructor(col: string, thick: number, twist = true) { this.u.uCol.value.set(col); this.u.uThick.value = this.u.uEnd.value = thick; this.u.uTwist.value = twist ? 1 : 0; this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u, side: THREE.DoubleSide })); this.mesh.frustumCulled = false; }
+  dispose(): void { this.mesh.removeFromParent(); (this.mesh.material as THREE.Material).dispose(); }
+}
+
+/** A rope somebody hangs from, bent by how it swings. */
+export class RopeView extends Strand {
   private bow = new Spring(0, 60, 5); private up = 0; gone = false; private free = false;
-  constructor(col = '#d9b27a', thick = 0.045, glow = 0) { this.u.uThick.value = thick; const m = ropeMaterial(col, this.u); if (glow) { m.emissive.set(col); m.emissiveIntensity = glow; } this.mesh = new THREE.Mesh(geo, m); this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.mesh.receiveShadow = true; }
+  constructor(col = '#d9b27a', thick = 0.05, far = 0) { super(col, thick); this.u.uFar.value = far; }
   /** Hangs from `a` to `c`; `swing` is the speed it moves sideways with. */
   set(a: THREE.Vector3, c: THREE.Vector3, swing: number, dt: number): void {
     this.u.uA.value.copy(a); this.u.uC.value.copy(c); const b = this.bow.step(dt, -swing * 0.10); this.u.uB.value.copy(a).lerp(c, 0.55); this.u.uB.value.x += b; this.u.uLong.value = a.distanceTo(c);
@@ -39,5 +49,4 @@ export class RopeView {
     if (!this.free) return; this.up += dt; const v = Math.max(0, this.up - 0.28) * 9; const c = this.u.uC.value; c.y += v * dt * (1 + this.up); c.x += Math.sin(this.up * 14) * dt * 1.1;
     const b = this.bow.step(dt, 0); this.u.uB.value.lerpVectors(this.u.uA.value, c, 0.55); this.u.uB.value.x += b * 0.5; if (c.y > this.u.uA.value.y - 0.4) this.gone = true;
   }
-  dispose(): void { this.mesh.removeFromParent(); (this.mesh.material as THREE.Material).dispose(); }
 }

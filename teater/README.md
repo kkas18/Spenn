@@ -1,0 +1,80 @@
+# Spenn Teater
+
+Den nye utgaven av Spenn, laget på nytt i ekte 3D. Monstrene firer seg ned i tau på en
+teaterscene for å stjele de nybakte bollene dine. Du skyter dem ned med mat fra
+spretterten.
+
+Den er et eget spill med egen app (`no.kkas18.spenn.teater`) og ligger ved siden av den
+vanlige Spenn-appen. Den rører verken appen, rekordene eller innstillingene der.
+
+## Spille
+
+- **Android:** [spenn-teater.apk](https://github.com/kkas18/Spenn/releases/download/spenn-teater/spenn-teater.apk)
+  (Android 7 eller nyere). Åpne fila på telefonen og godta installasjonen. Appen ber ikke
+  om nett og har bare lov til å vibrere.
+- **I nettleseren:** se «Kjøre fra kildekoden».
+
+| | Vanlig | Lett |
+|---|---|---|
+| Skyte | dra hvor som helst, sikt og slipp | trykk på monsteret |
+| Boller | 3 | 5 |
+| Tempo | øker for hver akt | roligere hele veien |
+| Pause | dobbelttrykk eller Tilbake | to fingre eller Tilbake |
+
+Et monster som når gulvet, løper etter en bolle. Treffer du tyven før den er ute av
+scenen, kommer bollen tilbake. Når alle lampene foran scenen lyser, er det showtime. Etter
+hver akt skyter du ned skiltet med oppgraderingen du vil ha. Hver femte akt kommer Kong
+Rap.
+
+## Kjøre fra kildekoden
+
+Krever Node 22.
+
+```bash
+cd teater
+npm ci
+npm run build            # lager dist/
+npx http-server dist     # eller en annen enkel filtjener
+```
+
+`node tools/build.mjs --link` lager `dist-link/`, der modellene ligger som tekstfiler. Den
+brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og tekst.
+
+## Hva som ligger hvor
+
+| Mappe | Innhold |
+|---|---|
+| `src/sim/` | Reglene: tau, kast, akter, monstrenes oppførsel, oppgraderinger. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
+| `src/view/` | Alt som viser reglene: dukkene, tauene, spretterten, rekvisittene, siktet |
+| `src/gfx/` | Scenen, lyset, pelsen, søl, partikler, kameraet og etterbehandlingen |
+| `src/actors/` | Hvem som er hvem, og hvordan ansikt, armer og bein beveger seg |
+| `src/audio/` | Lyder: stemmene lages i farten, resten er korte klipp |
+| `src/ui/` | Meny, innstillinger og ordene på skjermen, på norsk og engelsk |
+| `art/` | Figurene og rekvisittene, skrevet som former i Python og laget i Blender (se `art/README.md`) |
+| `android/` | Appen: én skjerm rundt siden, uten andre biblioteker |
+| `test/` | Testene |
+
+## Tester
+
+```bash
+npm run check         # typene
+npm run test:rules    # reglene, lagringen, tekstene og lydene, ca. 15 sekunder
+npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, fortsett og fem skjermformer
+```
+
+| Test | Hva den passer på |
+|---|---|
+| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig |
+| `test/words.ts` | Lagret fremgang tåler skadet innhold, og alt er skrevet på begge språk |
+| `test/sounds.ts` | Hver av de 70 lydene: ingen klipping, ingen klikk, stemmene like sterke |
+| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen |
+| `test/phone.sh` | Appen på en telefon (i CI: en simulert): installer, start, skyt, Tilbake, hjem og inn igjen |
+
+`.github/workflows/teater.yml` kjører alt dette ved hver endring, bygger appen og legger
+den ut som `spenn-teater` når alt har bestått.
+
+## Appen
+
+`android/build.sh <ut.apk>` pakker `dist/` i en app. Den trenger Android SDK i
+`ANDROID_SDK_ROOT` og signeringsnøkkelen i `KEYSTORE`, `KEY_ALIAS` og `KEY_PASS`. I CI
+brukes samme nøkkel som for den vanlige appen, så nye bygg kan installeres over gamle.

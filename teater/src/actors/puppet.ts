@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { clamp, fx, lerp, Spring, TAU } from '../core/math';
-import { coatMaterial, eyeMaterial, jellyMaterial, lidMaterial, Look, makeLook, MAX_SPLATS, skinMaterial } from '../gfx/skin';
-import { body, Creature, Extras } from './models';
+import { inkShape } from '../gfx/ink';
+import { eyeMaterial, EyeWays, inkMaterial, jellyMaterial, LINE, Look, makeLook, MAX_SPLATS, skinMaterial } from '../gfx/skin';
+import { body, Creature, Extras, shadowOnly } from './models';
 
 export interface Face {
   /** Mouth: 0 shut .. 1 as modelled .. 1.6 roaring. */ open: number;
@@ -33,8 +34,7 @@ interface Limb { a: THREE.Bone; b: THREE.Bone; c: THREE.Bone; s: number; at: THR
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const t1 = V(), t2 = V(), t3 = V(), bx = V(), by = V(), bz = V(), mat = new THREE.Matrix4(), q1 = new THREE.Quaternion();
-const eyeGeo = new THREE.SphereGeometry(1, 28, 20), lidGeo = new THREE.SphereGeometry(1.07, 28, 20);
-const browGeo = new THREE.CapsuleGeometry(1, 3.4, 5, 10).rotateZ(Math.PI / 2);
+const eyeGeo = inkShape(new THREE.SphereGeometry(1, 28, 20)), browGeo = inkShape(new THREE.CapsuleGeometry(1, 3.4, 5, 10).rotateZ(Math.PI / 2));
 
 export interface Colours { a: string; b: string; c: string; iris: string; brow?: string; print?: [number, number, number, number] }
 
@@ -49,13 +49,16 @@ export class Puppet {
   private rest: Record<string, THREE.Vector3> = {};
   readonly arms: Limb[] = [];
   readonly legs: Limb[] = [];
-  private eyes: { mesh: THREE.Mesh; lid: THREE.Mesh; u: { uGaze: { value: THREE.Vector3 }; uPupil: { value: number }; uIris: { value: THREE.Color }; uDizzy: { value: number } }; l: { uLid: { value: THREE.Vector3 } }; s: number }[] = [];
+  private eyes: { mesh: THREE.Mesh; u: EyeWays; s: number }[] = [];
   private brows: { m: THREE.Mesh; s: number }[] = [];
   readonly face: Face = { ...FACES.glad };
   want: Face = { ...FACES.glad };
   /** How the whole body stands: turned, leaning, nodding. */
   readonly yaw = new Spring(0, 90, 14); readonly lean = new Spring(0, 70, 8); readonly nod = new Spring(0, 90, 10);
   readonly squash = new Spring(1, 260, 11);
+  /** Its back to us. Nobody turns in the round: a figure is turned over like
+   *  a sheet of paper (whoever moves it makes it thin for a moment). */
+  back = false;
   readonly headTurn = new Spring(0, 110, 13); readonly headNod = new Spring(0, 110, 12); readonly headTilt = new Spring(0, 90, 9);
   readonly jig = new Spring(0, 130, 7);          // ears, horns, tail, hair
   readonly hatUp = new Spring(0, 150, 8);
@@ -65,23 +68,17 @@ export class Puppet {
   flap = 0; flapAmp = 0; walk = -1; dangle = 1; tremble = 0; wag = 0.25;
   time = fx.f(20); alive = true;
   readonly size: number;
-  readonly coat?: THREE.SkinnedMesh;
   readonly mesh: THREE.SkinnedMesh;
 
   constructor(readonly kind: Creature, col: Colours, size = 1) {
     this.size = size;
     const b = body(kind);
     this.ex = b.model.ex; this.mesh = b.mesh;
-    this.look = makeLook(col.a, col.b, col.c, this.ex.fur ?? 0);
+    this.look = makeLook(col.a, col.b, col.c);
     if (col.print) this.look.uPattern.value.set(...col.print);
     b.mesh.material = this.ex.jelly ? jellyMaterial(this.look) : skinMaterial(this.look);
-    b.mesh.castShadow = true; b.mesh.receiveShadow = !this.ex.jelly; b.mesh.frustumCulled = false;
+    b.mesh.castShadow = true; b.mesh.frustumCulled = false; shadowOnly(b.mesh);
     if (this.ex.jelly) b.mesh.renderOrder = 2;
-    if (b.model.coat) {
-      this.coat = new THREE.SkinnedMesh(b.model.coat, coatMaterial(this.look));
-      this.coat.bind(b.mesh.skeleton, b.mesh.bindMatrix); this.coat.frustumCulled = false; this.coat.receiveShadow = true;
-      b.mesh.parent!.add(this.coat);
-    }
     this.group.add(b.root); this.group.scale.setScalar(size);
     for (const o of b.mesh.skeleton.bones) { this.bones[o.name] = o; }
     // Rest places in the model's own space.
@@ -95,14 +92,13 @@ export class Puppet {
     const head = B.head!, h0 = R.head!, eyes = this.ex.eyes ?? [], one = eyes.length === 1;
     for (const [x, y, z, r] of eyes) {
       const s = one ? 0 : Math.sign(x);
-      const u = { uGaze: { value: V(0, 0, 1) }, uPupil: { value: 0.5 }, uIris: { value: new THREE.Color(col.iris) }, uDizzy: { value: 0 } }, l = { uLid: { value: V(1, -1.2, 0) } };
-      const mesh = new THREE.Mesh(eyeGeo, eyeMaterial(u)), lid = new THREE.Mesh(lidGeo, lidMaterial(this.look, l));
-      for (const m of [mesh, lid]) { m.position.set(x, y, z).sub(h0); m.scale.setScalar(r); head.add(m); }
-      if (this.ex.jelly) mesh.renderOrder = lid.renderOrder = 3;
-      this.eyes.push({ mesh, lid, u, l, s });
+      const u: EyeWays = { uGaze: { value: V(0, 0, 1) }, uPupil: { value: 0.5 }, uIris: { value: new THREE.Color(col.iris) }, uDizzy: { value: 0 }, uLid: { value: V(1, -1.2, 0) }, uPop: { value: r * size * 0.62 } };
+      const mesh = new THREE.Mesh(eyeGeo, eyeMaterial({ ...this.look, uLine: { value: LINE * 0.62 } }, u)); mesh.position.set(x, y, z).sub(h0); mesh.scale.setScalar(r); head.add(mesh);
+      if (this.ex.jelly) mesh.renderOrder = 3;
+      this.eyes.push({ mesh, u, s });
     }
     if (this.ex.brow) {
-      const mm = new THREE.MeshStandardMaterial({ color: new THREE.Color(col.brow ?? col.c), roughness: 0.75 });
+      const L = { ...this.look, uLine: { value: LINE * 0.7 }, uA: { value: new THREE.Color(col.brow ?? col.c) } }, mm = inkMaterial(L, { paint: 'plain', pop: 0.12 * size });
       for (const s of one ? [0] : [1, -1]) {
         const m = new THREE.Mesh(browGeo, mm);
         if (this.ex.jelly) m.renderOrder = 3;
@@ -140,7 +136,7 @@ export class Puppet {
   headAt(out = V()): THREE.Vector3 { return this.bones.head!.getWorldPosition(out); }
 
   update(dt: number, real = dt): void {
-    if (dt <= 0) return;
+    this.look.uCard.value = this.group.getWorldPosition(t1).z; if (dt <= 0) return;
     this.time += dt;
     const t = this.time, B = this.bones, R = this.rest, f = this.face, w = this.want;
     // How it is being thrown about.
@@ -155,7 +151,7 @@ export class Puppet {
     for (const e of this.eyes) {
       e.u.uGaze.value.set(this.gz.x - e.s * 0.10, this.gz.y, Math.max(0.35, this.gz.z)).normalize();
       e.u.uPupil.value = f.pupil; e.u.uDizzy.value = clamp(f.dizzy * 1.4 - 0.2);
-      e.l.uLid.value.set(lerp(-0.30, 1.05, clamp(f.lid * bl, 0, 1.15)), lerp(-1.25, -0.30, f.squint), (e.s || 1) * f.mood * (e.s ? 0.42 : 0.0));
+      e.u.uLid.value.set(lerp(-0.30, 1.05, clamp(f.lid * bl, 0, 1.15)), lerp(-1.25, -0.30, f.squint), (e.s || 1) * f.mood * (e.s ? 0.42 : 0.0));
     }
     if (this.ex.brow) {
       const [x, y, z, len, th] = this.ex.brow, h0 = R.head!;
@@ -169,7 +165,7 @@ export class Puppet {
     const root = B.root!;
     const shake = this.tremble * 0.018 * Math.sin(t * 71);
     root.position.set(shake, 0, 0);
-    root.rotation.set(this.nod.step(dt), this.yaw.step(dt), this.lean.step(dt), 'ZYX');
+    root.rotation.set(this.nod.step(dt) * (this.back ? -1 : 1), this.yaw.step(dt) + (this.back ? Math.PI : 0), this.lean.step(dt), 'ZYX');
     B.body!.scale.set(wide, sq, wide);
     const gape = clamp(f.open - 0.55, 0, 1.2);
     B.head!.rotation.set(this.headNod.step(dt) - gape * 0.24, this.headTurn.step(dt), this.headTilt.step(dt));

@@ -1,54 +1,63 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, damp, ease, lerp, Spring } from '../core/math';
+import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
+import { disc, marks, stroke } from '../gfx/shapes';
 import type { Food } from '../sim/types';
-import { SLING, World } from '../sim/world';
-import { foodMesh, propMesh } from './food';
+import { EYE, flight, SLING, World } from '../sim/world';
+import { DISH, foodMesh, propMesh } from './food';
+import { Strand } from './rope';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), v = V(), w = V(), up = V(0, 1, 0), q = new THREE.Quaternion();
-const REST = V(0, 1.36, 7.22);
-const SHOT_G = 20;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), v = V(), w = V();
+/** The sheet the slingshot is drawn on, and where the leather hangs when nobody pulls. */
+const Z = 7, REST = V(0, 1.30, Z + 0.12), TIP = V(0.54, 0.86, 0.02), SHOT_G = 20;
+/** The middle of the fork as it looks on the play's own plane. */
+const FORK = EYE.y + (1.41 - EYE.y) * EYE.z / (EYE.z - Z);
+
+const sheet = (cuts: Cut[]): THREE.Mesh => { const m = new THREE.Mesh(mergeGeometries(cuts.map(saw)), paintMaterial()); m.receiveShadow = false; return m; };
+/** The leather, a hammock seen from behind, and the cushion the next one waits on. */
+const leather = (): THREE.Mesh => sheet([{ shape: soft([[-0.30, 0.10], [-0.22, -0.10], [0, -0.21], [0.22, -0.10], [0.30, 0.10], [0.17, 0.0], [0, -0.045], [-0.17, 0.0]], 5), top: '#a8622f', low: '#743a1c', line: 0.022 }, marks([stroke(-0.13, -0.095, 0.10, 0.016, -0.45, 0), stroke(0, -0.128, 0.10, 0.016, 0, 0), stroke(0.13, -0.095, 0.10, 0.016, 0.45, 0)], '#f0c48a', 0.01)]);
+const cushion = (): THREE.Mesh => sheet([{ shape: soft([[-0.34, 0.10], [-0.38, 0.02], [-0.33, -0.09], [0, -0.13], [0.33, -0.09], [0.38, 0.02], [0.34, 0.10], [0, 0.075]], 5), top: '#d3213f', low: '#8f1238', line: 0.020 }, marks([stroke(-0.19, -0.02, 0.17, 0.018, 0.25, 0.1), stroke(0.19, -0.02, 0.17, 0.018, -0.25, 0.1)], '#7a0f32', 0.01), { shape: [disc(0.042, -0.37, 0.09, 14), disc(0.042, 0.37, 0.09, 14), disc(0.042, -0.34, -0.09, 14), disc(0.042, 0.34, -0.09, 14)], top: '#ffc53a', low: '#d97f22', z: 0.012, line: 0.014 }]);
 
 /** The slingshot in front of the player: branch, rubber, leather and what is
  *  about to be thrown. */
 export class Sling {
-  readonly group = new THREE.Group(); private branch: THREE.Mesh; private bands: THREE.Mesh[] = []; private pouch: THREE.Mesh; private at = REST.clone(); private vel = V(); private goal = REST.clone();
-  private load: THREE.Mesh | null = null; private loadKind: Food | null = null; private pop = new Spring(1, 260, 14); private bend = new Spring(0, 160, 8); private lean = new Spring(0, 120, 10);
-  private tray: { m: THREE.Mesh; kind: Food; pop: Spring }[] = []; private twang = 0; private t = 0; shown = new Spring(1, 60, 11);
+  readonly group = new THREE.Group(); private branch: THREE.Mesh; private bands: Strand[] = []; private pouch = leather(); private at = REST.clone(); private vel = V(); private goal = REST.clone();
+  private load: THREE.Mesh | null = null; private loadKind: Food | null = null; private pop = new Spring(1, 260, 14); private bend = new Spring(0, 160, 8); private lean = new Spring(0, 120, 10); private near = new Spring(0, 160, 16);
+  private tray: { m: THREE.Mesh; kind: Food; pop: Spring } | null = null; private cushion = cushion(); private twang = 0; private t = 0; shown = new Spring(1, 60, 11);
   constructor(scene: THREE.Object3D) {
-    this.branch = propMesh('sprettert'); this.branch.position.set(0, 0.55, 7); this.group.add(this.branch);
-    const rub = new THREE.MeshStandardMaterial({ color: '#c8382c', roughness: 0.55 }), g = new THREE.CylinderGeometry(1, 1, 1, 10, 1).translate(0, 0.5, 0);
-    for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(g, rub); m.castShadow = true; m.frustumCulled = false; this.bands.push(m); this.group.add(m); }
-    const lg = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.42).rotateX(Math.PI / 2).translate(0, -0.55, -0.35).scale(0.265, 0.115, 0.22); this.pouch = new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ color: '#7d4a28', roughness: 0.75, side: THREE.DoubleSide })); this.pouch.castShadow = true; this.group.add(this.pouch); scene.add(this.group);
+    this.branch = propMesh('sprettert'); this.branch.position.set(0, 0.55, Z); this.branch.castShadow = false; this.group.add(this.branch, this.pouch, this.cushion); this.cushion.position.set(1.02, 0.30, Z);
+    for (let i = 0; i < 2; i++) { const b = new Strand('#e0442f', 0.055, false); b.u.uLine.value = 0.020; this.bands.push(b); this.group.add(b.mesh); } scene.add(this.group);
   }
   /** Lets fly. */
-  snap(): void { const d = v.copy(REST).sub(this.at); this.vel.addScaledVector(d, 34); this.vel.z -= 6; this.twang = 1; this.bend.kick(-7); if (this.load) { this.load.removeFromParent(); this.load = null; this.loadKind = null; } }
+  snap(): void { this.vel.addScaledVector(v.copy(REST).sub(this.at), 34); this.twang = 1; this.bend.kick(-7); this.near.kick(-5); if (this.load) { this.load.removeFromParent(); this.load = null; this.loadKind = null; } }
   /** `pull` 0..1, `aim` on the stage. */
   update(dt: number, wd: World, pull: number, ax: number, ay: number, show: number): void {
-    this.t += dt; const s = this.shown.step(dt); this.group.position.set(0, (1 - s) * -3.2, 0); this.group.visible = s > 0.02;
-    const to = v.set(ax - SLING.x, ay - SLING.y, -7.3).normalize();
-    this.goal.copy(REST).addScaledVector(to, -1.25 * pull); this.goal.y -= 0.16 * pull; this.goal.x -= to.x * 0.35 * pull;
+    this.t += dt; const s = this.shown.step(dt), off = (1 - s) * -3.2; this.group.position.y = off; this.group.visible = s > 0.02;
+    // Drawn straight away from what is aimed at, in the picture; a little nearer and larger too.
+    const l = Math.max(Math.hypot(ax, ay - FORK), 0.5), tx = ax / l, ty = (ay - FORK) / l; this.goal.set(REST.x - tx * 0.92 * pull, REST.y - ty * 0.92 * pull, REST.z);
     const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n, k = pull > 0 ? 900 : 1500, c = pull > 0 ? 46 : 26;
     for (let i = 0; i < n; i++) { w.copy(this.goal).sub(this.at).multiplyScalar(k).addScaledVector(this.vel, -c); this.vel.addScaledVector(w, h); this.at.addScaledVector(this.vel, h); }
-    this.twang = Math.max(0, this.twang - dt * 4); const bend = this.bend.step(dt, pull * 1), lean = this.lean.step(dt, to.x * pull);
-    this.branch.rotation.set(bend * 0.10, lean * -0.12, lean * 0.09); this.branch.scale.set(1 - 0.03 * bend, 1, 1);
-    this.pouch.position.copy(this.at); q.setFromUnitVectors(w.set(0, 0, -1), v.copy(REST).sub(this.at).lengthSq() > 0.02 ? v.normalize() : v.set(0, 0, -1)); this.pouch.quaternion.slerp(q, 1 - Math.exp(-20 * dt));
+    this.twang = Math.max(0, this.twang - dt * 3.4); const bend = this.bend.step(dt, pull), lean = this.lean.step(dt, tx * pull), big = 1 + 0.16 * Math.max(0, this.near.step(dt, pull)), turn = -Math.atan2(tx, Math.max(ty, 0.2)) * clamp(pull * 1.6);
+    this.branch.rotation.z = lean * 0.07; this.branch.scale.set(1 - 0.05 * bend, 1 - 0.015 * bend, 1);
+    this.pouch.position.set(this.at.x, this.at.y, Z + 0.24); this.pouch.rotation.z = turn; this.pouch.scale.setScalar(big);
     [1, -1].forEach((sd, i) => {
-      const m = this.bands[i]!; v.set(sd * 0.54, 0.86, 0.02).applyEuler(this.branch.rotation).add(this.branch.position); w.set(sd * 0.235, 0.0, 0).applyQuaternion(this.pouch.quaternion).add(this.at); w.sub(v); const l = w.length(); m.position.copy(v); m.quaternion.setFromUnitVectors(up, w.normalize());
-      const th = clamp(0.062 / Math.sqrt(Math.max(l, 0.5)), 0.03, 0.065); m.scale.set(th * (1 + this.twang * 0.4 * Math.sin(this.t * 120 + i)), l, th * 0.75);
+      const u = this.bands[i]!.u, a = u.uA.value.set(sd * TIP.x * this.branch.scale.x, TIP.y, 0).applyAxisAngle(FRONT, this.branch.rotation.z).add(this.branch.position), e = u.uC.value.set(sd * 0.275 * big, 0.075 * big, 0).applyAxisAngle(FRONT, turn).add(this.at); a.y += off; e.y += off; a.z = Z + 0.18; e.z = Z + 0.20;
+      const len = Math.hypot(e.x - a.x, e.y - a.y), th = clamp(0.058 / Math.sqrt(Math.max(len, 0.5)), 0.030, 0.062), q = this.twang * 0.11 * Math.sin(this.t * 110 + i * 1.7); u.uThick.value = th; u.uEnd.value = th * big; u.uB.value.lerpVectors(a, e, 0.5); u.uB.value.x += ((e.y - a.y) / len) * q; u.uB.value.y -= ((e.x - a.x) / len) * q;
     });
     // ---- what lies in it, and what comes next
     const now: Food = show > 0 ? 'rakett' : wd.next, ready = wd.reload < 0.17;
     if (this.load && this.loadKind !== now) { this.load.removeFromParent(); this.load = null; }
-    if (!this.load && ready) { this.load = foodMesh(now); this.loadKind = now; this.pop.set(0.2); this.group.add(this.load); }
-    if (this.load) { const p = this.pop.step(dt, 1), f = v.set(0, 0, -1).applyQuaternion(this.pouch.quaternion); this.load.position.copy(this.at).addScaledVector(f, 0.10); const base = foodSize(now); this.load.scale.setScalar(base * p); if (now === 'rakett') { this.load.quaternion.setFromUnitVectors(up, f); } else this.load.rotation.set(0.25 + Math.sin(this.t * 1.3) * 0.05, this.load.rotation.y + dt * 0.5, 0); }
-    const list: Food[] = show > 0 ? [] : [ready ? wd.after : wd.next, ...(ready ? [] : [wd.after])]; const want = list.slice(0, 1);
-    while (this.tray.length > want.length) { this.tray.pop()!.m.removeFromParent(); }
-    want.forEach((f, i) => { let e = this.tray[i]; if (!e || e.kind !== f) { e?.m.removeFromParent(); e = { m: foodMesh(f), kind: f, pop: new Spring(0.2, 200, 12) }; this.tray[i] = e; this.group.add(e.m); } const p = e.pop.step(dt, 1); e.m.position.set(0.98 + i * 0.5, 0.52 + 0.03 * Math.sin(this.t * 2.2), 7.05); e.m.scale.setScalar(foodSize(f) * 0.72 * p); e.m.rotation.set(0.2, this.t * 0.8, 0); });
+    if (!this.load && ready) { this.load = foodMesh(now); this.load.castShadow = false; this.loadKind = now; this.pop.set(0.2); this.group.add(this.load); }
+    if (this.load) { const p = this.pop.step(dt, 1); v.set(0, now === 'rakett' ? 0.20 : 0.075, 0).applyAxisAngle(FRONT, turn); this.load.position.set(this.at.x + v.x * big, this.at.y + v.y * big, Z + 0.10); this.load.scale.setScalar(foodSize(now) * p * big); this.load.rotation.z = turn + (now === 'rakett' ? 0 : Math.sin(this.t * 1.3) * 0.06); }
+    const next: Food | null = show > 0 ? null : ready ? wd.after : wd.next; this.cushion.visible = !!next;
+    if (this.tray && this.tray.kind !== next) { this.tray.m.removeFromParent(); this.tray = null; } if (next && !this.tray) { this.tray = { m: foodMesh(next), kind: next, pop: new Spring(0.2, 200, 12) }; this.tray.m.castShadow = false; this.group.add(this.tray.m); }
+    if (this.tray && next) { const p = this.tray.pop.step(dt, 1), sz = foodSize(next) * 0.70; this.tray.m.position.set(1.02, 0.36 + SITS[next] * 0.70 + 0.012 * Math.sin(this.t * 2.2), Z - 0.06); this.tray.m.scale.set(sz * p, sz * (2 - p) * clamp(p * 3), sz * p); this.tray.m.rotation.z = Math.sin(this.t * 1.1) * 0.05; }
   }
   get pouchAt(): THREE.Vector3 { return this.at; }
 }
-const sizes = new Map<Food, number>();
-function foodSize(f: Food): number { let s = sizes.get(f); if (s === undefined) { s = foodMesh(f).scale.x; if (f === 'melon') s *= 0.72; sizes.set(f, s); } return s; }
+const FRONT = V(0, 0, 1), SITS: Record<Food, number> = { tomat: 0.20, cherry: 0.12, pai: 0.19, iskrem: 0.33, melon: 0.30, chili: 0.24, rakett: 0.3 };
+const foodSize = (f: Food): number => DISH[f].size * (f === 'melon' ? 0.72 : 1);
 
 /** The dotted way through the air, and the mark on what will be hit. */
 const DOTS = 15;
@@ -60,21 +69,23 @@ export class Sight3 {
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false,
       vertexShader: 'attribute vec4 iAt, iB; varying vec2 vQ; varying vec4 vB; void main() { vQ = position.xy; vB = iB; vec4 m = viewMatrix * vec4(iAt.xyz, 1.0); float c = cos(iB.w), s = sin(iB.w); m.xy += vec2(c * position.x - s * position.y, s * position.x + c * position.y) * iAt.w; gl_Position = projectionMatrix * m; }',
       fragmentShader: /* glsl */ `varying vec2 vQ; varying vec4 vB;            // kind, how lit, how locked, turn
-        void main() { float r = length(vQ), e = fwidth(r) * 1.4; vec3 hot = mix(vec3(1.0, 0.98, 0.92), vec3(1.0, 0.72, 0.12), vB.z); vec3 c; float a;
-          if (vB.x < 0.5) { a = smoothstep(1.0, 1.0 - e, r); c = mix(vec3(0.10, 0.02, 0.10), hot, smoothstep(0.76, 0.76 - e, r)); }
-          else if (vB.x < 1.5) { float d = abs(r - 0.80), ang = atan(vQ.y, vQ.x); float gap = mix(1.0, smoothstep(0.16, 0.24, abs(fract(ang / 1.5707963) - 0.5)), vB.z); float w = mix(0.055, 0.085, vB.z); float dk = smoothstep(w + 0.06 + e, w + 0.05, d) * gap, li = smoothstep(w + e, w - e, d) * gap; float dot2 = smoothstep(0.13 + e, 0.13, r); float dotd = smoothstep(0.19 + e, 0.19, r); a = max(dk * 0.75, dotd * 0.75); c = mix(vec3(0.10, 0.02, 0.10), hot, max(li, dot2)); a = max(a, max(li, dot2)); }
-          else { float d = abs(r - 0.93); a = smoothstep(0.035 + e, 0.035, d) * 0.55 + smoothstep(1.0, 0.9, r) * 0.06; c = hot; }
-          gl_FragColor = vec4(c, a * vB.y); }` }));
+        void main() { float r = length(vQ), e = fwidth(r) * 1.4; vec3 hot = mix(vec3(1.0, 0.95, 0.83), vec3(1.0, 0.55, 0.035), vB.z), ink = vec3(0.024, 0.004, 0.026); vec3 c; float a;
+          if (vB.x < 0.5) { a = smoothstep(1.0, 1.0 - e, r); c = mix(ink, hot, smoothstep(0.74, 0.74 - e, r)); }
+          else if (vB.x < 1.5) { float d = abs(r - 0.80), ang = atan(vQ.y, vQ.x); float gap = mix(1.0, smoothstep(0.16, 0.18, abs(fract(ang / 1.5707963) - 0.5)), vB.z); float w = mix(0.055, 0.085, vB.z); float dk = smoothstep(w + 0.05 + e, w + 0.05, d) * gap, li = smoothstep(w + e, w, d) * gap; float dot2 = smoothstep(0.13 + e, 0.13, r); float dotd = smoothstep(0.19 + e, 0.19, r); a = max(dk, dotd); c = mix(ink, hot, max(li, dot2)); }
+          else { float d = abs(r - 0.93); a = smoothstep(0.035 + e, 0.035, d) * 0.55 + step(r, 0.93) * 0.10; c = hot; }
+          gl_FragColor = vec4(c, a * vB.y);
+          #include <colorspace_fragment>
+        }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; scene.add(this.mesh);
   }
   update(dt: number, wd: World, from: THREE.Vector3, show: boolean, food: Food): void {
     this.t += dt; this.on = damp(this.on, show ? 1 : 0, show ? 22 : 30, dt); this.mesh.visible = this.on > 0.02; if (!this.mesh.visible) return;
-    const [tx, ty, tz, id] = wd.target(wd.aim.x, wd.aim.y), a = id ? wd.find(id) : undefined, d = Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z), T = 0.34 + d * 0.012, vy = (ty - SLING.y) / T + SHOT_G * T / 2;
-    this.lock = damp(this.lock, a ? 1 : 0, 16, dt); if (show) this.at.set(tx, ty, tz); const r = this.size.step(dt, a ? Math.max(a.rx, a.ry) * 1.12 + 0.10 : 0.34);
+    const [tx, ty, tz, id] = wd.target(wd.aim.x, wd.aim.y), a = id ? wd.find(id) : undefined, d = Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z), T = flight(d), vy = (ty - SLING.y) / T + SHOT_G * T / 2;
+    this.lock = damp(this.lock, a ? 1 : 0, 16, dt); if (show) this.at.set(tx, ty, tz); const r = this.size.step(dt, a ? Math.max(a.rx, a.ry) * 1.12 + 0.10 : 0.34 * (EYE.z - tz) / EYE.z);
     for (let i = 0; i < DOTS; i++) {
       const u = (i + (this.t * 2.2) % 1) / DOTS, t = u * T, fade = clamp(u * 7) * clamp((1 - u) * 5), k = ease.out(u * 1.5);
       const x = lerp(from.x, SLING.x, k) + (tx - SLING.x) * u, y = lerp(from.y, SLING.y, k) + vy * t - SHOT_G * t * t / 2, z = lerp(from.z, SLING.z, k) + (tz - SLING.z) * u;
-      this.a.setXYZW(i, x, y, z, lerp(0.075, 0.062, u)); this.b.setXYZW(i, 0, this.on * fade, this.lock, 0);
+      this.a.setXYZW(i, x, y, z, lerp(0.075, 0.066, u)); this.b.setXYZW(i, 0, this.on * fade, this.lock, 0);
     }
     const c = a ? v.set(a.x, a.y, a.z) : this.at; this.a.setXYZW(DOTS, a ? lerp(tx, c.x, 0.7) : c.x, a ? lerp(ty, c.y, 0.7) : c.y, c.z, r); this.b.setXYZW(DOTS, 1, this.on, this.lock, this.t * 0.9);
     const wide = food === 'pai' ? [0, 1.25, 1.6, 2.0][wd.perks.pie]! : food === 'iskrem' ? [0, 1.2, 1.6, 2.1][wd.perks.ice]! : 0; this.a.setXYZW(DOTS + 1, this.at.x, this.at.y, this.at.z, Math.max(wide, 0.001)); this.b.setXYZW(DOTS + 1, 2, wide ? this.on : 0, 0, 0);

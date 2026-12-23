@@ -23,9 +23,9 @@ export async function lab({ w = 412, h = 892, q = 'high', dpr = 1, query = '', s
       for (let k = Math.round(t / h); k > 0; k--) {
         const w = G.probe.wd; B.t -= h;
         if (w.state === 'play' && !w.lobby) {
-          const l = w.actors.filter((a) => !a.ko && a.y < 8.6 && a.phase !== 'down' && a.phase !== 'exit'); const pri = (a) => (a.bun ? 30 : 0) + (['run', 'grab', 'hop', 'eat', 'dive'].includes(a.phase) ? 20 : 0) + (9 - a.y) + (a.pan || a.umbrella ? -3 : 0); l.sort((a, b) => pri(b) - pri(a));
+          const l = w.actors.filter((a) => !a.ko && a.y < 8.6 && w.solid(a)); const pri = (a) => (a.bun ? 30 : 0) + (['run', 'grab', 'hop', 'eat', 'dive'].includes(a.phase) ? 20 : 0) + (9 - a.y) + (a.pan || a.umbrella ? -3 : 0); l.sort((a, b) => pri(b) - pri(a));
           if (!B.on && B.t <= 0 && w.reload <= 0.05 && l[0]) { B.on = 1; B.t = o.think ?? 0.28; B.id = l[0].id; B.e = [(Math.sin(++B.n * 7.7) * (o.miss ?? 0.25)), Math.cos(B.n * 5.1) * (o.miss ?? 0.25)]; }
-          if (B.on) { const a = w.find(B.id) ?? l[0]; if (a) { B.x = a.x + a.vx * 0.4 + B.e[0]; B.y = Math.max(0.6, a.y + (a.phase === 'fall' ? -2 : 0) + B.e[1]); } w.aim = { on: true, x: B.x, y: B.y }; G.aim = { on: true, pull: Math.min(1, 0.9 - B.t), x: B.x, y: B.y }; if (B.t <= 0) { w.release(); B.on = 0; B.t = o.rest ?? 0.35; G.aim.on = false; G.aim.pull = 0; w.aim.on = false; } }
+          if (B.on) { const a = w.find(B.id) ?? l[0]; if (a) { const e = w.eye, s = e.z / (e.z - a.z); B.x = e.x + (a.x + a.vx * 0.4 - e.x) * s + B.e[0]; B.y = Math.max(0.6, e.y + (a.y + (a.phase === 'fall' ? -2 : 0) - e.y) * s + B.e[1]); } w.aim = { on: true, x: B.x, y: B.y }; G.aim = { on: true, pull: Math.min(1, 0.9 - B.t), x: B.x, y: B.y }; if (B.t <= 0) { w.release(); B.on = 0; B.t = o.rest ?? 0.35; G.aim.on = false; G.aim.pull = 0; w.aim.on = false; } }
         } else if (B.on) { B.on = 0; G.aim.on = false; G.aim.pull = 0; w.aim.on = false; }
         G.pass(h, h); window.__tick(h);
       }

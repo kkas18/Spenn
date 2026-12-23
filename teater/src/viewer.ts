@@ -2,7 +2,6 @@
  *  ?n=lodden,klump  who   ?f=laugh  what they feel   ?t=1  after how long
  *  ?grid=4x2&dt=.1  a strip of moments   ?do=hang|walk|wave|fly|fall */
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initShared, shared, skinMaterial, makeLook } from './gfx/skin';
 import { CREATURES, loadModels, model, PROPS, setDetail, Creature } from './actors/models';
 import { FaceName, Puppet } from './actors/puppet';
@@ -14,23 +13,18 @@ const [gx, gy] = (q.get('grid') ?? '1x1').split('x').map(Number) as [number, num
 const W = innerWidth, H = innerHeight;
 const r = new THREE.WebGLRenderer({ antialias: true });
 r.setSize(W, H); r.setPixelRatio(1); r.autoClear = false;
-r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
 r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
 document.body.appendChild(r.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(q.get('bg') ?? '#24304a');
-const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35;
 const cam = new THREE.PerspectiveCamera(28, W / gx / (H / gy), 0.1, 100); cam.position.set(num('x', 0), 0.5, num('d', 6.4)); cam.lookAt(0, num('ly', -0.05), 0);
-const key = new THREE.DirectionalLight('#ffe9c9', 3.0); key.position.set(-3, 5, 5); key.castShadow = true;
+const key = new THREE.DirectionalLight('#ffe9c9', 3.0); key.position.set(-2.4, 5, 7); key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; scene.add(key);
-const b1 = new THREE.DirectionalLight('#74c9ff', 2.0); b1.position.set(4, 3, -5); scene.add(b1);
-const b2 = new THREE.DirectionalLight('#ff8fd0', 1.6); b2.position.set(-5, 2, -4); scene.add(b2);
-scene.add(new THREE.HemisphereLight('#bcd3ff', '#5a3550', 0.9));
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: '#7a4a35', roughness: 0.6 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -1.02; floor.receiveShadow = true; scene.add(floor);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ color: '#1a0f24', opacity: 0.4 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -1.02; floor.receiveShadow = true; scene.add(floor);
 initShared();
 
 (async () => {
-  const shells = num('s', 12), act = q.get('do') ?? 'stand', feel = (q.get('f') ?? 'glad') as FaceName;
-  await loadModels(names, shells, () => {}); setDetail(shells, new URLSearchParams(location.search).has('light'));
+  const act = q.get('do') ?? 'stand', feel = (q.get('f') ?? 'glad') as FaceName;
+  await loadModels(names, () => {}); setDetail(q.has('light'));
   const ps: Puppet[] = [];
   names.forEach((n, i) => {
     const x = (i - (names.length - 1) / 2) * num('g', 2.6);

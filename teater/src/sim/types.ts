@@ -2,8 +2,8 @@ import type { FaceName } from '../actors/puppet';
 import type { Creature } from '../actors/models';
 
 /** The rules of the play, without a picture. Lengths are metres on the
- *  stage, the floor is y 0, the play happens at z 0 and the slingshot stands
- *  at z 7. */
+ *  stage, the floor is y 0, the slingshot stands at z 7 and the monsters come
+ *  down in three rows further in, with painted scenery between them. */
 export type Food = 'tomat' | 'cherry' | 'pai' | 'iskrem' | 'melon' | 'chili' | 'rakett';
 export type Mode = 'vanlig' | 'lett';
 
@@ -11,6 +11,8 @@ export type Phase =
   | 'hang'      // on a rope, on its way down
   | 'fly' | 'dive' | 'float'
   | 'leap'      // between two ropes
+  | 'peek'      // pops up from behind the hill, makes faces and ducks again
+  | 'over'      // up and over the hill, towards us
   | 'fall'      // has lost its grip
   | 'down'      // flat on the floor, seeing stars
   | 'exit'      // through the trapdoor, or fetched by the hook
@@ -43,13 +45,19 @@ export interface Actor {
   a: number; b: number; held: Food | null; exit: 'trap' | 'hook' | 'poof'; side: 1 | -1;
 }
 
-export interface Shot { id: number; food: Food; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number; dmg: number; pierce: number; bounce: number; home: number; prey: number; hit: number[]; lead: boolean }
+export interface Shot { id: number; food: Food; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number; dmg: number; pierce: number; bounce: number; home: number; prey: number; hit: number[]; lead: boolean; /** Nobody nearer than `over` is hit, and no sheet nearer than `to`: it flies over their heads. */ over: number; to: number }
 
 export interface Thing { id: number; kind: 'sekk' | 'panne' | 'pinata' | 'gong' | 'bolle' | 'krone'; x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; hp: number; state: 'rest' | 'fall' | 'gone' | 'in'; t: number; spin: number; angle: number }
 
+/** The painted sheets, as far as food is concerned; whoever has painted them answers. */
+export interface Scenery {
+  /** How far in is what one sees at this place of the picture, past everybody? */ depth(px: number, py: number): number;
+  /** Does a sheet stop food that is here, on its way from z0 in to z1? How far in it stands. */ stops(x: number, y: number, z0: number, z1: number): number | null;
+}
+
 export type PerkId = 'cherry' | 'pie' | 'ice' | 'melon' | 'chili' | 'bounce' | 'quick' | 'calm' | 'bun' | 'fans' | 'nose' | 'twice';
 
-export type Label = 'mouth' | 'chain' | 'air' | 'saved' | 'pan' | 'bag' | 'shatter' | 'crash' | 'crown' | 'streak' | 'umbrella' | 'caught';
+export type Label = 'far' | 'mouth' | 'chain' | 'air' | 'saved' | 'pan' | 'bag' | 'shatter' | 'crash' | 'crown' | 'streak' | 'umbrella' | 'caught';
 
 export type Ev =
   | { t: 'act'; n: number } | { t: 'enter'; id: number; first: boolean }
@@ -66,5 +74,5 @@ export type Ev =
   | { t: 'freeze'; id: number } | { t: 'shatter'; id: number } | { t: 'heat'; id: number } | { t: 'split'; id: number }
   | { t: 'thing'; id: number; what: 'hit' | 'land' | 'break'; x: number; y: number; z: number }
   | { t: 'brush'; x: number; y: number; k: number }   // swung into the curtain at the side
-  | { t: 'gong' } | { t: 'burp'; id: number } | { t: 'inhale'; id: number } | { t: 'laugh'; id: number } | { t: 'gag'; id: number; gag: Gag }
+  | { t: 'gong' } | { t: 'burp'; id: number } | { t: 'inhale'; id: number } | { t: 'peek'; id: number } | { t: 'laugh'; id: number } | { t: 'gag'; id: number; gag: Gag }
   | { t: 'show'; on: boolean } | { t: 'clear'; n: number } | { t: 'over' };
