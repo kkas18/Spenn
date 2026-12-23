@@ -7,7 +7,9 @@ export interface Settings { lang: Lang; volume: number; music: boolean; pull: 0 
 export interface Best { score: number; act: number }
 export interface Saved { v: 1; set: Settings; mode: Mode; best: Record<Mode, Best>; run: Snapshot | null; seen: string[]; plays: number }
 const KEY = 'spenn.teater.v1';
-export const fresh = (): Saved => ({ v: 1, set: { lang: /^(no|nb|nn|da|sv)\b/i.test(navigator.language || 'no') ? 'no' : 'en', volume: 0.8, music: true, pull: 1, big: false, calm: matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, buzz: true, gfx: 'auto' }, mode: 'vanlig', best: { vanlig: { score: 0, act: 0 }, lett: { score: 0, act: 0 } }, run: null, seen: [], plays: 0 });
+/** The phone's own app knows how large its owner likes the print. */
+const phone = globalThis as { SpennHost?: { scale?(): number } };
+export const fresh = (): Saved => ({ v: 1, set: { lang: /^(no|nb|nn|da|sv)\b/i.test(navigator.language || 'no') ? 'no' : 'en', volume: 0.8, music: true, pull: 1, big: (phone.SpennHost?.scale?.() ?? 1) >= 1.15, calm: matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, buzz: true, gfx: 'auto' }, mode: 'vanlig', best: { vanlig: { score: 0, act: 0 }, lett: { score: 0, act: 0 } }, run: null, seen: [], plays: 0 });
 /** Reads what was saved. Anything odd in it is replaced by the default. */
 export function mend(x: unknown): Saved {
   const d = fresh(); if (!x || typeof x !== 'object') return d; const s = x as Partial<Saved>, n = (v: unknown, lo: number, hi: number, dd: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dd), one = <T>(v: unknown, l: readonly T[], dd: T): T => (l.includes(v as T) ? (v as T) : dd), bool = (v: unknown, dd: boolean): boolean => (typeof v === 'boolean' ? v : dd);

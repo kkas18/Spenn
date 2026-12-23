@@ -3,3 +3,4 @@
 cd "$(dirname "$0")"
 names=${*:-$(python -c "import creatures as c, props as p, scene as s; print(*c.ALL, *p.ALL, *s.ALL, 'tittel')")}
 echo $names | tr ' ' '\n' | xargs -P "$(nproc)" -I{} python build.py {} 2>&1 | grep -E "tris|Error|error|assert|line [0-9]"
+node pack.mjs $*

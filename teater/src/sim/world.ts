@@ -6,7 +6,7 @@ import { noPerks, PERK_IDS, PERKS } from './perks';
 import type { Actor, Ev, Food, Gag, Label, Mode, PerkId, Rope, Shot, Thing } from './types';
 
 export const STEP = 1 / 120;
-export const TOP = 11.4, WING = 4.1, EDGE = 2.75;
+export const TOP = 11.4, WING = 4.1, EDGE = 2.75, SIDE = 3.1;
 export const PLATE = { x: 0, y: 0.62, z: 1.3 }, SLING = { x: 0, y: 1.55, z: 7.35 }, EYE = { y: 6, z: 16 };
 const G = 21, SWING = 17, SHOT_G = 20;
 
@@ -239,6 +239,8 @@ export class World {
           R.tick = this.tick; if (!this.still(a)) R.len += this.pace(a) * slow * h;
           const L = Math.max(1.2, R.len), w = Math.sqrt(SWING / L), amp = Math.hypot(R.th, R.om / w), goal = this.still(a) ? 0.02 : R.drive;
           R.om += (-(SWING / L) * Math.sin(R.th) - 0.10 * R.om + (goal - amp) * 1.1 * w * Math.sign(R.om || 1) * (amp > goal ? 0.7 : 1)) * h; R.th = clamp(R.th + R.om * h, -0.9, 0.9);
+          // Nobody swings further than into the folds of the curtain, which give a little and throw them back.
+          const x = R.ax + Math.sin(R.th) * L; if (Math.abs(x) > SIDE && x * R.om > 0) { const v = Math.abs(R.om) * L; R.th = Math.asin(clamp((SIDE * Math.sign(x) - R.ax) / L, -0.78, 0.78)); R.om *= -0.45; if (v > 1.2) this.ev({ t: 'brush', x: SIDE * Math.sign(x), y: TOP - Math.cos(R.th) * L, k: Math.min(1, v / 5) }); }
         }
         this.hangAt(a);
         if (a.kind === 'slenga' && !this.still(a) && !a.gag && a.y < 8 && a.t > 3.6 && Math.abs(R.th) > 0.2 && Math.abs(R.om) < 0.12 && a.y > 2.6) this.leap(a);

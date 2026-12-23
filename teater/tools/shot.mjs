@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import http from 'node:http'; import { existsSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 // The browser that is there already, or the one the project has installed (CI).
-const { chromium } = createRequire(existsSync('/opt/node-tools/') ? '/opt/node-tools/' : import.meta.url)('playwright');
+const here = existsSync('/opt/node-tools/'), { chromium } = createRequire(here ? '/opt/node-tools/' : import.meta.url)(here ? 'playwright' : 'playwright-core');
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.json': 'application/json', '.ogg': 'audio/ogg', '.png': 'image/png', '.css': 'text/css', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.webp': 'image/webp' };
 export async function serve(root = DIST) {

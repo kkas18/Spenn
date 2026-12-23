@@ -67,7 +67,7 @@ export class Stage {
       fragmentShader: 'varying vec2 vUv; varying vec3 vC; void main() { float g = pow(max(1.0 - length(vUv), 0.0), 3.0); gl_FragColor = vec4(vC * g * 0.55, 1.0); }',
     }), BULBS);
     for (let i = 0; i < BULBS; i++) { const x = (i - (BULBS - 1) / 2) * 0.545; shells.setMatrixAt(i, M.makeScale(0.80, 0.80, 0.80).setPosition(x, 0.12, 2.38)); this.bulbs.setMatrixAt(i, M.makeTranslation(x, 0.14, 2.50)); this.halos.setMatrixAt(i, M.makeTranslation(x, 0.14, 2.62)); this.bulbs.setColorAt(i, new THREE.Color('#332211')); this.halos.setColorAt(i, new THREE.Color(0, 0, 0)); }
-    shells.castShadow = true; g.add(shells, this.bulbs, this.halos);
+    g.add(shells, this.bulbs, this.halos);
     // ---- the frame round the opening (seen on wide screens)
     const col = new THREE.LatheGeometry([[0.62, 0], [0.62, 0.5], [0.52, 0.62], [0.46, 0.8], [0.42, 1.0], [0.40, 5], [0.41, 8.2], [0.50, 8.5], [0.58, 8.7], [0.66, 9.1], [0.74, 9.2], [0.74, 9.6]].map(([x, y]) => new THREE.Vector2(x!, y!)), 28);
     for (const s of [1, -1]) {

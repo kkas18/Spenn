@@ -23,7 +23,7 @@ float thick(vec2 q) {
   float r0 = 0.0; for (int i = 0; i < 4; i++) { float f = float(i), u = (q.x - (fract(vB.z * 7.13 + f * 0.377) - 0.5) * 1.15) / (0.075 + 0.07 * fract(vB.z * 3.7 + f * 0.61)); if (abs(u) < 1.0) r0 = max(r0, vB.y * (0.3 + fract(vB.z * 5.1 + f * 0.29)) * sqrt(1.0 - u * u)); }
   if (q.y < -0.2) q.y = min(q.y + r0, -0.2);
   vec2 r = vec2(vR.x * q.x - vR.y * q.y, vR.y * q.x + vR.x * q.y); if (max(abs(r.x), abs(r.y)) > 0.98) return 0.0;
-  vec2 cell = vec2(mod(vCell, 2.0), floor(vCell * 0.5)); return texture2D(tSplat, (cell + r * 0.5 + 0.5) * 0.5).r;
+  float k = floor(vCell + 0.5); vec2 cell = vec2(mod(k, 2.0), floor(k * 0.5)); return texture2D(tSplat, (cell + r * 0.5 + 0.5) * 0.5).r;
 }
 void main() {
   float h = thick(vQ); if (h < 0.09) discard; float e = 0.035;

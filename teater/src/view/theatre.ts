@@ -19,7 +19,7 @@ import { DISH, foodMesh } from './food';
 import { Hatches, Hooks, Plate, ThingView } from './props';
 import { RopeView } from './rope';
 import { Sight3, Sling } from './sling';
-import { setShells } from '../actors/models';
+import { setDetail } from '../actors/models';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), v = V(), w = V(), d = V();
 interface ShotView { m: THREE.Mesh; food: Food; age: number; last: THREE.Vector3; wasIn: boolean }
@@ -32,10 +32,10 @@ export class Theatre {
   readonly scene = new THREE.Scene(); readonly stage: Stage; readonly eye = new Eye(); readonly post: Post; readonly bits: Bits; readonly splats: Splats; readonly lens = new Lens();
   readonly sling: Sling; readonly sight: Sight3; readonly plate: Plate; private hatches: Hatches; private hooks: Hooks;
   readonly actors = new Map<number, ActorView>(); private ropes = new Map<Rope, RopeView>(); private oldRopes: RopeView[] = []; private things = new Map<number, ThingView>(); private shots = new Map<number, ShotView>(); private flings: Fling[] = [];
-  private s: Sight; private stop = 0; private slow = 0; private slowTo = 1; private hits = 0; time = 0; private flash = 0; private kick = 0; private clapT = 0; private cannon = 0; W = 1; H = 1; private wiped = 0; soft = false;
+  private s: Sight; private stop = 0; private slow = 0; private slowTo = 1; private hits = 0; time = 0; private flash = 0; private kick = 0; private clapT = 0; private cannon = 0; W = 1; H = 1; private wiped = 0; private drawn = 0; soft = false;
   onInk: (() => void) | null = null; buzz: (ms: number) => void = () => {};
 
-  constructor(r: THREE.WebGLRenderer, public q: Quality, private snd: Sound, private pop: Popups) {
+  constructor(private r: THREE.WebGLRenderer, public q: Quality, private snd: Sound, private pop: Popups) {
     this.scene.background = new THREE.Color('#12060f'); this.scene.environment = roomLight(r); this.scene.environmentIntensity = 0.55;
     this.stage = new Stage(this.scene, q); this.post = new Post(r); this.bits = new Bits(q.name === 'low' ? 360 : q.name === 'mid' ? 560 : 800, q.name === 'low' ? 0.5 : q.name === 'mid' ? 0.8 : 1); this.scene.add(this.bits.mesh); this.splats = new Splats(new THREE.TextureLoader().load('img/sol.png')); this.scene.add(this.splats.mesh);
     this.bits.onFloor = (x, z, rr, c) => { if (fx.chance(0.5)) this.splats.put(x, 0.02, z, rr * fx.f(2, 3.6), c.clone(), true, 5); };
@@ -102,6 +102,7 @@ export class Theatre {
       case 'heat': { const a = at(e.id); if (!a) return; snd.make('sizzle', { x: a.x, gain: 0.7 }); snd.make('fizz', { x: a.x, gain: 0.7 }); bits.flame(v.set(a.x, a.y, a.z + 0.3), 16, 0.3); break; }
       case 'split': { const a = at(e.id); if (!a) return; const p = V(a.x, a.y, a.z + 0.2); bits.splash(p, d.set(0, 0.5, 0.6), 34, this.actors.get(e.id)?.colour ?? '#5fdc3a', 1.4, 0.10); bits.ring(p, 1.5, '#e8ffd0', 0.35, 0.7); snd.play('squish', { x: a.x, gain: 1, rate: 0.8 }); snd.make('pop', { x: a.x, gain: 0.8, rate: 0.7 }); this.hold(0.05); break; }
       case 'thing': this.thing(e, wd); break;
+      case 'brush': stage.curtain.hit(e.x, e.y, 0.35 + e.k * 0.8); snd.play('thud', { x: e.x, gain: 0.25 + e.k * 0.45 }); break;
       case 'gong': { snd.make('gong', { gain: 1 }); snd.make('gong', { gain: 0.5, rate: 1.5, gap: 0 }); const g = wd.things.find((q) => q.kind === 'gong'); if (g) for (let i = 0; i < 4; i++) bits.add(6, g.x, g.y, g.z + 0.3, 0, 0, 0, 1.4 + i * 1.3, 0.55 + i * 0.16, '#ffd98a', { alpha: 0.8, grow: 0.2, delay: i * 0.09 }); eye.bang(0.7); this.kick = 1; stage.please(0.3); this.buzz(70); break; }
       case 'inhale': snd.make('gulp', { gain: 1 }); break;
       case 'burp': { const a = at(e.id); if (!a) return; snd.make('burp', { gain: 1.1 }); snd.play('breach', { gain: 0.4, rate: 0.6 }); eye.bang(1); this.kick = 1.4; this.shakeSet(1.2); this.buzz(120); const m = V(a.x, a.y - 0.15, a.z + a.rx); for (let i = 0; i < 5; i++) bits.add(6, m.x, m.y, m.z + i * 0.5, 0, -0.6, 7, 0.8 + i * 0.45, 0.65, '#c8ff8a', { alpha: 0.75, grow: 0.25, delay: i * 0.10 }); for (let i = 0; i < 26; i++) bits.add(2, m.x + fx.f(-0.3, 0.3), m.y + fx.f(-0.2, 0.2), m.z, fx.f(-3, 3), fx.f(-3.4, 1), fx.f(3, 8), fx.f(0.25, 0.5), fx.f(0.8, 1.4), fx.pick(['#b8e06a', '#d8f09a', '#98c850']), { drag: 1.6, grow: 2.2, alpha: 0.75, delay: fx.f(0.5) }); snd.make('crowdlaugh', { gain: 0.7, delay: 1.1, gap: 900 }); this.word(v.set(a.x, a.y + 1.9, a.z), 'BØØØRP!', 80); break; }
@@ -145,7 +146,7 @@ export class Theatre {
     for (const [R, rv] of this.ropes) if (!seen.has(R)) { rv.letGo(); this.oldRopes.push(rv); const tw = rv.mesh.userData.twin as RopeView | undefined; if (tw) { tw.letGo(); this.oldRopes.push(tw); } this.ropes.delete(R); this.snd.play('creak', { gain: 0.25, gap: 200 }); }
     this.oldRopes = this.oldRopes.filter((q) => { q.update(wdt); if (q.gone) q.dispose(); return !q.gone; });
     for (const [id, vw] of this.actors) if (id > 0 && !wd.find(id)) { vw.dispose(); this.actors.delete(id); }
-    setShells(Math.round(this.q.shells * clamp(1.25 - n * 0.045, 0.6, 1)));
+    setDetail(Math.round(this.q.shells * clamp(1.25 - n * 0.045, 0.6, 1)), this.q.light);
     // ---- food on its way
     for (const q of wd.shots) {
       let sv = this.shots.get(q.id); if (!sv) { this.addShot(q.id, q.food); sv = this.shots.get(q.id)!; } sv.age += wdt; const m = sv.m; const back = q.vz < 0; if (back !== sv.wasIn && sv.age > 0.1) { /* it bounced */ } sv.wasIn = back; v.set(q.x, q.y, q.z); const k = clamp(sv.age / 0.07); if (k < 1) v.lerp(this.sling.pouchAt, (1 - k) * 0.6); d.copy(v).sub(sv.last); sv.last.copy(v); m.position.copy(v);
@@ -171,5 +172,7 @@ export class Theatre {
   }
   /** A finger over the glass. */
   wipe(px: number, py: number, first: boolean): void { if (this.lens.wipe(px / this.W, py / this.H, first) && !first && this.wiped <= 0) { this.wiped = 0.16; this.snd.make('squeak', { gain: 0.4, rate: fx.f(0.85, 1.2) }); } }
-  draw(): void { this.post.render(this.scene, this.eye.cam); }
+  ready(): Promise<unknown> { return this.post.ready(this.scene, this.eye.cam); }
+  /** On a weak phone the shadows are drawn anew every other time. */
+  draw(): void { const s = this.r.shadowMap; s.autoUpdate = !this.q.light; if (this.q.light) s.needsUpdate = (this.drawn++ & 1) === 0; this.post.render(this.scene, this.eye.cam); }
 }

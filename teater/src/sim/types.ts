@@ -65,5 +65,6 @@ export type Ev =
   | { t: 'ink'; id: number } | { t: 'throw'; id: number; food: Food } | { t: 'caught'; id: number; food: Food } | { t: 'puff'; id: number; x: number; y: number; z: number }
   | { t: 'freeze'; id: number } | { t: 'shatter'; id: number } | { t: 'heat'; id: number } | { t: 'split'; id: number }
   | { t: 'thing'; id: number; what: 'hit' | 'land' | 'break'; x: number; y: number; z: number }
+  | { t: 'brush'; x: number; y: number; k: number }   // swung into the curtain at the side
   | { t: 'gong' } | { t: 'burp'; id: number } | { t: 'inhale'; id: number } | { t: 'laugh'; id: number } | { t: 'gag'; id: number; gag: Gag }
   | { t: 'show'; on: boolean } | { t: 'clear'; n: number } | { t: 'over' };

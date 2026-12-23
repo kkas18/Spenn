@@ -1,0 +1,160 @@
+name: Spenn Teater
+
+# The theatre version (teater/): a game of its own beside the Godot one, with
+# its own app and its own release. Nothing here touches spenn-latest.
+on:
+  push:
+    branches: ["**"]
+    paths: ["teater/**", ".github/workflows/teater.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: teater-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: teater
+
+jobs:
+  rules:
+    name: Types, rules, words and sounds
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: teater/package-lock.json }
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:rules
+
+  page:
+    name: In a browser (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [run, lett, screens]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: teater/package-lock.json }
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run build
+      - run: node test/web.mjs ${{ matrix.part }}
+
+  app:
+    name: The app
+    needs: [rules, page]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: teater/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: npm ci
+      - run: npm run build
+
+      # The same key as the other app, so that every build can be installed
+      # over the one before.
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SECRET_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          SECRET_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KS="$RUNNER_TEMP/release.keystore"
+          if [ -n "${KEYSTORE_B64}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$KS"
+            ALIAS="$SECRET_ALIAS"; PASS="$SECRET_PASS"
+            echo "Using keystore from repository secrets."
+          else
+            ALIAS="spenn"; PASS="spenn-ci-key"
+            keytool -genkeypair -keystore "$KS" -alias "$ALIAS" -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=Spenn CI, O=Spenn, C=NO"
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret set - signed with a throwaway key. Installs from different runs cannot update each other."
+          fi
+          { echo "KEYSTORE=$KS"; echo "KEY_ALIAS=$ALIAS"; echo "KEY_PASS=$PASS"; } >> "$GITHUB_ENV"
+
+      - name: Build the app
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: android/build.sh "$RUNNER_TEMP/spenn-teater.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spenn-teater
+          path: ${{ runner.temp }}/spenn-teater.apk
+          if-no-files-found: error
+
+  phone:
+    name: On a simulated phone
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: spenn-teater, path: teater/out }
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          disable-animations: false
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -camera-back none -gpu swiftshader_indirect
+          working-directory: teater
+          script: bash test/phone.sh out/spenn-teater.apk out/phone
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spenn-teater-phone
+          path: teater/out/phone
+          if-no-files-found: ignore
+
+  # A fixed link for phones: releases/download/spenn-teater/spenn-teater.apk is
+  # always the newest build that has come through everything above.
+  publish:
+    name: Publish
+    needs: [app, phone]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: spenn-teater }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG=spenn-teater
+          NOTES="Spenn Teater, siste bygg: ${GITHUB_SHA::7} fra ${GITHUB_REF_NAME}. Last ned spenn-teater.apk og åpne den på telefonen. Den legger seg ved siden av den vanlige Spenn-appen og rører den ikke."
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --prerelease --latest=false --target "$GITHUB_SHA" --title "Spenn Teater – siste bygg" --notes "$NOTES"
+          else
+            gh release edit "$TAG" --notes "$NOTES"
+          fi
+          gh release upload "$TAG" spenn-teater.apk --clobber

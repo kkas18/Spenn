@@ -123,6 +123,10 @@ export class Post {
     for (let i = 0; i < LEVELS && a > 8 && b > 8; i++) { this.mips.push(new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false })); a >>= 1; b >>= 1; }
   }
 
+  /** Has every shader made ready for drawing into the first image (another
+   *  colour space than the screen's, and so other shaders). */
+  ready(scene: THREE.Scene, cam: THREE.Camera): Promise<unknown> { this.r.setRenderTarget(this.main); const p = this.r.compileAsync(scene, cam); this.r.setRenderTarget(null); return p; }
+
   private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null): void { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
 
   render(scene: THREE.Scene, cam: THREE.Camera): void {

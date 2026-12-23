@@ -1,6 +1,6 @@
 /** Development only: the empty stage. ?set=natt&open=1&party=0&app=.5 */
 import * as THREE from 'three';
-import { CREATURES, Creature, HOUSE, loadModels, model, PROPS, setShells } from './actors/models';
+import { CREATURES, Creature, HOUSE, loadModels, model, PROPS, setDetail } from './actors/models';
 import { CAST } from './actors/cast';
 import { FaceName, Puppet } from './actors/puppet';
 import { makeLook, skinMaterial } from './gfx/skin';
@@ -15,7 +15,7 @@ const q = new URLSearchParams(location.search), num = (k: string, d: number) => 
 const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); r.setPixelRatio(1); r.setSize(W, H); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; document.body.appendChild(r.domElement);
 (async () => {
   initShared(); const tier = TIERS.high; const scene = new THREE.Scene(); scene.background = new THREE.Color('#12060f'); scene.environment = roomLight(r); scene.environmentIntensity = 0.55;
-  await loadModels([...HOUSE, ...CREATURES, ...PROPS], tier.shells, () => {}); setShells(tier.shells);
+  await loadModels([...HOUSE, ...CREATURES, ...PROPS], tier.shells, () => {}); setDetail(tier.shells, tier.light);
   const st = new Stage(scene, tier), eye = new Eye(), post = new Post(r); eye.resize(W, H); post.resize(W, H, tier);
   st.mount((q.get('set') ?? 'natt') as SetName); st.curtain.open.set(num('open', 1)); st.applause = num('app', 0.5); st.party = num('party', 0);
   const ps: Puppet[] = [];
