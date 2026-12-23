@@ -14,11 +14,12 @@ float hash(float p) { return fract(sin(p * 91.7) * 43758.5); }
 void main() {
   vec2 m = vUv - 0.5; float r2 = dot(m, m);
   over(uShade, uVig * smoothstep(0.16, 0.52, r2));
-  if (uKick > 0.02) {
-    // Wedges that shoot in from the edge of the picture, all the way round, towards what happened. New ones every other picture.
+  if (uKick > 0.30) {
+    // Wedges that shoot in from the edge of the picture, all the way round, towards what happened. New ones every other picture,
+    // and gone while they are still long: short ones along the edge look like torn paper.
     vec2 q = (vUv - uAt) * vec2(uWide, 1.0); float d = length(q); vec2 u = q / max(d, 1e-3); u += (1.0 - step(1e-4, abs(u))) * 1e-4;
     float n = 60.0, a = (atan(q.y, q.x) / 6.2831853 + 0.5) * n, i = floor(a), k = floor(uTime * 24.0), h = hash(i + k * 3.7), g = hash(i * 1.9 + k);
-    vec2 e = (step(vec2(0.0), u) - uAt) * vec2(uWide, 1.0) / u; float edge = min(e.x, e.y), in_ = edge * min(uKick, 1.0) * (0.14 + 0.34 * h);
+    vec2 e = (step(vec2(0.0), u) - uAt) * vec2(uWide, 1.0) / u; float edge = min(e.x, e.y), in_ = edge * clamp((uKick - 0.12) / 0.55, 0.0, 1.0) * (0.16 + 0.32 * h);
     over(vec3(1.0, 0.98, 0.92), crisp((d - edge + in_) / max(in_, 1e-3) * (0.16 + 0.28 * g) - abs(a - i - 0.5)) * step(0.22, g) * 0.92);
   }
   if (uLens > 0.0) {
