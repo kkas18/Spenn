@@ -2,7 +2,7 @@ import { clamp, Dice, lerp } from '../core/math';
 import { CAST, wardrobe } from '../actors/cast';
 import type { Creature } from '../actors/models';
 import { HELP_LEVEL, kit, LEAD_LEVEL } from './day';
-import { Act, LANES, ROWS, setOf, write } from './director';
+import { Act, LANES, ROWS, setOf, twists, write } from './director';
 import { noPerks, PERK_IDS, PERKS } from './perks';
 import type { Actor, Ev, Food, Gag, Label, Mode, PerkId, Rope, Scenery, Shot, Thing } from './types';
 
@@ -14,6 +14,10 @@ export const BACK = -7.5, HILL = -2.95;
 const G = 21, SWING = 17, SHOT_G = 20, BEHIND = HILL + 0.4;
 /** How near one that was knocked off must pass to be led into somebody, and how hard a push it takes to lose the grip. */
 const HELP = 0.4, LOSE = 3.6;
+/** So long the lamps are on before they go out; the most buns there is room for on the plate as a prize; and how wide a light the player has in the dark. */
+const DARK_AT = 1.1, FULL = 6; export const BEAM = 1.7;
+/** How far the wind takes the sight (metres, at its hardest), how hard it bends the way of the food, and how it pulls at the ropes. */
+const DRIFT = 1.8, BEND = 5, PULL = 4.6;
 /** How fast one that is in a hurry comes down, until it is in the picture. */
 const RUSH = 8;
 /** How long food is in the air on its way to something this far off. */
@@ -43,7 +47,8 @@ export const FREE = 1.5;
 export interface Flight { vx: number; vy: number; vz: number; to: number; T: number }
 
 export interface Snapshot { v: 1; mode: Mode; act: number; score: number; plate: number; perks: Record<PerkId, number>; seed: number; hits: number; shots: number; kos: number; bestStreak: number; time: number; /** Not in runs saved before v9.0 was finished. */ applause?: number;
-  /** Since v9.1: which run it is (missions count from a run on), the day it belongs to (0: none), and what has been counted. */ no?: number; day?: number; tally?: Partial<Tally> }
+  /** Since v9.1: which run it is (missions count from a run on), the day it belongs to (0: none), and what has been counted. */ no?: number; day?: number; tally?: Partial<Tally>;
+  /** Since v9.2: was the act to come asked for harder, and is there a sign to choose before it? */ dared?: boolean; pick?: boolean }
 
 /** What is counted in a run for the sake of missions and medals. It never changes how the run goes. */
 export interface Tally {
@@ -59,7 +64,7 @@ export class World {
   time = 0; tick = 0; actTime = 0;
   state: 'idle' | 'play' | 'clear' | 'over' = 'idle';
   actors: Actor[] = []; shots: Shot[] = []; things: Thing[] = []; events: Ev[] = [];
-  act: Act = { n: 0, cues: [], cap: 0, boss: false, pinata: false };
+  act: Act = { n: 0, cues: [], cap: 0, boss: false, pinata: false, twist: [], dared: false };
   plate = 3; score = 0; streak = 0; bestStreak = 0; applause = 0; show = 0;
   perks = noPerks(); hits = 0; shotsFired = 0; kos = 0; stolen = 0; shows = 0; private showsNow = 0;
   /** For the missions and medals; which run this is, and the day it is the challenge of (0: an ordinary one). */
@@ -67,6 +72,9 @@ export class World {
   aim = { on: false, x: 0, y: 4 }; aimId = 0;
   reload = 0; private wantShot = false; private since: Record<string, number> = {}; private twice = 0; private echo: { t: number; x: number; y: number } | null = null;
   next: Food = 'tomat'; after: Food = 'tomat';
+  /** The player asked to have the next act harder. */ dared = false;
+  /** How hard it blows (-1 .. 1, more than 0 to the right). In the dark the player holds the lamp: where it points on the play's own plane. */
+  wind = 0; readonly beam = { x: 0, y: 4.6, r: BEAM }; private gale = { to: 0, t: 1.4, side: 1 }; private bolt = { t: 5, wait: 0, id: 0 }; private black = false; private held = 0; private sweep = 0;
   /** While it is above nought everybody has their hands over their ears. */
   hush = 0; private gongRest = 0; private quiet = 0; private cueT = 0; private pinataAt = 0;
   /** In front of the closed curtain nothing happens by itself; food can still
@@ -86,18 +94,30 @@ export class World {
 
   begin(n: number): void {
     this.dice.seed(this.seed * 7919 + n * 104729); this.lobby = false; this.meets = null;
-    this.act = write(n, this.dice, this.mode); this.actors = []; this.shots = []; this.things = []; this.state = 'play'; this.cueT = 0.4; this.quiet = 0; this.hush = 0; this.gongRest = 0; this.actTime = 0; this.echo = null; this.reload = 0; this.showsNow = 0; this.had = this.plate;
+    this.act = write(n, this.dice, this.mode, twists(n, this.seed, this.mode, this.dared), this.dared); this.wind = 0; this.black = false; this.held = 0; this.sweep = 0; this.beam.x = 0; this.beam.y = 4.6; this.actors = []; this.shots = []; this.things = []; this.state = 'play'; this.cueT = 0.4; this.quiet = 0; this.hush = 0; this.gongRest = 0; this.actTime = 0; this.echo = null; this.reload = 0; this.showsNow = 0; this.had = this.plate;
     for (const s of [1, -1]) this.things.push(this.thing('sekk', 2.28 * s, 6.12, -0.35, 0.44));
     this.things.push(this.thing('gong', 2.03, 1.21, -0.75, 0.54));
-    this.pinataAt = this.act.pinata ? this.dice.f(8, 15) : Infinity;
+    this.pinataAt = this.act.pinata ? this.dice.f(8, 15) : Infinity; if (this.act.twist.includes('storm')) { this.gale = { to: 0, t: 1.4, side: this.dice.sign() }; this.bolt = { t: this.dice.f(4.5, 7), wait: 0, id: 0 }; }
     this.ev({ t: 'act', n });
   }
   /** The time in front of the curtain. The applause is kept: it takes more than one act to light all the lamps. */
-  idle(): void { this.lobby = true; this.state = 'play'; this.actors = []; this.shots = []; this.things = []; this.reload = 0; this.echo = null; this.show = 0; this.next = this.after = 'tomat'; this.aim.on = false; }
-  save(): Snapshot { return { v: 1, mode: this.mode, act: this.act.n, score: this.score, plate: this.plate, perks: { ...this.perks }, seed: this.seed, hits: this.hits, shots: this.shotsFired, kos: this.kos, bestStreak: this.bestStreak, time: this.time, applause: Math.round(this.applause * 1000) / 1000, no: this.no, day: this.day, tally: { ...this.tally } }; }
-  static load(s: Snapshot): World { const w = new World(s.seed, s.mode); w.score = s.score; w.plate = s.plate; w.perks = { ...noPerks(), ...s.perks }; w.hits = s.hits; w.shotsFired = s.shots; w.kos = s.kos; w.bestStreak = s.bestStreak; w.time = s.time; w.applause = clamp(Number(s.applause) || 0); w.act.n = s.act; w.no = s.no ?? 0; w.day = s.day ?? 0; w.tally = { ...noTally(), ...s.tally }; w.shows = w.tally.shows; return w; }
+  idle(): void { this.wind = 0; this.black = false; this.lobby = true; this.state = 'play'; this.actors = []; this.shots = []; this.things = []; this.reload = 0; this.echo = null; this.show = 0; this.next = this.after = 'tomat'; this.aim.on = false; }
+  save(): Snapshot { return { v: 1, mode: this.mode, act: this.act.n, score: this.score, plate: this.plate, perks: { ...this.perks }, seed: this.seed, hits: this.hits, shots: this.shotsFired, kos: this.kos, bestStreak: this.bestStreak, time: this.time, applause: Math.round(this.applause * 1000) / 1000, no: this.no, day: this.day, tally: { ...this.tally }, ...(this.dared ? { dared: true } : {}) }; }
+  static load(s: Snapshot): World { const w = new World(s.seed, s.mode); w.score = s.score; w.plate = s.plate; w.perks = { ...noPerks(), ...s.perks }; w.hits = s.hits; w.shotsFired = s.shots; w.kos = s.kos; w.bestStreak = s.bestStreak; w.time = s.time; w.applause = clamp(Number(s.applause) || 0); w.act.n = s.act; w.no = s.no ?? 0; w.day = s.day ?? 0; w.tally = { ...noTally(), ...s.tally }; w.shows = w.tally.shows; w.dared = s.dared === true; return w; }
   /** Is every bun that was there when the act began there still? */
   get whole(): boolean { return this.plate >= this.had; }
+
+  /** Is there no room for another bun? */
+  get full(): boolean { return this.plate >= FULL; }
+
+  /** Is it dark on the stage just now? In showtime every lamp in the house is lit. */
+  get dark(): boolean { return this.act.twist.includes('dark') && !this.lobby && this.state === 'play' && this.actTime > DARK_AT && this.show <= 0; }
+  /** Where the sight really is: a storm takes it along. */
+  get sight(): { x: number; y: number } { return { x: this.aim.x + (this.lobby ? 0 : this.wind * DRIFT), y: this.aim.y }; }
+  /** How hard the wind bends the way of what is thrown now. */
+  get bend(): number { return this.lobby ? 0 : this.wind * BEND; }
+  /** Does the lamp fall on it? */
+  lights(a: Actor): boolean { const B = this.beam; return this.dark && this.gap(a, B.x, B.y, 0) < B.r + a.rx * 0.4; }
 
   /** Three to choose from (never one that is full). */
   offer(): PerkId[] {
@@ -181,10 +201,10 @@ export class World {
   }
   /** What would happen if it was let go just now: who would fall, and its way from there. Null when nobody would. */
   omen(): { who: Actor; f: Flight } | null {
-    if (this.lobby || this.state !== 'play' || this.show > 0) return null; const [tx, ty, tz, id] = this.target(this.aim.x, this.aim.y), a = id ? this.find(id) : undefined;
+    if (this.lobby || this.state !== 'play' || this.show > 0) return null; const S = this.sight, [tx, ty, tz, id] = this.target(S.x, S.y), a = id ? this.find(id) : undefined;
     if (!a || a.ko || a.boss || a.pan || a.gag === 'shield' || (a.kind === 'gele' && !a.small)) return null; const F = FOOD[this.next]; if (a.hp - F.dmg - (a.frozen > 0 ? 1 : 0) > 0) return null;
     // Where it will be by the time the food is there.
-    const T = flight(Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z)), home = this.homing('tomat'), p = this.at(this.aim.x, this.aim.y, a.z), off = (at: number, v: number, r: number): number => (at - v * T * (1 - home)) / r;
+    const T = flight(Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z)), home = this.homing('tomat'), p = this.at(S.x, S.y, a.z), off = (at: number, v: number, r: number): number => (at - v * T * (1 - home)) / r;
     const hx = this.mode === 'lett' ? (p[0] - a.x) / a.rx : off(tx - a.x, a.vx, a.rx), hy = this.mode === 'lett' ? (p[1] - a.y) / a.ry : off(ty - a.y, a.vy, a.ry); if (this.mode !== 'lett' && Math.hypot(hx / (1 + F.r / a.rx), hy / (1 + F.r / a.ry)) > 1) return null;
     return { who: a, f: this.course(a, clamp(hx, -1, 1), clamp(hy, -1, 1), F.kg) };
   }
@@ -194,7 +214,7 @@ export class World {
   release(): boolean {
     if (this.state !== 'play') return false;
     if (this.reload > 0) { this.wantShot = this.reload < 0.24; return false; }
-    this.fire(this.aim.x, this.aim.y); return true;
+    const S = this.sight; this.held = 1.3; this.fire(S.x, S.y); return true;
   }
   private fire(x: number, y: number, again = false): void {
     const [tx, ty, tz, prey, cut] = this.target(x, y), food: Food = this.show > 0 ? 'rakett' : again ? 'tomat' : this.next, vow = again ? null : this.omen();
@@ -207,8 +227,8 @@ export class World {
     for (const f of fan) { const s = this.launch(food, SLING.x, SLING.y, SLING.z, tx + f * 0.42 * wide(tz), ty + (f ? 0.12 : 0), tz, f ? 0 : prey, f === 0, prey > 0 || cut > 0); if (a && !f) s.lean = [clamp((p[0] - a.x) / a.rx, -1, 1), clamp((p[1] - a.y) / a.ry, -1, 1)]; if (vow?.f.to && !f) s.vow = [vow.who.id, vow.f.to]; if (cut && !f) s.cut = cut; }
   }
   private launch(food: Food, x: number, y: number, z: number, tx: number, ty: number, tz: number, prey: number, lead: boolean, aimed: boolean): Shot {
-    const T = flight(Math.hypot(tx - x, ty - y, tz - z)) * (food === 'melon' ? 1.12 : 1), f = FOOD[food], p = this.perks;
-    const s: Shot = { id: this.ids++, food, x, y, z, vx: (tx - x) / T, vy: (ty - y) / T + SHOT_G * T / 2, vz: (tz - z) / T, t: 0, r: f.r, dmg: f.dmg, pierce: food === 'melon' ? 99 : 0, bounce: food === 'melon' || food === 'rakett' ? 0 : p.bounce, home: this.homing(food), prey, hit: [], lead, over: aimed ? tz + 0.9 : 99, to: aimed ? tz - 0.4 : tz + 0.05 };
+    const T = flight(Math.hypot(tx - x, ty - y, tz - z)) * (food === 'melon' ? 1.12 : 1), f = FOOD[food], p = this.perks, ax = food === 'rakett' ? 0 : this.bend;
+    const s: Shot = { id: this.ids++, food, x, y, z, vx: (tx - x) / T - ax * T / 2, ax, vy: (ty - y) / T + SHOT_G * T / 2, vz: (tz - z) / T, t: 0, r: f.r, dmg: f.dmg, pierce: food === 'melon' ? 99 : 0, bounce: food === 'melon' || food === 'rakett' ? 0 : p.bounce, home: this.homing(food), prey, hit: [], lead, over: aimed ? tz + 0.9 : 99, to: aimed ? tz - 0.4 : tz + 0.05 };
     this.shots.push(s); this.ev({ t: 'shoot', id: s.id, food, tx, ty, tz }); return s;
   }
   /** The next in the crate: a special one if its turn has come. */
@@ -225,11 +245,11 @@ export class World {
     if (this.state === 'idle') return;
     this.time += h; this.actTime += h;
     this.reload = Math.max(0, this.reload - h); this.hush = Math.max(0, this.hush - h); this.gongRest = Math.max(0, this.gongRest - h);
-    if (this.reload <= 0 && this.wantShot) this.fire(this.aim.x, this.aim.y);
+    if (this.reload <= 0 && this.wantShot) { const S = this.sight; this.held = 1.3; this.fire(S.x, S.y); }
     if (this.echo && (this.echo.t -= h) <= 0) { const e = this.echo; this.echo = null; if (this.state === 'play') this.fire(e.x, e.y, true); }
     if (this.show > 0) { this.show -= h; if (this.show <= 0) { this.show = 0; this.applause = 0; this.ev({ t: 'show', on: false }); } }
     else if (this.state === 'play' && !this.lobby) this.applause = Math.max(0, this.applause - h * 0.006);
-    const p = this.state === 'play' ? this.pick(this.aim.x, this.aim.y) : null; this.aimId = this.aim.on && p ? p.id : 0;
+    if (!this.lobby) this.weather(h); const S = this.sight, p = this.state === 'play' ? this.pick(S.x, S.y) : null; this.aimId = this.aim.on && p ? p.id : 0;
     if (this.state === 'play' && !this.lobby) this.direct(h);
     for (const a of this.actors) this.move(a, h);
     for (const s of this.shots) this.fly(s, h);
@@ -237,6 +257,27 @@ export class World {
     this.bump(); this.jostle(h);
     this.actors = this.actors.filter((a) => a.id > 0); this.shots = this.shots.filter((s) => s.id > 0); this.things = this.things.filter((t) => t.state !== 'gone');
     if (this.state === 'play' && !this.lobby) this.judge(h);
+  }
+
+  // ------------------------------------------------------------ what goes wrong
+
+  /** The dark, the lamp in it, the wind and the lightning. */
+  private weather(h: number): void {
+    const dark = this.dark, B = this.beam, d = this.dice; if (dark !== this.black) { this.black = dark; this.ev({ t: 'dark', on: dark }); }
+    // The lamp goes where one aims, stays there a little, and looks about by itself when nobody does.
+    this.held = this.aim.on ? 0.9 : Math.max(0, this.held - h); const S = this.sight; if (this.held > 0) { if (this.aim.on || this.held > 1.2) { const k = 1 - Math.exp(-18 * h); B.x += (S.x - B.x) * k; B.y += (S.y - B.y) * k; } } else { this.sweep += h; const k = 1 - Math.exp(-1.6 * h); B.x += (Math.sin(this.sweep * 0.8) * 1.6 - B.x) * k; B.y += (4.5 + Math.sin(this.sweep * 1.13 + 1) * 2.4 - B.y) * k; }
+    if (!this.act.twist.includes('storm') || this.state !== 'play') { this.wind += -this.wind * (1 - Math.exp(-3 * h)); return; }
+    // It comes in gusts, now from one side and now from the other, with a breath in between.
+    const G = this.gale; if ((G.t -= h) <= 0) { if (G.to) { G.to = 0; G.t = d.f(0.8, 1.7); } else { G.side = d.chance(0.75) ? -G.side : G.side; G.to = G.side * d.f(0.62, 1); G.t = d.f(1.7, 2.8); } this.ev({ t: 'gust', to: G.to }); }
+    this.wind += (G.to * (1 + 0.14 * Math.sin(this.time * 7)) - this.wind) * (1 - Math.exp(-2.6 * h));
+    // Lightning likes saucepans.
+    const L = this.bolt; if (L.wait > 0) { if ((L.wait -= h) <= 0) this.smite(L.id); return; } if (this.show > 0 || (L.t -= h) > 0) return;
+    L.t = d.f(6, 9.5); L.wait = 1.0; const l = this.actors.filter((a) => a.pan && this.tall(a)); L.id = l.length ? d.pick(l).id : 0; this.ev({ t: 'static', id: L.id });
+  }
+  private tall(a: Actor): boolean { return a.phase === 'hang' && !a.ko && a.y < 8.2 && a.y > 1.8; }
+  private smite(id: number): void {
+    const a = this.find(id), hit = a && a.pan && this.tall(a) ? a : null; this.hush = Math.max(this.hush, 0.45); this.ev({ t: 'bolt', id: hit ? hit.id : 0, x: hit ? hit.x : this.dice.f(-2.4, 2.4), y: hit ? hit.y + hit.ry : 0, z: hit ? hit.z : -6.5 }); if (!hit) return;
+    hit.pan = false; hit.hp = 0; hit.hurt = 0; this.points(hit, 'zap', 1.5); this.please(0.03); this.topple(hit, this.dice.sign(), 0); hit.gape = 0.5;
   }
 
   /** How many there still are to shoot at, on the stage and behind it. */
@@ -248,7 +289,7 @@ export class World {
     // Over as soon as nobody is left who can do any harm: those already hit fall, see stars and are fetched while the applause begins.
     const busy = this.act.cues.length > 0 || this.actors.some((a) => !a.ko || a.bun || (a.boss && a.phase !== 'exit'));
     this.quiet = busy ? 0 : this.quiet + h;
-    if (this.quiet > 0.9) { this.state = 'clear'; if (this.show > 0) { this.show = 0; this.applause = 0; this.ev({ t: 'show', on: false }); } if (this.whole) this.tally.clean++; this.ev({ t: 'clear', n: this.act.n }); }
+    if (this.quiet > 0.9) { this.state = 'clear'; if (this.show > 0) { this.show = 0; this.applause = 0; this.ev({ t: 'show', on: false }); } const won = !this.act.dared || !this.whole ? null : this.full ? 'bonus' : 'bun'; if (this.whole) this.tally.clean++; if (won === 'bun') { this.plate++; this.ev({ t: 'bun' }); } this.dared = false; this.ev({ t: 'clear', n: this.act.n, won }); }
   }
 
   // ------------------------------------------------------------ who comes on
@@ -282,7 +323,7 @@ export class World {
   private make(kind: Creature, x: number, row = 0, small = false): Actor {
     const c = CAST[kind], b = BODY[kind], k = c.size * (small ? 0.62 : 1), d = this.dice, boss = kind === 'kong', wear = wardrobe(kind, setOf(this.act.n));
     const hp = boss ? Math.round((this.mode === 'lett' ? 9 : 13) + Math.max(0, this.act.n / 5 - 1) * 5) : c.hp + (this.act.n > 9 && c.hp > 1 ? 1 : 0) + (this.act.n > 14 ? 1 : 0);
-    const a: Actor = { id: this.ids++, kind, suit: wear[d.i(wear.length)] ?? 0, size: k, rx: b[0] * k, ry: b[1] * k, foot: b[2] * k, x, y: 10.4, z: boss ? -0.7 : ROWS[row]!.z + d.f(-0.2, 0.2), vx: 0, vy: 0, vz: 0, phase: 'hang', t: 0, hp, max: hp, pan: kind === 'klump' || ((kind === 'lodden' || kind === 'slenga') && this.act.n > 5 && d.chance(Math.min(0.6, (this.act.n - 5) * 0.09) * (this.mode === 'lett' ? 0.5 : 1))), umbrella: kind === 'dusk', bun: false, ko: false, small, boss, rope: null, off: 0, face: d.pick(c.moods), gag: null, gagT: 0, nextGag: 3, angle: 0, spin: 0, yaw: 0, frozen: 0, hot: 0, chain: 0, took: 0, air: 0, hurt: 9, aimed: 0, a: boss ? 4.5 : d.f(2.5, 5), b: 0, held: null, exit: d.pick(['trap', 'trap', 'hook', 'poof'] as const), side: d.sign(), rush: 0, gape: 0, to: 0, eta: 0 };
+    const a: Actor = { id: this.ids++, kind, suit: wear[d.i(wear.length)] ?? 0, size: k, rx: b[0] * k, ry: b[1] * k, foot: b[2] * k, x, y: 10.4, z: boss ? -0.7 : ROWS[row]!.z + d.f(-0.2, 0.2), vx: 0, vy: 0, vz: 0, phase: 'hang', t: 0, hp, max: hp, pan: kind === 'klump' || ((kind === 'lodden' || kind === 'slenga') && this.act.n > 5 && d.chance(Math.min(0.6, (this.act.n - 5) * 0.09) * (this.mode === 'lett' ? 0.5 : 1))), umbrella: kind === 'dusk', bun: false, ko: false, small, boss, rope: null, off: 0, face: d.pick(c.moods), gag: null, gagT: 0, nextGag: 3, angle: 0, spin: 0, yaw: 0, frozen: 0, hot: 0, chain: 0, took: 0, air: 0, hurt: 9, aimed: 0, lit: 0, a: boss ? 4.5 : d.f(2.5, 5), b: 0, held: null, exit: d.pick(['trap', 'trap', 'hook', 'poof'] as const), side: d.sign(), rush: 0, gape: 0, to: 0, eta: 0 };
     return a;
   }
   private thing(kind: Thing['kind'], x: number, y: number, z: number, r: number): Thing { return { id: this.ids++, kind, x, y, z, vx: 0, vy: 0, vz: 0, r, hp: 1, state: 'rest', t: 0, spin: 0, angle: 0 }; }
@@ -293,6 +334,8 @@ export class World {
   private hangAt(a: Actor): void { const R = a.rope!, L = R.len - a.off + this.grip(a), x = R.ax + Math.sin(R.th) * L, y = TOP - Math.cos(R.th) * L; a.vx = (x - a.x) / STEP; a.vy = (y - a.y) / STEP; a.x = x; a.y = y; }
   /** How fast they come on. It never stops rising: every run ends some time. */
   private pace(a: Actor): number { const n = this.act.n, late = (k: number): number => Math.max(0, n - k); return CAST[a.kind].pace * 1.34 * (1 + 0.10 * (n - 1) + 0.11 * late(5) + 0.05 * late(9) + 0.10 * late(18)) * (this.mode === 'lett' ? 0.62 : 1); }
+  /** Who gets the lamp in its eyes has to grope its way. */
+  private dazed(a: Actor): number { return a.lit > 0.12 ? 0.42 : 1; }
   private setGag(a: Actor, g: Gag, s: number): void { a.gag = g; a.gagT = s; this.ev({ t: 'gag', id: a.id, gag: g }); }
   private still(a: Actor): boolean { return a.frozen > 0 || this.show > 0 || this.hush > 0; }
 
@@ -330,17 +373,19 @@ export class World {
   }
 
   private move(a: Actor, h: number): void {
-    a.t += h; a.hurt += h; if (a.frozen > 0) a.frozen = Math.max(0, a.frozen - h);
+    a.t += h; a.hurt += h; if (a.frozen > 0) a.frozen = Math.max(0, a.frozen - h); a.lit = this.lights(a) ? a.lit + h : Math.max(0, a.lit - h * 4);
     switch (a.phase) {
       case 'hang': {
         this.think(a, h); if (a.phase !== 'hang') return;
         const R = a.rope!, slow = a.gag === 'nap' ? 0.35 : a.gag === 'swing' || a.gag === 'shield' ? 0.9 : a.gag === 'hold' ? 0.5 : a.gag ? 0.12 : 1;
         if (R.tick !== this.tick) {
-          R.tick = this.tick; if (a.rush && a.y > a.rush && a.frozen <= 0) R.len += RUSH * h; else { a.rush = 0; if (!this.still(a)) R.len += this.pace(a) * slow * h; }
+          R.tick = this.tick; if (a.rush && a.y > a.rush && a.frozen <= 0) R.len += RUSH * h; else { a.rush = 0; if (!this.still(a)) R.len += this.pace(a) * slow * this.dazed(a) * h; }
           const L = Math.max(1.2, R.len), w = Math.sqrt(SWING / L), amp = Math.hypot(R.th, R.om / w), goal = this.still(a) ? 0.02 : R.drive;
+          // The wind takes them along, but dies down towards the curtain.
+          if (this.wind && a.frozen <= 0) R.om += (this.wind * PULL * clamp((SIDE * wide(a.z) - 0.35 - (R.ax + Math.sin(R.th) * (L + this.grip(a))) * Math.sign(this.wind)) / 1.2) * Math.cos(R.th)) / L / Math.min(2, this.load(R)) ** 0.5 * h;
           R.om += (-(SWING / L) * Math.sin(R.th) - 0.10 * R.om + (goal - amp) * 1.1 * w * Math.sign(R.om || 1) * (amp > goal ? 0.7 : 1)) * h; R.th = clamp(R.th + R.om * h, -0.9, 0.9);
           // Nobody swings further than into the folds of the curtain, which give a little and throw them back.
-          const S = SIDE * wide(a.z), B = L + this.grip(a), x = R.ax + Math.sin(R.th) * B; if (Math.abs(x) > S && x * R.om > 0) { const v = Math.abs(R.om) * B; R.th = Math.asin(clamp((S * Math.sign(x) - R.ax) / B, -0.78, 0.78)); R.om *= -0.45; if (v > 1.2 && a.z > -0.9) this.ev({ t: 'brush', x: SIDE * Math.sign(x), y: TOP - Math.cos(R.th) * B, k: Math.min(1, v / 5) }); }
+          const S = SIDE * wide(a.z), B = L + this.grip(a), x = R.ax + Math.sin(R.th) * B; if (Math.abs(x) > S) { R.th = Math.asin(clamp((S * Math.sign(x) - R.ax) / B, -0.78, 0.78)); if (x * R.om > 0) { const v = Math.abs(R.om) * B; R.om *= -0.45; if (v > 1.2 && a.z > -0.9) this.ev({ t: 'brush', x: SIDE * Math.sign(x), y: TOP - Math.cos(R.th) * B, k: Math.min(1, v / 5) }); } }
         }
         this.hangAt(a);
         if (a.kind === 'slenga' && !this.still(a) && !a.gag && a.y < 8 && a.t > 3.6 && Math.abs(R.th) > 0.2 && Math.abs(R.om) < 0.12 && a.y > 2.6) this.leap(a);
@@ -354,8 +399,8 @@ export class World {
       }
       case 'fly': {
         this.think(a, h); const held = this.still(a) || a.gag; a.a += h * (held ? 0.5 : 1.25);
-        if (!held) a.b -= this.pace(a) * h;
-        const tx = Math.sin(a.a * 1.05) * 2.1 * wide(a.z), ty = a.b + Math.sin(a.a * 3.1) * 0.34; const x0 = a.x, y0 = a.y;
+        if (!held) a.b -= this.pace(a) * this.dazed(a) * h;
+        const tx = clamp(Math.sin(a.a * 1.05) * 2.1 + this.wind * 0.9, -2.5, 2.5) * wide(a.z), ty = a.b + Math.sin(a.a * 3.1) * 0.34; const x0 = a.x, y0 = a.y;
         a.x += (tx - a.x) * (1 - Math.exp(-3.2 * h)); a.y += (ty - a.y) * (1 - Math.exp(-3.2 * h)); a.vx = (a.x - x0) / h; a.vy = (a.y - y0) / h; a.yaw = clamp(a.vx * 0.22, -0.7, 0.7);
         if (a.b < 3.1 && !held) { a.phase = 'dive'; a.t = 0; a.face = 'scream'; }
         return;
@@ -368,7 +413,7 @@ export class World {
         return;
       }
       case 'float': {
-        this.think(a, h); if (!this.still(a)) a.a += h; const x0 = a.x; if (a.rush && a.y <= a.rush) a.rush = 0; const v = a.rush && a.frozen <= 0 ? RUSH : this.still(a) ? 0 : this.pace(a) * (a.gag === 'wave' ? 0.4 : 1);
+        this.think(a, h); if (!this.still(a)) a.a += h; const x0 = a.x; if (a.rush && a.y <= a.rush) a.rush = 0; const v = a.rush && a.frozen <= 0 ? RUSH : this.still(a) ? 0 : this.pace(a) * (a.gag === 'wave' ? 0.4 : 1) * this.dazed(a); a.b = clamp(a.b + this.wind * 1.5 * h, -2, 2);
         a.y -= v * h; const E = 2.6 * wide(a.z); a.x = clamp(a.b + Math.sin(a.a * 0.95) * 0.95, -E, E); a.vx = (a.x - x0) / h; a.vy = -v; a.angle = -a.vx * 0.10;
         if (a.y - a.foot <= 0) this.touch(a);
         return;
@@ -397,7 +442,7 @@ export class World {
       case 'hop': return this.hop(a, h);
       case 'run': {
         a.aimed = this.aimId === a.id ? a.aimed + h : 0; if (this.still(a)) { a.vx = 0; return; }
-        const near = a.boss ? 1.5 : 0.62 + a.rx * 0.5, side = a.x >= 0 ? 1 : -1, gx = PLATE.x + near * side, dx = gx - a.x, dz = (a.boss ? 0.2 : 0.95) - a.z, d = Math.hypot(dx, dz), v = (a.boss ? 0.8 : 1.75 + Math.min(0.8, this.act.n * 0.06)) * (this.mode === 'lett' ? 0.72 : 1);
+        const near = a.boss ? 1.5 : 0.62 + a.rx * 0.5, side = a.x >= 0 ? 1 : -1, gx = PLATE.x + near * side, dx = gx - a.x, dz = (a.boss ? 0.2 : 0.95) - a.z, d = Math.hypot(dx, dz), v = (a.boss ? 0.8 : 1.75 + Math.min(0.8, this.act.n * 0.06)) * (this.mode === 'lett' ? 0.72 : 1) * lerp(1, this.dazed(a), 0.6);
         a.y = a.foot; if (d < 0.06) { if (a.boss) { a.phase = 'eat'; a.t = 0; } else this.grab(a); return; }
         a.vx = dx / d * v; a.x += a.vx * h; a.z += dz / d * v * h; a.yaw = clamp(-Math.sign(a.x) * 0.9 * Math.min(1, Math.abs(dx)), -1.2, 1.2); a.side = side as 1 | -1;
         return;
@@ -473,11 +518,11 @@ export class World {
 
   private fly(s: Shot, h: number): void {
     s.t += h; const prey = s.home && s.prey ? this.find(s.prey) : undefined, z0 = s.z;
-    if (prey && this.solid(prey) && s.vz < 0 && s.z > prey.z + 0.4) { const T = (prey.z - s.z) / s.vz, k = s.home * Math.min(1, h * 14), ex = s.x + s.vx * T, ey = s.y + s.vy * T - SHOT_G * T * T / 2; s.vx += (prey.x - ex) / T * k; s.vy += (prey.y - ey) / T * k; }
+    if (prey && this.solid(prey) && s.vz < 0 && s.z > prey.z + 0.4) { const T = (prey.z - s.z) / s.vz, k = s.home * Math.min(1, h * 14), ex = s.x + s.vx * T + s.ax * T * T / 2, ey = s.y + s.vy * T - SHOT_G * T * T / 2; s.vx += (prey.x - ex) / T * k; s.vy += (prey.y - ey) / T * k; }
     // A rope swings on while the food is in the air: what the sight was locked on is what is hit.
     const line = s.cut && s.vz < 0 ? this.find(s.cut) : undefined;
-    if (line && this.top(line) && s.z > line.z + 0.3) { const R = line.rope!, T = (line.z - s.z) / s.vz, k = Math.min(1, h * 16), ey = s.y + s.vy * T - SHOT_G * T * T / 2, low = TOP - Math.cos(R.th) * (R.len - line.off) + 0.22, y = clamp(ey, low, low + FREE - 0.45); s.vx += (R.ax + Math.tan(R.th + R.om * T * 0.8) * (TOP - y) - s.x - s.vx * T) / T * k; s.vy += (y - ey) / T * k; }
-    s.vy -= SHOT_G * h; s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
+    if (line && this.top(line) && s.z > line.z + 0.3) { const R = line.rope!, T = (line.z - s.z) / s.vz, k = Math.min(1, h * 16), ey = s.y + s.vy * T - SHOT_G * T * T / 2, low = TOP - Math.cos(R.th) * (R.len - line.off) + 0.22, y = clamp(ey, low, low + FREE - 0.45); s.vx += (R.ax + Math.tan(R.th + R.om * T * 0.8) * (TOP - y) - s.x - s.vx * T - s.ax * T * T / 2) / T * k; s.vy += (y - ey) / T * k; }
+    s.vy -= SHOT_G * h; s.vx += s.ax * h; s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
     for (const a of this.actors) {
       if (a.z > s.over || !this.solid(a) || s.hit.includes(a.id)) continue;
       const q = s.r * 0.75, dx = (s.x - a.x) / (a.rx + q), dy = (s.y - a.y) / (a.ry + q), dz = (s.z - a.z) / (a.rx * 0.8 + q);
@@ -528,7 +573,7 @@ export class World {
     if (s.food === 'pai') this.blast(s, [0, 1.25, 1.6, 2.0][this.perks.pie]!, a);
     if (s.food === 'rakett') this.blast(s, 1.0, a);
     if (s.food === 'iskrem') { const r = [0, 1.2, 1.6, 2.1][this.perks.ice]!; for (const o of this.actors) if (o !== a && this.solid(o) && !o.ko && this.gap(o, s.x, s.y, s.z) < r + o.rx) this.chill(o); }
-    if (s.bounce > 0 && s.id > 0) { const n = this.nearest(s.x, s.y, s.z, 4.2, s.hit); if (n) { s.bounce--; const d = Math.hypot(n.x - s.x, n.y - s.y, (n.z - s.z) * 0.6), T = 0.20 + d * 0.055; s.vx = (n.x + n.vx * T - s.x) / T; s.vy = (n.y + clamp(n.vy, -3, 1) * T - s.y) / T + SHOT_G * T / 2; s.vz = (n.z + 0.2 * Math.sign(s.z - n.z) - s.z) / T; s.t = 0; s.prey = n.id; s.over = n.z + 0.9; s.to = n.z - 0.4; return; } }
+    if (s.bounce > 0 && s.id > 0) { const n = this.nearest(s.x, s.y, s.z, 4.2, s.hit); if (n) { s.bounce--; const d = Math.hypot(n.x - s.x, n.y - s.y, (n.z - s.z) * 0.6), T = 0.20 + d * 0.055; s.ax = 0; s.vx = (n.x + n.vx * T - s.x) / T; s.vy = (n.y + clamp(n.vy, -3, 1) * T - s.y) / T + SHOT_G * T / 2; s.vz = (n.z + 0.2 * Math.sign(s.z - n.z) - s.z) / T; s.t = 0; s.prey = n.id; s.over = n.z + 0.9; s.to = n.z - 0.4; return; } }
     stop();
   }
   /** Whoever is nearest, as it looks from the seats. */
@@ -550,7 +595,7 @@ export class World {
     if (a.pan) { a.pan = false; const p = this.thing('panne', a.x, a.y + a.ry, a.z + 0.2, 0.42); p.state = 'fall'; p.vx = dir * 2; p.vy = 6; p.spin = 8; this.things.push(p); this.ev({ t: 'block', id: a.id, food, x, y, z, by: 'pan' }); }
     if (mouth) this.tally.mouth++; a.hp -= dmg; a.hurt = 0; if (a.held) { a.held = null; a.gag = null; } const ko = a.hp <= 0;
     this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: -hy * 0.5, ko, power: (ko ? 1.2 : 1) * clamp((kg / mass(a)) ** 0.3, 0.7, 1.3) }); this.hitOk(mouth ? 0.045 : 0.024);
-    if (a.boss) { this.score += 20 * this.mult * dmg; this.ev({ t: 'score', x, y: y + 0.6, z, n: 20 * this.mult * dmg, ...(mouth && !ko ? { label: 'mouth' as Label } : {}) }); if (a.gag === 'inhale' && a.b !== 1) { this.tally.gulps++; this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = 4; } if (!ko) { this.push(a, dir, 0.45 * kg); return; } }
+    if (a.boss) { this.ev({ t: 'score', x, y: y + 0.6, z, n: this.earn(20 * this.mult * dmg), ...(mouth && !ko ? { label: 'mouth' as Label } : {}) }); if (a.gag === 'inhale' && a.b !== 1) { this.tally.gulps++; this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = 4; } if (!ko) { this.push(a, dir, 0.45 * kg); return; } }
     if (!ko) {
       this.points(a, mouth ? 'mouth' : undefined, 0.5); this.push(a, dir, 0.85 * kg);
       if (a.kind === 'blekk' && a.gag === 'puff') { this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = this.dice.f(5, 7); return; }
@@ -563,9 +608,11 @@ export class World {
     if (food === 'chili' && !a.boss) { a.hot = 1.1 + 0.45 * this.perks.chili; a.b = 0; this.ev({ t: 'heat', id: a.id }); }
     this.topple(a, dir, 0, a.boss ? undefined : this.course(a, hx, hy, kg, vow));
   }
+  /** Points: twice as many in an act that was asked for harder. Says how many it came to. */
+  earn(n: number): number { const p = n * (this.act.dared ? 2 : 1); this.score += p; return p; }
   /** Whoever hangs further in is worth more. */
   private points(a: Actor, label: Label | undefined, k: number, n?: number): void {
-    const p = Math.round(CAST[a.kind].points * k * this.mult * (a.small ? 0.5 : 1) * (a.z < -3 ? 1.5 : a.z < -1.2 ? 1.2 : 1)); this.score += p; if (p || label) this.ev({ t: 'score', x: a.x, y: a.y + a.ry + 0.25, z: a.z, n: p, ...(label ? { label } : {}), ...(n ? { k: n } : {}) });
+    const p = this.earn(Math.round(CAST[a.kind].points * k * this.mult * (a.small ? 0.5 : 1) * (a.z < -3 ? 1.5 : a.z < -1.2 ? 1.2 : 1))); if (p || label) this.ev({ t: 'score', x: a.x, y: a.y + a.ry + 0.25, z: a.z, n: p, ...(label ? { label } : {}), ...(n ? { k: n } : {}) });
   }
   private hitOk(clap: number): void { const m = this.mult; this.streak++; this.hits++; this.bestStreak = Math.max(this.bestStreak, this.streak); if (this.mult > m) this.ev({ t: 'streak', mult: this.mult }); this.please(clap); }
   private please(k: number): void {
@@ -579,7 +626,7 @@ export class World {
     const wasHang = a.phase === 'hang' || a.phase === 'float' || a.phase === 'fly' || a.phase === 'leap'; a.phase = 'fall'; a.t = 0; a.ko = true; a.chain = Math.max(a.chain, chain); a.gag = null; a.held = null; this.kos++; this.felled.add(a.kind); if (a.boss) this.tally.kings++;
     a.vx = clamp(a.vx * 0.35, -2, 2) + dir * (wasHang ? 0.8 : 1.6); a.vy = a.boss ? 1.2 : wasHang ? 3.0 : 5.4; a.rope = null; const turn = this.dice.f(3, 6.5) * (a.boss ? 0.25 : 1); a.to = 0; if (f) { a.vx = f.vx; a.vy = f.vy; a.vz = f.vz; a.to = f.to; a.eta = f.T; } a.spin = f ? -(f.vx * 1.1 + Math.sign(f.vx || 1) * turn * 0.4) / Math.max(0.8, mass(a) ** 0.4) : -dir * turn || 4; a.face = 'scream';
     if (a.umbrella) a.umbrella = false;
-    if (a.bun) { a.bun = false; this.plate++; this.tally.saved++; this.score += 25 * this.mult; this.please(0.08); this.ev({ t: 'saved', id: a.id, x: a.x, y: a.y + a.ry, z: a.z }); this.ev({ t: 'score', x: a.x, y: a.y + 1.2, z: a.z, n: 25 * this.mult, label: 'saved' }); }
+    if (a.bun) { a.bun = false; this.plate++; this.tally.saved++; const b = this.earn(25 * this.mult); this.please(0.08); this.ev({ t: 'saved', id: a.id, x: a.x, y: a.y + a.ry, z: a.z }); this.ev({ t: 'score', x: a.x, y: a.y + 1.2, z: a.z, n: b, label: 'saved' }); }
     if (a.boss) { const c = this.thing('krone', a.x, a.y + 1.6, a.z, 0.5); c.state = 'fall'; c.vy = 7; c.vx = -dir * 1.5; c.spin = 4; this.things.push(c); for (const o of this.actors) if (o !== a && !o.ko && this.solid(o)) { o.hp = 0; this.points(o, undefined, 1); this.topple(o, Math.sign(o.x - a.x) || 1, 1); } }
   }
   private split(a: Actor, dir: number): void {
@@ -627,7 +674,7 @@ export class World {
     this.ev({ t: 'thing', id: t.id, what: 'hit', x: s.x, y: s.y, z: s.z }); s.hit.push(0);
     if (t.kind === 'sekk') { t.state = 'fall'; t.vy = 0; t.t = 0; }
     if (t.kind === 'gong') { t.t = 0; if (this.gongRest <= 0) { this.gongRest = 11; this.hush = 2.3; this.ev({ t: 'gong' }); for (const a of this.actors) if (!a.ko && !a.boss && a.phase !== 'down' && a.phase !== 'exit') { this.setGag(a, 'ears', 2.3); a.face = 'ouch'; } } }
-    if (t.kind === 'pinata') { t.vx += clamp(t.x - s.x, -0.3, 0.3) * 6 + 0.8 * this.dice.sign(); this.hitOk(0.015); if ((t.hp -= s.dmg) <= 0) { this.score += 60 * this.mult; this.please(0.14); this.ev({ t: 'score', x: t.x, y: t.y + 0.5, z: t.z, n: 60 * this.mult }); this.ev({ t: 'thing', id: t.id, what: 'break', x: t.x, y: t.y, z: t.z }); t.state = 'gone'; } }
+    if (t.kind === 'pinata') { t.vx += clamp(t.x - s.x, -0.3, 0.3) * 6 + 0.8 * this.dice.sign(); this.hitOk(0.015); if ((t.hp -= s.dmg) <= 0) { this.please(0.14); this.ev({ t: 'score', x: t.x, y: t.y + 0.5, z: t.z, n: this.earn(60 * this.mult) }); this.ev({ t: 'thing', id: t.id, what: 'break', x: t.x, y: t.y, z: t.z }); t.state = 'gone'; } }
   }
   private drop(t: Thing, h: number): void {
     t.t += h;

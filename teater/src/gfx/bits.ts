@@ -6,7 +6,7 @@ import { shared } from './skin';
 /** Everything small that flies, drawn as in a cartoon: juice, crumbs, paper,
  *  smoke that is eaten away, stars, hair, the flash of a blow. Flat colours
  *  with a dark edge, one draw call for all of it. */
-export const enum K { drop, paper, puff, spark, star, tuft, ring, candy, crumb, ice, flame, note, burst, steam, dash }
+export const enum K { drop, paper, puff, spark, star, tuft, ring, candy, crumb, ice, flame, note, burst, steam, dash, leaf }
 
 const VERT = /* glsl */ `
 attribute vec3 iPos, iVel; attribute vec4 iCol, iA;
@@ -20,7 +20,7 @@ void main() {
     float k = vKind == 3.0 ? 1.0 + min(l * 0.32, 6.0) : vKind == 14.0 ? 6.0 : 1.0 + min(l * 0.075, 1.5);
     q *= vec2(k, vKind < 0.5 ? 1.0 / sqrt(k) : 0.62); q = vec2(d.x * q.x - d.y * q.y, d.y * q.x + d.x * q.y);
   } else {
-    if (vKind == 1.0) { vTurn = cos(r * 2.3 + vSeed * 9.0); q *= vec2(0.62, 0.22 + 0.78 * abs(vTurn)); }
+    if (vKind == 1.0 || vKind == 15.0) { vTurn = cos(r * 2.3 + vSeed * 9.0); q *= vec2(vKind == 1.0 ? 0.62 : 1.0, 0.22 + 0.78 * abs(vTurn)); }
     float c = cos(r), z = sin(r); if (vKind != 10.0 && vKind != 13.0) q = vec2(c * q.x - z * q.y, z * q.x + c * q.y);
   }
   if (vKind == 13.0) q.y *= 2.1;
@@ -80,11 +80,13 @@ void main() {
     c = mix(c, vec3(1.0, 0.985, 0.92), crisp(R * 0.70 - r)); c = mix(ink, c, crisp(d - w)); a = vCol.a;
   } else if (kind == 13.0) {                            // steam: one curling line
     d = 0.20 * (1.0 - q.y * q.y) * smoothstep(0.0, 0.5, vLife) - abs(q.x - (0.30 + 0.25 * q.y) * sin(q.y * 3.6 - uTime * 2.2 + vSeed * 6.0)); if (d < 0.0) discard; a = vCol.a * smoothstep(1.0, 0.8, vLife);
+  } else if (kind == 15.0) {                            // a leaf, light on one side, with its rib
+    d = 0.40 * (1.0 - q.x * q.x) * (1.0 - 0.28 * q.x) - abs(q.y); if (d < 0.0) discard; c = mix(c * uShadow, c, crisp(q.y * vTurn + 0.02)); c = mix(c, ink, crisp(0.035 - abs(q.y)) * 0.8 * step(q.x, 0.7)); c = mix(ink, c, crisp(d - w * 0.7)); a = vCol.a;
   } else {                                              // a dash that shoots away from where something hit
     d = (0.5 + 0.5 * q.x) * smoothstep(1.0, 0.82, q.x) * 0.9 * smoothstep(0.0, 0.7, vLife) - abs(q.y); if (d < 0.0) discard; c = mix(ink, c, crisp(d - 0.22)); a = vCol.a;
   }
   // Sparks, flames, stars and the flash of a blow shine by themselves; the rest must have a lamp to be seen by.
-  if (kind < 2.5 || kind == 5.0 || (kind > 6.5 && kind < 9.5) || kind == 13.0) c = lampOn(c, 0.0, 0.25);
+  if (kind < 2.5 || kind == 5.0 || (kind > 6.5 && kind < 9.5) || kind == 13.0 || kind == 15.0) c = lampOn(c, 0.0, 0.25);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
   gl_FragColor = vec4(gl_FragColor.rgb * a, a);
@@ -136,6 +138,8 @@ export class Bits {
   confetti(p: THREE.Vector3, d: THREE.Vector3, n: number, power = 8, wide = 0.5, cols = PARTY): void {
     for (let i = this.many(n); i > 0; i--) { const s = power * fx.f(0.35, 1.05); this.add(K.paper, p.x + fx.f(-0.1, 0.1), p.y, p.z + fx.f(-0.1, 0.1), (d.x + fx.f(-wide, wide)) * s, (d.y + fx.f(-wide, wide) * 0.6) * s, (d.z + fx.f(-wide, wide)) * s, fx.f(0.05, 0.095), fx.f(2.2, 4.2), fx.pick(cols), { fall: 5.2, drag: 2.3, spin: fx.f(-7, 7) }); }
   }
+  /** Leaves that the wind takes across the stage (`k`: -1 .. 1, how hard and which way). */
+  blow(k: number, n: number): void { for (let i = this.many(n); i > 0; i--) this.add(K.leaf, -Math.sign(k) * 4.4, fx.f(0.4, 8.6), fx.f(-3.6, 1.0), k * fx.f(5.5, 8.5), fx.f(-0.9, 1.3), 0, fx.f(0.13, 0.22), 2.0, fx.pick(['#e8a03a', '#d1602c', '#9db43c', '#f0d9a0', '#c2433a']), { fall: 0.6, drag: 0.12, spin: fx.f(-6, 6) }); }
   /** A slow fall of paper from the flies. */
   rain(n: number, w = 3.4, cols = PARTY): void { for (let i = this.many(n); i > 0; i--) this.add(K.paper, fx.f(-w, w), fx.f(9.2, 11.5), fx.f(-1.6, 1.8), fx.f(-0.6, 0.6), fx.f(-1.5, 0), fx.f(-0.3, 0.3), fx.f(0.05, 0.095), fx.f(4, 6.5), fx.pick(cols), { fall: 3.6, drag: 1.9, spin: fx.f(-6, 6) }); }
   puff(p: THREE.Vector3, n: number, c: string, size = 0.3, speed = 1.4, o: { up?: number; life?: number; alpha?: number; flat?: number } = {}): void {

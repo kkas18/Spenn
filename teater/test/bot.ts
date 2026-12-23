@@ -1,16 +1,17 @@
 import { Dice } from '../src/core/math';
+import { canDare } from '../src/sim/director';
 import type { Actor, Ev } from '../src/sim/types';
 import { EYE, FOOD, TOP, World } from '../src/sim/world';
 
 /** A stand-in for somebody at the slingshot. `think` is the time it takes to
  *  find a target and drag, `miss` how far off the sight tends to be (metres),
  *  `wise` how often it thinks of where the one it hits will fly, or goes for
- *  the rope of those that are tough. */
-export interface Hand { think: number; miss: number; lead: number; wise: number }
+ *  the rope of those that are tough, `trim` how much of a gust it makes up for. */
+export interface Hand { think: number; miss: number; lead: number; wise: number; trim: number }
 export const HANDS = {
-  child: { think: 1.55, miss: 1.25, lead: 0, wise: 0 },
-  casual: { think: 0.92, miss: 0.85, lead: 0.4, wise: 0.25 },
-  keen: { think: 0.62, miss: 0.50, lead: 0.8, wise: 0.8 },
+  child: { think: 1.55, miss: 1.25, lead: 0, wise: 0, trim: 0.3 },
+  casual: { think: 0.92, miss: 0.85, lead: 0.4, wise: 0.25, trim: 0.7 },
+  keen: { think: 0.62, miss: 0.50, lead: 0.8, wise: 0.8, trim: 0.92 },
 } satisfies Record<string, Hand>;
 
 export class Bot {
@@ -36,19 +37,20 @@ export class Bot {
     if (w.state !== 'play') return;
     this.wait -= dt * (w.show > 0 ? 3 : 1);
     if (this.goal && (this.goal.id < 0 || !w.solid(this.goal))) this.goal = null;
-    if (!this.goal) { this.goal = this.worst(w); this.aimT = 0; const a = this.d.f(6.28), r = this.hand.miss * Math.sqrt(this.d.f()); this.off = [Math.cos(a) * r, Math.sin(a) * r]; if (this.goal) this.scheme(w, this.goal); }
+    if (!this.goal) { this.goal = this.worst(w); this.aimT = 0; const blind = this.goal && w.dark && !w.lights(this.goal) ? 1.35 : 1, a = this.d.f(6.28), r = this.hand.miss * blind * Math.sqrt(this.d.f()); if (blind > 1) this.wait += 0.12;   // in the dark there are only the eyes to go by
+      this.off = [Math.cos(a) * r, Math.sin(a) * r]; if (this.goal) this.scheme(w, this.goal); }
     const g = this.goal; w.aim.on = !!g; if (!g) return;
     this.aimT += dt; const t = 0.42 * this.hand.lead, s = EYE.z / (EYE.z - g.z);
     let x = g.x + g.vx * t + this.plan[0] * 1.5, y = g.y + Math.max(-3, g.vy * t) + this.plan[1] * 1.5;
     if (this.cut && g.rope) { const R = g.rope, th = R.th + R.om * t, above = w.actors.reduce((m, o) => (o.rope === R ? Math.max(m, o.off) : m), 0); y = TOP - Math.cos(th) * (R.len - above) + 0.8; x = R.ax + Math.tan(th) * (TOP - y); }
-    w.aim.x = x * s + this.off[0] * (this.cut ? 0.5 : 1); w.aim.y = EYE.y + (y - EYE.y) * s + this.off[1] * (this.cut ? 0.5 : 1);
+    w.aim.x = x * s + this.off[0] * (this.cut ? 0.5 : 1) - (w.sight.x - w.aim.x) * this.hand.trim; w.aim.y = EYE.y + (y - EYE.y) * s + this.off[1] * (this.cut ? 0.5 : 1);
     if (this.wait <= 0 && this.aimT > 0.12) { w.release(); this.wait = this.hand.think * this.d.f(0.8, 1.25); this.goal = null; }
   }
 }
 
 export interface Played { act: number; acts: { n: number; secs: number; lost: number; score: number }[]; w: World; events: Record<string, number>; stuck: string | null }
-/** Plays a whole run (or up to `max` acts); `w`: another evening than the ordinary one of this seed. */
-export function play(seed: number, hand: Hand, mode: 'vanlig' | 'lett' = 'vanlig', max = 30, watch?: (w: World, e: Ev[]) => void, w = new World(seed, mode)): Played {
+/** Plays a whole run (or up to `max` acts); `w`: another evening than the ordinary one of this seed; `dare`: how often it asks for a harder act. */
+export function play(seed: number, hand: Hand, mode: 'vanlig' | 'lett' = 'vanlig', max = 30, watch?: (w: World, e: Ev[]) => void, w = new World(seed, mode), dare = 0): Played {
   const bot = new Bot(hand, seed), out: Played = { act: 0, acts: [], w, events: {}, stuck: null }, d = new Dice(seed + 77);
   for (let n = 1; n <= max; n++) {
     const plate = w.plate, score = w.score; w.begin(n); let t = 0;
@@ -59,7 +61,7 @@ export function play(seed: number, hand: Hand, mode: 'vanlig' | 'lett' = 'vanlig
     }
     out.act = n; out.acts.push({ n, secs: t, lost: plate - w.plate, score: w.score - score });
     // Between two acts the same happens as in the game (main.ts, offer and open): what is lost there has to be lost here.
-    if (w.state === 'over') break; const o = w.offer(); w.idle(); w.act.n = n; if (o.length) w.take(d.pick(o)); w.idle(); w.act.n = n + 1; w.drain();
+    if (w.state === 'over') break; const o = w.offer(); w.idle(); w.act.n = n; if (o.length) w.take(d.pick(o)); if (dare > 0 && canDare(n + 1, mode) && d.chance(dare)) w.dared = true; w.idle(); w.act.n = n + 1; w.drain();
   }
   return out;
 }

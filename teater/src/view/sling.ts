@@ -88,11 +88,11 @@ export class Sight3 {
   }
   update(dt: number, wd: World, from: THREE.Vector3, show: boolean, food: Food): void {
     this.t += dt; this.on = damp(this.on, show ? 1 : 0, show ? 22 : 30, dt); this.mesh.visible = this.on > 0.02; if (!this.mesh.visible) { this.to = this.way = this.meet = 0; return; }
-    const [tx, ty, tz, id, cut] = wd.target(wd.aim.x, wd.aim.y), a = id ? wd.find(id) : undefined, d = Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z), T = flight(d), vy = (ty - SLING.y) / T + SHOT_G * T / 2;
+    const S = wd.sight, [tx, ty, tz, id, cut] = wd.target(S.x, S.y), ax = food === 'rakett' ? 0 : wd.bend, a = id ? wd.find(id) : undefined, d = Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z), T = flight(d), vy = (ty - SLING.y) / T + SHOT_G * T / 2;
     this.lock = damp(this.lock, a || cut ? 1 : 0, 16, dt); if (show) this.at.set(tx, ty, tz); const r = this.size.step(dt, a ? Math.max(a.rx, a.ry) * 1.12 + 0.10 : 0.34 * (EYE.z - tz) / EYE.z);
     for (let i = 0; i < DOTS; i++) {
       const u = (i + (this.t * 2.2) % 1) / DOTS, t = u * T, fade = clamp(u * 7) * clamp((1 - u) * 5), k = ease.out(u * 1.5);
-      const x = lerp(from.x, SLING.x, k) + (tx - SLING.x) * u, y = lerp(from.y, SLING.y, k) + vy * t - SHOT_G * t * t / 2, z = lerp(from.z, SLING.z, k) + (tz - SLING.z) * u;
+      const x = lerp(from.x, SLING.x, k) + (tx - SLING.x) * u - ax * t * (T - t) / 2, y = lerp(from.y, SLING.y, k) + vy * t - SHOT_G * t * t / 2, z = lerp(from.z, SLING.z, k) + (tz - SLING.z) * u;
       this.a.setXYZW(i, x, y, z, lerp(0.075, 0.066, u)); this.b.setXYZW(i, 0, this.on * fade, this.lock, 0);
     }
     this.snip = damp(this.snip, cut ? 1 : 0, 18, dt); const c = a ? v.set(a.x, a.y, a.z) : this.at; this.a.setXYZW(DOTS, a ? lerp(tx, c.x, 0.7) : c.x, a ? lerp(ty, c.y, 0.7) : c.y, c.z, r); this.b.setXYZW(DOTS, 1, this.on * (1 - this.snip), this.lock, this.t * 0.9);

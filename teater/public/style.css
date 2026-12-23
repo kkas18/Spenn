@@ -32,6 +32,7 @@ h1, h2, h3, p { margin: 0; }
 .mult.m3 { color: #ffa23e; } .mult.m4 { color: #ff7d4d; } .mult.m5 { color: #ff6b8e; }
 .where { text-align: right; font-size: 1.12rem; line-height: 1.15; }
 .way { margin: .3rem 0 0 auto; width: 6.4rem; height: .82rem; border-radius: 1rem; background: #5b1326; border: .16rem solid var(--ink); overflow: hidden; transition: opacity .25s; }
+.twice { display: inline-block; font-style: normal; color: var(--gold); margin-right: .45rem; font-size: 1.2em; line-height: .8; animation: stamp .34s cubic-bezier(.2, 1.8, .4, 1); } .twice[hidden] { display: none; }
 .between .way { opacity: 0; }
 .way i { display: block; height: 100%; background: linear-gradient(#ffe08a, var(--gold-low)); border-radius: inherit; transform-origin: 0 50%; transition: transform .35s; }
 .king { position: absolute; top: 72.6%; left: 50%; width: min(78vw, 24rem); transform: translateX(-50%); display: flex; align-items: center; gap: .5rem; animation: drop .6s cubic-bezier(.2, 1.4, .4, 1); }
@@ -43,7 +44,7 @@ h1, h2, h3, p { margin: 0; }
 /* ---- big words */
 .card { position: absolute; left: 50%; top: 33%; transform: translate(-50%, -50%); text-align: center; font-size: min(4.3rem, calc(130vw / var(--n, 8))); line-height: .95; width: max-content; max-width: 96vw; white-space: nowrap; --o: .1em; animation: poster var(--ms, 1800ms) both; }
 .card small { display: block; white-space: normal; font-size: 1.38rem; margin-top: .5rem; color: var(--gold); }
-.card.gold { color: var(--gold); } .card.show { top: 21%; font-size: min(3.1rem, calc(130vw / var(--n, 8))); } .card.gold small { color: var(--paper); }
+.card.twist small { color: #ffd23e; font-size: 1.9rem; } .card.dare { color: #ff8a5c; } .card.gold { color: var(--gold); } .card.show { top: 21%; font-size: min(3.1rem, calc(130vw / var(--n, 8))); } .card.gold small { color: var(--paper); }
 .card span { display: inline-block; animation: letter .5s cubic-bezier(.2, 1.9, .4, 1) both; animation-delay: calc(var(--i) * 34ms); }
 .fresh { position: absolute; left: 50%; top: calc(var(--top) + 23%); transform: translateX(-50%); background: var(--red); color: var(--paper); padding: .36rem 1.4rem .42rem; font-family: Gluten; font-weight: 800; font-size: 1.3rem; line-height: 1.05; text-align: center; white-space: nowrap; animation: ribbon 2.6s both; clip-path: polygon(0 0, 100% 0, calc(100% - .7rem) 50%, 100% 100%, 0 100%, .7rem 50%); }
 .fresh small { display: block; font: 800 .82rem Nunito; opacity: .92; }

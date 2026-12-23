@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
+import { Cut, hard, paintMaterial, saw, soft } from '../gfx/boards';
 import { looksWith } from '../gfx/made';
 import { disc, marks, star, stroke } from '../gfx/shapes';
 import { eyeMaterial } from '../gfx/skin';
 import { inkShape } from '../gfx/ink';
-import type { PerkId } from '../sim/types';
+import type { PerkId, Twist } from '../sim/types';
 import { propMesh } from './food';
 
 /** The thing on each sign, and the sign's colour. */
@@ -18,6 +18,12 @@ const lamp = (): Cut[] => { const n = 5, fan: [number, number][] = [[-0.16, -0.3
   return [{ shape: soft(fan, 3), top: '#ffe07a', low: '#e8902a' }, marks([-2, -1, 0, 1, 2].map((k) => { const a = Math.PI / 2 + k * 0.52; return stroke(Math.cos(a) * 0.28, -0.14 + Math.sin(a) * 0.28, 0.46, 0.035, a, 0); }), '#b8601e', 0.01), { shape: disc(0.19, 0, -0.12, 24), top: '#fff8d0', low: '#ffd45a', z: 0.02, glow: true, line: 0.026, ink: '#7a3a12' }, marks([stroke(-0.05, -0.05, 0.12, 0.045, 0.6)], '#ffffff', 0.03)]; };
 const moon = (): Cut[] => [{ shape: disc(0.46, 0, 0, 40), top: '#ffe9a0', low: '#ffb84a' }, marks([disc(0.07, 0.25, 0.22, 14), disc(0.05, -0.30, -0.18, 12), disc(0.04, 0.08, 0.34, 10)], '#f3b24e', 0.01), marks([stroke(-0.17, 0.05, 0.19, 0.042, 0, -0.35), stroke(0.15, 0.05, 0.19, 0.042, 0, -0.35), stroke(0, -0.15, 0.13, 0.045, 0, -0.35)], '#3a1238', 0.02), marks([disc(0.055, -0.28, -0.07, 12), disc(0.055, 0.27, -0.07, 12)], '#ff8f7a', 0.015),
   ...([[0.42, 0.40, 0.17], [0.60, 0.60, 0.12]] as const).map(([x, y, s]): Cut => ({ shape: new THREE.Shape(([[-1, 1], [1, 1], [1, 0.55], [-0.2, -0.55], [1, -0.55], [1, -1], [-1, -1], [-1, -0.55], [0.2, 0.55], [-1, 0.55]] as const).map(([a, b]) => new THREE.Vector2(x + a * s * 0.55, y + b * s * 0.6))), top: '#ffffff', z: 0.03, line: 0.02, lit: 0 }))];
+/** A lamp that has gone out, a cloud with lightning in it, or both. */
+export function twistIcon(l: readonly Twist[]): THREE.Object3D {
+  const g = new THREE.Group(), bulb: Cut[] = [{ shape: soft([[-0.13, -0.17], [0.13, -0.17], [0.15, -0.03], [0.34, 0.17], [0.30, 0.42], [0, 0.55], [-0.30, 0.42], [-0.34, 0.17], [-0.15, -0.03]], 5), top: '#6f6d9c', low: '#3f3a68' }, { shape: soft([[-0.14, -0.40], [0.14, -0.40], [0.15, -0.16], [-0.15, -0.16]], 3), top: '#d9c9e8', low: '#9a86b4', z: 0.02, line: 0.024 }, marks([stroke(0, -0.24, 0.27, 0.028, 0.10, 0), stroke(0, -0.32, 0.27, 0.028, 0.10, 0)], '#5a4a78', 0.03), marks([stroke(-0.07, 0.07, 0.24, 0.026, 1.25, 0), stroke(0.07, 0.07, 0.24, 0.026, -1.25, 0), stroke(-0.16, 0.38, 0.14, 0.05, 0.7, 0.2)], '#a9a6cf', 0.03)];
+  const cloud: Cut[] = [{ shape: hard([[0.05, 0.05], [0.26, 0.05], [0.13, -0.16], [0.27, -0.16], [-0.06, -0.56], [0.03, -0.27], [-0.14, -0.27]]), top: '#ffe14a', low: '#ff9a24', line: 0.030 }, { shape: soft([[-0.50, 0.06], [-0.44, -0.07], [0.44, -0.07], [0.54, 0.08], [0.42, 0.24], [0.26, 0.26], [0.14, 0.44], [-0.10, 0.46], [-0.24, 0.30], [-0.42, 0.24]], 6), top: '#b9c6ea', low: '#6476b8', z: 0.03 }, marks([stroke(-0.06, 0.34, 0.18, 0.05, 0.25, -0.2), stroke(-0.32, 0.15, 0.12, 0.04, 0.4, -0.2)], '#eaf0ff', 0.045)];
+  const dark = l.includes('dark'), storm = l.includes('storm'), both = dark && storm; if (dark) { const m = flat(bulb); m.scale.setScalar(both ? 0.72 : 0.92); m.position.set(both ? -0.24 : 0, both ? -0.10 : -0.06, 0.05); m.rotation.z = 0.14; g.add(m); } if (storm) { const m = flat(cloud); m.scale.setScalar(both ? 0.72 : 0.96); m.position.set(both ? 0.20 : 0, both ? 0.12 : 0.05, 0); g.add(m); } const o = new THREE.Group(); o.add(g); return o;
+}
 export function perkIcon(k: PerkId): THREE.Object3D {
   const g = new THREE.Group(), put = (o: THREE.Object3D, s: number, x = 0, y = 0, z = 0): THREE.Object3D => { o.scale.setScalar(s); o.position.set(x, y, z); g.add(o); return o; };
   // Tipped towards us, turned, and leaning: how each thing is seen best.

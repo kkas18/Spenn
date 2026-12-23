@@ -12,7 +12,7 @@ const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), LA
 const hex = (h) => LAB(...[1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255))), mid = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
 const g = await lab({ q: 'high', save: { v: 1, seen: ['vanlig', 'lett', 'bun', 'wipe', ...Object.keys(CAST).map((k) => `m:${k}`)], set: { lang: 'no', gfx: 'high' } } }), ground = {};
 for (const [set, n] of Object.entries(ACT)) {
-  await g.run((n) => window.game.jump(n, { cherry: 1 }, 'vanlig', 11), n); await g.pass(n === 5 ? 1.6 : 4.5);
+  await g.run((n) => { window.game.jump(n, { cherry: 1 }, 'vanlig', 11); window.game.probe.wd.act.twist = []; }, n); await g.pass(n === 5 ? 1.6 : 4.5);
   await g.run(() => { const T = window.game.th; for (const a of T.actors.values()) a.p.group.visible = false; T.stage.lights.follow(null); T.stage.lights.update(1, 1, 0, { cam: T.eye.cam, tan: T.eye.tan, w: innerWidth, h: innerHeight }); for (const e of document.querySelectorAll('#ui, #air')) e.style.visibility = 'hidden'; window.game.show(); });
   if (process.env.OUT) await g.p.screenshot({ path: `${process.env.OUT}/${set}.png` });
   const shot = (await g.p.screenshot({ clip: { x: 40, y: 95, width: 332, height: 405 } })).toString('base64');

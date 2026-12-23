@@ -23,6 +23,7 @@ export const FACES = {
   dizzy: { open: 0.7, smile: 0.1, lid: 0.8, squint: 0.1, mood: 0.6, brow: 0.3, pupil: 0.5, tongue: 0.6, dizzy: 1 },
   ouch: { open: 1.1, smile: -0.8, lid: 0.0, squint: 1, mood: 0.5, brow: -0.3, pupil: 0.3, tongue: 0.2, dizzy: 0 },
   sleepy: { open: 0.25, smile: 0.1, lid: 0.15, squint: 0.1, mood: 0.4, brow: 0.1, pupil: 0.5, tongue: 0, dizzy: 0 },
+  blind: { open: 0.45, smile: -0.35, lid: 0.20, squint: 0.85, mood: 0.45, brow: -0.25, pupil: 0.10, tongue: 0, dizzy: 0 },
   shut: { open: 0.05, smile: 0.4, lid: 0.8, squint: 0.1, mood: 0, brow: 0.1, pupil: 0.5, tongue: 0, dizzy: 0 },
 } satisfies Record<string, Face>;
 export type FaceName = keyof typeof FACES;
@@ -123,6 +124,7 @@ export class Puppet {
 
   feel(f: FaceName | Face): void { this.want = typeof f === 'string' ? FACES[f] : f; }
 
+  /** The wind on the stage (-1 .. 1), felt by all of them; and hair that stands on end (1: just now). */ static wind = 0; stir = 0;
   hitBy(dir: THREE.Vector3, power: number): void {
     this.squash.kick(-9 * power); this.lean.kick(-dir.x * 9 * power); this.nod.kick(-5 * power);
     this.headTilt.kick(dir.x * 14 * power); this.jig.kick(18 * power); this.hatUp.kick(3.4 * power);
@@ -195,7 +197,7 @@ export class Puppet {
     if (B.hair) B.hair.rotation.set(-j * 0.8 + 0.05 * Math.sin(t * 3), 0, side + 0.10 * Math.sin(t * 2.3));
     if (B.hat) { const r = R.hat!, h = R.head!; const up = Math.max(0, this.hatUp.step(dt)); B.hat.position.set(r.x - h.x, r.y - h.y + up * 0.5, r.z - h.z); B.hat.rotation.z = side * 0.3 + Math.sin(t * 9) * Math.min(up, 0.5) * 0.6; }
     if (B.drip) B.drip.scale.set(1, 1 + 0.16 * Math.sin(t * 2.7) + j * 0.5, 1);
-    if (B.capeA) { B.capeA.rotation.set(-0.06 + j * 0.3 + 0.05 * Math.sin(t * 1.9), 0, side * 0.35); B.capeB!.rotation.set(-0.12 + j * 0.6 + 0.09 * Math.sin(t * 1.9 - 0.7), 0, side * 0.7); }
+    if (B.capeA) { const W = Puppet.wind, f = W * 0.10 * Math.sin(t * 13); B.capeA.rotation.set(-0.06 + j * 0.3 + 0.05 * Math.sin(t * 1.9), 0, side * 0.35 + W * 0.28 + f); B.capeB!.rotation.set(-0.12 + j * 0.6 + 0.09 * Math.sin(t * 1.9 - 0.7), 0, side * 0.7 + W * 0.45 + f * 1.8); }
     this.tail(t, side, j);
     if (this.ex.tentacles) this.tentacles(t, side, j);
     if (B.wingAL) for (const s of [1, -1]) {
@@ -223,8 +225,8 @@ export class Puppet {
     // The coat hangs, and lags behind.
     const u = this.look.uSway.value, g = 1 - Math.exp(-9 * dt);
     q1.setFromEuler(root.rotation).invert();
-    t1.set(clamp(-this.vel.x * 0.22 - this.acc.x * 0.015, -1.1, 1.1), clamp(-this.vel.y * 0.12, -0.7, 1.2), clamp(-this.vel.z * 0.2, -1, 1)).applyQuaternion(q1);
-    u.lerp(t1, g);
+    t1.set(clamp(-this.vel.x * 0.22 - this.acc.x * 0.015 + Puppet.wind * 0.9, -1.2, 1.2), clamp(-this.vel.y * 0.12, -0.7, 1.2), clamp(-this.vel.z * 0.2, -1, 1)).applyQuaternion(q1);
+    if (this.stir > 0) { this.stir = Math.max(0, this.stir - dt * 5); t1.y += 1.3 * this.stir; t1.x += Math.sin(this.time * 70) * 0.35 * this.stir; } u.lerp(t1, g);
     const L = this.look; if (this.lit > 0 && (this.lit -= real) <= 0) L.uFlash.value = 0;
     for (const s of L.uSplat.value) if (s.w > 0) s.w = Math.max(0, s.w - dt * 0.012);
   }

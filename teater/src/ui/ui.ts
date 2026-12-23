@@ -17,10 +17,10 @@ export interface Acts { press(): void; goOn(): void; mode(m: Mode): void; resume
 
 /** Everything on the screen that is print rather than play. */
 export class UI {
-  private hud = h('div', 'hud away'); private pts = h('b'); private mult = h('span', 'mult'); private where = h('span'); private way = h('i'); private bar = h('div', 'king'); private hp = h('i'); private lag = h('s'); private menuEl = h('div', 'menu away'); private hintEl: HTMLElement | null = null; private veil: HTMLElement | null = null; private stack: (() => HTMLElement)[] = []; private shown = 0; private to = 0; private m = 1; private hintKey = ''; private told: HTMLElement[] = [];
+  private hud = h('div', 'hud away'); private pts = h('b'); private mult = h('span', 'mult'); private where = h('span'); private twice = h('em', 'twice', '×2'); private way = h('i'); private bar = h('div', 'king'); private hp = h('i'); private lag = h('s'); private menuEl = h('div', 'menu away'); private hintEl: HTMLElement | null = null; private veil: HTMLElement | null = null; private stack: (() => HTMLElement)[] = []; private shown = 0; private to = 0; private m = 1; private hintKey = ''; private told: HTMLElement[] = [];
   private press: Press = { ticket: (k, f, main, o) => this.ticket(k, f, main, o), tap: (b, f) => this.tap(b, f) };
   constructor(private root: HTMLElement, private acts: Acts, private saved: Saved) {
-    const l = h('div', 'points', this.pts, this.mult), r = h('div', 'where', this.where, h('div', 'way', this.way)); this.hud.append(l, r); this.bar.append(svg(CROWN), h('div', 'hp', this.lag, this.hp)); this.bar.hidden = true; root.append(this.hud, this.bar, this.menuEl); this.mult.hidden = true; this.pts.textContent = '0'; this.menuEl.inert = true;
+    const l = h('div', 'points', this.pts, this.mult), r = h('div', 'where', this.twice, this.where, h('div', 'way', this.way)); this.hud.append(l, r); this.bar.append(svg(CROWN), h('div', 'hp', this.lag, this.hp)); this.bar.hidden = this.twice.hidden = true; root.append(this.hud, this.bar, this.menuEl); this.mult.hidden = true; this.pts.textContent = '0'; this.menuEl.inert = true;
   }
   static lamps(k: number): void { const l = document.querySelector('#boot .lamps')!; if (!l.children.length) for (let i = 0; i < 9; i++) l.append(h('i')); [...l.children].forEach((e, i) => e.classList.toggle('on', i < k * 9 - 0.01)); }
   /** The house opens. The pictures of the pages come now, so that they are there when a page is opened. */
@@ -35,6 +35,8 @@ export class UI {
   points(n: number, now = false): void { if (n !== this.to && n > this.to && !now) { this.pts.classList.remove('hop'); void this.pts.offsetWidth; this.pts.classList.add('hop'); } this.to = n; if (now) { this.shown = n; this.pts.textContent = num(n); } }
   streak(m: number): void { if (m === this.m) return; this.m = m; this.mult.hidden = m < 2; this.mult.textContent = `×${m}`; this.mult.className = `mult m${m}`; }
   act(n: number, k: number): void { const s = t('act', { n }); if (this.where.textContent !== s) this.where.textContent = s; this.way.style.transform = `scaleX(${Math.max(0, Math.min(1, k)).toFixed(3)})`; }
+  /** Points count twice in this act. */
+  stake(on: boolean): void { this.twice.hidden = !on; }
   /** The way through the act; not wanted between two of them. */
   between(on: boolean): void { this.hud.classList.toggle('between', on); }
   king(k: number | null): void { this.bar.hidden = k === null; if (k !== null) this.hp.style.transform = this.lag.style.transform = `scaleX(${Math.max(0, k).toFixed(3)})`; }
@@ -85,7 +87,7 @@ export class UI {
     this.page(() => {
       const s: Settings = this.saved.set, put = (): void => this.acts.change(), row = (k: Key, c: HTMLElement): HTMLElement => h('div', 'row', h('span', '', t(k)), c); const yes = (k: Key, now: boolean, f: (b: boolean) => void): HTMLElement => row(k, this.seg<boolean>([[true, t('on')], [false, t('off')]], now, (v) => { f(v); put(); }, t(k)));
       const vol = h('input'); vol.type = 'range'; vol.min = '0'; vol.max = '100'; vol.value = String(Math.round(s.volume * 100)); vol.setAttribute('aria-label', t('sound')); const show = (): void => vol.style.setProperty('--v', `${vol.value}%`); show(); vol.oninput = () => { s.volume = Number(vol.value) / 100; show(); put(); }; vol.onchange = () => this.acts.press();
-      const how = h('details', '', h('summary', '', t('how')), h('ul', 'fine', ...(['how1', 'how8', 'how2', 'how3', 'how4', 'how5', 'how6', 'how7'] as const).map((k) => h('li', '', t(k)))));
+      const how = h('details', '', h('summary', '', t('how')), h('ul', 'fine', ...(['how1', 'how8', 'how2', 'how3', 'how4', 'how9', 'how5', 'how6', 'how7'] as const).map((k) => h('li', '', t(k)))));
       const cr = h('details', '', h('summary', '', t('credits')), h('div', 'fine', h('p', '', '«Dreamy Flashback», Kevin MacLeod (incompetech.com), CC BY 4.0: creativecommons.org/licenses/by/4.0'), h('p', '', 'Kenney (kenney.nl), CC0'), h('p', '', 'freesound.org, CC0: qubodup, mincedbeats, greenlinker, Breviceps'), h('p', '', 'Gluten (Etcetera Type Co.), Nunito (Vernon Adams), SIL OFL 1.1'), h('p', '', 'three.js, MIT')));
       return sheet('', [h('h2', '', t('settings')), row('language', this.seg([['no', 'Norsk'], ['en', 'English']], s.lang, (v) => { s.lang = v as Settings['lang']; put(); this.draw(); }, t('language'))), row('sound', vol), yes('music', s.music, (v) => (s.music = v)), row('pull', this.seg<0 | 1 | 2>([[0, t('short')], [1, t('mid')], [2, t('long')]], s.pull, (v) => { s.pull = v; put(); }, t('pull'))), yes('big', s.big, (v) => (s.big = v)), yes('calm', s.calm, (v) => (s.calm = v)), 'vibrate' in navigator ? yes('shake', s.buzz, (v) => (s.buzz = v)) : null, row('gfx', this.seg<Settings['gfx']>([['auto', t('auto')], ['low', t('low')], ['mid', t('mid')], ['high', t('high')]], s.gfx, (v) => { s.gfx = v; put(); }, t('gfx'))), how, cr], [this.ticket('close', this.close, true)]);
     });

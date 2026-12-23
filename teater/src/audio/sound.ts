@@ -5,12 +5,12 @@ import * as S from './synth';
 /** Recorded sounds (public/sfx) by name and how many takes there are. */
 export const TAKES = { splat: 3, squish: 5, thud: 5, breach: 5, clank: 5, metal: 5, wood: 5, knock: 5, burst: 5, release: 2, twang: 2, whoosh: 3, creak: 3, click: 4, panel: 3, tease: 3, streak: 3, intro: 1, clear: 1, lose: 1, record: 1, reveal: 1, boss: 1, pause: 1, resume: 1, count: 2, reload: 1, harp: 6 } as const;
 export type Clip = keyof typeof TAKES;
-export type Made = 'burp' | 'gulp' | 'munch' | 'applause' | 'cheer' | 'aww' | 'ooh' | 'crowdlaugh' | 'gong' | 'ding' | 'cymbal' | 'roll' | 'up' | 'down' | 'boing' | 'pop' | 'poof' | 'squeak' | 'bang' | 'fizz' | 'drape' | 'chill' | 'sizzle' | 'fanfare' | 'grand';
-const MAKE: Record<Made, () => Float32Array> = { burp: S.burp, gulp: S.gulp, munch: S.munch, applause: () => S.applause(), cheer: () => S.crowd('cheer'), aww: () => S.crowd('aww'), ooh: () => S.crowd('ooh'), crowdlaugh: () => S.crowd('laugh'), gong: S.gong, ding: () => S.ding(), cymbal: S.cymbal, roll: () => S.roll(), up: () => S.slide(true), down: () => S.slide(false), boing: S.boing, pop: S.pop, poof: S.poof, squeak: S.squeak, bang: () => S.bang(), fizz: S.fizz, drape: () => S.drape(), chill: S.chill, sizzle: S.sizzle, fanfare: () => S.fanfare(), grand: () => S.fanfare(true) };
+export type Made = 'burp' | 'gulp' | 'munch' | 'applause' | 'cheer' | 'aww' | 'ooh' | 'crowdlaugh' | 'gong' | 'ding' | 'cymbal' | 'roll' | 'up' | 'down' | 'boing' | 'pop' | 'poof' | 'squeak' | 'bang' | 'fizz' | 'drape' | 'chill' | 'sizzle' | 'fanfare' | 'grand' | 'wind' | 'thunder' | 'zap' | 'off' | 'on';
+const MAKE: Record<Made, () => Float32Array> = { burp: S.burp, gulp: S.gulp, munch: S.munch, applause: () => S.applause(), cheer: () => S.crowd('cheer'), aww: () => S.crowd('aww'), ooh: () => S.crowd('ooh'), crowdlaugh: () => S.crowd('laugh'), gong: S.gong, ding: () => S.ding(), cymbal: S.cymbal, roll: () => S.roll(), up: () => S.slide(true), down: () => S.slide(false), boing: S.boing, pop: S.pop, poof: S.poof, squeak: S.squeak, bang: () => S.bang(), fizz: S.fizz, drape: () => S.drape(), chill: S.chill, sizzle: S.sizzle, fanfare: () => S.fanfare(), grand: () => S.fanfare(true), wind: () => S.wind(), thunder: S.thunder, zap: S.zap, off: () => S.power(), on: () => S.power(true) };
 
 /** Everything that is heard. Silent until the first touch: browsers insist. */
 export class Sound {
-  private ctx: AudioContext | null = null; private out!: GainNode; private room!: GainNode; private music!: GainNode; private bufs = new Map<string, AudioBuffer>(); private skip = new Map<string, number>(); private lastAt = new Map<string, number>(); private lastTake = new Map<string, number>(); private claps: { src: AudioBufferSourceNode; g: GainNode } | null = null; private song: HTMLAudioElement | null = null; private songOn = false; private made = false; private talk = 0;
+  private ctx: AudioContext | null = null; private out!: GainNode; private room!: GainNode; private music!: GainNode; private bufs = new Map<string, AudioBuffer>(); private skip = new Map<string, number>(); private lastAt = new Map<string, number>(); private lastTake = new Map<string, number>(); private claps: { src: AudioBufferSourceNode; g: GainNode } | null = null; private gale: { src: AudioBufferSourceNode; g: GainNode } | null = null; private song: HTMLAudioElement | null = null; private songOn = false; private made = false; private talk = 0;
   volume = 1; musicVolume = 0.7; rate = 1;
   get ready(): boolean { return !!this.ctx && this.ctx.state === 'running'; }
 
@@ -58,6 +58,11 @@ export class Sound {
     const c = this.ctx; if (!c || !this.bufs.has('applause')) return;
     if (!this.claps) { if (k <= 0.02) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.bufs.get('applause')!; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(this.out); s.start(0, Math.random() * 2); this.claps = { src: s, g }; }
     this.claps.g.gain.setTargetAtTime(k * 0.55, c.currentTime, k > 0.3 ? 0.08 : 0.5);
+  }
+  /** The wind, 0..1: louder and higher the harder it blows, and nothing at all when it does not. */
+  blow(k: number): void {
+    const c = this.ctx; if (!c || !this.bufs.has('wind')) return; if (!this.gale) { if (k <= 0.02) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.bufs.get('wind')!; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(this.out); s.start(0, Math.random() * 3); this.gale = { src: s, g }; }
+    const now = c.currentTime; this.gale.g.gain.setTargetAtTime(0.42 * k, now, 0.18); this.gale.src.playbackRate.setTargetAtTime(0.82 + 0.34 * k, now, 0.25); if (k <= 0) { this.gale.src.stop(now + 1.2); this.gale = null; }
   }
   setVolume(v: number): void { this.volume = v; if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03); }
   setMusic(v: number): void { this.musicVolume = v; this.tune(this.songOn); }

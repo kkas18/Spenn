@@ -1,9 +1,9 @@
 import { CAST } from '../src/actors/cast';
 import type { Creature } from '../src/actors/models';
 import { Dice } from '../src/core/math';
-import { isBoss, LANES, ROWS, setOf, write } from '../src/sim/director';
+import { canDare, isBoss, LANES, ROWS, setOf, twistOf, twists, write } from '../src/sim/director';
 import { PERK_IDS, PERKS } from '../src/sim/perks';
-import type { Actor, Ev, Food, Mode, Shot } from '../src/sim/types';
+import type { Actor, Ev, Food, Mode, Shot, Twist } from '../src/sim/types';
 import { BACK, HILL, MASS, STEP, TOP, World } from '../src/sim/world';
 import { HANDS, play } from './bot';
 import { done, is, it, same } from './check';
@@ -133,7 +133,7 @@ it('what the sight shows is what happens', () => {
   // In the thick of it, with everybody on the move: nearly always, and also when a rope is to be shot off.
   let fall = 0, fell = 0, into = 0, met = 0, ropes = 0, cut = 0; for (let s = 1; s <= 24; s++) for (const n of [4, 7, 9]) {
     const w = new World(s * 17), d = new Dice(s * 3 + n), l: { who: number; to: number; t: number; ko: boolean; ok: boolean; rope: boolean }[] = []; w.begin(n); let wait = 1; for (let t = 0; t < 20 && w.state === 'play'; t += 1 / 60) {
-      if ((wait -= 1 / 60) <= 0) { const c = w.actors.filter((a) => !a.ko && !a.boss && w.solid(a) && a.y < 9), g = c.length ? d.pick(c) : null; if (g) { const R = d.chance(0.3) ? g.rope : null, h = R ? TOP - Math.cos(R.th) * (R.len - g.off) + 0.7 : 0, k = 16 / (16 - g.z); if (R) w.aim = { on: true, x: (R.ax + Math.tan(R.th) * (TOP - h)) * k, y: 6 + (h - 6) * k }; else at(w, g, d.f(-0.8, 0.8) + g.vx * 0.45 / g.rx, d.f(-0.6, 0.6) + g.vy * 0.45 / g.ry); const o = w.omen(), id = w.target(w.aim.x, w.aim.y)[4]; if ((o || id) && w.release()) { wait = 1.4; w.aim.on = false; l.push({ who: o?.who.id ?? id, to: o?.f.to ?? 0, t, ko: false, ok: false, rope: !o }); } } }
+      if ((wait -= 1 / 60) <= 0) { const c = w.actors.filter((a) => !a.ko && !a.boss && w.solid(a) && a.y < 9), g = c.length ? d.pick(c) : null; if (g) { const R = d.chance(0.3) ? g.rope : null, h = R ? TOP - Math.cos(R.th) * (R.len - g.off) + 0.7 : 0, k = 16 / (16 - g.z); if (R) w.aim = { on: true, x: (R.ax + Math.tan(R.th) * (TOP - h)) * k, y: 6 + (h - 6) * k }; else at(w, g, d.f(-0.8, 0.8) + g.vx * 0.45 / g.rx, d.f(-0.6, 0.6) + g.vy * 0.45 / g.ry); w.aim.x -= w.sight.x - w.aim.x; const S = w.sight, o = w.omen(), id = w.target(S.x, S.y)[4]; if ((o || id) && w.release()) { wait = 1.4; w.aim.on = false; l.push({ who: o?.who.id ?? id, to: o?.f.to ?? 0, t, ko: false, ok: false, rope: !o }); } } }
       w.update(1 / 60); for (const e of w.drain()) for (const q of l) if (t - q.t < 2.2) { if (e.t === 'hit' && e.id === q.who && e.ko) q.ko = true; if (e.t === 'cut' && e.ids.includes(q.who)) q.ok ||= q.rope; if (e.t === 'knock' && e.id === q.to && e.by === q.who) q.ok = true; }
     } for (const q of l) if (q.rope) { ropes++; if (q.ok) cut++; } else { fall++; if (q.ko) { fell++; if (q.to) { into++; if (q.ok) met++; } } }
   } const pc = (a: number, b: number): number => Math.round((100 * a) / b); console.log(`      kept: falls ${pc(fell, fall)} % of ${fall}, into that one ${pc(met, into)} % of ${into}, ropes ${pc(cut, ropes)} % of ${ropes}`); is(fall > 150 && pc(fell, fall) >= 80, 'falls'); is(into > 25 && pc(met, into) >= 75, 'into that one'); is(ropes > 50 && pc(cut, ropes) >= 88, 'ropes');
@@ -150,6 +150,41 @@ it('side by side in a row they swing into each other; the heavy one hardly notic
   is(bumps >= 1 && bumps < 25, `${bumps} bumps`); is(far < 0.14, `the heavy one swings ${far.toFixed(2)}`); is(Math.abs(p.rope?.om ?? 0) < 0.7, 'it does not calm down');
   // In different rows they pass each other.
   const c = stage([['lodden', -0.5, 5, 0], ['lodden', 0.5, 5, 1]]); c.a[0]!.rope!.om = 1.2; is(!run(c.w, 4).some((e) => e.t === 'dunk'), 'they bump into somebody in another row');
+});
+interface Sky { gale: { to: number; t: number; side: number }; bolt: { t: number; wait: number; id: number } }
+/** Somebody on the stage, and something wrong with the act. The wind blows steadily, and there is no lightning unless it is asked for. */
+function trouble(twist: Twist[], list: [Creature, number, number, number][], wind = 0): { w: World; a: Actor[] } { const s = stage(list); s.w.act = { ...s.w.act, twist }; s.w.actTime = 2; s.w.wind = wind; Object.assign(s.w as unknown as Sky, { gale: { to: wind, t: 999, side: 1 }, bolt: { t: 999, wait: 0, id: 0 } }); return s; }
+it('from act six on it goes wrong twice between two bosses: one blackout, one storm, never in Lett, and the monsters are the same', () => {
+  let first = 0; for (let seed = 1; seed <= 60; seed++) for (let n = 1; n <= 40; n++) {
+    const t = twistOf(n, seed, 'vanlig'); same([twistOf(n, seed, 'lett'), twists(n, seed, 'lett', true)], [null, []], `Lett, act ${n}`); same(twists(n, seed, 'vanlig'), t ? [t] : [], 'what the act gets'); if (n < 6 || isBoss(n)) same(t, null, `act ${n}`); if (n === 6 || n === 7) first += t === 'dark' ? 1 : 0;
+    if (n > 5 && n % 5 === 4) same([3, 2, 1, 0].map((k) => twistOf(n - k, seed, 'vanlig')).filter(Boolean).sort(), ['dark', 'storm'], `acts ${n - 3} to ${n}, seed ${seed}`);
+  } is(first > 18 && first < 42, `the dark comes first ${first} times of 60`);
+  for (const n of [6, 7, 8, 9]) { const w = new World(11); w.begin(n); same(w.act.cues, write(n, new Dice(11 * 7919 + n * 104729), 'vanlig').cues, `act ${n} has other monsters`); }
+});
+it('a blackout: the lamp goes where one aims, and those it dazzles come down more slowly; in showtime all the lamps are lit', () => {
+  const down = (hold: boolean): number => { const { w, a } = trouble(['dark'], [['lodden', -1.2, 7, 0]]), l = a[0]!, y = l.y; for (let t = 0; t < 2.5; t += STEP) { if (hold) at(w, l); else w.aim = { on: true, x: 2, y: 2.5 }; w.update(STEP); } is(w.dark && w.lights(l) === hold && (l.lit > 0.12) === hold, `held on it: ${hold}, lit ${l.lit}`); return y - l.y; };
+  const lit = down(true), not = down(false); is(not > 0.4 && lit < not * 0.7, `${lit.toFixed(2)} in the light, ${not.toFixed(2)} in the dark`);
+  const { w } = trouble(['dark'], [['klump', 0, 7, 0]]); const e = run(w, 0.1); is(e.some((q) => q.t === 'dark' && q.on), 'nobody is told'); w.show = 1; is(!w.dark && run(w, 0.1).some((q) => q.t === 'dark' && !q.on), 'dark in showtime'); run(w, 1.2); is(w.dark, 'and then dark again'); w.aim.on = false; let far = 0; for (let t = 0; t < 8; t += STEP) { w.update(STEP); far = Math.max(far, Math.abs(w.beam.x)); is(Math.abs(w.beam.x) < 2.5 && w.beam.y > 1 && w.beam.y < 8, `the lamp is at ${w.beam.x} ${w.beam.y}`); } is(far > 0.8, 'the lamp does not look about by itself');
+  is(!trouble(['storm'], []).w.dark, 'dark in a storm');
+});
+it('a storm: the sight drifts and the food bends, but it lands where the sight shows', () => {
+  let hit = 0, all = 0, off = 0; for (const wind of [-1, -0.7, 0.5, 1]) for (const [x, y, row] of [[0, 5, 0], [1.1, 4.2, 1], [-1.2, 6, 2], [0.6, 3.2, 0]] as const) for (const mend of [true, false]) {
+    const { w, a } = trouble(['storm'], [['lodden', x - wind * 0.8, y, row]], wind), l = a[0]!; run(w, 3.5); is(Math.abs(l.x) < 3.1 * (16 - l.z) / 16, `blown out to ${l.x}`); at(w, l, l.vx * 0.4 / l.rx, l.vy * 0.4 / l.ry); if (mend) w.aim.x -= w.sight.x - w.aim.x; w.release(); same(w.shots.length, 1, 'thrown'); is(Math.sign(w.shots[0]!.ax) === Math.sign(wind), 'the food does not bend with the wind'); const far = w.shots[0]!.prey === 0, ok = run(w, 1.4).some((e) => e.t === 'hit' && e.id === l.id); if (mend) { all++; if (ok) hit++; } else if (Math.abs(wind) >= 0.7) { is(far, 'the sight has not left it'); if (!ok) off++; }
+  } is(hit >= all - 1, `${hit} of ${all} landed where the sight was`); is(off >= 6, `without thinking of the wind only ${off} of 12 went astray`);
+  // It comes in gusts from both sides, with calm in between, and dies down when the act is over.
+  const w = new World(7); w.begin(8); w.act = { ...w.act, twist: ['storm'], cues: [{ ...w.act.cues[0]!, gap: 999 }] }; const wait = w.act.cues; let most = 0, least = 0, calm = 0; for (let t = 0; t < 40; t += STEP) { w.plate = 3; w.act.cues = [...wait]; w.actors = w.actors.filter((a) => a.phase === 'hang'); w.update(STEP); most = Math.max(most, w.wind); least = Math.min(least, w.wind); if (Math.abs(w.wind) < 0.12) calm += STEP; is(Math.abs(w.wind) < 1.2, `wind ${w.wind}`); } is(most > 0.5 && least < -0.5 && calm > 4, `wind from ${least.toFixed(2)} to ${most.toFixed(2)}, ${calm.toFixed(1)} s of calm`);
+  w.act.cues = []; w.actors = []; run(w, 4); is(w.state === 'clear' && Math.abs(w.wind) < 0.02, `state ${w.state}, wind ${w.wind}`);
+});
+it('lightning goes for a saucepan, one second after the hair has risen, and otherwise for the hills', () => {
+  const { w, a } = trouble(['storm'], [['klump', -1.1, 5, 0], ['klump', 1.1, 5, 0]]), [no, yes] = [a[0]!, a[1]!]; yes.pan = true; const sky = w as unknown as Sky; sky.bolt = { t: 0.1, wait: 0, id: 0 }; const one = run(w, 0.9); is(one.some((e) => e.t === 'static' && e.id === yes.id) && !yes.ko && !one.some((e) => e.t === 'bolt'), 'no warning'); const two = run(w, 0.4); is(two.some((e) => e.t === 'bolt' && e.id === yes.id) && yes.ko && !yes.pan && !no.ko, 'it did not strike'); is(two.some((e) => e.t === 'score' && e.label === 'zap' && e.n > 0), 'no points for it');
+  sky.bolt = { t: 0.1, wait: 0, id: 0 }; const three = run(w, 1.3); is(three.some((e) => e.t === 'bolt' && e.id === 0) && !no.ko, 'it struck somebody without one');
+});
+it('who dares gets half as many again, double points, and a bun if none is lost; and only for the one act', () => {
+  for (const m of MODES) for (let n = 1; n <= 30; n++) same(canDare(n, m), m === 'vanlig' && n >= 4 && !isBoss(n), `${m}, act ${n}`);
+  for (const n of [4, 6, 9, 13]) for (let s = 1; s <= 12; s++) { const w = new World(s), v = new World(s); w.begin(n); v.dared = true; v.begin(n); same([v.act.cues.length, v.act.cap, v.act.dared], [w.act.cues.length + Math.ceil(w.act.cues.length * 0.5), w.act.cap + 2, true], `act ${n}`); const own = twistOf(n, s, 'vanlig'); same(v.act.twist.length, own ? 2 : 1, 'what goes wrong'); is(v.act.cues.every((c) => CAST[c.kind].from <= n && c.gap >= 0), 'somebody is too early'); is(v.act.cues[0]!.gap === 0, 'it does not begin at once'); }
+  const pay = (dared: boolean): number => { const { w, a } = stage([['lodden', 0, 5, 0]]); w.act = { ...w.act, dared }; a[0]!.hp = 1; at(w, a[0]!, -0.5); w.release(); run(w, 1); is(a[0]!.ko, 'not hit'); return w.score; }; same(pay(true), pay(false) * 2, 'the points');
+  const end = (plate: number, lose = 0): [string | null, number, boolean] => { const w = new World(3); w.plate = plate; w.dared = true; w.begin(7); w.plate -= lose; w.act.cues = []; w.actors = []; const c = run(w, 1.5).find((e) => e.t === 'clear'); is(c?.t === 'clear', 'it does not end'); return [c.won, w.plate, w.dared]; }; same([end(3), end(5), end(6), end(3, 1)], [['bun', 4, false], ['bun', 6, false], ['bonus', 6, false], [null, 2, false]], 'the prize');
+  const w = new World(5); w.dared = true; const s = World.load(JSON.parse(JSON.stringify(w.save())) as ReturnType<World['save']>); is(s.dared, 'it is forgotten when the page is closed'); s.begin(8); is(s.act.dared, 'and does not count'); s.dared = false; s.begin(9); is(!s.act.dared, 'it goes on for ever');
 });
 it('Lett: whoever is tapped gets hit, also on the move', () => {
   // The rest is taken by somebody, or something, that stands in the way.

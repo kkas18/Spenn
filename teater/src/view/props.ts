@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, damp, ease, fx, hump, smooth, Spring, TAU } from '../core/math';
 import type { Bits } from '../gfx/bits';
-import { P2, paintMaterial, saw } from '../gfx/boards';
+import { P2, paintMaterial, saw, soft } from '../gfx/boards';
 import { Made, madeMesh } from '../gfx/made';
-import { stick } from '../gfx/shapes';
+import { stick, stroke } from '../gfx/shapes';
 import { LAMP, lamps } from '../gfx/light';
 import { shared } from '../gfx/skin';
 import { PLATE } from '../sim/world';
@@ -17,14 +17,15 @@ const GOLD = '#ffc23e';
 
 /** The cake stand and the buns everybody is after. */
 export class Plate {
-  readonly group = new THREE.Group(); private buns: THREE.Mesh[] = []; private n = -1; private wob = new Spring(0, 140, 7); private pops: Spring[] = []; private back: { m: THREE.Mesh; t: number; from: THREE.Vector3; done: () => void }[] = []; private steam = 0; private t = 0;
+  readonly group = new THREE.Group(); private buns: THREE.Mesh[] = []; private n = -1; private wob = new Spring(0, 140, 7); private pops: Spring[] = []; private back: { m: THREE.Mesh; t: number; from: THREE.Vector3; done: () => void }[] = []; private steam = 0; private t = 0; private candle = new Candle(); private lit = 0;
+  /** Where its flame is. */ get flame(): THREE.Vector3 { return this.candle.at; }
   readonly at = V(PLATE.x, 0, PLATE.z);
   constructor(scene: THREE.Object3D) {
     const turned = (l: readonly (readonly [number, number])[]): THREE.BufferGeometry => new THREE.LatheGeometry(l.map(([x, y]) => new THREE.Vector2(x, y)), 48), m = new Made();
     m.add(turned([[0, 0], [0.34, 0], [0.35, 0.03], [0.20, 0.07], [0.075, 0.13], [0.06, 0.22], [0.10, 0.29], [0.30, 0.31], [0.62, 0.325], [0.70, 0.37]]), '#f3ecff').add(turned([[0.70, 0.385], [0.61, 0.352], [0, 0.340]]), '#ffffff').add(new THREE.TorusGeometry(0.70, 0.020, 8, 48).rotateX(Math.PI / 2).translate(0, 0.378, 0), GOLD).add(new THREE.TorusGeometry(0.34, 0.018, 8, 40).rotateX(Math.PI / 2).translate(0, 0.02, 0), GOLD);
     for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU; m.add(new THREE.SphereGeometry(0.034, 8, 6).translate(Math.cos(a) * 0.64, 0.366, Math.sin(a) * 0.64), '#ff6f9a'); }
     // Tipped a little, so we look down on it as we do on the floor.
-    const s = madeMesh(m.geo(), { gloss: 0.5, line: 0.034 }); s.rotation.x = 0.34; s.position.y = 0.05; s.castShadow = true; this.group.add(s); this.group.position.copy(this.at); scene.add(this.group);
+    const s = madeMesh(m.geo(), { gloss: 0.5, line: 0.034 }); s.rotation.x = 0.34; s.position.y = 0.05; s.castShadow = true; this.group.add(s); this.group.position.copy(this.at); scene.add(this.group); scene.add(this.candle.group);
   }
   /** Places for up to seven buns: a heap, rows of three or four and what is left on top. */
   private spot(i: number, n: number, out = V()): THREE.Vector3 {
@@ -41,8 +42,9 @@ export class Plate {
   returnFrom(x: number, y: number, z: number, done: () => void): void { const m = propMesh('bolle'); m.scale.setScalar(0.9); m.rotation.x = 0.42; this.group.parent!.add(m); this.back.push({ m, t: 0, from: V(x, y, z), done }); }
   get coming(): number { return this.back.length; }
   jolt(k: number): void { this.wob.kick(k); }
-  /** `shut`: how far the curtain is drawn. It closes behind the plate, which is moved nearer to the lamps out of its folds. */
-  update(dt: number, bits: Bits, scared: number, shut: number): void {
+  /** `shut`: how far the curtain is drawn. It closes behind the plate, which is moved nearer to the lamps out of its folds. `dark`: somebody has put a candle there. */
+  update(dt: number, bits: Bits, scared: number, shut: number, dark = false, wind = 0): void {
+    this.lit = damp(this.lit, dark ? 1 : 0, dark ? 7 : 5, dt); this.candle.update(dt, this.lit, this.at, scared, wind);
     this.at.set(PLATE.x, 0.14 * shut, PLATE.z + 0.62 * shut); this.group.position.copy(this.at);
     this.t += dt; const w = this.wob.step(dt, 0); this.group.rotation.z = w * 0.05 + scared * 0.03 * Math.sin(this.t * 38); this.group.scale.set(1 - w * 0.02, 1 + w * 0.04, 1);
     this.buns.forEach((m, i) => { const s = this.pops[i]!.step(dt, 1); this.spot(i, this.buns.length, v); m.position.lerp(v, m.position.lengthSq() === 0 ? 1 : 1 - Math.exp(-10 * dt)); m.position.y = v.y + 0.02 * Math.sin(this.t * 30 + i) * scared; m.scale.setScalar(0.86 * s); });
@@ -50,6 +52,20 @@ export class Plate {
     this.back = this.back.filter((b) => b.t < 1);
     if ((this.steam -= dt) < 0 && this.buns.length) { this.steam = 0.7; bits.steam(v.set(this.at.x + fx.f(-0.25, 0.25), 1.0, this.at.z + 0.2)); }
   }
+}
+
+/** A stump of a candle in its holder. It comes up beside the buns when the lamps go out. */
+class Candle {
+  readonly group = new THREE.Group(); readonly at = V(0, 0.9, 1.4); private flame: THREE.Mesh; private t = 0;
+  constructor() {
+    const body = new THREE.Mesh(mergeGeometries([
+      { shape: soft([[-0.24, 0], [0.24, 0], [0.28, 0.085], [-0.28, 0.085]], 3), top: '#ffc23e', low: '#d97f22', line: 0.024 }, { shape: soft([[-0.095, 0.07], [0.095, 0.07], [0.090, 0.47], [0.03, 0.50], [-0.090, 0.46]], 3), top: '#fff3dc', low: '#e8c9b0', z: 0.01, line: 0.022 },
+      { shape: soft([[-0.095, 0.47], [-0.02, 0.475], [-0.035, 0.36], [-0.065, 0.28], [-0.095, 0.36]], 4), top: '#ffffff', low: '#f3dcc8', z: 0.016, line: 0.014, lit: 0 }, { shape: stroke(0, 0.52, 0.12, 0.022, 1.5708, 0), top: '#4a2030', z: 0.02, line: 0.008, lit: 0 }].map(saw)), paintMaterial()); body.castShadow = false;
+    this.flame = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.52).translate(0, 0.19, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: shared.uTime, uK: { value: 1 } }, vertexShader: 'varying vec2 vQ; void main() { vQ = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec2 vQ; uniform float uTime, uK; float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); } float drop(vec2 p, float r) { p.y += 0.34; float k = clamp(p.y / 1.18, 0.0, 1.0); return r * (p.y < 0.0 ? sqrt(max(1.0 - p.y * p.y / (r * r), 0.0)) : (1.0 - k) * (1.0 + 0.9 * k)) - abs(p.x); } void main() { vec2 p = vQ; p.x += 0.10 * sin(uTime * 9.0 + p.y * 3.0) * (p.y + 0.4); float d = drop(p, 0.42 * uK); if (d < -0.10) discard; vec3 c = mix(vec3(0.42, 0.07, 0.02), vec3(1.0, 0.44, 0.03), crisp(d)); c = mix(c, vec3(1.0, 0.80, 0.16), crisp(d - 0.11)); c = mix(c, vec3(1.0, 0.99, 0.80), crisp(drop(p * 1.25 + vec2(0.0, 0.10), 0.24 * uK))); gl_FragColor = vec4(c, crisp(d + 0.085));\n#include <colorspace_fragment>\n}' })); this.flame.position.set(0, 0.50, 0.03);
+    this.group.add(body, this.flame); this.group.visible = false;
+  }
+  update(dt: number, k: number, plate: THREE.Vector3, scared: number, wind: number): void { this.group.visible = k > 0.03; if (!this.group.visible) return; this.t += dt; const s = ease.back(clamp(k * 1.1)); this.group.position.set(plate.x + 0.90, 0.02, plate.z + 0.22); this.group.scale.set(s, s, 1); this.flame.rotation.z = -0.55 * wind + 0.05 * Math.sin(this.t * 5) + 0.12 * scared * Math.sin(this.t * 31); this.flame.scale.set(1, 1 + 0.10 * Math.sin(this.t * 13), 1); this.at.set(plate.x + 0.66, 0.68, plate.z); }
 }
 
 /** Sandbags, the gong, the star full of sweets, and what falls off people. */

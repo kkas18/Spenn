@@ -71,6 +71,10 @@ export class ActorView {
   cut(len: number, col: THREE.Color): void { if (this.stub) return; const s = (this.stub = new Strand('#fff', 0.05)); s.u.uCol.value.copy(col); s.u.uFar.value = air(this.a.z); s.u.uLong.value = this.left_ = len; this.limp = 0; this.p.group.parent!.add(s.mesh); this.p.squash.kick(4); }
   /** Somebody has swung into it, pushing this way. */
   bumped(dir: number, k: number): void { this.p.hitBy(v1.set(dir, 0, 0), 0.3 + 0.6 * k); this.sore = 0.4 + 0.9 * k; this.from = -dir; }
+  /** Hair on end: lightning is on its way. Struck: black with soot, and only the eyes are left. */
+  bristle(): void { this.p.stir = 1; }
+  zapped(): void { this.p.stir = 1.6; this.soot = 2.2; this.p.shine(1, 0.10); this.p.hitBy(v1.set(0.4, 0, 0), 1.5); }
+  private soot = 0;
   losePan(): void { if (this.pan) { this.pan.removeFromParent(); (this.pan.material as THREE.Material).dispose(); this.pan = null; this.p.hatUp.kick(3); } }
   bounceUmbrella(col: string): void { this.brollyKick = 1; const c = this.canopy; if (c) { c.uSplat.value[0]!.set(0.1, 0.46, 0.25, 0.44); c.uSplatCol.value[0]!.set(col); c.uFlash.value = 0.28; } }
   /** The top of its head, on the stage. */
@@ -87,7 +91,8 @@ export class ActorView {
     this.mood -= dt; let f: FaceName = a.face; const wary = a.aimed > 0.12 && !a.gag && !a.boss && !froz && a.phase !== 'fall' && a.phase !== 'down';
     if (a.phase === 'hang' || a.phase === 'float' || a.phase === 'fly') { if (a.hurt < 0.45) f = 'ouch'; else if (a.hurt < 1.4 && a.hp < a.max) f = 'angry'; else if (wary) f = a.aimed > 0.5 ? 'scared' : 'wow'; else if (s.heed > 0 && v1.copy(s.interest).sub(this.at).length() < 3.2 && !a.gag) f = 'wow'; }
     if (this.sore > 0) { this.sore -= dt; if (a.phase === 'hang' && !a.gag) f = this.sore > 0.45 ? 'ouch' : 'angry'; } if (s.prey === a.id && !a.gag && !wary) f = 'wow';
-    if (dance) f = 'laugh'; if (froz) f = 'shut';
+    // The lamp right in its eyes.
+    const blind = a.lit > 0.12 && a.phase !== 'fall' && a.phase !== 'down' && a.phase !== 'over' && !a.ko; if (blind && a.hurt > 0.45) f = 'blind'; if (dance) f = 'laugh'; if (froz) f = 'shut';
     // ---- where it looks
     const look = p.gaze; if (a.aimed > 0.12 || a.phase === 'fall') look.set(-a.x * 0.07, 1.5 - a.y > -9 ? (2 - a.y) * 0.05 : 0, 1); else if (s.shot && Math.abs(s.shot.x - a.x) < 3) look.set((s.shot.x - a.x) * 0.25, (s.shot.y - a.y) * 0.25, 1); else if (this.sore > 0) look.set(this.from * 0.9, 0, 0.7); else if (s.heed > 0) look.set(clamp((s.interest.x - a.x) * 0.4, -1, 1), clamp((s.interest.y - a.y) * 0.4, -1, 1), 0.8); else look.set(Math.sin(t * 0.5) * 0.35, Math.sin(t * 0.37 + 2) * 0.16 - 0.12, 1);
     const up = V(0, grip(a), 0.04), arms = p.arms; let hands = 0;                             // hands: 2 both on the rope, 1 one of them, 0 free
@@ -150,6 +155,7 @@ export class ActorView {
       case 'eat': { yaw = 0; const m = a.gag === 'yum', w = Math.sin(t * 17); goal(0, side(0) * lerp(1.3, 0.35, m ? 0.9 : hump(clamp(a.t / 2.5))), m ? 0.45 : -0.1, 1.45); goal(1, side(1) * lerp(1.3, 0.35, m ? 0.9 : hump(clamp(a.t / 2.5))), m ? 0.45 : -0.1, 1.45); f = m && w > 0 ? 'glad' : m ? 'shut' : 'laugh'; nod = m ? 0.05 * w : 0.18 * hump(a.t / 2.5); break; }
     }
     if (a.gag === 'ears') { hands = 0; for (const i of [0, 1]) goal(i, side(i) * R * 0.94, top * 0.55, 0.14); p.tremble = 1; f = 'ouch'; ht = Math.sin(t * 30) * 0.06; }
+    else if (blind && !froz && !dance && !a.gag && a.phase === 'hang') { hands = 1; goal(F, side(F) * R * 0.10, top * 0.66 + 0.03 * Math.sin(t * 9), R * 1.12, 0.3 * side(F)); ht = -0.16 * side(F); lean = -0.05 * side(F); f = 'blind'; }
     // ---- arms on the rope
     const h2 = p.hold; if (a.kind === 'blekk') { p.salute = damp(p.salute, a.gag === 'wave' ? 1 : 0, 9, dt); p.saluteSide = F ? -1 : 1; if (a.phase === 'hang' || a.gape > 0) p.hold = (h2 ?? V()).copy(p.toBody(v3.set(0, grip(a) + 0.2, 0))); else p.hold = null; if (a.phase === 'fall') p.flapAmp = 1.2; else if (a.phase !== 'hang') p.flapAmp = 0.35; }
     if (hands > 0 && !a.boss) { const w = Math.sin(t * 1.3) * 0.02; goal(L, side(L) * 0.035, up.y + 0.13 + w, up.z); if (hands > 1) goal(F, side(F) * 0.035, up.y - 0.03 + w, up.z); }
@@ -166,7 +172,7 @@ export class ActorView {
     if (a.phase !== 'hop') p.squash.to = 1;
     this.face = f; p.feel(FACES[this.face]);
     // ---- cold and hot
-    const cold = p.look.uFrost, heat = p.look.uHeat; cold.value = damp(cold.value, froz ? 1 : 0, froz ? 16 : 8, dt); heat.value = damp(heat.value, a.hot > 0 ? 1 : 0, a.hot > 0 ? 20 : 3, dt); this.freeze(froz);
+    if (this.soot > 0 || p.look.uSoot.value > 0) { this.soot = Math.max(0, this.soot - dt); p.look.uSoot.value = this.soot > 0 ? clamp(this.soot * 2) : 0; } const cold = p.look.uFrost, heat = p.look.uHeat; cold.value = damp(cold.value, froz ? 1 : 0, froz ? 16 : 8, dt); heat.value = damp(heat.value, a.hot > 0 ? 1 : 0, a.hot > 0 ? 20 : 3, dt); this.freeze(froz);
     p.update(froz ? Math.min(dt, 1e-5) + 1e-6 : dt, s.real ?? dt);
     if (this.seat) { const on = a.phase === 'hang'; this.seat.visible = on; if (on) { this.seat.position.set(a.x + Math.sin(rot) * 1.28 * k, a.y - Math.cos(rot) * 1.28 * k, a.z + 0.05); this.seat.rotation.z = rot; } }
   }

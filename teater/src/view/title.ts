@@ -92,3 +92,42 @@ export class Sign {
   }
   dispose(): void { this.group.removeFromParent(); this.ropes.forEach((r) => r.dispose()); this.tex.dispose(); }
 }
+
+/** What is at stake for those who ask for more. */
+export interface Wager { title: string; yes: string; lines: string[]; icon: THREE.Object3D }
+/** The red sign: a switch. Shoot it and its lamps come on, and the next act will be harder; shoot it again and they go out. */
+export class Dare {
+  readonly group = new THREE.Group(); private ropes: RopeView[]; private drop = new Spring(1, 48, 8.4); private swing = new Spring(0, 30, 2.0); private tip = new Spring(0, 40, 2.2); private bulbs: THREE.InstancedMesh; private at: [number, number][] = []; private t = 0; private wait: number; private out = 0; private lit = 0; private glow = 0; private tex: [THREE.CanvasTexture, THREE.CanvasTexture]; private face: THREE.MeshBasicMaterial; private shade: THREE.MeshBasicMaterial; on = false; /** Three cherries at once are one answer, not three. */ private rest = 0;
+  static readonly H = 1.26;
+  constructor(scene: THREE.Object3D, readonly o: Wager, readonly y: number, delay: number) {
+    this.wait = delay; const W = Sign.W, H = Dare.H, wood = new THREE.Mesh(mergeGeometries([{ shape: plate(W, H, 0.26), top: '#ffc53a', low: '#d9731e', line: 0.045 }, { shape: plate(W - 0.36, H - 0.36, 0.13), top: '#c81f45', low: '#7d0f38', z: 0.012, line: 0.022, lit: 0 }].map(saw)), paintMaterial()); wood.castShadow = true; this.group.add(wood);
+    this.tex = [this.paint(false), this.paint(true)]; this.face = new THREE.MeshBasicMaterial({ map: this.tex[0], transparent: true, depthWrite: false }); const f = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.face); f.position.z = 0.024; f.renderOrder = 0.1; this.group.add(f);
+    // Off: as if a shadow lay over it.
+    this.shade = new THREE.MeshBasicMaterial({ color: '#2a0624', transparent: true, opacity: 0.4, depthWrite: false }); const s = new THREE.Mesh(new THREE.ShapeGeometry(plate(W - 0.36, H - 0.36, 0.13)), this.shade); s.position.z = 0.020; this.group.add(s);
+    o.icon.position.set(-W / 2 + 0.80, 0, 0.10); this.group.add(o.icon);
+    const x = W / 2 - 0.09, y0 = H / 2 - 0.09, nx = 15, ny = 3; for (let i = 0; i <= nx; i++) this.at.push([-x + (2 * x * i) / nx, y0]); for (let i = 1; i < ny; i++) this.at.push([x, y0 - (2 * y0 * i) / ny]); for (let i = nx; i >= 0; i--) this.at.push([-x + (2 * x * i) / nx, -y0]); for (let i = ny - 1; i > 0; i--) this.at.push([-x, y0 - (2 * y0 * i) / ny]);
+    this.bulbs = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.48, 0.48), lampMaterial(), this.at.length); this.at.forEach(([a, b], i) => { this.bulbs.setMatrixAt(i, M.makeTranslation(a, b, 0.03)); this.bulbs.setColorAt(i, c.setScalar(0.3)); }); this.bulbs.frustumCulled = false; this.group.add(this.bulbs);
+    this.group.position.set(0, this.y + 9, 2.05); scene.add(this.group); this.ropes = [-1, 1].map(() => { const q = new RopeView('#ffd27a', 0.030); scene.add(q.mesh); return q; });
+  }
+  private paint(on: boolean): THREE.CanvasTexture {
+    const W = 1200, H = Math.round(W * Dare.H / Sign.W), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d')!, x = 0.315 * W, wide = W - x - 64; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+    const say = (s: string, size: number, font: string, y: number, fill: string, line: number): void => { let f = size; do g.font = `800 ${f}px ${font}`; while (g.measureText(s).width > wide && (f -= 2) > 24); g.strokeStyle = '#3a0626'; g.lineWidth = line; if (line) g.strokeText(s, x, y); g.fillStyle = fill; g.fillText(s, x, y); };
+    say(on ? this.o.yes : this.o.title, 84, 'Gluten, sans-serif', 122, on ? '#ffe14a' : '#ffd9a0', 16); this.o.lines.forEach((l, i) => say(l, 41, 'Nunito, sans-serif', 180 + i * 50, on ? '#fff4dc' : '#ffdfd0', 0));
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  has(x: number, y: number): boolean { return this.wait <= 0 && this.drop.x < 0.25 && !this.out && Math.abs(x - this.group.position.x) < (Sign.W / 2) * Sign.k + 0.08 && Math.abs(y - this.group.position.y) < (Dare.H / 2) * Sign.k + 0.06; }
+  get ready(): boolean { return this.rest <= 0; }
+  /** Turned on or off by what hit it at x. */
+  turn(on: boolean, x = 0): void { this.on = on; this.rest = 0.55; this.face.map = this.tex[on ? 1 : 0]; this.swing.kick(x > 0 ? -2.4 : 2.4); this.tip.kick(-6); }
+  leave(delay = 0): void { if (!this.out) this.out = 1e-4 + delay; }
+  hover(on: boolean): void { this.glow = on ? 1 : 0; }
+  update(dt: number): void {
+    this.t += dt; if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) this.drop.to = 0; } if (this.out > 0 && (this.out -= dt) <= 0) { this.drop.to = 1.05; this.out = -1; }
+    this.rest -= dt; const d = this.drop.step(dt), s = this.swing.step(dt, 0) + Math.sin(this.t * 1.3 + 2) * 0.05, p = this.tip.step(dt, 0), pop = Sign.k * (1 + 0.02 * this.glow + (this.on ? 0.012 * Math.sin(this.t * 6) : 0)); this.lit += ((this.on ? 1 : 0) - this.lit) * (1 - Math.exp(-12 * dt)); this.shade.opacity = 0.42 * (1 - this.lit);
+    this.group.position.set(Math.sin(s * 0.07) * 3, this.y + d * 9, 2.05); this.group.rotation.set(0, 0, s * 0.055); this.group.scale.set(pop * (1 + p * 0.008), pop * (1 - p * 0.03), pop); this.o.icon.rotation.z = 0.10 * Math.sin(this.t * 2.3) + 0.16 * this.lit * Math.sin(this.t * 9); this.o.icon.scale.setScalar(1 + 0.08 * this.lit); this.group.updateMatrixWorld();
+    // On: they chase each other round. Off: one or another glimmers, as if it wanted to.
+    this.at.forEach((_, i) => { const run = 0.5 + 0.5 * Math.sin(this.t * 9 - i * 1.2), idle = Math.sin(this.t * 1.7 + i * 2.6) > 0.985 ? 0.95 : 0.35; this.bulbs.setColorAt(i, c.setScalar(idle + (0.55 + 1.1 * run - idle) * this.lit)); }); this.bulbs.instanceColor!.needsUpdate = true;
+    this.ropes.forEach((r, k) => { const sx = (k ? 1 : -1) * (Sign.W / 2 - 0.95); v.set(sx, Dare.H / 2 - 0.10, -0.07).applyMatrix4(this.group.matrixWorld); r.set(V(sx * 0.97 * Sign.k, 13 + d * 6, 1.90), v.clone(), this.swing.v * 0.08, dt); });
+  }
+  dispose(): void { this.group.removeFromParent(); this.ropes.forEach((r) => r.dispose()); this.tex.forEach((q) => q.dispose()); }
+}

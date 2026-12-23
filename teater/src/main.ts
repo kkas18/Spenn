@@ -7,19 +7,19 @@ import { Governor, guess, Quality, TIERS } from './gfx/quality';
 import { initShared } from './gfx/skin';
 import type { SetName } from './gfx/sets';
 import { today } from './sim/day';
-import { isBoss, setOf } from './sim/director';
+import { canDare, isBoss, setOf, twists } from './sim/director';
 import { cloths, Done, earned, FeatId, mark, missions, nearest, owed, reach } from './sim/goals';
 import type { Ev, Mode, PerkId, Shot } from './sim/types';
 import { Snapshot, World } from './sim/world';
 import { Best, read, Saved, turn, write } from './store';
-import { clothName, getLang, perkName, perkText, setLang, setName, t } from './ui/text';
+import { clothName, dareName, getLang, perkName, perkText, setLang, setName, t, twistName } from './ui/text';
 import { Popups } from './ui/popups';
 import { UI } from './ui/ui';
 import { DISH } from './view/food';
-import { perkIcon, PERK_COLOUR } from './view/icons';
+import { perkIcon, PERK_COLOUR, twistIcon } from './view/icons';
 import { Peek } from './view/peek';
 import { Theatre } from './view/theatre';
-import { Sign, Title } from './view/title';
+import { Dare, Sign, Title } from './view/title';
 import { warm } from './view/warm';
 
 /** What the phone's own app can do for the page. */
@@ -28,6 +28,7 @@ const host = (window as unknown as { SpennHost?: Host }).SpennHost;
 type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'fallen' | 'over';
 
 class Game {
+  /** The red sign that dares one to a harder act. */ private dare: Dare | null = null;
   private r!: THREE.WebGLRenderer; private th!: Theatre; private snd = new Sound(); private ui!: UI; private air = new Popups(document.getElementById('air')!); private title!: Title; private peek!: Peek; private signs: Sign[] = []; private offers: PerkId[] = [];
   private wd = new World(1); private state: State = 'boot'; private paused = false; private t = 0; private last = 0; private saved: Saved = read(); private gov!: Governor; private dirty = true; private hidden = false; private lost = false; private lit = false; private total = 1; private hurt = 0; private helped = 0; private gpu = ''; private dpr = 1; private after: { t: number; f: () => void }[] = []; private mounted = ''; private acted = false;
   /** What this run has brought, and when that was last looked into. */ private won: { done: Done[]; feats: FeatId[]; cloth: number | null } = { done: [], feats: [], cloth: null }; private looked = 0;
@@ -61,7 +62,7 @@ class Game {
   private setMode(m: Mode): void { this.saved.mode = m; write(this.saved); this.wd.mode = m; this.drawMenu(); }
   /** Food thrown before the curtain goes up: at the letters, a nose, a sign. */
   private met(s: Shot): boolean {
-    const juice = DISH.tomat.juice; if (this.state === 'choose') { if (s.z > 2.35 || s.z < 1.6) return false; for (const g of this.signs) if (g.has(s.x, s.y)) { this.splash(s, juice); this.choose(g, s.x); return true; } return false; }
+    const juice = DISH.tomat.juice; if (this.state === 'choose') { if (s.z > 2.35 || s.z < 1.6) return false; for (const g of this.signs) if (g.has(s.x, s.y)) { this.splash(s, juice); this.choose(g, s.x); return true; } if (this.dare?.has(s.x, s.y)) { this.splash(s, juice); if (this.dare.ready) this.wager(s.x); return true; } return false; }
     if (s.z < 2.5 && s.z > 1.9 && Math.abs(s.y - this.title.y) < 0.75 && this.title.hit(s.x)) { this.splash(s, juice); this.snd.play('wood', { x: s.x }); this.snd.play('metal', { x: s.x, gain: 0.5 }); this.th.bits.sparks(new THREE.Vector3(s.x, s.y, s.z), 12, '#ffe0a0', 6); this.go(); return true; }
     if (s.z < 2.9 && s.z > 1.3) { const who = this.peek.hit(s.x, s.y, juice); if (who) { this.splash(s, juice); this.snd.say(who, 'ouch', s.x, 0.9); this.th.hold(0.06); if (!this.saved.won.nose) this.award('nose'); this.go(); return true; } } return false;
   }
@@ -73,27 +74,35 @@ class Game {
   private start(on: boolean, day = false): void {
     if (this.state !== 'menu' && this.state !== 'over') return; const s = this.saved, d = today(); if (day && s.day.on !== d) { this.toMenu(); this.poster(); return; }  // midnight has passed: there is another one now
     this.snd.wake(); this.snd.tune(false); const run = day ? s.day.run : s.run; let n = 1; s.plays++; if (on && run) { this.wd = World.load(run); n = run.act; } else { this.wd = day ? World.of(d, s.mode) : new World(Math.floor(Math.random() * 1e9) + 1, s.mode); this.wd.no = s.plays; }
-    if (this.state === 'over') this.won = { done: [], feats: [], cloth: null }; this.ui.shut(); this.title.show(false); this.peek.stop(); this.ui.menu(false); this.ui.points(this.wd.score, true); this.ui.streak(1); this.open(n);
+    if (this.state === 'over') this.won = { done: [], feats: [], cloth: null }; this.ui.shut(); this.title.show(false); this.peek.stop(); this.ui.menu(false); this.ui.points(this.wd.score, true); this.ui.streak(1);
+    // Left while the signs were hanging there: they are still there.
+    if (on && run?.pick && n > 1) { this.wd.act.n = n - 1; this.ui.hudOn(true); this.ui.act(n - 1, 0); this.offer(); } else this.open(n);
   }
   /** Up with the curtain. */
   private open(n: number): void {
-    this.state = 'opening'; this.wd.idle(); this.wd.act.n = n; this.set(setOf(n)); this.park({ ...this.wd.save(), act: n }); write(this.saved); this.ui.hudOn(true); this.ui.between(false); this.ui.act(n, 0); this.ui.streak(this.wd.mult); this.ui.points(this.wd.score, true); const boss = isBoss(n);
-    this.later(0.12, () => { this.ui.card(t('act', { n }), boss ? t('coming') : setName(setOf(n)), boss ? 2300 : 1800, boss ? 'gold' : ''); this.snd.make(boss ? 'roll' : 'drape', { gain: boss ? 0.8 : 0.7 }); if (!boss) this.snd.play('intro', { gain: 0.8, delay: 0.05 }); });
+    this.state = 'opening'; this.wd.idle(); this.wd.act.n = n; this.set(setOf(n)); this.park({ ...this.wd.save(), act: n }); write(this.saved); this.ui.hudOn(true); this.ui.between(false); this.ui.act(n, 0); this.ui.streak(this.wd.mult); this.ui.points(this.wd.score, true); const boss = isBoss(n), bad = twists(n, this.wd.seed, this.wd.mode, this.wd.dared), dared = this.wd.dared && canDare(n, this.wd.mode); this.ui.stake(false);
+    this.later(0.12, () => { this.ui.card(t('act', { n }), boss ? t('coming') : dared ? t('dared', { w: twistName(bad).toLowerCase() }) : bad.length ? twistName(bad) : setName(setOf(n)), boss ? 2300 : bad.length ? 2100 : 1800, boss ? 'gold' : bad.length ? `twist${dared ? ' dare' : ''}` : ''); if (bad.includes('storm')) this.snd.make('thunder', { gain: 0.6, delay: 0.1 }); this.snd.make(boss ? 'roll' : 'drape', { gain: boss ? 0.8 : 0.7 }); if (!boss) this.snd.play('intro', { gain: 0.8, delay: 0.05 }); });
     this.later(boss ? 1.0 : 0.3, () => { this.peek.clear(); this.th.stage.curtain.open.to = 1; if (boss) this.snd.make('drape', { gain: 0.6 }); this.th.stage.please(0.8); }); this.later(boss ? 1.8 : 0.95, () => this.play(n));
   }
   /** Where an unfinished run waits: the ordinary one, or that of the day. */
   private park(r: Snapshot | null): void { if (this.wd.day) this.saved.day.run = r; else this.saved.run = r; }
-  private play(n: number): void { this.th.empty(); this.wd.begin(n); this.state = 'act'; this.total = this.wd.act.cues.reduce((s, c) => s + c.n, 0) || 1; this.hurt = this.wd.plate; this.helped = 0; }
-  private cleared(): void {
-    this.state = 'clear'; const n = this.wd.act.n, whole = this.wd.plate >= this.hurt; let sub = ''; if (whole) { const b = 50 * n; this.wd.score += b; sub = `${t('perfect')} +${b}`; this.later(0.6, () => this.ui.points(this.wd.score)); } this.ui.hint(null); this.ui.king(null); this.park({ ...this.wd.save(), act: n + 1 }); this.keep(); this.visit(); this.reap(true); this.note(false); write(this.saved);
+  private play(n: number): void { this.th.empty(); this.wd.begin(n); this.state = 'act'; this.total = this.wd.act.cues.reduce((s, c) => s + c.n, 0) || 1; this.hurt = this.wd.plate; this.helped = 0; const a = this.wd.act; this.ui.stake(a.dared); for (const k of a.twist) if (!this.saved.seen.includes(k)) { this.saved.seen.push(k); this.later(1.9, () => { if (this.state === 'act') { this.ui.hint(t(k === 'dark' ? 'hintDark' : 'hintStorm'), null, 'low'); this.later(4.2, () => this.ui.hint(null)); } }); break; } }
+  private cleared(won: 'bun' | 'bonus' | null): void {
+    this.state = 'clear'; const n = this.wd.act.n, whole = this.wd.plate >= this.hurt; let sub = ''; if (whole) { const b = this.wd.earn((won === 'bonus' ? 100 : 50) * n); sub = won === 'bun' ? t('dareWon') : `${t(won ? 'dareBonus' : 'perfect')} +${b}`; this.later(0.6, () => this.ui.points(this.wd.score)); } this.ui.hint(null); this.ui.king(null); this.ui.stake(false); this.park({ ...this.wd.save(), act: n + 1, pick: true }); this.keep(); this.visit(); this.reap(true); this.note(false); write(this.saved);
     this.later(0.15, () => this.ui.card(t('clear'), sub, 1850, 'gold')); this.later(1.15, () => { this.th.stage.curtain.open.to = 0; this.snd.make('drape', { gain: 0.6 }); }); this.later(2.0, () => (this.hang() ? this.later(2.0, () => this.offer()) : this.offer()));
   }
   private offer(): void {
-    const wd = this.wd, list = wd.offer(); this.th.empty(); this.set(setOf(wd.act.n + 1)); const n = wd.act.n; wd.idle(); wd.act.n = n; if (!list.length) { this.open(n + 1); return; } this.state = 'choose'; this.ui.between(true); wd.meets = (s) => this.met(s); this.offers = list; const Y = [6.95, 5.2, 3.45];
-    this.signs = list.map((k, i) => { const l = wd.perks[k] + 1; return new Sign(this.th.scene, { title: perkName(k), text: perkText(k, l), level: l > 1 && k !== 'bun' ? `${'★'.repeat(Math.min(l, 3))}` : '', colour: PERK_COLOUR[k], icon: perkIcon(k) }, i, Y[i]!, 0.12 + (list.length - 1 - i) * 0.14); }); this.signs.forEach((_, i) => this.snd.play('creak', { gain: 0.5, delay: 0.15 + i * 0.16, gap: 0 })); this.snd.play('reveal', { gain: 0.7, delay: 0.3 }); this.later(1.3, () => { if (this.state === 'choose') this.ui.hint(t(this.saved.mode === 'lett' ? 'chooseEasy' : 'choose'), null, 'mid'); });
+    const wd = this.wd, list = wd.offer(), more = canDare(wd.act.n + 1, wd.mode); this.th.empty(); this.set(setOf(wd.act.n + 1)); const n = wd.act.n; wd.idle(); wd.act.n = n; if (!list.length) { this.open(n + 1); return; } this.state = 'choose'; this.ui.between(true); wd.meets = (s) => this.met(s); this.offers = list; const Y = more ? [7.10, 5.47, 3.84] : [6.95, 5.2, 3.45];
+    this.signs = list.map((k, i) => { const l = wd.perks[k] + 1; return new Sign(this.th.scene, { title: perkName(k), text: perkText(k, l), level: l > 1 && k !== 'bun' ? `${'★'.repeat(Math.min(l, 3))}` : '', colour: PERK_COLOUR[k], icon: perkIcon(k) }, i, Y[i]!, 0.12 + (list.length - 1 - i) * 0.14); }); this.signs.forEach((_, i) => this.snd.play('creak', { gain: 0.5, delay: 0.15 + i * 0.16, gap: 0 })); this.snd.play('reveal', { gain: 0.7, delay: 0.3 }); this.later(1.3, () => { if (this.state === 'choose') this.ui.hint(t(this.saved.mode === 'lett' ? 'chooseEasy' : more && !this.saved.seen.includes('dare') ? 'chooseDare' : 'choose'), null, more ? 'low' : 'mid'); });
+    if (more) { const w = twists(n + 1, wd.seed, wd.mode, true); this.dare = new Dare(this.th.scene, { title: dareName(w), yes: t('dareYes'), lines: [t('dareWhat'), t(wd.full ? 'dareFull' : 'darePrize')], icon: twistIcon(w) }, 2.24, 0.75); if (wd.dared) this.dare.turn(true); this.snd.play('creak', { gain: 0.5, delay: 0.85, gap: 0 }); }
   }
-  private choose(g: Sign, x: number): void { if (this.state !== 'choose') return; const k = this.offers[g.i]!; this.state = 'opening'; this.wd.take(k); this.wd.drain(); this.ui.hint(null); for (const q of this.signs) q.choose(q === g, x); this.snd.play('record', { gain: 0.8 }); this.snd.make('cheer', { gain: 0.5, gap: 0 }); this.th.stage.please(0.6); const p = new THREE.Vector3(0, g.y, 2.6); this.th.bits.confetti(p, new THREE.Vector3(0, 0.5, 0.4), 40, 7, 1.2); this.th.bits.stars(p, 10, 5, 0.16); this.later(0.85, () => this.open(this.wd.act.n + 1)); this.later(2.1, () => this.clearSigns()); }
-  private clearSigns(): void { this.signs.forEach((s) => s.dispose()); this.signs = []; }
+  /** The red sign was hit: harder, please, or perhaps not after all. */
+  private wager(x: number): void {
+    const on = (this.wd.dared = !this.wd.dared), d = this.dare!; d.turn(on, x); if (!this.saved.seen.includes('dare')) { this.saved.seen.push('dare'); this.ui.hint(t('choose'), null, 'low'); } this.park({ ...this.wd.save(), act: this.wd.act.n + 1, pick: true }); write(this.saved); this.snd.play('metal', { gain: 0.6 });
+    if (on) { this.snd.make('cymbal', { gain: 0.7 }); this.snd.make('ooh', { gain: 0.7, delay: 0.1, gap: 0 }); this.snd.say('kong', 'laugh', 0, 0.7); this.th.stage.please(0.5); const p = new THREE.Vector3(0, d.y, 2.6); this.th.bits.sparks(p, 26, '#ffd23e', 8); this.th.bits.stars(p, 8, 5, 0.15); this.buzz(40); } else this.snd.make('off', { gain: 0.5 });
+  }
+  private choose(g: Sign, x: number): void { if (this.state !== 'choose') return; const k = this.offers[g.i]!; this.state = 'opening'; this.wd.take(k); this.wd.drain(); this.ui.hint(null); for (const q of this.signs) q.choose(q === g, x); this.dare?.leave(this.wd.dared ? 0.5 : 0.12); this.snd.play('record', { gain: 0.8 }); this.snd.make('cheer', { gain: 0.5, gap: 0 }); this.th.stage.please(0.6); const p = new THREE.Vector3(0, g.y, 2.6); this.th.bits.confetti(p, new THREE.Vector3(0, 0.5, 0.4), 40, 7, 1.2); this.th.bits.stars(p, 10, 5, 0.16); this.later(0.85, () => this.open(this.wd.act.n + 1)); this.later(2.1, () => this.clearSigns()); }
+  private clearSigns(): void { this.signs.forEach((s) => s.dispose()); this.signs = []; this.dare?.dispose(); this.dare = null; }
   /** The records this run is measured by. */
   private get board(): Best { return (this.wd.day ? this.saved.day : this.saved).best[this.wd.mode]; }
   private keep(): boolean { const b = this.board, rec = this.wd.score > b.score; b.score = Math.max(b.score, Math.floor(this.wd.score)); b.act = Math.max(b.act, this.wd.act.n); return rec; }
@@ -173,7 +182,7 @@ class Game {
     // A busy phone may tell where the finger came down and where it left, and nothing of the way between. A mouse let go of outside the window is somewhere else by now.
     if (!late) this.draw(e, p); this.ptr = null; this.th.lens.lift();
     if (this.aim.on) { const dy = e.clientY - p.y, dx = e.clientX - p.x; if (Math.hypot(dx, dy) > 14) { this.wd.release(); this.thrown(); } this.aim.on = false; this.aim.pull = 0; this.wd.aim.on = false; return; }
-    if (this.paused || p.far > this.slip) return; const easy = this.saved.mode === 'lett', now = this.when(e); const g = this.state === 'choose' ? this.signs.find((s) => { const q = this.th.onStage(p.x, p.y, 2.2); return s.has(q.x, q.y); }) : undefined;
+    if (this.paused || p.far > this.slip) return; const easy = this.saved.mode === 'lett', now = this.when(e); const g = this.state === 'choose' ? [...this.signs, ...(this.dare ? [this.dare] : [])].find((s) => { const q = this.th.onStage(p.x, p.y, 2.2); return s.has(q.x, q.y); }) : undefined;
     if (easy || g || this.state === 'menu') { this.wd.aim = { on: false, ...this.there(p.x, p.y) }; if (this.wd.release()) this.thrown(); return; }
     if (now - this.lastTap < 340) { this.lastTap = 0; this.pause(true); } else { this.lastTap = now; if (this.state === 'act' && this.helped < 2) { this.helped++; this.how(); } }
   }
@@ -195,14 +204,14 @@ class Game {
     if (this.paused || dt <= 0) return; this.t += dt; const { th } = this;
     for (const a of this.after) a.t -= dt; const due = this.after.filter((a) => a.t <= 0); if (due.length) { this.after = this.after.filter((a) => a.t > 0); for (const a of due) a.f(); }
     const w = this.wd, pace = th.pace(dt) * (this.state === 'act' ? w.calm : 1), wdt = dt * pace; this.snd.rate = pace < 0.1 ? 1 : 0.4 + 0.6 * Math.min(1, pace); w.update(wdt); for (const e of w.drain()) this.event(e);
-    th.update(dt, wdt, this.wd, this.aim); this.title.update(dt); this.peek.update(dt, this.wd.aim.x, this.wd.aim.y, this.aim.on); for (const [i, s] of this.signs.entries()) { s.hover(this.state === 'choose' && this.aim.on && s.has(this.wd.aim.x * 0.89, 6 + (this.wd.aim.y - 6) * 0.89)); s.update(dt, this.signs[i - 1]); }
+    th.update(dt, wdt, this.wd, this.aim); this.title.update(dt); this.peek.update(dt, this.wd.aim.x, this.wd.aim.y, this.aim.on); for (const [i, s] of this.signs.entries()) { s.hover(this.state === 'choose' && this.aim.on && s.has(this.wd.aim.x * 0.89, 6 + (this.wd.aim.y - 6) * 0.89)); s.update(dt, this.signs[i - 1]); } if (this.dare) { this.dare.hover(this.state === 'choose' && this.aim.on && this.dare.has(this.wd.aim.x * 0.89, 6 + (this.wd.aim.y - 6) * 0.89)); this.dare.update(dt); }
     if (this.state === 'act') { const left = w.act.cues.reduce((s, c) => s + c.n, 0) + w.actors.filter((a) => !a.ko && !a.small).length; this.ui.act(w.act.n, 1 - left / this.total); this.ui.points(Math.floor(w.score)); this.ui.streak(w.mult); const k = w.actors.find((a) => a.boss); this.ui.king(k && !k.ko ? k.hp / k.max : null); if ((this.looked -= dt) < 0) { this.looked = 0.2; this.reap(); } if (!this.saved.seen.includes(w.mode) && w.actTime > 1.6) this.ui.hint(this.aim.on ? null : t(w.mode === 'lett' ? 'hintTap' : 'hintPull'), w.mode === 'lett' ? 'tap' : 'pull', 'low'); }
     this.ui.update(dt);
   }
   private event(e: Ev): void {
     this.th.handle(e, this.wd); switch (e.t) {
       case 'splat': if (this.state === 'menu') this.go(); break;
-      case 'clear': this.cleared(); break;
+      case 'clear': this.cleared(e.won); break;
       case 'over': this.fell(); break;
       case 'enter': { const a = this.wd.find(e.id); if (!a || !e.first) break; const k = `m:${a.kind}`; if (!this.saved.seen.includes(k)) { this.saved.seen.push(k); if (this.wd.act.n > 1 && !a.boss) this.ui.fresh(getLang() === 'no' ? CAST[a.kind].no : CAST[a.kind].en); } break; }
       case 'land': { const a = this.wd.find(e.id); if (a && !a.ko && !a.boss && !this.saved.seen.includes('bun')) { this.saved.seen.push('bun'); this.ui.hint(t('hintBun')); this.later(3.2, () => this.ui.hint(null)); } break; }
@@ -214,7 +223,7 @@ class Game {
   pass(s: number, h = 1 / 60): void { for (let t = 0; t < s - 1e-6; t += h) this.step(h); }
   show(): void { this.th.draw(); }
   /** For the tests: what is going on. */
-  get probe(): { state: State; wd: World; paused: boolean; tier: string; actors: number; title: boolean; signs: { x: number; y: number; at: number; tall: number }[] } { return { state: this.state, wd: this.wd, paused: this.paused, tier: this.gov.tier, actors: this.th.actors.size, title: this.title.up, signs: this.signs.map((s) => { const [x, y] = this.th.onScreen(new THREE.Vector3(0, s.y, 2.2)); return { x, y, at: s.group.position.y, tall: Sign.H * Sign.k }; }) }; }
+  get probe(): { state: State; wd: World; paused: boolean; tier: string; actors: number; title: boolean; signs: { x: number; y: number; at: number; tall: number }[]; dare: { x: number; y: number; on: boolean } | null } { return { state: this.state, wd: this.wd, paused: this.paused, tier: this.gov.tier, actors: this.th.actors.size, title: this.title.up, signs: this.signs.map((s) => { const [x, y] = this.th.onScreen(new THREE.Vector3(0, s.y, 2.2)); return { x, y, at: s.group.position.y, tall: Sign.H * Sign.k }; }), dare: this.dare ? { x: this.th.onScreen(new THREE.Vector3(0, this.dare.y, 2.2))[0], y: this.th.onScreen(new THREE.Vector3(0, this.dare.y, 2.2))[1], on: this.dare.on } : null }; }
   /** For the tests and pictures: jump into an act with these upgrades. */
   jump(n: number, perks: Partial<Record<PerkId, number>> = {}, mode: Mode = 'vanlig', seed = 7): void { this.after = []; this.ui.shut(); this.ui.menu(false); this.title.show(false); this.peek.clear(); this.clearSigns(); this.wd = new World(seed, mode); Object.assign(this.wd.perks, perks); this.set(setOf(n)); this.th.stage.curtain.open.set(1); this.ui.hudOn(true); this.play(n); }
 }

@@ -117,12 +117,13 @@ export class Flat {
   constructor(readonly cuts: Cut[], readonly at: THREE.Vector3, readonly hang = false, cast = true) {
     const m = new THREE.Mesh(mergeGeometries(cuts.map(saw)), paintMaterial()); m.castShadow = cast; m.receiveShadow = true; this.group.add(m); this.group.position.copy(at);
   }
+  /** The wind leans on it (what stands gives a little, what hangs gives more). */ lean = 0;
   hit(x: number, power = 1): void { this.tip.kick(-1.5 * power); this.turn.kick((x - this.at.x) * 0.9 * power); }
   /** Whether this place (on the stage) is on one of its sheets. */
   has(x: number, y: number): boolean { const px = x - this.group.position.x, py = y - this.group.position.y; return this.cuts.some((c) => c.lit !== 0 && !Array.isArray(c.shape) && inside(c.shape, px - (c.x ?? 0), py - (c.y ?? 0))); }
   update(dt: number): void {
     // Paper does not turn in the round: it leans, and gives a little.
-    const a = this.tip.step(dt, 0), b = this.turn.step(dt, 0); this.group.rotation.z = -b * 0.05; this.group.scale.set(1 + a * 0.012, 1 - a * 0.03, 1);
+    const a = this.tip.step(dt, 0), b = this.turn.step(dt, 0); this.group.rotation.z = -b * 0.05 - this.lean; this.group.scale.set(1 + a * 0.012, 1 - a * 0.03, 1);
   }
   dispose(): void { this.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); }
 }

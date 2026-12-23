@@ -6,15 +6,21 @@
 # Every question to the phone has a time limit. A simulated phone that stops
 # answering is told apart from an app that fails: it ends with 3, leaves a file
 # called gone, and says what the machine knows about it. A file called began says
-# that there was a phone at all.
+# that there was a phone at all. The same goes for a phone whose own browser
+# engine never starts: then not a line of the app's code has been read.
 set -uo pipefail
 APK=$1; OUT=$2; APP=no.kkas18.spenn.teater; mkdir -p "$OUT"; bad=0; LIVE=
 say() { echo "$1  $2"; [ "$1" = ok ] || bad=1; }
 a() { timeout "${T:-${LIMIT:-30}}" adb "$@"; }                       # one question to the phone
 there() { [ "$(T=10 a get-state 2>/dev/null)" = device ] && T=20 a shell true; }
 machine() { free -m | sed -n '1,2p'; ps -eo pid,rss,pcpu,etimes,comm --sort=-rss | head -5; }
+why() {  # what the phone itself said about the app and its browser engine
+  echo "--- the phone about the app"; grep -iE "$APP|webview|chromium|cr_|ANR in|Watchdog" "$OUT/logcat.txt" 2>/dev/null | cut -c1-220 | tail -40
+  echo "--- running"; T=20 a shell ps -A -o PID,ETIME,RSS,NAME 2>/dev/null | grep -iE "$APP|webview"
+}
+mute() { ! grep -qE "/(Spenn|chromium) *\(" "$OUT/logcat.txt"; }  # neither the page nor the engine under it has said a word
 gone() {
-  echo "FAIL  the simulated phone stopped answering $1" | tee "$OUT/gone"; machine
+  echo "FAIL  the simulated phone stopped answering $1" | tee "$OUT/gone"; machine; why
   sudo -n dmesg 2>/dev/null | grep -iE "killed process|out of memory|segfault|qemu" | tail -5
   T=10 a devices; tail -15 "$OUT/logcat.txt" 2>/dev/null; [ -n "$LIVE" ] && kill "$LIVE" 2>/dev/null; exit 3
 }
@@ -32,7 +38,10 @@ a shell wm size; a shell getprop ro.build.version.release; a shell dumpsys packa
 a shell settings put secure immersive_mode_confirmations confirmed
 T=90 a shell am start -W -n "$APP/.MainActivity" | grep -E "TotalTime|Status"
 for i in $(seq 1 100); do ready && break; [ $((i % 10)) = 0 ] && { there || gone "while the page was loading"; }; sleep 2; done
-ready && say ok "the page is ready after about $((i * 2)) s" || say FAIL "the page never got ready"
+if ready; then say ok "the page is ready after about $((i * 2)) s"; else
+  mute && gone "when its browser engine was to start (200 s without a line from it)"
+  say FAIL "the page never got ready"; why
+fi
 machine; sleep 26; snap 1_menu  # the title is let down first, and there is about one picture a second
 read -r W H < <(a shell wm size | tail -1 | sed 's/.*: //; s/x/ /'); [ -n "${H:-}" ] || gone "when asked for its size"
 playing && say FAIL "it started by itself"

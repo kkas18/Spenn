@@ -10,6 +10,7 @@ import type { Quality } from '../gfx/quality';
 import type { SetName } from '../gfx/sets';
 import { shared } from '../gfx/skin';
 import { Splats } from '../gfx/splats';
+import { Storm } from '../gfx/storm';
 import { WALL } from '../gfx/boxes';
 import { Stage } from '../gfx/stage';
 import type { Actor, Ev, Food, Rope, Scenery } from '../sim/types';
@@ -37,13 +38,14 @@ export class Theatre {
   readonly actors = new Map<number, ActorView>(); private ropes = new Map<Rope, RopeView>(); private oldRopes: RopeView[] = []; private things = new Map<number, ThingView>(); private shots = new Map<number, ShotView>(); private flings: Fling[] = [];
   private s: Sight; private stop = 0; private slow = 0; private slowTo = 1; private hits = 0; time = 0; private flash = 0; private kick = 0; private clapT = 0; private cannon = 0; W = 1; H = 1; private wiped = 0; private drawn = 0; soft = false;
   /** Who the follow spot is on, and how many pixels there are. */ private star = 0; private px = new THREE.Vector2();
+  /** The bad weather; who is about to be struck by lightning, and for how long still. */ readonly storm: Storm; private charged = { id: 0, t: 0 }; private leaves = 0;
   onInk: (() => void) | null = null; buzz: (ms: number) => void = () => {};
 
   constructor(private r: THREE.WebGLRenderer, public q: Quality, private snd: Sound, private pop: Popups) {
     this.scene.background = new THREE.Color('#12060f');
     this.stage = new Stage(this.scene, q); this.post = new Post(r); this.bits = new Bits(q.name === 'low' ? 360 : q.name === 'mid' ? 560 : 800, q.name === 'low' ? 0.5 : q.name === 'mid' ? 0.8 : 1); this.scene.add(this.bits.mesh); this.splats = new Splats(new THREE.TextureLoader().load('img/sol.png')); this.scene.add(this.splats.mesh);
     this.bits.onFloor = (x, z, rr, c) => { if (fx.chance(0.5)) this.splats.put(x, 0.02, z, rr * fx.f(2, 3.6), c.clone(), true, 5); };
-    this.scene.add(this.shades.mesh); this.sling = new Sling(this.scene); this.sight = new Sight3(this.scene); this.plate = new Plate(this.scene); this.hatches = new Hatches(this.scene); this.hooks = new Hooks(this.scene); this.post.u.tLens.value = this.lens.tex;
+    this.scene.add(this.shades.mesh); this.sling = new Sling(this.scene); this.sight = new Sight3(this.scene); this.plate = new Plate(this.scene); this.hatches = new Hatches(this.scene); this.hooks = new Hooks(this.scene); this.post.u.tLens.value = this.lens.tex; this.storm = new Storm(this.scene, q.name === 'low' ? 60 : q.name === 'mid' ? 100 : 150);
     this.s = { bits: this.bits, interest: V(), heed: 0, shot: null, aimX: 0, aimY: 0, party: 0, time: 0, plate: V(PLATE.x, PLATE.y, PLATE.z), calm: false };
   }
   resize(wd: number, h: number): void { this.W = wd; this.H = h; this.eye.resize(wd, h); this.stage.fit((VIEW.camZ - WALL) * this.eye.tan * wd / h); this.post.resize(wd, h); }
@@ -57,7 +59,7 @@ export class Theatre {
   onStage(px: number, py: number, z = 0): THREE.Vector3 { const c = this.eye.cam; w.set((px / this.W) * 2 - 1, 1 - (py / this.H) * 2, 0.5).unproject(c).sub(c.position); return V().copy(c.position).addScaledVector(w, (z - c.position.z) / w.z); }
 
   /** Forget everybody (between acts). */
-  empty(): void { for (const a of this.actors.values()) a.dispose(); this.actors.clear(); for (const q of [...this.ropes.values(), ...this.oldRopes]) q.dispose(); this.ropes.clear(); this.oldRopes = []; for (const x of this.things.values()) x.dispose(); this.things.clear(); for (const x of this.shots.values()) { x.m.removeFromParent(); x.tail.dispose(); } this.shots.clear(); for (const f of this.flings) f.m.removeFromParent(); this.flings = []; this.stage.danger(null, 0); }
+  empty(): void { for (const a of this.actors.values()) a.dispose(); this.actors.clear(); for (const q of [...this.ropes.values(), ...this.oldRopes]) q.dispose(); this.ropes.clear(); this.oldRopes = []; for (const x of this.things.values()) x.dispose(); this.things.clear(); for (const x of this.shots.values()) { x.m.removeFromParent(); x.tail.dispose(); } this.shots.clear(); for (const f of this.flings) f.m.removeFromParent(); this.flings = []; this.stage.danger(null, 0); this.charged.t = 0; this.stage.lights.dark = this.stage.lights.storm = 0; }
 
   hold(s: number): void { this.stop = Math.max(this.stop, s); }
   drag(s: number, to = 0.3): void { this.slow = s; this.slowTo = to; }
@@ -129,6 +131,13 @@ export class Theatre {
       case 'split': { const a = at(e.id); if (!a) return; const p = V(a.x, a.y, a.z + 0.2); bits.splash(p, d.set(0, 0.5, 0.6), 34, this.actors.get(e.id)?.colour ?? '#5fdc3a', 1.4, 0.10); bits.ring(p, 1.5, '#e8ffd0', 0.35, 0.7); snd.play('squish', { x: a.x, gain: 1, rate: 0.8 }); snd.make('pop', { x: a.x, gain: 0.8, rate: 0.7 }); this.hold(0.05); break; }
       case 'thing': this.thing(e, wd); break;
       case 'brush': stage.curtain.hit(e.x, e.y, 0.35 + e.k * 0.8); snd.play('thud', { x: e.x, gain: 0.25 + e.k * 0.45 }); break;
+      case 'dark': { const L = stage.lights; L.dark = e.on ? 1 : 0; if (e.on) { L.fail(); snd.make('off', { gain: 0.9 }); snd.make('ooh', { gain: 0.5, delay: 0.35, gap: 0 }); for (const a of wd.actors) if (a.phase === 'hang' && fx.chance(0.5)) snd.say(a.kind, 'wow', a.x, 0.4, a.small); } else { snd.make('on', { gain: 0.8 }); snd.make('cheer', { gain: 0.35, delay: 0.3, gap: 900 }); } break; }
+      case 'gust': if (e.to) { stage.curtain.hit(e.to > 0 ? -3 : 3, 5, 0.8 * Math.abs(e.to)); snd.play('creak', { x: -Math.sign(e.to) * 2, gain: 0.35, gap: 900 }); } break;
+      case 'static': { if (e.id) { this.charged = { id: e.id, t: 1.05 }; const a = at(e.id); if (a) { snd.make('fizz', { x: a.x, gain: 0.5 }); snd.say(a.kind, 'wow', a.x, 0.6, a.small); } } break; }
+      case 'bolt': {
+        const a = e.id ? at(e.id) : undefined, p = V(e.x, a ? e.y + 0.1 : fx.f(2.2, 3.4), e.z); this.storm.strike(p); stage.lights.strike(); eye.bang(a ? 0.45 : 0.2); snd.make('thunder', { x: e.x, gain: a ? 1 : 0.6, rate: a ? 1.06 : 0.86, delay: a ? 0.02 : 0.28, gap: 0 }); this.shakeSet(a ? 0.8 : 0.4); this.flash = Math.max(this.flash, a ? 0.12 : 0.05);
+        if (a) { const vw = this.actors.get(a.id); stage.lights.flare(p, 2.6, '#fff2a8', 0.9, 0.42); bits.burst(p, 0.95, '#ffe14a', 0.26); bits.dashes(p, 12, '#fff6b8', 0.75, 11, 0.07); bits.sparks(p, 22, '#ffe98a', 8, 0.05); bits.puff(v.set(a.x, a.y + a.ry * 0.5, a.z + 0.3), 7, '#6b5a78', 0.30, 1.8, { up: 1.2, life: 1.0 }); vw?.losePan(); vw?.zapped(); snd.make('zap', { x: a.x, gain: 0.8 }); snd.play('clank', { x: a.x, gain: 0.8 }); snd.say(a.kind, 'fall', a.x, 0.8, a.small); this.hold(0.07); this.drag(0.35, 0.45); stage.please(0.6); snd.make('crowdlaugh', { gain: 0.5, delay: 0.7, gap: 1500 }); this.look(p); this.buzz(60); } break;
+      }
       case 'gong': { snd.make('gong', { gain: 1 }); snd.make('gong', { gain: 0.5, rate: 1.5, gap: 0 }); const g = wd.things.find((q) => q.kind === 'gong'); if (g) for (let i = 0; i < 4; i++) bits.add(6, g.x, g.y, g.z + 0.3, 0, 0, 0, 1.4 + i * 1.3, 0.55 + i * 0.16, '#ffd98a', { alpha: 0.8, grow: 0.2, delay: i * 0.09 }); eye.bang(0.7); if (g) { this.lines(1.2, v.set(g.x, g.y, g.z)); stage.lights.flare(v, 3.4, '#ffd98a', 0.55, 0.55); } stage.please(0.3); this.buzz(70); break; }
       case 'inhale': snd.make('gulp', { gain: 1 }); break;
       case 'peek': { const a = at(e.id); if (!a) return; snd.make('pop', { x: a.x, gain: 0.55, rate: 1.15, gap: 60 }); if (fx.chance(0.6)) snd.say(a.kind, fx.pick(['wow', 'laugh', 'yay'] as const), a.x, 0.5, a.kind === 'prikk'); break; }
@@ -168,7 +177,7 @@ export class Theatre {
       vw.update(wdt, s);
       if (a.rope && a.phase === 'hang') { const R = a.rope, up = a.boss ? 0 : (a.kind === 'gele' ? 0.05 : 0.42) * a.size + a.ry; let rv = this.ropes.get(R); if (!seen.has(R)) { seen.add(R); if (!rv) { rv = new RopeView(a.boss ? '#e8b04a' : ['#d9b27a', '#e0a0b0', '#a9c4e8', '#b8d9a0'][a.id % 4], a.boss ? 0.085 : a.kind === 'prikk' ? 0.036 : 0.050, air(a.z)); this.ropes.set(R, rv); this.scene.add(rv.mesh); if (a.boss) { const r2 = new RopeView('#e8b04a', 0.085, air(a.z)); this.scene.add(r2.mesh); rv.mesh.userData.twin = r2; } } }
         const sn = Math.sin(R.th), cs = Math.cos(R.th); if (a.boss) { const r2 = rv!.mesh.userData.twin as RopeView; for (const [q, sd] of [[rv!, 1], [r2, -1]] as const) { const ox = sd * 1.52 * a.size, oy = -1.30 * a.size; q.set(v.set(a.x + ox * 0.96, TOP + 2.5, a.z), V(a.x + cs * ox - sn * oy, a.y + sn * ox + cs * oy, a.z + 0.05), 0, wdt); } }
-        else { const end = up - 0.30 * a.size, low = rv!.mesh.userData.low as number | undefined, y = a.y + cs * end; if (low === undefined || y < low || (rv!.mesh.userData.by as number) === a.id || !this.actors.has(rv!.mesh.userData.by as number)) { rv!.mesh.userData.low = y; rv!.mesh.userData.by = a.id; rv!.set(v.set(R.ax, TOP + 2.2, a.z - 0.03), V(a.x - sn * end, y, a.z - 0.03), R.om, wdt); } } }
+        else { const end = up - 0.30 * a.size, low = rv!.mesh.userData.low as number | undefined, y = a.y + cs * end; if (low === undefined || y < low || (rv!.mesh.userData.by as number) === a.id || !this.actors.has(rv!.mesh.userData.by as number)) { rv!.mesh.userData.low = y; rv!.mesh.userData.by = a.id; rv!.set(v.set(R.ax, TOP + 2.2, a.z - 0.03), V(a.x - sn * end, y, a.z - 0.03), R.om - wd.wind * 3.2, wdt); } } }
     }
     for (const [R, rv] of this.ropes) if (!seen.has(R)) { rv.letGo(); this.oldRopes.push(rv); const tw = rv.mesh.userData.twin as RopeView | undefined; if (tw) { tw.letGo(); this.oldRopes.push(tw); } this.ropes.delete(R); this.snd.play('creak', { gain: 0.25, gap: 200 }); }
     this.oldRopes = this.oldRopes.filter((q) => { q.update(wdt); if (q.gone) q.dispose(); return !q.gone; });
@@ -187,10 +196,14 @@ export class Theatre {
     // ---- things
     for (const q of wd.things) { let tv = this.things.get(q.id); if (!tv) { tv = new ThingView(q, this.scene); this.things.set(q.id, tv); } tv.update(wdt, party); } for (const [id, tv] of this.things) if (!wd.things.some((q) => q.id === id)) { tv.dispose(); this.things.delete(id); }
     let near = 0; for (const a of wd.actors) if (!a.ko && (a.phase === 'run' || a.phase === 'grab' || a.phase === 'dive' || a.phase === 'hop' || a.phase === 'eat')) near = Math.max(near, 1 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 3.5) + 0.3);
-    this.plate.set(Math.max(0, wd.plate - this.plate.coming)); this.plate.update(wdt, bits, clamp(near), ease.io(1 - clamp((stage.curtain.open.x - 0.22) / 0.4))); this.hatches.update(wdt); this.hooks.update(wdt);
+    this.plate.set(Math.max(0, wd.plate - this.plate.coming)); this.plate.update(wdt, bits, clamp(near), ease.io(1 - clamp((stage.curtain.open.x - 0.22) / 0.4)), stage.lights.dark > 0, wd.wind); stage.lights.candle.copy(this.plate.flame); this.hatches.update(wdt); this.hooks.update(wdt);
     let low: Actor | null = null; for (const a of wd.actors) if ((a.phase === 'hang' || a.phase === 'float') && a.z > -2.6 && a.y - a.foot < 2.1 && (!low || a.y < low.y)) low = a; stage.danger(low ? v.set(low.x, 0, low.z + 0.1) : null, low ? 0.75 : 0);
     // A king taking a deep breath draws everything loose toward him.
     for (const a of wd.actors) if (a.gag === 'inhale') for (let i = 0; i < 2; i++) { const an = fx.f(6.28), rr = fx.f(2.4, 3.6), px = a.x + Math.cos(an) * rr, py = a.y + Math.sin(an) * rr, q = 1 / 0.45; bits.add(3, px, py, a.z + 2, (a.x - px) * q, (a.y - 0.2 - py) * q, -1.2 * q, 0.035, 0.42, '#e8f4ff', { alpha: 0.6 }); }
+    // ---- the weather
+    const bad = !wd.lobby && wd.act.twist.includes('storm') && wd.state === 'play', W = wd.lobby ? 0 : wd.wind; this.storm.calm = this.soft; stage.lights.storm = damp(stage.lights.storm, bad ? 1 : 0, 3, dt); this.storm.update(wdt, bad, W); if (stage.set) stage.set.wind = W; Puppet.wind = W; this.snd.blow(Math.abs(W) < 0.02 && !bad ? 0 : 0.16 + 0.84 * Math.abs(W));
+    if (Math.abs(W) > 0.2 && (this.leaves -= wdt * Math.abs(W) * (this.soft ? 4 : 11)) < 0) { this.leaves = 1; bits.blow(W, 1); } if (this.storm.wetness > 0.5 && fx.chance(wdt * 22)) { const x = fx.f(-2.9, 2.9), z = fx.f(-2.6, 1.1); for (const s of [1, -1]) bits.add(0, x, 0.04, z, s * fx.f(0.5, 1.1) + W, fx.f(1.0, 1.8), 0, fx.f(0.018, 0.030), 0.30, '#bfe0ff', { fall: 11, alpha: 0.8 }); }
+    if (this.charged.t > 0) { this.charged.t -= wdt; const a = wd.find(this.charged.id); if (a && a.phase === 'hang') for (let i = 0; i < 2; i++) { const q = fx.f(6.28), rr = a.rx * fx.f(0.8, 1.25); bits.add(3, a.x + Math.cos(q) * rr, a.y + a.ry * 0.55 + Math.sin(q) * rr * 0.8, a.z + 0.35, fx.f(-2, 2), fx.f(-2, 2), 0, fx.f(0.03, 0.055), 0.12, '#fff27a'); this.actors.get(a.id)?.bristle(); } }
     // ---- the player
     this.sling.update(dt, wd, aim.pull, wd.aim.x, wd.aim.y, wd.show, eye.x); this.sight.update(dt, wd, this.sling.pouchAt, aim.on, wd.show > 0 ? 'rakett' : wd.next);
     // ---- the house
@@ -207,7 +220,7 @@ export class Theatre {
       if (a.ko || a.id < 0 || a.y > 8.4 || a.y < 0.2 || Math.abs(a.x) > 2.9) continue; const after = a.phase === 'run' || a.phase === 'grab' || a.phase === 'dive' || a.phase === 'hop' || a.phase === 'land' || a.phase === 'eat';
       const k = 1 + (a.bun ? 40 : 0) + (after ? 30 - Math.hypot(a.x - PLATE.x, a.z - PLATE.z) : 0) + (a.boss ? 20 : 0) + (a.gag ? 5 : 0) + (a.id === this.star ? 4 : 0); if (k > top) { top = k; best = a; }
     }
-    this.star = best?.id ?? 0; L.follow(best ? (this.actors.get(best.id)?.at ?? best) : null, best ? Math.max(best.rx, best.ry) * 1.2 + 0.5 : 0);
+    this.star = best?.id ?? 0; if (wd.dark) L.follow(v.set(wd.beam.x, wd.beam.y, 0), wd.beam.r, true); else L.follow(best ? (this.actors.get(best.id)?.at ?? best) : null, best ? Math.max(best.rx, best.ry) * 1.2 + 0.5 : 0);
     this.r.getDrawingBufferSize(this.px); L.update(dt, this.stage.curtain.open.x, this.stage.party, { cam: this.eye.cam, tan: this.eye.tan, w: this.px.x, h: this.px.y });
   }
   /** A finger over the glass. */

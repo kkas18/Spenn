@@ -6,6 +6,8 @@ import type { Creature } from '../actors/models';
  *  down in three rows further in, with painted scenery between them. */
 export type Food = 'tomat' | 'cherry' | 'pai' | 'iskrem' | 'melon' | 'chili' | 'rakett';
 export type Mode = 'vanlig' | 'lett';
+/** What can go wrong with an act: the lamps go out, or there is a storm. */
+export type Twist = 'dark' | 'storm';
 
 export type Phase =
   | 'hang'      // on a rope, on its way down
@@ -41,6 +43,7 @@ export interface Actor {
   chain: number; took: number; air: number;
   /** Seconds since it was last hit; seconds it has been aimed at. */
   hurt: number; aimed: number;
+  /** Seconds the lamp has been on it, in the dark. */ lit: number;
   /** Its own timers (ink, catching, vanishing, burping). */
   a: number; b: number; held: Food | null; exit: 'trap' | 'hook' | 'poof'; side: 1 | -1;
   /** In a hurry to get on: how far down it comes before it takes its time (0: no hurry). */
@@ -51,7 +54,7 @@ export interface Actor {
   to: number; eta: number;
 }
 
-export interface Shot { id: number; food: Food; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number; dmg: number; pierce: number; bounce: number; home: number; prey: number; hit: number[]; lead: boolean; /** Where on the one aimed at the sight was (from its middle, in half widths and heights), when that is what counts and not where the food happens to land. */ lean?: [number, number]; /** What the sight showed when it was let go: who would fall, and into whom. */ vow?: [number, number]; /** The one whose rope the sight was locked on. */ cut?: number; /** Nobody nearer than `over` is hit, and no sheet nearer than `to`: it flies over their heads. */ over: number; to: number }
+export interface Shot { id: number; food: Food; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number; dmg: number; pierce: number; bounce: number; home: number; prey: number; hit: number[]; lead: boolean; /** How the wind bends its way. */ ax: number; /** Where on the one aimed at the sight was (from its middle, in half widths and heights), when that is what counts and not where the food happens to land. */ lean?: [number, number]; /** What the sight showed when it was let go: who would fall, and into whom. */ vow?: [number, number]; /** The one whose rope the sight was locked on. */ cut?: number; /** Nobody nearer than `over` is hit, and no sheet nearer than `to`: it flies over their heads. */ over: number; to: number }
 
 export interface Thing { id: number; kind: 'sekk' | 'panne' | 'pinata' | 'gong' | 'bolle' | 'krone'; x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; hp: number; state: 'rest' | 'fall' | 'gone' | 'in'; t: number; spin: number; angle: number }
 
@@ -63,7 +66,7 @@ export interface Scenery {
 
 export type PerkId = 'cherry' | 'pie' | 'ice' | 'melon' | 'chili' | 'bounce' | 'quick' | 'calm' | 'bun' | 'fans' | 'nose' | 'twice';
 
-export type Label = 'far' | 'mouth' | 'chain' | 'air' | 'saved' | 'pan' | 'bag' | 'shatter' | 'crash' | 'crown' | 'streak' | 'umbrella' | 'caught' | 'rope';
+export type Label = 'far' | 'mouth' | 'chain' | 'air' | 'saved' | 'pan' | 'bag' | 'shatter' | 'crash' | 'crown' | 'streak' | 'umbrella' | 'caught' | 'rope' | 'zap';
 
 export type Ev =
   | { t: 'act'; n: number } | { t: 'enter'; id: number; first: boolean }
@@ -82,5 +85,8 @@ export type Ev =
   | { t: 'freeze'; id: number } | { t: 'shatter'; id: number } | { t: 'heat'; id: number } | { t: 'split'; id: number }
   | { t: 'thing'; id: number; what: 'hit' | 'land' | 'break'; x: number; y: number; z: number }
   | { t: 'brush'; x: number; y: number; k: number }   // swung into the curtain at the side
+  | { t: 'dark'; on: boolean }                    // the lamps go out, or come back
+  | { t: 'gust'; to: number }                     // it begins to blow (to the right: more than 0), or falls calm (0)
+  | { t: 'static'; id: number } | { t: 'bolt'; id: number; x: number; y: number; z: number }  // lightning is on its way to somebody (0: nobody), and strikes
   | { t: 'gong' } | { t: 'burp'; id: number } | { t: 'inhale'; id: number } | { t: 'peek'; id: number } | { t: 'laugh'; id: number } | { t: 'gag'; id: number; gag: Gag }
-  | { t: 'show'; on: boolean } | { t: 'clear'; n: number } | { t: 'over' };
+  | { t: 'show'; on: boolean } | { t: 'clear'; n: number; /** Dared, and lost nothing. */ /** What daring brought: a bun, or points if the plate is full. */ won: 'bun' | 'bonus' | null } | { t: 'over' };

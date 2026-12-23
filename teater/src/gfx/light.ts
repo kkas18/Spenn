@@ -18,7 +18,7 @@ export const LIGHT: Record<SetName, SetLight> = {
 };
 type Three = readonly [number, number, number];
 /** What is left outside the follow spot: of what is painted, of those who play, and of the house (in an ordinary act that is up to the set). */
-const PLAIN: { out: Three; on: Three } = { out: [0.86, 0.87, 0.93], on: [1, 1, 1] }, STORM: { out: Three; on: Three } = { out: [0.56, 0.63, 0.80], on: [0.86, 0.91, 1.0] };
+const PLAIN: { out: Three; on: Three } = { out: [0.86, 0.87, 0.93], on: [1, 1, 1] }, STORM: { out: Three; on: Three } = { out: [0.43, 0.51, 0.70], on: [0.86, 0.91, 1.0] };
 const DARK: { out: Three; on: Three; house: Three } = { out: [0.045, 0.055, 0.12], on: [0.05, 0.06, 0.14], house: [0.045, 0.04, 0.10] };
 
 const FLARES = 2;
@@ -62,6 +62,7 @@ const v = new THREE.Vector3(), col = new THREE.Color();
 export class Lights {
   /** The lamps have gone out (0..1), and how much of a storm there is. */ dark = 0; storm = 0;
   /** Calm pictures: nothing flickers. */ calm = false;
+  /** A small light that is always there when the lamps are out: the candle by the buns. */ readonly candle = new THREE.Vector3(0, 0.9, 1.4); private wick = 0;
   private set: SetLight = LIGHT.natt; private flares: Flare[] = []; private off = 0; private failing = 9; private bolt = 0;
   private x = new Spring(0, 34, 9.5); private y = new Spring(4, 34, 9.5); private iris = new Spring(0, 90, 15); private z = 0; private wide = 1.4; private hand = false; private on = false;
   /** Where the follow spot stands just now, and how wide it is (0 when it is shut). */
@@ -94,6 +95,6 @@ export class Lights {
     const [sx, sy] = at(v.set(this.x.x, this.y.x, this.z)); L.uSpot.value.set(sx, sy, r > 0.03 ? r * px(this.z) : -9, lerp(1.34, 1.0, d));
     // The two brightest of what flares up.
     for (const f of this.flares) f.age += dt; this.flares = this.flares.filter((f) => f.age < f.life); const now = (f: Flare): number => f.gain * (1 - f.age / f.life) ** 1.4; const l = [...this.flares].sort((p, q) => now(q) - now(p));
-    for (let i = 0; i < FLARES; i++) { const f = l[i], u = L.uFlare.value[i]!; if (!f) { u.w = 0; continue; } const [x, y] = at(f.at); u.set(x, y, f.r * px(f.at.z) * (0.86 + 0.14 * clamp(f.age / 0.09)), now(f)); L.uFlareC.value[i]!.copy(col.copy(f.c)); }
+    for (let i = 0; i < FLARES; i++) { const f = l[i], u = L.uFlare.value[i]!; if (!f) { u.w = 0; if (i === l.length && d > 0.02) { this.wick += dt; const [x, y] = at(this.candle), q = this.calm ? 1 : 1 + 0.035 * Math.sin(this.wick * 11) + 0.025 * Math.sin(this.wick * 27); u.set(x, y, 1.75 * px(this.candle.z) * q, 0.80 * d); L.uFlareC.value[i]!.setRGB(1.0, 0.80, 0.52); } continue; } const [x, y] = at(f.at); u.set(x, y, f.r * px(f.at.z) * (0.86 + 0.14 * clamp(f.age / 0.09)), now(f)); L.uFlareC.value[i]!.copy(col.copy(f.c)); }
   }
 }

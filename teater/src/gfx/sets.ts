@@ -192,7 +192,8 @@ export class StageSet {
   at(x: number, y: number, z: number): Flat | 'lamp' | null { for (const f of this.flats) if (Math.abs(f.at.z - z) < 0.02 && f.group.visible && f.has(x, y)) return f; return this.lamp && Math.abs(LAYER.lamp + 0.5 - z) < 0.02 && this.lamp.has(x, y) ? 'lamp' : null; }
   /** How large a splat there is room for on that sheet (it must not hang over its edge). */
   room(f: Flat, x: number, y: number, r: number): number { for (let k = 0; k < 5; k++, r *= 0.76) { let ok = true; for (let i = 0; i < 8 && ok; i++) ok = f.has(x + Math.cos(i * TAU / 8) * r * 0.74, y + Math.sin(i * TAU / 8) * r * 0.74 - (i > 4 ? r * 0.15 : 0)); if (ok) return r; } return 0; }
-  update(dt: number): void { this.t += dt; for (const f of this.flats) f.update(dt); for (const f of this.near) f.update(dt); for (const m of this.moves) m(this.t, dt); this.lamp?.update(dt); this.drift?.update(dt); }
+  /** Which way and how hard it blows on the stage (-1 .. 1). What covers the whole width stands still. */ wind = 0;
+  update(dt: number): void { this.t += dt; const w = this.wind; for (const f of this.flats) { const own = f.at.x !== 0; f.lean = !w || !own ? 0 : w * (f.hang ? -0.055 : 0.028) * (1 + 0.35 * Math.sin(this.t * 7 + f.at.x * 2.3)); f.update(dt); } for (const f of this.near) f.update(dt); for (const m of this.moves) m(this.t, dt); this.lamp?.update(dt); this.drift?.update(dt); }
   dispose(): void { this.group.removeFromParent(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh && m.geometry !== eyeGeo) m.geometry.dispose(); }); }
 
   private natt(bits: number): void {

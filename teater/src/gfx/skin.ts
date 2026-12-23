@@ -29,7 +29,7 @@ export const LOOSE = -999;
 /** One creature's own numbers, shared by everything on it. */
 export interface Look {
   uA: { value: THREE.Color }; uB: { value: THREE.Color }; uC: { value: THREE.Color };
-  uSway: { value: THREE.Vector3 }; uFlash: { value: number }; uFrost: { value: number }; uHeat: { value: number };
+  uSway: { value: THREE.Vector3 }; uFlash: { value: number }; uFrost: { value: number }; uHeat: { value: number }; /** Black all over: struck by lightning. */ uSoot: { value: number };
   /** Splats on it: xyz where (in its rest pose), w how large. */
   uSplat: { value: THREE.Vector4[] }; uSplatCol: { value: THREE.Color[] };
   uPattern: { value: THREE.Vector4 };
@@ -41,7 +41,7 @@ const PLUM = new THREE.Color('#2b0f2c');
 export function makeLook(a: string, b: string, c: string, line = LINE): Look {
   return {
     uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) }, uC: { value: new THREE.Color(c) },
-    uSway: { value: new THREE.Vector3() }, uFlash: { value: 0 }, uFrost: { value: 0 }, uHeat: { value: 0 },
+    uSway: { value: new THREE.Vector3() }, uFlash: { value: 0 }, uFrost: { value: 0 }, uHeat: { value: 0 }, uSoot: { value: 0 },
     uSplat: { value: Array.from({ length: MAX_SPLATS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uSplatCol: { value: Array.from({ length: MAX_SPLATS }, () => new THREE.Color('#d8261c')) },
     uPattern: { value: new THREE.Vector4(0, 0, 0, 0) }, uCard: { value: LOOSE }, uLine: { value: line }, uInk: { value: new THREE.Color(a).multiplyScalar(0.10).lerp(PLUM, 0.62) }, uFar: { value: 0 }, uOwn: { value: 0 },
   };
@@ -105,7 +105,7 @@ void main() {
 
 const COLOUR = /* glsl */ `
 ${LAMP}
-uniform sampler2D tNoise; uniform float uTime, uFlash, uFrost, uHeat, uFar, uOwn; uniform vec3 uA, uB, uC, uInk, uRimA, uRimB, uShadow, uHaze;
+uniform sampler2D tNoise; uniform float uTime, uFlash, uFrost, uHeat, uSoot, uFar, uOwn; uniform vec3 uA, uB, uC, uInk, uRimA, uRimB, uShadow, uHaze;
 uniform vec4 uSplat[${MAX_SPLATS}]; uniform vec3 uSplatCol[${MAX_SPLATS}]; uniform vec4 uPattern;
 varying vec4 vTint, vMask, vLock; varying vec3 vRest, vN; varying vec2 vIn; varying float vInk;
 float gWet = 0.0, gThroat = 0.0;
@@ -156,7 +156,7 @@ vec3 toon(vec3 base, vec3 n, float ao, float gloss, float metal, float sh) {
   return c;
 }
 vec3 weather(vec3 c) {
-  c = mix(c, vec3(0.34, 0.70, 0.95) * (0.75 + 0.45 * dot(c, vec3(0.3, 0.6, 0.1))), uFrost * 0.72); c = mix(c, vec3(1.0, 0.14, 0.03), uHeat * 0.72); return mix(c, uHaze, uFar);
+  c = mix(c, vec3(0.34, 0.70, 0.95) * (0.75 + 0.45 * dot(c, vec3(0.3, 0.6, 0.1))), uFrost * 0.72); c = mix(c, vec3(1.0, 0.14, 0.03), uHeat * 0.72); c = mix(c, c * 0.16 + vec3(0.030, 0.018, 0.040), uSoot); return mix(c, uHaze, uFar);
 }
 // Struck: for a moment only the white paper is left, and the line round it.
 vec3 struck(vec3 c, float where) { return mix(c, vec3(1.0, 0.97, 0.90), uFlash * where); }

@@ -133,6 +133,25 @@ export function fizz(): Float32Array { reseed(65); return level(band(noise(0.34,
 export function drape(dur = 1.5): Float32Array { reseed(67); const o = band(noise(dur, (t) => Math.sin(Math.PI * Math.min(1, t / dur)) ** 1.4 * (0.75 + 0.25 * Math.sin(t * 31))), (t) => 420 + 700 * Math.sin(Math.PI * t / dur), 0.75); for (let k = 0; k < 13; k++) { const s = Math.floor((0.08 + (k / 13) * 0.8 * dur) * RATE), f = 2100 + rnd() * 1500; for (let i = 0; i < 700 && s + i < o.length; i++) o[s + i]! += Math.sin(i * f * 0.000285) * Math.exp(-i / 90) * 0.16; } return level(o, 0.5); }
 export function chill(): Float32Array { reseed(69); const p: [Float32Array, number, number][] = []; for (let i = 0; i < 9; i++) p.push([bell(0.5, [[1900 + rnd() * 3200, 1, 0.08 + rnd() * 0.1]], 0.03), i * 0.028 + rnd() * 0.02, 0.4 + rnd() * 0.4]); return level(mix(0.75, p), 0.4); }
 export function sizzle(): Float32Array { reseed(71); return level(band(noise(0.8, (t) => (1 - Math.exp(-t * 60)) * Math.exp(-t / 0.35) * (0.5 + 0.5 * rnd())), (t) => 3800 - 1800 * t, 0.45), 0.4); }
+/** The wind machine: a drum of cloth, `dur` seconds that can go round and round. */
+export function wind(dur = 4): Float32Array {
+  reseed(81); const over = 0.6, n = Math.floor(dur * RATE), m = Math.floor(over * RATE), a = noise(dur + over, () => 1), b = Float32Array.from(a), w = (k: number, t: number): number => Math.sin(2 * Math.PI * k * t / dur);
+  band(a, (t) => 430 + 170 * w(1, t) + 90 * w(3, t + 0.4), 0.55); band(b, (t) => 1150 + 330 * w(1, t + 0.2) + 160 * w(2, t), 0.10); const o = new Float32Array(n); for (let i = 0; i < a.length; i++) a[i] = a[i]! + 0.30 * b[i]! * (0.6 + 0.4 * w(2, i / RATE));
+  for (let i = 0; i < n; i++) { const k = i < m ? i / m : 1; o[i] = a[i]! * Math.sqrt(k) + (i < m ? (a[n + i] ?? 0) * Math.sqrt(1 - k) : 0); } let p = 1e-6; for (const x of o) p = Math.max(p, Math.abs(x)); for (let i = 0; i < n; i++) o[i] = Math.tanh(o[i]! / p * 2) * 0.55; return o;
+}
+/** The thunder sheet: a crack, and then it rolls away. */
+export function thunder(): Float32Array {
+  reseed(83); const dur = 2.8, crack = noise(dur, (t) => Math.exp(-t / 0.045) + 0.5 * Math.exp(-(((t - 0.11) / 0.03) ** 2)) + 0.35 * Math.exp(-(((t - 0.2) / 0.04) ** 2))); band(crack, (t) => 2600 * Math.exp(-t * 6) + 500, 0.8);
+  const bumps = Array.from({ length: 9 }, () => [0.1 + rnd() * 1.6, 0.06 + rnd() * 0.16, 0.4 + rnd() * 0.6] as const), roll = noise(dur, (t) => (1 - Math.exp(-t * 30)) * Math.exp(-t / 0.95) * (0.35 + bumps.reduce((s, [at, w, g]) => s + g * Math.exp(-(((t - at) / w) ** 2)), 0))); band(roll, (t) => 330 * Math.exp(-t * 0.9) + 95, 0.55);
+  for (let i = 0; i < roll.length; i++) roll[i] = Math.tanh(roll[i]! * 1.6) * 1.0 + crack[i]! * 1.1; return level(roll, 0.85);
+}
+/** Electricity where it should not be. */
+export function zap(): Float32Array { reseed(85); let ph = 0; const o = noise(0.5, (t) => (rnd() < 0.5 + 0.5 * Math.sin(t * 640) ? 1 : 0.15) * Math.exp(-t / 0.16)); band(o, (t) => 3600 - 2600 * t, 0.7); for (let i = 0; i < o.length; i++) { const t = i / RATE; ph += (105 + 40 * Math.sin(t * 60)) / RATE; o[i] = o[i]! + ((ph % 1) - 0.5) * 0.8 * Math.exp(-t / 0.13); } return level(o, 0.6); }
+/** Somebody has pulled the plug: a clunk, and the hum of the lamps runs down. `up`: they come back. */
+export function power(up = false): Float32Array {
+  reseed(87); const dur = up ? 0.75 : 1.0, o = new Float32Array(Math.floor(dur * RATE)); let ph = 0, lp = 0; for (let i = 0; i < o.length; i++) { const t = i / RATE, k = up ? Math.min(1, t / 0.5) : Math.exp(-t / 0.34), f = 46 + 128 * k; ph += f / RATE; const x = ((ph % 1) - 0.5) * 1.2 + 0.5 * Math.sin(4 * Math.PI * ph); lp += (x - lp) * (0.10 + 0.30 * k); o[i] = lp * (up ? Math.min(1, t * 9) * Math.exp(-Math.max(0, t - 0.42) / 0.09) : Math.exp(-t / 0.42)); }
+  const c = noise(0.09, (t) => Math.exp(-t / 0.016)); band(c, () => 1500, 0.7); const s = up ? Math.floor(0.42 * RATE) : 0; for (let i = 0; i < c.length; i++) o[s + i]! += c[i]! * 1.5; for (let i = 0; i < RATE * 0.12; i++) { const t = i / RATE; o[s + i]! += Math.sin(2 * Math.PI * (150 + 90 * Math.exp(-t * 50)) * t) * Math.exp(-t / 0.03) * 1.1; } return level(o, 0.62);
+}
 /** Trumpets: the short call when the show begins (`grand` for the finale). */
 export function fanfare(grand = false): Float32Array {
   reseed(73); const horn = (f: number, d: number): Float32Array => { const n = Math.floor(d * RATE), o = new Float32Array(n); let ph = 0, lp = 0; for (let i = 0; i < n; i++) { const t = i / RATE, a = Math.min(1, t * 34) * Math.min(1, (d - t) * 16) * (0.82 + 0.18 * Math.exp(-t * 12)); ph += 2 * Math.PI * f * (1 - 0.02 * Math.exp(-t * 45) + 0.004 * Math.sin(t * 34)) / RATE; let x = 0; for (let h = 1; h < 10; h++) x += Math.sin(ph * h) / h ** (1.5 - 0.6 * a); lp += (x - lp) * (0.22 + 0.5 * a); o[i] = lp * a; } return o; };
