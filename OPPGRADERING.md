@@ -1149,22 +1149,40 @@ går ned et trinn hvis bildene kommer for sent.
 
 | | De svakeste (10 %) | Midt på | De beste (10 %) |
 |---|---|---|---|
-| Vanlig, barn | 2 | 3 | 6 |
-| Vanlig, vanlig spiller | 7 | 13 | 21 |
-| Vanlig, ivrig | 19 | 25 | 25 |
-| Lett, barn | 13 | 16 | 24 |
+| Vanlig, barn | 2 | 4 | 5 |
+| Vanlig, vanlig spiller | 7 | 13 | 23 |
+| Vanlig, ivrig | 22 | 25 | 25 |
+| Lett, barn | 10 | 16 | 19 |
 | Lett, vanlig spiller | 25 | 25 | 25 |
 
-Målingen stopper ved akt 25. Det er tall fra boter. En person avgjør om det er riktig.
+Målingen stopper ved akt 25. Farten på monstrene slutter aldri å stige, så også den beste
+boten taper til slutt (prøvd til akt 60). Det er tall fra boter. En person avgjør om det
+er riktig.
+
+### Tempo
+
+En måling av hele runder viste at mye av tiden gikk til venting, og at showtime nesten
+aldri kom, fordi applausen ble nullstilt mellom aktene.
+
+| | Før | Nå |
+|---|---|---|
+| Fra siste monster er ute til neste akt er i gang, uten tiden du bruker på å velge | ca. 11 s | ca. 5,5 s |
+| Tid uten noen å skyte på, mens en akt pågår | 12–36 % | 4–15 % |
+| Monstre slått ut i et showtime (midt på) | 1–2 | 6–9 |
+| Tom scene under showtime | 68–75 % | 3–29 % |
 
 ### Tester
 
-16 regeltester, 4 for tekst og lagring, 70 lyder og 108 sjekker i nettleser, der hele turen
-også er kjørt på en maskin som er gjort seks ganger tregere. Fem av regeltestene er nye og
-gjelder dybden. Testen for dobbelttrykk fant en feil da den ble kjørt på en treg maskin: to
-raske trykk ble målt når telefonen fikk tid til å behandle dem, ikke når fingeren traff.
-Gjennomsynet av filmen fant en til: siktet du mot venstre, sto lagene stille. Begge er
-rettet og har fått hver sin test.
+20 regeltester, 4 for tekst og lagring, 70 lyder og 109 sjekker i nettleser, der hele turen
+også er kjørt på en maskin som er gjort seks ganger tregere. Fem av regeltestene gjelder
+dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test:
+
+- **Dobbelttrykk på en treg telefon** ble målt når telefonen fikk tid til å behandle
+  trykkene, ikke når fingeren traff.
+- **Siktet du mot venstre**, sto lagene stille.
+- **Tekst med kant var uleselig på Android med eldre nettleserdel** (før 2024), fordi streken
+  ble tegnet oppå bokstavene. Det viste seg først på bildene fra den simulerte telefonen, og
+  er etterpå prøvd i samme nettleserversjon (113) på utviklingsmaskinen.
 
 ### Gjenstår
 

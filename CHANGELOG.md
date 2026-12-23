@@ -45,7 +45,10 @@ en forklaring ligger i [teater/](teater/README.md).
   Treffer du tyven i tide, kommer bollen tilbake.
 - **Det meste på scenen kan treffes:** sandsekker som faller i hodet på dem, gongen,
   månen, sola og en piñata. Blekk på skjermen tørker du av med fingeren.
-- **Showtime** når alle lampene foran scenen lyser, og **Kong Rap** i hver femte akt.
+- **Showtime** når alle lampene foran scenen lyser: resten av køen strømmer inn, og du skyter
+  raketter så fort du orker. Applausen følger med fra akt til akt. **Kong Rap** kommer i hver
+  femte akt.
+- **Lite venting:** neste akt er i gang noen sekunder etter det siste treffet.
 - **Skyt ned skiltet** med oppgraderingen du vil ha. Tolv å velge i.
 - **Lett**, for de minste: trykk på monsteret, så flyr maten. Fem boller og roligere
   tempo.

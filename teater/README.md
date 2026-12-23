@@ -26,9 +26,9 @@ Du trenger bare å sikte på monsteret slik du ser det. Maten finner selv riktig
 som henger foran, er ikke i veien. Treff lenger bak gir flere poeng.
 
 Et monster som når gulvet, løper etter en bolle. Treffer du tyven før den er ute av
-scenen, kommer bollen tilbake. Når alle lampene foran scenen lyser, er det showtime. Etter
-hver akt skyter du ned skiltet med oppgraderingen du vil ha. Hver femte akt kommer Kong
-Rap.
+scenen, kommer bollen tilbake. Når alle lampene foran scenen lyser, er det showtime: resten
+av køen strømmer inn, og du skyter raketter så fort du orker. Etter hver akt skyter du ned
+skiltet med oppgraderingen du vil ha. Hver femte akt kommer Kong Rap.
 
 ## Kjøre fra kildekoden
 
@@ -77,7 +77,7 @@ npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, fort
 
 | Test | Hva den passer på |
 |---|---|
-| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde |
+| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen |
 | `test/words.ts` | Lagret fremgang tåler skadet innhold, og alt er skrevet på begge språk |
 | `test/sounds.ts` | Hver av de 70 lydene: ingen klipping, ingen klikk, stemmene like sterke |
 | `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen. `SLOW=6` foran gjør maskinen seks ganger tregere |
