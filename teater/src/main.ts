@@ -6,11 +6,13 @@ import { clamp } from './core/math';
 import { Governor, guess, Quality, TIERS } from './gfx/quality';
 import { initShared } from './gfx/skin';
 import type { SetName } from './gfx/sets';
+import { today } from './sim/day';
 import { isBoss, setOf } from './sim/director';
+import { cloths, Done, earned, FeatId, mark, missions, nearest, owed, reach } from './sim/goals';
 import type { Ev, Mode, PerkId, Shot } from './sim/types';
-import { World } from './sim/world';
-import { read, Saved, write } from './store';
-import { getLang, perkName, perkText, setLang, setName, t } from './ui/text';
+import { Snapshot, World } from './sim/world';
+import { Best, read, Saved, turn, write } from './store';
+import { clothName, getLang, perkName, perkText, setLang, setName, t } from './ui/text';
 import { Popups } from './ui/popups';
 import { UI } from './ui/ui';
 import { DISH } from './view/food';
@@ -28,6 +30,7 @@ type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'fallen'
 class Game {
   private r!: THREE.WebGLRenderer; private th!: Theatre; private snd = new Sound(); private ui!: UI; private air = new Popups(document.getElementById('air')!); private title!: Title; private peek!: Peek; private signs: Sign[] = []; private offers: PerkId[] = [];
   private wd = new World(1); private state: State = 'boot'; private paused = false; private t = 0; private last = 0; private saved: Saved = read(); private gov!: Governor; private dirty = true; private hidden = false; private lost = false; private lit = false; private total = 1; private hurt = 0; private helped = 0; private gpu = ''; private dpr = 1; private after: { t: number; f: () => void }[] = []; private mounted = ''; private acted = false;
+  /** What this run has brought, and when that was last looked into. */ private won: { done: Done[]; feats: FeatId[]; cloth: number | null } = { done: [], feats: [], cloth: null }; private looked = 0;
   private aim = { on: false, pull: 0, x: 0, y: 0 }; private ptr: { id: number; x: number; y: number; far: number; up: boolean; told: boolean } | null = null; private lastTap = 0; private fingers = new Set<number>(); private twoAt = 0; private wiping = false;
 
   async boot(): Promise<void> {
@@ -39,8 +42,10 @@ class Game {
     initShared(); const tier = TIERS[this.gov.tier];
     try { await Promise.all([loadModels([...HOUSE, ...CREATURES, ...PROPS], (k) => UI.lamps(k * 0.85)), document.fonts?.load('800 40px Gluten').catch(() => {}), document.fonts?.load('700 40px Nunito').catch(() => {})]); } catch { UI.bootFail('lost', true); return; }
     setDetail(tier.light); this.th = new Theatre(r, tier, this.snd, this.air); this.title = new Title(this.th.scene); this.peek = new Peek(this.th.scene, this.th.stage.curtain); this.th.buzz = (ms) => this.buzz(ms); this.th.onInk = () => { if (!this.saved.seen.includes('wipe')) { this.saved.seen.push('wipe'); this.ui.hint(t('wipe'), null, 'high'); this.later(2.4, () => this.ui.hint(null)); } };
-    this.ui = new UI(document.getElementById('ui')!, { press: () => { this.snd.wake(); this.snd.play('click', { gain: 0.6 }); }, goOn: () => this.start(true), mode: (m) => this.setMode(m), resume: () => this.pause(false), again: () => this.again(), menu: () => this.toMenu(), change: () => this.changed(), settings: () => this.ui.settings() }, this.saved.set);
-    this.size(); this.apply(); this.set('natt'); UI.lamps(0.9); await warm(this.th); UI.lamps(1);
+    this.ui = new UI(document.getElementById('ui')!, { press: () => { this.snd.wake(); this.snd.play('click', { gain: 0.6 }); }, goOn: () => this.start(true), mode: (m) => this.setMode(m), resume: () => this.pause(false), again: () => this.again(), menu: () => this.toMenu(), change: () => this.changed(), settings: () => this.ui.settings(), poster: () => this.poster(), daily: (on) => this.start(on, true), hang: (i) => this.dress(i), save: () => write(this.saved) }, this.saved);
+    // What the best runs of earlier versions show has been done.
+    for (const id of owed(Math.max(this.saved.best.vanlig.act, this.saved.best.lett.act))) if (!this.saved.won[id]) { this.saved.won[id] = today(); this.saved.news.push(id); }
+    this.th.stage.curtain.dress(this.saved.cloth); this.size(); this.apply(); this.set('natt'); UI.lamps(0.9); await warm(this.th); UI.lamps(1);
     this.listen(); this.toMenu(true); this.last = performance.now(); if (!new URLSearchParams(location.search).has('still')) requestAnimationFrame((n) => this.frame(n)); setTimeout(() => { UI.bootDone(); host?.ready?.(); }, 120); (window as unknown as { ready: boolean; game: Game }).ready = true; (window as unknown as { game: Game }).game = this;
   }
 
@@ -49,34 +54,39 @@ class Game {
   private later(s: number, f: () => void): void { this.after.push({ t: s, f }); }
   private set(name: SetName): void { const easy = this.wd.mode === 'lett', k = `${name} ${easy}`; if (this.mounted === k) return; this.mounted = k; this.th.mount(name, easy); }
   private toMenu(first = false): void {
-    this.after = []; this.ui.shut(); this.paused = false; this.clearSigns(); this.th.empty(); this.air.clear(); this.state = 'menu'; this.wd = new World(1, this.saved.mode); this.wd.idle(); this.wd.meets = (s) => this.met(s); this.th.stage.curtain.open.to = 0; if (first) this.th.stage.curtain.open.set(0); this.title.show(true); this.peek.clear(); this.peek.start(); this.ui.hudOn(false); this.ui.hint(null); this.drawMenu(); this.snd.tune(true); this.acted = false;
+    if (this.state !== 'boot' && this.state !== 'menu') this.note(false); this.won = { done: [], feats: [], cloth: null }; this.after = []; this.ui.hush(); this.ui.shut(); this.paused = false; this.clearSigns(); this.th.empty(); this.air.clear(); this.state = 'menu'; this.wd = new World(1, this.saved.mode); this.wd.idle(); this.wd.meets = (s) => this.met(s); this.th.stage.curtain.open.to = 0; if (first) this.th.stage.curtain.open.set(0); this.title.show(true); this.peek.clear(); this.peek.start(); this.ui.hudOn(false); this.ui.hint(null); this.drawMenu(); this.snd.tune(true); this.acted = false; if (!first) this.later(1.0, () => this.hang(false));
   }
-  private drawMenu(): void { const m = this.saved.mode, r = this.saved.run; this.ui.menu(true, m, this.saved.best[m], r && r.mode === m ? r.act : null); }
+  private drawMenu(): void { turn(this.saved, today()); this.ui.menu(true); }
+  private poster(): void { turn(this.saved, today()); this.ui.poster(); }
   private setMode(m: Mode): void { this.saved.mode = m; write(this.saved); this.wd.mode = m; this.drawMenu(); }
   /** Food thrown before the curtain goes up: at the letters, a nose, a sign. */
   private met(s: Shot): boolean {
     const juice = DISH.tomat.juice; if (this.state === 'choose') { if (s.z > 2.35 || s.z < 1.6) return false; for (const g of this.signs) if (g.has(s.x, s.y)) { this.splash(s, juice); this.choose(g, s.x); return true; } return false; }
     if (s.z < 2.5 && s.z > 1.9 && Math.abs(s.y - this.title.y) < 0.75 && this.title.hit(s.x)) { this.splash(s, juice); this.snd.play('wood', { x: s.x }); this.snd.play('metal', { x: s.x, gain: 0.5 }); this.th.bits.sparks(new THREE.Vector3(s.x, s.y, s.z), 12, '#ffe0a0', 6); this.go(); return true; }
-    if (s.z < 2.9 && s.z > 1.3) { const who = this.peek.hit(s.x, s.y, juice); if (who) { this.splash(s, juice); this.snd.say(who, 'ouch', s.x, 0.9); this.th.hold(0.06); this.go(); return true; } } return false;
+    if (s.z < 2.9 && s.z > 1.3) { const who = this.peek.hit(s.x, s.y, juice); if (who) { this.splash(s, juice); this.snd.say(who, 'ouch', s.x, 0.9); this.th.hold(0.06); if (!this.saved.won.nose) this.award('nose'); this.go(); return true; } } return false;
   }
   private splash(s: Shot, c: string): void { const p = new THREE.Vector3(s.x, s.y, s.z + 0.2); this.th.bits.splash(p, new THREE.Vector3(0, 0.3, 1), 22, c, 1.2); this.th.eye.bang(0.25); this.snd.play('splat', { x: s.x }); this.buzz(20); }
   /** The first throw lifts the curtain. */
   private go(): void { if (this.state === 'menu' && !this.acted) { this.acted = true; this.later(0.32, () => this.start(false)); } }
 
-  private start(on: boolean): void {
-    if (this.state !== 'menu' && this.state !== 'over') return; this.snd.wake(); this.snd.tune(false); const run = this.saved.run, m = this.saved.mode; let n = 1; if (on && run) { this.wd = World.load(run); n = run.act; } else this.wd = new World(Math.floor(Math.random() * 1e9) + 1, m);
-    this.saved.plays++; this.ui.shut(); this.title.show(false); this.peek.stop(); this.ui.menu(false); this.ui.points(this.wd.score, true); this.ui.streak(1); this.open(n);
+  /** `on`: from where it was left. `day`: the challenge of the day, which has a run and records of its own. */
+  private start(on: boolean, day = false): void {
+    if (this.state !== 'menu' && this.state !== 'over') return; const s = this.saved, d = today(); if (day && s.day.on !== d) { this.toMenu(); this.poster(); return; }  // midnight has passed: there is another one now
+    this.snd.wake(); this.snd.tune(false); const run = day ? s.day.run : s.run; let n = 1; s.plays++; if (on && run) { this.wd = World.load(run); n = run.act; } else { this.wd = day ? World.of(d, s.mode) : new World(Math.floor(Math.random() * 1e9) + 1, s.mode); this.wd.no = s.plays; }
+    if (this.state === 'over') this.won = { done: [], feats: [], cloth: null }; this.ui.shut(); this.title.show(false); this.peek.stop(); this.ui.menu(false); this.ui.points(this.wd.score, true); this.ui.streak(1); this.open(n);
   }
   /** Up with the curtain. */
   private open(n: number): void {
-    this.state = 'opening'; this.wd.idle(); this.wd.act.n = n; this.set(setOf(n)); this.saved.run = { ...this.wd.save(), act: n }; write(this.saved); this.ui.hudOn(true); this.ui.between(false); this.ui.act(n, 0); this.ui.streak(this.wd.mult); this.ui.points(this.wd.score, true); const boss = isBoss(n);
+    this.state = 'opening'; this.wd.idle(); this.wd.act.n = n; this.set(setOf(n)); this.park({ ...this.wd.save(), act: n }); write(this.saved); this.ui.hudOn(true); this.ui.between(false); this.ui.act(n, 0); this.ui.streak(this.wd.mult); this.ui.points(this.wd.score, true); const boss = isBoss(n);
     this.later(0.12, () => { this.ui.card(t('act', { n }), boss ? t('coming') : setName(setOf(n)), boss ? 2300 : 1800, boss ? 'gold' : ''); this.snd.make(boss ? 'roll' : 'drape', { gain: boss ? 0.8 : 0.7 }); if (!boss) this.snd.play('intro', { gain: 0.8, delay: 0.05 }); });
     this.later(boss ? 1.0 : 0.3, () => { this.peek.clear(); this.th.stage.curtain.open.to = 1; if (boss) this.snd.make('drape', { gain: 0.6 }); this.th.stage.please(0.8); }); this.later(boss ? 1.8 : 0.95, () => this.play(n));
   }
+  /** Where an unfinished run waits: the ordinary one, or that of the day. */
+  private park(r: Snapshot | null): void { if (this.wd.day) this.saved.day.run = r; else this.saved.run = r; }
   private play(n: number): void { this.th.empty(); this.wd.begin(n); this.state = 'act'; this.total = this.wd.act.cues.reduce((s, c) => s + c.n, 0) || 1; this.hurt = this.wd.plate; this.helped = 0; }
   private cleared(): void {
-    this.state = 'clear'; const n = this.wd.act.n, whole = this.wd.plate >= this.hurt; let sub = ''; if (whole) { const b = 50 * n; this.wd.score += b; sub = `${t('perfect')} +${b}`; this.later(0.6, () => this.ui.points(this.wd.score)); } this.ui.hint(null); this.ui.king(null); this.saved.run = { ...this.wd.save(), act: n + 1 }; this.keep(); write(this.saved);
-    this.later(0.15, () => this.ui.card(t('clear'), sub, 1850, 'gold')); this.later(1.15, () => { this.th.stage.curtain.open.to = 0; this.snd.make('drape', { gain: 0.6 }); }); this.later(2.0, () => this.offer());
+    this.state = 'clear'; const n = this.wd.act.n, whole = this.wd.plate >= this.hurt; let sub = ''; if (whole) { const b = 50 * n; this.wd.score += b; sub = `${t('perfect')} +${b}`; this.later(0.6, () => this.ui.points(this.wd.score)); } this.ui.hint(null); this.ui.king(null); this.park({ ...this.wd.save(), act: n + 1 }); this.keep(); this.visit(); this.reap(true); this.note(false); write(this.saved);
+    this.later(0.15, () => this.ui.card(t('clear'), sub, 1850, 'gold')); this.later(1.15, () => { this.th.stage.curtain.open.to = 0; this.snd.make('drape', { gain: 0.6 }); }); this.later(2.0, () => (this.hang() ? this.later(2.0, () => this.offer()) : this.offer()));
   }
   private offer(): void {
     const wd = this.wd, list = wd.offer(); this.th.empty(); this.set(setOf(wd.act.n + 1)); const n = wd.act.n; wd.idle(); wd.act.n = n; if (!list.length) { this.open(n + 1); return; } this.state = 'choose'; this.ui.between(true); wd.meets = (s) => this.met(s); this.offers = list; const Y = [6.95, 5.2, 3.45];
@@ -84,12 +94,32 @@ class Game {
   }
   private choose(g: Sign, x: number): void { if (this.state !== 'choose') return; const k = this.offers[g.i]!; this.state = 'opening'; this.wd.take(k); this.wd.drain(); this.ui.hint(null); for (const q of this.signs) q.choose(q === g, x); this.snd.play('record', { gain: 0.8 }); this.snd.make('cheer', { gain: 0.5, gap: 0 }); this.th.stage.please(0.6); const p = new THREE.Vector3(0, g.y, 2.6); this.th.bits.confetti(p, new THREE.Vector3(0, 0.5, 0.4), 40, 7, 1.2); this.th.bits.stars(p, 10, 5, 0.16); this.later(0.85, () => this.open(this.wd.act.n + 1)); this.later(2.1, () => this.clearSigns()); }
   private clearSigns(): void { this.signs.forEach((s) => s.dispose()); this.signs = []; }
-  private keep(): boolean { const b = this.saved.best[this.wd.mode], rec = this.wd.score > b.score; b.score = Math.max(b.score, Math.floor(this.wd.score)); b.act = Math.max(b.act, this.wd.act.n); return rec; }
+  /** The records this run is measured by. */
+  private get board(): Best { return (this.wd.day ? this.saved.day : this.saved).best[this.wd.mode]; }
+  private keep(): boolean { const b = this.board, rec = this.wd.score > b.score; b.score = Math.max(b.score, Math.floor(this.wd.score)); b.act = Math.max(b.act, this.wd.act.n); return rec; }
   private fell(): void {
-    this.state = 'fallen'; const wd = this.wd, old = { ...this.saved.best[wd.mode] }, rec = this.keep() && old.score > 0; this.saved.run = null; write(this.saved); this.ui.hint(null); this.ui.king(null); this.later(1.7, () => { this.th.stage.curtain.open.to = 0; this.snd.make('drape', { gain: 0.6 }); });
-    this.later(2.7, () => { const n = wd.act.n; this.th.empty(); wd.idle(); wd.act.n = n; this.state = 'over'; this.ui.hudOn(false); this.peek.start(true); this.ui.over({ score: Math.floor(wd.score), best: this.saved.best[wd.mode], record: rec, act: n, hits: wd.hits, kos: wd.kos, streak: wd.bestStreak }); if (rec) { this.snd.play('record', { gain: 0.9 }); this.th.cannons(50); this.th.bits.rain(80); this.th.stage.please(1); } });
+    this.state = 'fallen'; const wd = this.wd, old = this.board.score, rec = this.keep() && old > 0; this.park(null); this.visit(); this.reap(true); const near = nearest(this.saved.quests[wd.mode], wd)?.s ?? null; this.note(true); write(this.saved); this.ui.hint(null); this.ui.king(null); this.later(1.7, () => { this.th.stage.curtain.open.to = 0; this.snd.make('drape', { gain: 0.6 }); });
+    const show = (): void => { const n = wd.act.n; this.th.empty(); wd.idle(); wd.act.n = n; this.state = 'over'; this.ui.hudOn(false); this.peek.start(true); this.ui.over({ score: Math.floor(wd.score), best: this.board, record: rec, act: n, hits: wd.hits, kos: wd.kos, streak: wd.bestStreak, day: wd.day, ...this.won, near, run: wd }); if (rec) { this.snd.play('record', { gain: 0.9 }); this.th.cannons(50); this.th.bits.rain(80); this.th.stage.please(1); } };
+    this.later(2.7, () => (this.hang() ? this.later(2.1, show) : show()));
   }
-  private again(): void { this.saved.run = null; this.after = []; this.paused = false; this.clearSigns(); this.air.clear(); if (this.state === 'over') { this.start(false); return; } this.th.empty(); this.state = 'over'; this.th.stage.curtain.open.to = 0; this.start(false); }
+  private again(): void { const day = !!this.wd.day; this.park(null); if (this.state !== 'over') { this.note(true); this.th.empty(); this.state = 'over'; this.th.stage.curtain.open.to = 0; } this.after = []; this.paused = false; this.clearSigns(); this.air.clear(); this.start(false, day); }
+
+  // ------------------------------------------------------------ what there is to go for
+
+  /** Gives what has been earned, at once. `end`: the act is over. */
+  private reap(end = false): void {
+    const s = this.saved, w = this.wd, got = reach(s.quests[w.mode], w); for (const k of w.felled) if (!s.cast.includes(k)) s.cast.push(k); w.felled.clear();
+    for (const d of got) { this.won.done.push(d); this.ui.done(d); } for (const id of earned(s.won, w, { cast: s.cast, days: s.day.days }, end)) this.award(id); if (!got.length) return;
+    const n = missions(Object.values(s.quests)), had = cloths(n - got.length), has = cloths(n); if (has > had) { s.cloth = this.won.cloth = has - 1; for (let i = had; i < has; i++) s.news.push(`c${i}`); } this.snd.play('reveal', { gain: 0.8 }); this.th.stage.please(0.5); write(s);
+  }
+  private award(id: FeatId): void { this.saved.won[id] = today(); this.saved.news.push(id); this.won.feats.push(id); this.ui.won(id); this.snd.play('harp', { gain: 0.9 }); this.th.stage.please(0.6); write(this.saved); }
+  /** Remembers how near the missions came. */
+  private note(ended: boolean): void { mark(this.saved.quests[this.wd.mode], this.wd, ended); }
+  /** Counts the days on which the challenge of the day was played: an act of it, or to its end. */
+  private visit(): void { const d = this.saved.day, n = this.wd.day; if (n && d.last !== n) { d.last = n; d.days++; } }
+  /** A curtain that has been won is hung up as soon as the old one is down. Says whether there was one. */
+  private hang(say = true): boolean { const n = this.saved.cloth; if (this.th.stage.curtain.cloth === n) return false; this.dress(n, 1.3); if (say) { this.ui.card(t('clothNew'), clothName(n), 2100, 'gold'); this.snd.make('cheer', { gain: 0.6, delay: 0.5 }); this.th.stage.please(1); } return true; }
+  private dress(i: number, secs = 0.9): void { this.saved.cloth = i; write(this.saved); this.th.stage.curtain.dress(i, secs); this.snd.make('drape', { gain: 0.6 }); this.snd.play('harp', { gain: 0.6, delay: 0.1 }); this.dirty = true; }
 
   // ------------------------------------------------------------ settings, pause, the app going away
 
@@ -99,7 +129,7 @@ class Game {
   }
   private retune(): void { this.th.q = TIERS[this.gov.tier]; setDetail(this.th.q.light); const k = this.th.stage.key.shadow; if (k.mapSize.x !== this.th.q.shadow) { k.mapSize.set(this.th.q.shadow, this.th.q.shadow); k.map?.dispose(); k.map = null; } for (const b of this.th.stage.beams) b.m.visible = this.th.q.beams; this.size(); }
   private buzz(ms: number): void { if (!this.saved.set.buzz || ms < 8) return; if (host?.buzz) host.buzz(ms); else { try { navigator.vibrate?.(ms); } catch { /* not allowed */ } } }
-  private pause(on: boolean): void { if (on === this.paused) return; if (on && (this.state === 'menu' || this.state === 'over' || this.state === 'boot' || this.state === 'fallen')) return; this.paused = on; this.dirty = true; this.drop(); if (on) { this.snd.play('pause', { gain: 0.7 }); this.snd.clap(0); this.ui.pause(this.wd.act.n, this.wd.score); } else { this.snd.play('resume', { gain: 0.7 }); this.ui.shut(); this.last = performance.now(); } }
+  private pause(on: boolean): void { if (on === this.paused) return; if (on && (this.state === 'menu' || this.state === 'over' || this.state === 'boot' || this.state === 'fallen')) return; this.paused = on; this.dirty = true; this.drop(); if (on) { this.snd.play('pause', { gain: 0.7 }); this.snd.clap(0); this.ui.pause(this.wd); } else { this.snd.play('resume', { gain: 0.7 }); this.ui.shut(); this.last = performance.now(); } }
   /** The back button. Says whether there was anything to go back from. */
   back(): boolean { if (this.ui.open) { if (this.state === 'over') { this.toMenu(); return true; } this.ui.back(); if (!this.ui.open && this.paused) this.pause(false); return true; } if (this.state === 'menu') return false; if (this.state === 'fallen') return true; this.pause(true); return true; }
   private away(h: boolean): void { this.hidden = h; if (h) { this.fingers.clear(); this.twoAt = 0; this.drop(); this.pause(true); this.snd.sleep(); write(this.saved); } else { if (this.lost) { location.reload(); return; } this.snd.rouse(); this.last = performance.now(); this.dirty = true; } }
@@ -166,7 +196,7 @@ class Game {
     for (const a of this.after) a.t -= dt; const due = this.after.filter((a) => a.t <= 0); if (due.length) { this.after = this.after.filter((a) => a.t > 0); for (const a of due) a.f(); }
     const w = this.wd, pace = th.pace(dt) * (this.state === 'act' ? w.calm : 1), wdt = dt * pace; this.snd.rate = pace < 0.1 ? 1 : 0.4 + 0.6 * Math.min(1, pace); w.update(wdt); for (const e of w.drain()) this.event(e);
     th.update(dt, wdt, this.wd, this.aim); this.title.update(dt); this.peek.update(dt, this.wd.aim.x, this.wd.aim.y, this.aim.on); for (const [i, s] of this.signs.entries()) { s.hover(this.state === 'choose' && this.aim.on && s.has(this.wd.aim.x * 0.89, 6 + (this.wd.aim.y - 6) * 0.89)); s.update(dt, this.signs[i - 1]); }
-    if (this.state === 'act') { const left = w.act.cues.reduce((s, c) => s + c.n, 0) + w.actors.filter((a) => !a.ko && !a.small).length; this.ui.act(w.act.n, 1 - left / this.total); this.ui.points(Math.floor(w.score)); this.ui.streak(w.mult); const k = w.actors.find((a) => a.boss); this.ui.king(k && !k.ko ? k.hp / k.max : null); if (!this.saved.seen.includes(w.mode) && w.actTime > 1.6) this.ui.hint(this.aim.on ? null : t(w.mode === 'lett' ? 'hintTap' : 'hintPull'), w.mode === 'lett' ? 'tap' : 'pull', 'low'); }
+    if (this.state === 'act') { const left = w.act.cues.reduce((s, c) => s + c.n, 0) + w.actors.filter((a) => !a.ko && !a.small).length; this.ui.act(w.act.n, 1 - left / this.total); this.ui.points(Math.floor(w.score)); this.ui.streak(w.mult); const k = w.actors.find((a) => a.boss); this.ui.king(k && !k.ko ? k.hp / k.max : null); if ((this.looked -= dt) < 0) { this.looked = 0.2; this.reap(); } if (!this.saved.seen.includes(w.mode) && w.actTime > 1.6) this.ui.hint(this.aim.on ? null : t(w.mode === 'lett' ? 'hintTap' : 'hintPull'), w.mode === 'lett' ? 'tap' : 'pull', 'low'); }
     this.ui.update(dt);
   }
   private event(e: Ev): void {

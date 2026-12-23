@@ -1,28 +1,31 @@
+import { kit, today } from '../sim/day';
+import type { Done, FeatId, Slot } from '../sim/goals';
 import type { Mode } from '../sim/types';
-import type { Best, Settings } from '../store';
-import { Key, num, t } from './text';
+import type { World } from '../sim/world';
+import type { Best, Saved, Settings } from '../store';
+import { PERK_COLOUR } from '../view/icons';
+import { CROWN, featPic, FINGER, GEAR, h, perkPic, poster, questPic, sample, svg } from './dom';
+import { featsPage, got, missionsPage, posterPage, Press, sheet, task } from './programme';
+import { clothName, dayName, featName, Key, num, questText, t } from './text';
 
-type Kid = Node | string | null | false;
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k) e.append(k); return e; }
-const svg = (s: string): HTMLElement => { const e = h('span'); e.innerHTML = s; return e.firstElementChild as HTMLElement; };
-const GEAR = '<svg viewBox="0 0 24 24" fill="#4a0d1c" aria-hidden="true"><path fill-rule="evenodd" d="M10.2 2h3.6l.5 2.6 1.7.7 2.2-1.5 2.5 2.5-1.5 2.2.7 1.7 2.6.5v3.6l-2.6.5-.7 1.7 1.5 2.2-2.5 2.5-2.2-1.5-1.7.7-.5 2.6h-3.6l-.5-2.6-1.7-.7-2.2 1.5-2.5-2.5 1.5-2.2-.7-1.7L1.5 14.3v-3.6l2.6-.5.7-1.7L3.300 6.300 5.800 3.800 8 5.300l1.700-.7zM12 8.600a3.900 3.900 0 100 7.800 3.900 3.900 0 000-7.800z"/></svg>';
-const CROWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19.500 1.500 7.500l5.700 4L12 4l4.800 7.500 5.700-4L21 19.500z" fill="#ffc247" stroke="#4a0d1c" stroke-width="1.800" stroke-linejoin="round"/><circle cx="12" cy="15" r="1.700" fill="#d0203c"/></svg>';
-const FINGER = '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M19 4a5 5 0 015 5v15l12 3.500c4 1.200 6 4 5.500 8L39.500 47c-.8 4.500-4 7-8.500 7h-7c-3.500 0-6-1.300-8-4L6 36c-1.700-2.300-1.400-5 .6-6.500 2-1.500 4.400-1.200 6.200.6L14 31.400V9a5 5 0 015-5z" fill="#fff6e6" stroke="#4a0d1c" stroke-width="3" stroke-linejoin="round"/></svg>';
-
-export interface Result { score: number; best: Best; record: boolean; act: number; hits: number; kos: number; streak: number }
-export interface Acts { press(): void; goOn(): void; mode(m: Mode): void; resume(): void; again(): void; menu(): void; change(s: Settings): void; settings(): void }
+export interface Result {
+  score: number; best: Best; record: boolean; act: number; hits: number; kos: number; streak: number; /** The day it belongs to, or 0. */ day: number;
+  /** What was won in it: missions, medals, a curtain. */ done: Done[]; feats: FeatId[]; cloth: number | null;
+  /** The mission that was nearest to being done, as it stood. */ near: Slot | null; run: World;
+}
+export interface Acts { press(): void; goOn(): void; mode(m: Mode): void; resume(): void; again(): void; menu(): void; change(): void; settings(): void; /** To the poster of the day, and from it. */ poster(): void; daily(on: boolean): void; hang(i: number): void; save(): void }
 
 /** Everything on the screen that is print rather than play. */
 export class UI {
-  private hud = h('div', 'hud away'); private pts = h('b'); private mult = h('span', 'mult'); private where = h('span'); private way = h('i'); private bar = h('div', 'king'); private hp = h('i'); private lag = h('s'); private menuEl = h('div', 'menu away'); private hintEl: HTMLElement | null = null; private veil: HTMLElement | null = null; private stack: (() => HTMLElement)[] = []; private shown = 0; private to = 0; private m = 1; private hintKey = '';
-  constructor(private root: HTMLElement, private acts: Acts, private set: Settings) {
+  private hud = h('div', 'hud away'); private pts = h('b'); private mult = h('span', 'mult'); private where = h('span'); private way = h('i'); private bar = h('div', 'king'); private hp = h('i'); private lag = h('s'); private menuEl = h('div', 'menu away'); private hintEl: HTMLElement | null = null; private veil: HTMLElement | null = null; private stack: (() => HTMLElement)[] = []; private shown = 0; private to = 0; private m = 1; private hintKey = ''; private told: HTMLElement[] = [];
+  private press: Press = { ticket: (k, f, main, o) => this.ticket(k, f, main, o), tap: (b, f) => this.tap(b, f) };
+  constructor(private root: HTMLElement, private acts: Acts, private saved: Saved) {
     const l = h('div', 'points', this.pts, this.mult), r = h('div', 'where', this.where, h('div', 'way', this.way)); this.hud.append(l, r); this.bar.append(svg(CROWN), h('div', 'hp', this.lag, this.hp)); this.bar.hidden = true; root.append(this.hud, this.bar, this.menuEl); this.mult.hidden = true; this.pts.textContent = '0'; this.menuEl.inert = true;
   }
   static lamps(k: number): void { const l = document.querySelector('#boot .lamps')!; if (!l.children.length) for (let i = 0; i < 9; i++) l.append(h('i')); [...l.children].forEach((e, i) => e.classList.toggle('on', i < k * 9 - 0.01)); }
-  static bootDone(): void { document.getElementById('boot')!.classList.add('done'); }
+  /** The house opens. The pictures of the pages come now, so that they are there when a page is opened. */
+  static bootDone(): void { document.getElementById('boot')!.classList.add('done'); for (const f of ['tegn', 'tepper', poster(today())]) new Image().src = `img/${f}.webp`; }
   static bootFail(k: Key, retry: boolean): void { const b = document.getElementById('boot')!; b.classList.remove('done'); b.querySelector('.say')!.textContent = t(k); (b.querySelector('.lamps') as HTMLElement).hidden = true; if (retry && !b.querySelector('button')) { const x = h('button', 'ticket main', t('retry')); x.onclick = () => location.reload(); b.querySelector('.boot-in')!.append(x); } }
-  /** Written anew (after a change of language). */
-  use(s: Settings): void { this.set = s; }
   private tap(b: HTMLElement, f: () => void): void { b.addEventListener('click', (e) => { e.stopPropagation(); this.acts.press(); f(); }); }
   private ticket(k: Key, f: () => void, main = false, o = {}): HTMLButtonElement { const b = h('button', `ticket${main ? ' main' : ''}`, t(k, o)); this.tap(b, f); return b; }
   private seg<T>(items: [T, string][], now: T, f: (v: T) => void, name: string): HTMLElement { const g = h('div', 'seg'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', name); for (const [v, s] of items) { const b = h('button', '', s); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(v === now)); this.tap(b, () => { for (const q of g.children) q.setAttribute('aria-checked', String(q === b)); f(v); }); g.append(b); } return g; }
@@ -39,31 +42,52 @@ export class UI {
   card(text: string, sub = '', ms = 1800, cls = ''): HTMLElement { this.root.querySelectorAll('.card').forEach((e) => e.remove()); const e = h('div', `card ${cls}`); [...text].forEach((c, i) => { const s = h('span', '', c === ' ' ? '\u00a0' : c); s.style.setProperty('--i', String(i)); e.append(s); }); if (sub) e.append(h('small', '', sub)); e.style.setProperty('--ms', `${ms}ms`); e.style.setProperty('--n', String(Math.max(6, text.length))); this.root.append(e); setTimeout(() => e.remove(), ms); return e; }
   fresh(name: string): void { this.root.querySelectorAll('.fresh').forEach((e) => e.remove()); const e = h('div', 'fresh', h('small', '', t('fresh')), name); this.root.append(e); setTimeout(() => e.remove(), 2600); }
   hint(text: string | null, finger: 'pull' | 'tap' | null = null, where: '' | 'low' | 'mid' | 'high' = ''): void { const k = `${text}|${finger}|${where}`; if (k === this.hintKey) return; this.hintKey = k; this.hintEl?.remove(); this.hintEl = null; if (!text) return; this.hintEl = h('div'); this.hintEl.append(h('div', `hint ${where}`, text)); if (finger) { const f = h('div', `finger${finger === 'tap' ? ' tap' : ''}`); f.innerHTML = FINGER; this.hintEl.append(f); } this.root.append(this.hintEl); }
+  /** Good news while the play goes on: a ticket from above, one at a time. */
+  done(d: Done): void { this.news(questPic(d.id), t('questDone'), questText(d.id, d.goal)); }
+  won(id: FeatId): void { this.news(featPic(id), t('featNew'), featName(id)); }
+  private news(pic: HTMLElement, small: string, text: string): void { const e = h('div', 'toast', pic, h('div', '', h('small', '', small), h('b', '', text))); e.setAttribute('role', 'status'); this.told.push(e); if (this.told.length === 1) this.tell(); }
+  private tell(): void { const e = this.told[0]; if (!e) return; this.root.append(e); setTimeout(() => { e.remove(); if (this.told[0] === e) { this.told.shift(); this.tell(); } }, 2600); }
+  hush(): void { for (const e of this.told) e.remove(); this.told = []; }
 
   // ---- before the curtain
-  menu(on: boolean, mode: Mode = 'vanlig', best: Best = { score: 0, act: 0 }, run: number | null = null): void {
-    const M = this.menuEl; M.classList.toggle('away', !on); M.inert = !on; if (!on) return; M.replaceChildren(); if (best.score > 0) M.append(h('div', 'best', t('best'), h('b', '', num(best.score)), t('act', { n: best.act }).toLowerCase()));
+  menu(on: boolean): void {
+    const M = this.menuEl, s = this.saved, m = s.mode, best = s.best[m], run = s.run?.mode === m ? s.run : null; M.classList.toggle('away', !on); M.inert = !on; if (!on) return; M.replaceChildren(); if (best.score > 0) M.append(h('div', 'best', t('best'), h('b', '', num(best.score)), t('act', { n: best.act }).toLowerCase()));
     const g = h('button', 'round gear'); g.setAttribute('aria-label', t('settings')); g.append(svg(GEAR)); this.tap(g, () => this.acts.settings()); M.append(g);
-    const go = h('div', 'go'); if (run) go.append(this.ticket('goOn', () => this.acts.goOn(), true, { n: run })); M.append(h('p', 'prompt', t(mode === 'lett' ? 'startEasy' : 'start')), go);
-    const why = h('div', 'why', t(mode === 'lett' ? 'easyWhy' : 'normalWhy')); M.append(h('div', 'modes', this.seg<Mode>([['vanlig', t('normal')], ['lett', t('easy')]], mode, (m) => this.acts.mode(m), t('normal')), why));
+    M.append(h('div', 'prompt', h('p', '', t(m === 'lett' ? 'startEasy' : 'start')), m === 'lett' ? h('small', '', t('easyWhy')) : null));
+    const lead = kit(s.day.on).lead, d = this.ticket('day', () => this.acts.poster()); d.classList.add('daily'); d.prepend(perkPic(lead, PERK_COLOUR[lead])); M.append(h('div', `go${run ? ' two' : ''}`, run ? this.ticket('goOn', () => this.acts.goOn(), true, { n: run.act }) : null, d));
+    const nook = (side: string, pic: HTMLElement, k: Key, news: number, f: () => void): void => { const b = h('button', `nook ${side}`, pic, h('span', '', t(k)), news ? h('b', 'dot', String(news)) : null); if (news) b.setAttribute('aria-label', `${t(k)}. ${t('unseen', { n: news })}`); this.tap(b, f); M.append(b); }, cloth = s.news.filter((k) => /^c\d$/.test(k)).length;
+    nook('left', featPic('sharp'), 'quests', cloth, () => this.missions()); nook('right', featPic('first'), 'feats', s.news.length - cloth, () => this.feats());
+    M.append(h('div', 'modes', this.seg<Mode>([['vanlig', t('normal')], ['lett', t('easy')]], m, (x) => this.acts.mode(x), t('normal'))));
   }
 
   // ---- the programme
   get open(): boolean { return !!this.veil; }
   private page(make: () => HTMLElement, clear = false): void { this.stack.push(make); this.draw(clear); }
-  private draw(clear = false): void { this.veil?.remove(); this.veil = null; const m = this.stack[this.stack.length - 1]; this.root.classList.toggle('paged', !!m); if (!m) return; const p = m(); p.classList.add('page'); p.setAttribute('role', 'dialog'); this.veil = h('div', `veil${clear ? ' clear' : ''}`, p); this.root.append(this.veil); }
+  private draw(clear = false): void { const y = this.veil?.querySelector('.scroll')?.scrollTop ?? 0; this.veil?.remove(); this.veil = null; const m = this.stack[this.stack.length - 1]; this.root.classList.toggle('paged', !!m); if (!m) return; const p = m(); p.classList.add('page'); p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', p.querySelector('h2')?.textContent ?? ''); this.veil = h('div', `veil${clear ? ' clear' : ''}`, p); this.root.append(this.veil); if (this.same === m) { p.classList.add('still'); p.querySelector('.scroll')!.scrollTop = y; } this.same = m; }
+  private same: (() => HTMLElement) | null = null;
   /** One page back. Says whether there was one. */
   back(): boolean { if (!this.stack.length) return false; this.stack.pop(); this.draw(); return true; }
   shut(): void { this.stack = []; this.draw(); }
-  pause(act: number, score: number): void { this.page(() => h('div', '', h('h2', '', t('pause')), h('p', 'lead', `${t('act', { n: act })} · ${num(score)}`), h('div', 'stack', this.ticket('resume', () => this.acts.resume(), true), this.ticket('settings', () => this.settings()), h('div', 'pair', this.ticket('anew', () => this.acts.again()), this.ticket('menu', () => this.acts.menu()))))); }
-  over(r: Result): void { this.page(() => { const f = (k: Key, v: string): HTMLElement => h('div', '', h('span', '', t(k)), h('b', '', v)); return h('div', '', h('h2', '', t('over')), h('p', 'lead', t('overWhy', { n: r.act })), h('div', 'total', num(r.score)), r.record ? h('span', 'badge', t('record')) : h('p', 'lead', `${t('best')} ${num(r.best.score)}`), h('div', 'facts', f('felled', num(r.kos)), f('hits', num(r.hits)), f('streak', num(r.streak))), h('div', 'stack', this.ticket('again', () => this.acts.again(), true), this.ticket('menu', () => this.acts.menu()))); }, true); }
+  private close = (): void => { this.back(); };
+  /** What is new has been seen now. */
+  private seen(f: (k: string) => boolean): void { const n = this.saved.news; if (!n.some(f)) return; this.saved.news = n.filter((k) => !f(k)); this.acts.save(); if (!this.menuEl.classList.contains('away')) this.menu(true); }
+  poster(): void { this.page(() => posterPage(this.saved, this.press, (on) => this.acts.daily(on), this.close)); }
+  missions(): void { this.page(() => missionsPage(this.saved, this.press, (i) => { this.acts.hang(i); this.draw(); }, this.close)); this.seen((k) => /^c\d$/.test(k)); }
+  feats(): void { this.page(() => featsPage(this.saved, this.press, this.close)); this.seen((k) => !/^c\d$/.test(k)); }
+  pause(w: World): void { this.page(() => sheet('', [w.day ? h('p', 'eyebrow', t('day')) : null, h('h2', '', t('pause')), h('p', 'lead', `${t('act', { n: w.act.n })} · ${num(w.score)}`), ...this.saved.quests[w.mode].slots.map((s) => task(s, w))], [this.ticket('resume', () => this.acts.resume(), true), this.ticket('settings', () => this.settings()), h('div', 'pair', this.ticket('anew', () => this.acts.again()), this.ticket('menu', () => this.acts.menu()))])); }
+  over(r: Result): void {
+    this.hush(); const f = (k: Key, v: string): HTMLElement => h('div', '', h('b', '', v), h('span', '', t(k)));
+    this.page(() => sheet('end', [r.day ? h('p', 'eyebrow', `${t('day')} · ${dayName(r.day, true)}`) : null, h('h2', '', t('over')), h('p', 'lead', t('overWhy', { n: r.act })), h('div', 'total', num(r.score)), r.record ? h('span', 'badge', t('record')) : h('p', 'lead', `${t(r.day ? 'dayBest' : 'best')} ${num(r.best.score)}`), h('div', 'facts', f('felled', num(r.kos)), f('hits', num(r.hits)), f('streak', num(r.streak))),
+      ...r.feats.map((id) => got(featPic(id), t('featNew'), featName(id))), ...r.done.map((d) => got(questPic(d.id), t('questDone'), questText(d.id, d.goal))), r.cloth !== null ? got(sample(r.cloth), t('clothNew'), clothName(r.cloth)) : null, r.near ? h('div', 'near', h('small', '', t('questNear')), task(r.near, r.run)) : null],
+      [this.ticket('again', () => this.acts.again(), true), this.ticket('menu', () => this.acts.menu())]), true);
+  }
   settings(): void {
     this.page(() => {
-      const s = this.set, put = (): void => this.acts.change(s), row = (k: Key, c: HTMLElement): HTMLElement => h('div', 'row', h('span', '', t(k)), c); const yes = (k: Key, now: boolean, f: (b: boolean) => void): HTMLElement => row(k, this.seg<boolean>([[true, t('on')], [false, t('off')]], now, (v) => { f(v); put(); }, t(k)));
+      const s: Settings = this.saved.set, put = (): void => this.acts.change(), row = (k: Key, c: HTMLElement): HTMLElement => h('div', 'row', h('span', '', t(k)), c); const yes = (k: Key, now: boolean, f: (b: boolean) => void): HTMLElement => row(k, this.seg<boolean>([[true, t('on')], [false, t('off')]], now, (v) => { f(v); put(); }, t(k)));
       const vol = h('input'); vol.type = 'range'; vol.min = '0'; vol.max = '100'; vol.value = String(Math.round(s.volume * 100)); vol.setAttribute('aria-label', t('sound')); const show = (): void => vol.style.setProperty('--v', `${vol.value}%`); show(); vol.oninput = () => { s.volume = Number(vol.value) / 100; show(); put(); }; vol.onchange = () => this.acts.press();
-      const how = h('details', '', h('summary', '', t('how')), h('ul', 'fine', ...(['how1', 'how2', 'how3', 'how4', 'how5'] as const).map((k) => h('li', '', t(k)))));
+      const how = h('details', '', h('summary', '', t('how')), h('ul', 'fine', ...(['how1', 'how2', 'how3', 'how4', 'how5', 'how6', 'how7'] as const).map((k) => h('li', '', t(k)))));
       const cr = h('details', '', h('summary', '', t('credits')), h('div', 'fine', h('p', '', '«Dreamy Flashback», Kevin MacLeod (incompetech.com), CC BY 4.0: creativecommons.org/licenses/by/4.0'), h('p', '', 'Kenney (kenney.nl), CC0'), h('p', '', 'freesound.org, CC0: qubodup, mincedbeats, greenlinker, Breviceps'), h('p', '', 'Gluten (Etcetera Type Co.), Nunito (Vernon Adams), SIL OFL 1.1'), h('p', '', 'three.js, MIT')));
-      return h('div', '', h('h2', '', t('settings')), row('language', this.seg([['no', 'Norsk'], ['en', 'English']], s.lang, (v) => { s.lang = v as Settings['lang']; put(); this.draw(); }, t('language'))), row('sound', vol), yes('music', s.music, (v) => (s.music = v)), row('pull', this.seg<0 | 1 | 2>([[0, t('short')], [1, t('mid')], [2, t('long')]], s.pull, (v) => { s.pull = v; put(); }, t('pull'))), yes('big', s.big, (v) => (s.big = v)), yes('calm', s.calm, (v) => (s.calm = v)), 'vibrate' in navigator ? yes('shake', s.buzz, (v) => (s.buzz = v)) : null, row('gfx', this.seg<Settings['gfx']>([['auto', t('auto')], ['low', t('low')], ['mid', t('mid')], ['high', t('high')]], s.gfx, (v) => { s.gfx = v; put(); }, t('gfx'))), how, cr, h('div', 'stack', this.ticket('close', () => { this.back(); }, true)));
+      return sheet('', [h('h2', '', t('settings')), row('language', this.seg([['no', 'Norsk'], ['en', 'English']], s.lang, (v) => { s.lang = v as Settings['lang']; put(); this.draw(); }, t('language'))), row('sound', vol), yes('music', s.music, (v) => (s.music = v)), row('pull', this.seg<0 | 1 | 2>([[0, t('short')], [1, t('mid')], [2, t('long')]], s.pull, (v) => { s.pull = v; put(); }, t('pull'))), yes('big', s.big, (v) => (s.big = v)), yes('calm', s.calm, (v) => (s.calm = v)), 'vibrate' in navigator ? yes('shake', s.buzz, (v) => (s.buzz = v)) : null, row('gfx', this.seg<Settings['gfx']>([['auto', t('auto')], ['low', t('low')], ['mid', t('mid')], ['high', t('high')]], s.gfx, (v) => { s.gfx = v; put(); }, t('gfx'))), how, cr], [this.ticket('close', this.close, true)]);
     });
   }
 }

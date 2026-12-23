@@ -7,8 +7,9 @@
     "build": "node tools/build.mjs",
     "check": "tsc --noEmit && tsc --noEmit -p test",
     "icon": "node art/icon.mjs",
+    "pictures": "node art/pictures.mjs",
     "test:rules": "node tools/run.mjs test/words.ts && node tools/run.mjs test/rules.ts && node tools/run.mjs test/goals.ts && node tools/run.mjs test/sounds.ts",
-    "test:page": "node test/web.mjs run && node test/web.mjs lett && node test/web.mjs screens"
+    "test:page": "node test/web.mjs run && node test/web.mjs lett && node test/web.mjs goals && node test/web.mjs screens"
   },
   "dependencies": {
     "three": "^0.188.0"

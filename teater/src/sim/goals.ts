@@ -69,9 +69,9 @@ export function mark(q: Quests, w: World, ended: boolean, roll?: () => number): 
   q.far = Math.max(q.far, w.act.n);
   for (let i = 0; i < q.slots.length; i++) { const s = q.slots[i]!; if (!counts(s, w)) continue; s.top = Math.min(s.goal - 1, Math.max(s.top, QUESTS[s.id].now(w))); if (ended && ++s.runs >= STALE && s.top < s.goal * NEARLY) { q.slots.splice(i, 1); q.slots.splice(i, 0, deal(q, w.no + 1, roll, s.id)); } }
 }
-/** The one that was nearest in this run, for the result. */
+/** The one that was nearest in this run, for the result: only if there is something to say about it. */
 export function nearest(q: Quests, w: World): { s: Slot; now: number } | null {
-  let b: { s: Slot; now: number } | null = null; for (const s of q.slots) { if (!counts(s, w)) continue; const now = Math.min(s.goal, QUESTS[s.id].now(w)); if (!b || now / s.goal > b.now / b.s.goal) b = { s, now }; } return b;
+  let b: { s: Slot; now: number } | null = null; for (const s of q.slots) { if (!counts(s, w)) continue; const now = Math.min(s.goal, QUESTS[s.id].now(w)); if (!b || now / s.goal > b.now / b.s.goal) b = { s, now }; } return b && b.now >= b.s.goal * 0.25 ? b : null;
 }
 
 // ------------------------------------------------------------ the curtains
