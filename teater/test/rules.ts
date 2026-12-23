@@ -186,6 +186,13 @@ it('who dares gets half as many again, double points, and a bun if none is lost;
   const end = (plate: number, lose = 0): [string | null, number, boolean] => { const w = new World(3); w.plate = plate; w.dared = true; w.begin(7); w.plate -= lose; w.act.cues = []; w.actors = []; const c = run(w, 1.5).find((e) => e.t === 'clear'); is(c?.t === 'clear', 'it does not end'); return [c.won, w.plate, w.dared]; }; same([end(3), end(5), end(6), end(3, 1)], [['bun', 4, false], ['bun', 6, false], ['bonus', 6, false], [null, 2, false]], 'the prize');
   const w = new World(5); w.dared = true; const s = World.load(JSON.parse(JSON.stringify(w.save())) as ReturnType<World['save']>); is(s.dared, 'it is forgotten when the page is closed'); s.begin(8); is(s.act.dared, 'and does not count'); s.dared = false; s.begin(9); is(!s.act.dared, 'it goes on for ever');
 });
+it('a jelly splits once, however much hits it at the same moment', () => {
+  // (Hit twice in one step it was taken away twice, which brought it back: unseen, and it went on splitting.)
+  let both = 0; for (const [perk, food] of [['cherry', 'cherry'], ['pie', 'pai']] as const) for (let i = 0; i < 12; i++) {
+    const { w, a } = stage([['gele', 0, 4.4, i % 3]]), g = a[0]!; w.perks[perk] = 3; w.next = food; [w.aim.x, w.aim.y] = seen(w, g); w.aim.y += (i - 6) * 0.05; w.release(); const first = w.shots.find((s) => s.lead)!; for (const s of w.shots) { s.vx = first.vx; s.vy = first.vy; s.vz = first.vz; }
+    const ev = run(w, 1.4), n = ev.filter((e) => e.t === 'split').length; both += n; is(n <= 1, `${food} ${i}: splits ${n} times`); is(!n || w.actors.every((o) => o.small), `${food} ${i}: the large one is still there`); is(w.actors.length <= 2, `${food} ${i}: ${w.actors.length} of them`);
+  } is(both >= 16, `only ${both} of 24 were hit`);
+});
 // ---- the bosses
 const smack = (w: World, a: Actor, mouth = false): void => (w as unknown as Inside).strike(a, 'tomat', 1, 0, 0, a.x, a.y, a.z + a.rx, mouth);
 /** Kong Rap on his swing, when he has greeted the house. */
