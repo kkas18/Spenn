@@ -1,0 +1,21 @@
+// node tools/shot.mjs <path?query> <out.png> [w] [h] : a picture of a page in dist/.
+import { createRequire } from 'node:module';
+import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join } from 'node:path';
+const { chromium } = createRequire('/opt/node-tools/')('playwright');
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.json': 'application/json', '.ogg': 'audio/ogg', '.png': 'image/png', '.css': 'text/css', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
+export async function serve(root = 'dist') {
+  const s = http.createServer(async (q, r) => {
+    try { const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); const f = await readFile(join(root, p === '/' ? 'index.html' : p)); r.writeHead(200, { 'content-type': MIME[extname(p)] ?? 'application/octet-stream' }); r.end(f); }
+    catch { r.writeHead(404); r.end(); }
+  });
+  await new Promise(k => s.listen(0, k)); return { url: `http://localhost:${s.address().port}/`, close: () => s.close() };
+}
+export const launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+if (process.argv[1].endsWith('shot.mjs')) {
+  const [, , path, out, w = 900, h = 900] = process.argv;
+  const s = await serve(), b = await launch(), p = await b.newPage({ viewport: { width: +w, height: +h } });
+  p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GPU stall')) console.log(m.type(), m.text().slice(0, 1500)); });
+  p.on('pageerror', e => { console.log('PAGEERROR', e.message); process.exit(1); });
+  const t = Date.now(); await p.goto(s.url + path); await p.waitForFunction('window.ready===true', null, { timeout: 45000 }); await p.screenshot({ path: out }); console.log('shot', out, Date.now() - t, 'ms');
+  await b.close(); s.close();
+}

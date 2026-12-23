@@ -3,6 +3,8 @@ name: Android APK
 on:
   push:
     branches: ["**"]
+    # The theatre version has a workflow of its own.
+    paths-ignore: ["teater/**", ".github/workflows/teater.yml"]
   pull_request:
   workflow_dispatch:
 
