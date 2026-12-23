@@ -78,7 +78,7 @@ export class Puppet {
     b.mesh.castShadow = true; b.mesh.receiveShadow = !this.ex.jelly; b.mesh.frustumCulled = false;
     if (this.ex.jelly) b.mesh.renderOrder = 2;
     if (b.model.coat) {
-      this.coat = new THREE.SkinnedMesh(b.model.coat, coatMaterial(this.look, b.model.coat.instanceCount));
+      this.coat = new THREE.SkinnedMesh(b.model.coat, coatMaterial(this.look));
       this.coat.bind(b.mesh.skeleton, b.mesh.bindMatrix); this.coat.frustumCulled = false; this.coat.receiveShadow = true;
       b.mesh.parent!.add(this.coat);
     }

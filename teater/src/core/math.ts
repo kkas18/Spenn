@@ -1,4 +1,4 @@
-import { rng } from '../gfx/textures';
+import { rng } from './rng';
 
 export const TAU = Math.PI * 2;
 export const clamp = (x: number, a = 0, b = 1): number => (x < a ? a : x > b ? b : x);

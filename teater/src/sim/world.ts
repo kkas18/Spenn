@@ -1,0 +1,471 @@
+import { clamp, Dice, lerp } from '../core/math';
+import { CAST } from '../actors/cast';
+import type { Creature } from '../actors/models';
+import { Act, LANES, write } from './director';
+import { noPerks, PERK_IDS, PERKS } from './perks';
+import type { Actor, Ev, Food, Gag, Label, Mode, PerkId, Rope, Shot, Thing } from './types';
+
+export const STEP = 1 / 120;
+export const TOP = 11.4, WING = 4.1, EDGE = 2.75;
+export const PLATE = { x: 0, y: 0.62, z: 1.3 }, SLING = { x: 0, y: 1.55, z: 7.35 }, EYE = { y: 6, z: 16 };
+const G = 21, SWING = 17, SHOT_G = 20;
+
+/** Half width, half height, feet below the middle. */
+const BODY: Record<Creature, [number, number, number]> = {
+  lodden: [0.60, 0.62, 0.95], klump: [0.76, 0.84, 1.10], prikk: [0.32, 0.36, 0.52], blekk: [0.52, 0.56, 0.95], flaks: [0.42, 0.42, 0.54],
+  gele: [0.56, 0.58, 0.62], abra: [0.36, 0.74, 1.0], slenga: [0.46, 0.52, 0.76], dusk: [0.46, 0.55, 1.13], kong: [1.28, 1.30, 1.72],
+};
+const GAGS: Record<Creature, Gag[]> = {
+  lodden: ['wave', 'tease', 'butt', 'laugh', 'swing'], klump: ['nap', 'laugh', 'butt'], prikk: ['wave', 'laugh', 'swing'], blekk: ['wave', 'laugh'], flaks: ['tease', 'laugh'],
+  gele: ['wave', 'laugh', 'swing'], abra: ['wave', 'laugh'], slenga: ['tease', 'laugh', 'wave'], dusk: ['shield', 'wave'], kong: ['laugh'],
+};
+export const FOOD: Record<Food, { r: number; dmg: number }> = { tomat: { r: 0.24, dmg: 1 }, cherry: { r: 0.14, dmg: 1 }, pai: { r: 0.27, dmg: 1 }, iskrem: { r: 0.24, dmg: 1 }, melon: { r: 0.50, dmg: 2 }, chili: { r: 0.18, dmg: 1 }, rakett: { r: 0.2, dmg: 1 } };
+
+export interface Snapshot { v: 1; mode: Mode; act: number; score: number; plate: number; perks: Record<PerkId, number>; seed: number; hits: number; shots: number; kos: number; bestStreak: number; time: number }
+
+export class World {
+  time = 0; tick = 0; actTime = 0;
+  state: 'idle' | 'play' | 'clear' | 'over' = 'idle';
+  actors: Actor[] = []; shots: Shot[] = []; things: Thing[] = []; events: Ev[] = [];
+  act: Act = { n: 0, cues: [], cap: 0, boss: false, pinata: false };
+  plate = 3; score = 0; streak = 0; bestStreak = 0; applause = 0; show = 0;
+  perks = noPerks(); hits = 0; shotsFired = 0; kos = 0; stolen = 0; shows = 0;
+  aim = { on: false, x: 0, y: 4 }; aimId = 0;
+  reload = 0; private wantShot = false; private since: Record<string, number> = {}; private twice = 0; private echo: { t: number; x: number; y: number } | null = null;
+  next: Food = 'tomat'; after: Food = 'tomat';
+  /** While it is above nought everybody has their hands over their ears. */
+  hush = 0; private gongRest = 0; private quiet = 0; private cueT = 0; private pinataAt = 0;
+  met = new Set<Creature>();
+  readonly dice: Dice; private ids = 1; private left = 0;
+
+  constructor(public seed: number, public mode: Mode = 'vanlig') { this.dice = new Dice(seed); this.plate = mode === 'lett' ? 5 : 3; }
+
+  // ------------------------------------------------------------ the run
+
+  begin(n: number): void {
+    this.dice.seed(this.seed * 7919 + n * 104729);
+    this.act = write(n, this.dice, this.mode); this.actors = []; this.shots = []; this.things = []; this.state = 'play'; this.cueT = 0.4; this.quiet = 0; this.hush = 0; this.gongRest = 0; this.actTime = 0; this.echo = null; this.reload = 0;
+    for (const s of [1, -1]) this.things.push(this.thing('sekk', 2.42 * s, 7.35, -0.35, 0.44));
+    this.things.push(this.thing('gong', 2.62, 1.42, -1.45, 0.62));
+    this.pinataAt = this.act.pinata ? this.dice.f(8, 15) : Infinity;
+    this.ev({ t: 'act', n });
+  }
+  save(): Snapshot { return { v: 1, mode: this.mode, act: this.act.n, score: this.score, plate: this.plate, perks: { ...this.perks }, seed: this.seed, hits: this.hits, shots: this.shotsFired, kos: this.kos, bestStreak: this.bestStreak, time: this.time }; }
+  static load(s: Snapshot): World { const w = new World(s.seed, s.mode); w.score = s.score; w.plate = s.plate; w.perks = { ...noPerks(), ...s.perks }; w.hits = s.hits; w.shotsFired = s.shots; w.kos = s.kos; w.bestStreak = s.bestStreak; w.time = s.time; w.act.n = s.act; return w; }
+
+  /** Three to choose from (never one that is full). */
+  offer(): PerkId[] {
+    const d = new Dice(this.seed * 31 + this.act.n * 977), pool = PERK_IDS.filter((k) => this.perks[k] < PERKS[k].max && !(k === 'bun' && this.plate >= (this.mode === 'lett' ? 6 : 5))), out: PerkId[] = [];
+    while (out.length < 3 && pool.length) { let r = d.f(pool.reduce((s, k) => s + this.want(k), 0)), i = 0; while (i < pool.length - 1 && (r -= this.want(pool[i]!)) > 0) i++; out.push(...pool.splice(i, 1)); }
+    return out;
+  }
+  private want(k: PerkId): number { return PERKS[k].weight * (k === 'bun' && this.plate <= 1 ? 3 : 1) * (this.perks[k] > 0 ? 1.25 : 1); }
+  take(k: PerkId): void { this.perks[k]++; if (k === 'bun') { this.plate++; this.ev({ t: 'bun' }); } }
+
+  get mult(): number { return Math.min(5, 1 + Math.floor(this.streak / 6)); }
+  get wait(): number { return this.show > 0 ? 0.13 : (this.mode === 'lett' ? 0.34 : 0.40) * 0.84 ** this.perks.quick; }
+  /** How slowly the world goes while somebody takes aim. */
+  get calm(): number { return this.aim.on && this.show <= 0 ? [1, 0.68, 0.46][this.perks.calm]! : 1; }
+  private ev(e: Ev): void { this.events.push(e); }
+  drain(): Ev[] { const e = this.events; this.events = []; return e; }
+  find(id: number): Actor | undefined { return this.actors.find((a) => a.id === id); }
+
+  update(dt: number): void { this.left = Math.min(this.left + dt, 0.1); while (this.left >= STEP) { this.left -= STEP; this.step(STEP); } }
+
+  // ------------------------------------------------------------ aiming and shooting
+
+  /** What the sight (a point at z 0) rests on, seen from the seats. */
+  pick(x: number, y: number, slack = this.mode === 'lett' ? 0.62 : 0.3): Actor | null {
+    let best: Actor | null = null, bd = Infinity;
+    for (const a of this.actors) {
+      if (!this.solid(a)) continue;
+      const s = EYE.z / (EYE.z - a.z), dx = (a.x * s - x) / (a.rx * s + slack), dy = (EYE.y + (a.y - EYE.y) * s - y) / (a.ry * s + slack), d = Math.hypot(dx, dy);
+      if (d < 1 && d - (a.bun ? 0.3 : 0) < bd) { bd = d - (a.bun ? 0.3 : 0); best = a; }
+    }
+    return best;
+  }
+  private solid(a: Actor): boolean { return a.phase !== 'down' && a.phase !== 'exit' && a.y < 9.9; }
+  private at(x: number, y: number, z: number): [number, number, number] { const s = (EYE.z - z) / EYE.z; return [x * s, EYE.y + (y - EYE.y) * s, z]; }
+
+  target(x: number, y: number): [number, number, number, number] {
+    const a = this.pick(x, y);
+    if (a) { const p = this.at(x, y, a.z), m = this.mode === 'lett' ? 0.8 : 0.35; return [lerp(p[0], a.x, m), lerp(p[1], a.y, m), a.z, a.id]; }
+    for (const t of this.things) if (t.state === 'rest' || t.state === 'in') { const p = this.at(x, y, t.z); if (Math.hypot(p[0] - t.x, p[1] - t.y) < t.r + 0.25) return [lerp(p[0], t.x, 0.5), lerp(p[1], t.y, 0.5), t.z, 0]; }
+    const b = this.at(x, y, -4.05); if (b[1] > 0.02) return [b[0], b[1], b[2], 0];
+    const k = EYE.y / Math.max(EYE.y - y, 0.1); return [x * k, 0, EYE.z - EYE.z * k, 0];           // the floor
+  }
+
+  /** Lets go. If the sling is not ready it goes as soon as it is. */
+  release(): boolean {
+    if (this.state !== 'play') return false;
+    if (this.reload > 0) { this.wantShot = this.reload < 0.24; return false; }
+    this.fire(this.aim.x, this.aim.y); return true;
+  }
+  private fire(x: number, y: number, again = false): void {
+    const [tx, ty, tz, prey] = this.target(x, y), food: Food = this.show > 0 ? 'rakett' : again ? 'tomat' : this.next;
+    if (!again) {
+      this.reload = this.wait; this.shotsFired++; this.wantShot = false;
+      if (this.show <= 0) { this.next = this.after; this.after = this.draw(); const n = PERKS.twice.every![this.perks.twice - 1]; if (this.perks.twice && ++this.twice >= n!) { this.twice = 0; this.echo = { t: 0.13, x, y }; } }
+    }
+    const fan = food === 'cherry' ? (this.perks.cherry >= 3 ? [-2, -1, 0, 1, 2] : [-1, 0, 1]) : [0];
+    for (const f of fan) this.launch(food, SLING.x, SLING.y, SLING.z, tx + f * 0.42, ty + (f ? 0.12 : 0), tz, f ? 0 : prey, f === 0);
+  }
+  private launch(food: Food, x: number, y: number, z: number, tx: number, ty: number, tz: number, prey: number, lead: boolean): Shot {
+    const d = Math.hypot(tx - x, ty - y, tz - z), T = (0.34 + d * 0.012) * (food === 'melon' ? 1.12 : 1), f = FOOD[food], p = this.perks;
+    const s: Shot = { id: this.ids++, food, x, y, z, vx: (tx - x) / T, vy: (ty - y) / T + SHOT_G * T / 2, vz: (tz - z) / T, t: 0, r: f.r, dmg: f.dmg, pierce: food === 'melon' ? 99 : 0, bounce: food === 'melon' || food === 'rakett' ? 0 : p.bounce, home: food === 'rakett' ? 1 : [0, 0.5, 0.8, 1][p.nose]!, prey, hit: [], lead };
+    this.shots.push(s); this.ev({ t: 'shoot', id: s.id, food, tx, ty, tz }); return s;
+  }
+  /** The next in the crate: a special one if its turn has come. */
+  private draw(): Food {
+    let best: PerkId | null = null, over = -1;
+    for (const k of ['melon', 'chili', 'ice', 'pie', 'cherry'] as const) { const lv = this.perks[k]; if (!lv) continue; const n = PERKS[k].every![lv - 1]!, c = (this.since[k] = (this.since[k] ?? n - 2) + 1); if (c >= n && c - n > over) { over = c - n; best = k; } }
+    if (!best) return 'tomat'; this.since[best] = 0; return PERKS[best].food!;
+  }
+
+  // ------------------------------------------------------------ one step
+
+  private step(h: number): void {
+    this.tick++;
+    if (this.state === 'idle') return;
+    this.time += h; this.actTime += h;
+    this.reload = Math.max(0, this.reload - h); this.hush = Math.max(0, this.hush - h); this.gongRest = Math.max(0, this.gongRest - h);
+    if (this.reload <= 0 && this.wantShot) this.fire(this.aim.x, this.aim.y);
+    if (this.echo && (this.echo.t -= h) <= 0) { const e = this.echo; this.echo = null; if (this.state === 'play') this.fire(e.x, e.y, true); }
+    if (this.show > 0) { this.show -= h; if (this.show <= 0) { this.show = 0; this.applause = 0; this.ev({ t: 'show', on: false }); } }
+    else this.applause = Math.max(0, this.applause - h * 0.006);
+    const p = this.state === 'play' ? this.pick(this.aim.x, this.aim.y) : null; this.aimId = this.aim.on && p ? p.id : 0;
+    if (this.state === 'play') this.direct(h);
+    for (const a of this.actors) this.move(a, h);
+    for (const s of this.shots) this.fly(s, h);
+    for (const t of this.things) this.drop(t, h);
+    this.bump();
+    this.actors = this.actors.filter((a) => a.id > 0); this.shots = this.shots.filter((s) => s.id > 0); this.things = this.things.filter((t) => t.state !== 'gone');
+    if (this.state === 'play') this.judge(h);
+  }
+
+  private judge(h: number): void {
+    const held = this.actors.some((a) => a.bun || a.phase === 'grab');
+    if (this.plate <= 0 && !held) { this.state = 'over'; this.ev({ t: 'over' }); for (const a of this.actors) if (this.solid(a)) this.setGag(a, 'laugh', 9); return; }
+    const busy = this.act.cues.length > 0 || this.actors.length > 0;
+    this.quiet = busy ? 0 : this.quiet + h;
+    if (this.quiet > 0.8) { this.state = 'clear'; if (this.show > 0) { this.show = 0; this.applause = 0; this.ev({ t: 'show', on: false }); } this.ev({ t: 'clear', n: this.act.n }); }
+  }
+
+  // ------------------------------------------------------------ who comes on
+
+  private direct(h: number): void {
+    const act = this.act, on = this.actors.filter((a) => a.phase !== 'down' && a.phase !== 'exit' && !a.ko && !a.small).length;
+    if (this.actTime > this.pinataAt && this.show <= 0) { this.pinataAt = Infinity; const t = this.thing('pinata', this.dice.sign() * 1.35, 10.6, 0.1, 0.44); t.state = 'in'; t.hp = 3; this.things.push(t); }
+    if (!act.cues.length || this.show > 0) return;
+    const c = act.cues[0]!; if (on >= act.cap && c.kind !== 'kong') return;
+    this.cueT -= h * (on === 0 ? 3.5 : on === 1 && !act.boss ? 1.7 : 1);
+    if (this.cueT > 0) return;
+    act.cues.shift(); this.enter(c.kind, c.x, c.n);
+    if (act.cues.length) this.cueT = act.cues[0]!.gap;
+  }
+
+  private enter(kind: Creature, x: number, n = 1): void {
+    const rope: Rope | null = kind === 'flaks' || kind === 'dusk' ? null : { ax: x, len: 1.0, th: this.dice.f(-0.05, 0.05), om: 0, drive: kind === 'slenga' ? 0.30 : kind === 'kong' ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.act.n, 8) * 0.012), tick: 0 };
+    for (let i = 0; i < n; i++) {
+      const a = this.make(kind, x); a.rope = rope; a.off = i * 0.98; a.nextGag = this.dice.f(1.6, 3.6);
+      if (rope) { rope.len = Math.max(rope.len, 0.9); this.hangAt(a); } else { a.phase = kind === 'flaks' ? 'fly' : 'float'; a.y = 9.9; a.a = this.dice.f(6.28); a.b = kind === 'flaks' ? 8.6 - this.dice.f(1.4) : x; }
+      if (kind === 'flaks') a.x = a.vx = 0;
+      this.actors.push(a); const first = !this.met.has(kind); this.met.add(kind); this.ev({ t: 'enter', id: a.id, first: first && i === 0 });
+      if (kind === 'abra' && rope) { rope.len = this.dice.f(1.6, 3.4) + 0.6; this.hangAt(a); this.ev({ t: 'puff', id: a.id, x: a.x, y: a.y, z: a.z }); }
+    }
+  }
+  private make(kind: Creature, x: number, small = false): Actor {
+    const c = CAST[kind], b = BODY[kind], k = c.size * (small ? 0.62 : 1), d = this.dice, boss = kind === 'kong';
+    const hp = boss ? Math.round((this.mode === 'lett' ? 9 : 13) + Math.max(0, this.act.n / 5 - 1) * 5) : c.hp + (this.act.n > 11 && c.hp > 1 ? 1 : 0);
+    const a: Actor = { id: this.ids++, kind, suit: d.i(c.suits.length), size: k, rx: b[0] * k, ry: b[1] * k, foot: b[2] * k, x, y: 10.4, z: boss ? -0.7 : d.f(-0.55, 0.35), vx: 0, vy: 0, vz: 0, phase: 'hang', t: 0, hp, max: hp, pan: kind === 'klump', umbrella: kind === 'dusk', bun: false, ko: false, small, boss, rope: null, off: 0, face: d.pick(c.moods), gag: null, gagT: 0, nextGag: 3, angle: 0, spin: 0, yaw: 0, frozen: 0, hot: 0, chain: 0, air: 0, hurt: 9, aimed: 0, a: boss ? 4.5 : d.f(2.5, 5), b: 0, held: null, exit: d.pick(['trap', 'trap', 'hook', 'poof'] as const), side: d.sign() };
+    return a;
+  }
+  private thing(kind: Thing['kind'], x: number, y: number, z: number, r: number): Thing { return { id: this.ids++, kind, x, y, z, vx: 0, vy: 0, vz: 0, r, hp: 1, state: 'rest', t: 0, spin: 0, angle: 0 }; }
+
+  // ------------------------------------------------------------ how they move
+
+  private grip(a: Actor): number { return a.ry + (a.boss ? 0.55 : a.kind === 'gele' ? 0.05 : 0.42) * a.size; }
+  private hangAt(a: Actor): void { const R = a.rope!, L = R.len - a.off + this.grip(a), x = R.ax + Math.sin(R.th) * L, y = TOP - Math.cos(R.th) * L; a.vx = (x - a.x) / STEP; a.vy = (y - a.y) / STEP; a.x = x; a.y = y; }
+  private pace(a: Actor): number { return CAST[a.kind].pace * 1.28 * Math.min(2.3, 1 + 0.062 * (this.act.n - 1)) * (this.mode === 'lett' ? 0.66 : 1); }
+  private setGag(a: Actor, g: Gag, s: number): void { a.gag = g; a.gagT = s; this.ev({ t: 'gag', id: a.id, gag: g }); }
+  private still(a: Actor): boolean { return a.frozen > 0 || this.show > 0 || this.hush > 0; }
+
+  private think(a: Actor, h: number): void {
+    a.aimed = this.aimId === a.id ? a.aimed + h : Math.max(0, a.aimed - h * 3);
+    if (a.gag && (a.gagT -= h) <= 0) { const g = a.gag; a.gag = null; a.face = this.dice.pick(CAST[a.kind].moods); this.after_(a, g); }
+    if (this.still(a) || this.state !== 'play') return;
+    if (a.boss) { this.king(a, h); return; }
+    if (a.kind === 'blekk' && a.y < 8.4 && a.y > 1.6 && !a.gag && (a.a -= h) < 0) { a.a = this.dice.f(6, 8.5); this.setGag(a, 'puff', 1.25); a.face = 'angry'; return; }
+    if (a.kind === 'abra' && a.aimed > 0.55 && a.hp > 0 && (a.a -= h) < 0 && !a.gag) { a.a = this.dice.f(4, 6); if (this.dice.chance(0.6)) { this.vanish(a); return; } }
+    if (a.gag || (a.nextGag -= h) > 0 || a.y > 8.7 || a.y - a.foot < 1.4) return;
+    a.nextGag = this.dice.f(2.6, 5.2); const g = this.dice.pick(GAGS[a.kind]);
+    this.setGag(a, g, g === 'nap' ? 2.6 : g === 'shield' ? 1.7 : g === 'swing' ? 2.4 : this.dice.f(1.2, 1.9));
+    a.face = ({ tease: 'tease', laugh: 'laugh', nap: 'sleepy', wave: 'glad', swing: 'laugh', shield: 'smug', butt: 'smug' } as Partial<Record<Gag, Actor['face']>>)[g] ?? a.face;
+    if (g === 'swing' && a.rope) { a.rope.om += this.dice.sign() * 0.55; }
+    if (g === 'laugh') this.ev({ t: 'laugh', id: a.id });
+  }
+  /** What a gag ends in. */
+  private after_(a: Actor, g: Gag): void {
+    if (g === 'puff') { this.ev({ t: 'ink', id: a.id }); this.setGag(a, 'laugh', 1.4); a.face = 'laugh'; this.ev({ t: 'laugh', id: a.id }); }
+    if (g === 'hold' && a.held) { this.ev({ t: 'throw', id: a.id, food: a.held }); a.held = null; a.a = this.dice.f(4.5, 6.5); this.setGag(a, 'laugh', 1.5); a.face = 'laugh'; this.ev({ t: 'laugh', id: a.id }); }
+    if (g === 'inhale') { this.setGag(a, 'burp', 0.8); a.face = 'scream'; this.belch(a); }
+  }
+  private king(a: Actor, h: number): void {
+    if (a.gag || (a.a -= h) > 0 || a.y > 8.6) return;
+    a.a = this.dice.f(5, 7) * (a.hp < a.max / 2 ? 0.75 : 1); this.setGag(a, 'inhale', this.mode === 'lett' ? 2.3 : 1.7); a.face = 'scream'; this.ev({ t: 'inhale', id: a.id });
+  }
+  private belch(a: Actor): void {
+    this.ev({ t: 'burp', id: a.id });
+    for (const s of this.shots) if (s.z > a.z) { s.vz = Math.abs(s.vz) * 0.4 + 2; s.vy = 3; s.vx += this.dice.f(-4, 4); s.prey = 0; }
+    if (this.actors.length < 7) { const l = a.x > 0 ? 0 : 4; this.enter('prikk', LANES[l]! + this.dice.f(-0.1, 0.1), this.act.n > 5 ? 2 : 1); }
+  }
+
+  private move(a: Actor, h: number): void {
+    a.t += h; a.hurt += h; if (a.frozen > 0) a.frozen = Math.max(0, a.frozen - h);
+    switch (a.phase) {
+      case 'hang': {
+        this.think(a, h); if (a.phase !== 'hang') return;
+        const R = a.rope!, slow = a.gag === 'nap' ? 0.35 : a.gag === 'swing' || a.gag === 'shield' ? 0.9 : a.gag === 'hold' ? 0.5 : a.gag ? 0.12 : 1;
+        if (R.tick !== this.tick) {
+          R.tick = this.tick; if (!this.still(a)) R.len += this.pace(a) * slow * h;
+          const L = Math.max(1.2, R.len), w = Math.sqrt(SWING / L), amp = Math.hypot(R.th, R.om / w), goal = this.still(a) ? 0.02 : R.drive;
+          R.om += (-(SWING / L) * Math.sin(R.th) - 0.10 * R.om + (goal - amp) * 1.1 * w * Math.sign(R.om || 1) * (amp > goal ? 0.7 : 1)) * h; R.th = clamp(R.th + R.om * h, -0.9, 0.9);
+        }
+        this.hangAt(a);
+        if (a.kind === 'slenga' && !this.still(a) && !a.gag && a.y < 8 && a.t > 3.6 && Math.abs(R.th) > 0.2 && Math.abs(R.om) < 0.12 && a.y > 2.6) this.leap(a);
+        if (a.y - a.foot <= 0) this.touch(a);
+        return;
+      }
+      case 'leap': {
+        a.vy -= G * h; a.x += a.vx * h; a.y += a.vy * h; a.angle = Math.sin(clamp(a.t / a.b) * Math.PI * 2) * 0.35 * -a.side;
+        if (a.t >= a.b) { a.angle = 0; const ax = a.x; a.rope = { ax, len: Math.max(1.2, TOP - a.y - this.grip(a)), th: 0, om: a.vx * 0.16, drive: 0.30, tick: 0 }; a.phase = 'hang'; a.t = 0; }
+        return;
+      }
+      case 'fly': {
+        this.think(a, h); const held = this.still(a) || a.gag; a.a += h * (held ? 0.5 : 1.25);
+        if (!held) a.b -= this.pace(a) * h;
+        const tx = Math.sin(a.a * 1.05) * 2.1, ty = a.b + Math.sin(a.a * 3.1) * 0.34; const x0 = a.x, y0 = a.y;
+        a.x += (tx - a.x) * (1 - Math.exp(-3.2 * h)); a.y += (ty - a.y) * (1 - Math.exp(-3.2 * h)); a.vx = (a.x - x0) / h; a.vy = (a.y - y0) / h; a.yaw = clamp(a.vx * 0.22, -0.7, 0.7);
+        if (a.b < 3.1 && !held) { a.phase = 'dive'; a.t = 0; a.face = 'scream'; }
+        return;
+      }
+      case 'dive': {
+        if (this.still(a)) { a.t -= h; return; }
+        if (a.t < 0.75) { a.y += Math.sin(a.t * 40) * 0.01; a.vx = a.vy = 0; return; }                // a last look: here it comes
+        const k = this.mode === 'lett' ? 3.2 : 4.6, dx = PLATE.x - a.x, dy = PLATE.y + 0.5 - a.y, dz = PLATE.z - 0.35 - a.z, d = Math.hypot(dx, dy, dz);
+        a.vx = dx / d * k; a.vy = dy / d * k; a.vz = dz / d * k; a.x += a.vx * h; a.y += a.vy * h; a.z += a.vz * h; if (d < 0.35) this.grab(a);
+        return;
+      }
+      case 'float': {
+        this.think(a, h); if (!this.still(a)) a.a += h; const x0 = a.x; const v = this.still(a) ? 0 : this.pace(a) * (a.gag === 'wave' ? 0.4 : 1);
+        a.y -= v * h; a.x = clamp(a.b + Math.sin(a.a * 0.95) * 0.95, -2.6, 2.6); a.vx = (a.x - x0) / h; a.vy = -v; a.angle = -a.vx * 0.10;
+        if (a.y - a.foot <= 0) this.touch(a);
+        return;
+      }
+      case 'fall': return this.tumble(a, h);
+      case 'down': if (a.t > (a.boss ? 1.7 : 0.95)) { a.phase = 'exit'; a.t = 0; this.ev({ t: 'exit', id: a.id }); } return;
+      case 'exit': if (a.t > 0.8) { this.ev({ t: 'gone', id: a.id }); a.id = -a.id; } return;
+      case 'land': if (a.t > 0.32) { a.phase = 'run'; a.t = 0; a.umbrella = false; a.face = 'laugh'; } return;
+      case 'hop': return this.hop(a, h);
+      case 'run': {
+        a.aimed = this.aimId === a.id ? a.aimed + h : 0; if (this.still(a)) { a.vx = 0; return; }
+        const near = a.boss ? 1.5 : 0.62 + a.rx * 0.5, side = a.x >= 0 ? 1 : -1, gx = PLATE.x + near * side, dx = gx - a.x, dz = (a.boss ? 0.2 : 0.95) - a.z, d = Math.hypot(dx, dz), v = (a.boss ? 0.8 : 1.75 + Math.min(0.8, this.act.n * 0.06)) * (this.mode === 'lett' ? 0.72 : 1);
+        a.y = a.foot; if (d < 0.06) { if (a.boss) { a.phase = 'eat'; a.t = 0; } else this.grab(a); return; }
+        a.vx = dx / d * v; a.x += a.vx * h; a.z += dz / d * v * h; a.yaw = clamp(-Math.sign(a.x) * 0.9 * Math.min(1, Math.abs(dx)), -1.2, 1.2); a.side = side as 1 | -1;
+        return;
+      }
+      case 'grab': {
+        if (a.t < 0.45) return;
+        if (this.plate > 0) { this.plate--; a.bun = true; this.ev({ t: 'grab', id: a.id }); a.face = 'laugh'; } else a.face = 'scared';
+        a.phase = 'flee'; a.t = 0; a.gag = null; return;
+      }
+      case 'flee': {
+        if (this.still(a)) { a.vx = a.vy = 0; return; }
+        const v = (this.mode === 'lett' ? 0.95 : 1.42) * (a.small ? 1.1 : 1);
+        if (a.kind === 'flaks') { a.vx = Math.sin(a.t * 3) * 1.6; a.vy = v * 1.35; a.x = clamp(a.x + a.vx * h, -2.6, 2.6); a.y += a.vy * h; a.z += (0 - a.z) * h; a.yaw = 0; if (a.y > 9.9) this.away(a); return; }
+        a.vx = v * a.side; a.x += a.vx * h; a.z += (0.75 - a.z) * 1.5 * h; a.y = a.foot; a.yaw = 0.95 * a.side; if (Math.abs(a.x) > WING) this.away(a);
+        return;
+      }
+      case 'eat': {
+        this.think(a, h); a.y = a.foot; if (this.still(a) || a.gag) { a.t = Math.min(a.t, 1.6); return; }
+        if (a.t > 2.5) { a.t = 0; if (this.plate > 0) { this.plate--; this.stolen++; this.ev({ t: 'stolen', id: a.id }); this.setGag(a, 'yum', 0.9); a.face = 'glad'; } }
+        return;
+      }
+    }
+  }
+
+  /** Down on its own feet: now it is after the buns. */
+  private touch(a: Actor): void { a.y = a.foot; a.phase = a.small ? 'hop' : 'land'; a.t = 0; a.rope = null; a.angle = 0; a.vx = a.vy = 0; a.gag = null; a.face = 'smug'; this.ev({ t: 'land', id: a.id, hard: a.boss ? 9 : 2 }); }
+  private grab(a: Actor): void { a.phase = 'grab'; a.t = 0; a.vx = a.vy = a.vz = 0; a.face = 'wow'; }
+  private away(a: Actor): void { if (a.bun) { this.stolen++; a.bun = false; this.streak = 0; this.ev({ t: 'stolen', id: a.id }); } this.ev({ t: 'gone', id: a.id }); a.id = -a.id; }
+  private hop(a: Actor, h: number): void {
+    if (this.still(a)) return;
+    a.vy -= G * h; a.x += a.vx * h; a.y += a.vy * h; a.z += (0.9 - a.z) * h * 0.9;
+    if (Math.abs(a.x) > EDGE) { a.x = EDGE * Math.sign(a.x); a.vx *= -0.6; }
+    if (a.y < a.foot) {
+      a.y = a.foot; if (a.vy < -9) this.ev({ t: 'land', id: a.id, hard: 3 });
+      if (a.b < 0.16) { a.b += h; a.vx = 0; a.vy = 0; return; }                                        // gathers itself
+      a.b = 0; const dx = PLATE.x + 0.5 * Math.sign(a.x || 1) - a.x; if (Math.abs(dx) < 0.25 && a.z > 0.5) { a.side = a.x >= 0 ? 1 : -1; this.grab(a); return; }
+      a.vy = 5.0; a.vx = clamp(dx / 0.48, -1.9, 1.9) * (this.mode === 'lett' ? 0.7 : 1); a.yaw = Math.sign(dx) * 0.6;
+    }
+  }
+  private leap(a: Actor): void {
+    const here = a.x, to = LANES.filter((l) => Math.abs(l - here) > 0.9 && Math.abs(l - here) < 3.4 && Math.sign(l - here) === Math.sign(a.rope!.th || 1)); const x = to.length ? this.dice.pick(to) : LANES[here > 0 ? 1 : 3]!;
+    a.b = 0.62 + Math.abs(x - here) * 0.09; a.vx = (x - here) / a.b; a.vy = (-0.55 + 0.5 * G * a.b * a.b) / a.b; a.side = x > here ? 1 : -1; a.phase = 'leap'; a.t = 0; a.rope = null; a.face = 'wow';
+  }
+  private vanish(a: Actor): void {
+    this.ev({ t: 'puff', id: a.id, x: a.x, y: a.y, z: a.z });
+    const free = LANES.filter((l) => Math.abs(l - a.x) > 0.9), x = this.dice.pick(free); a.rope = { ax: x, len: clamp(a.rope!.len - this.dice.f(0.8, 2.2), 1.5, 8), th: 0, om: this.dice.f(-0.3, 0.3), drive: 0.05, tick: 0 }; this.hangAt(a); a.vx = a.vy = 0;
+    this.setGag(a, 'laugh', 1.3); a.face = 'smug'; this.ev({ t: 'puff', id: a.id, x: a.x, y: a.y, z: a.z });
+  }
+
+  private tumble(a: Actor, h: number): void {
+    if (a.hot > 0) {                                                                                  // a chilli inside: off it goes like a balloon
+      a.hot -= h; a.b -= h; if (a.b <= 0) { a.b = this.dice.f(0.16, 0.34); const prey = this.nearest(a.x, a.y, 4.5, [a.id]), v = 7.2; let ang = this.dice.f(6.28); if (prey) ang = Math.atan2(prey.y - a.y, prey.x - a.x) + this.dice.f(-0.4, 0.4); a.vx = Math.cos(ang) * v; a.vy = Math.sin(ang) * v; }
+      a.x += a.vx * h; a.y += a.vy * h; a.angle = Math.atan2(-a.vx, a.vy);
+      if (Math.abs(a.x) > EDGE) { a.x = EDGE * Math.sign(a.x); a.vx *= -1; } if (a.y > 8.9) { a.y = 8.9; a.vy *= -1; } if (a.y < a.foot + 0.3) { a.y = a.foot + 0.3; a.vy = Math.abs(a.vy); }
+      if (a.hot <= 0) { a.spin = this.dice.f(-6, 6); a.vy = 2; } return;
+    }
+    a.vy = Math.max(a.vy - G * h, -17); a.x += a.vx * h; a.y += a.vy * h; a.z += (0.1 - a.z) * h; a.angle += a.spin * h;
+    if (Math.abs(a.x) > EDGE) { a.x = EDGE * Math.sign(a.x); a.vx *= -0.5; }
+    const low = a.boss ? 1.1 * a.size : a.rx * 0.75; if (a.y > low || a.vy > 0) return;
+    const hard = -a.vy; a.y = low; this.ev({ t: 'land', id: a.id, hard });
+    if (a.kind === 'klump' || a.boss) this.quake(a);
+    if (hard > 6.5) { a.vy = hard * 0.30; a.vx *= 0.5; a.spin *= 0.45; } else { a.vx = a.vy = 0; a.spin = 0; a.phase = 'down'; a.t = 0; a.face = 'dizzy'; if (a.chain > 0 && a.chain >= 3) this.please(0.08); }
+  }
+  /** A heavy one has landed: those on the floor near it lose their footing. */
+  private quake(a: Actor): void {
+    for (const o of this.actors) if (o !== a && !o.ko && !o.boss && (o.phase === 'run' || o.phase === 'grab' || o.phase === 'flee' || o.phase === 'hop' || o.phase === 'land') && Math.abs(o.x - a.x) < (a.boss ? 9 : 2.0)) { a.chain++; this.points(o, 'crash', a.chain + 1, a.chain); this.topple(o, Math.sign(o.x - a.x), a.chain); }
+  }
+
+  // ------------------------------------------------------------ hits
+
+  private fly(s: Shot, h: number): void {
+    s.t += h; const prey = s.home && s.prey ? this.find(s.prey) : undefined;
+    if (prey && this.solid(prey) && s.vz < 0 && s.z > prey.z + 0.4) { const T = (prey.z - s.z) / s.vz, k = s.home * Math.min(1, h * 14), ex = s.x + s.vx * T, ey = s.y + s.vy * T - SHOT_G * T * T / 2; s.vx += (prey.x - ex) / T * k; s.vy += (prey.y - ey) / T * k; }
+    s.vy -= SHOT_G * h; s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h;
+    for (const a of this.actors) {
+      if (!this.solid(a) || s.hit.includes(a.id)) continue;
+      const q = s.r * 0.75, dx = (s.x - a.x) / (a.rx + q), dy = (s.y - a.y) / (a.ry + q), dz = (s.z - a.z) / (a.rx * 0.8 + q);
+      if (dx * dx + dy * dy + dz * dz < 1) { this.arrive(s, a); if (s.id < 0) return; }
+    }
+    for (const t of this.things) if ((t.state === 'rest' || t.state === 'in') && Math.hypot(s.x - t.x, s.y - t.y, (s.z - t.z) * 0.8) < t.r + s.r * 0.6) { this.thump(t, s); if (!s.pierce) { this.gone(s); return; } }
+    if (s.z < 1.42 && s.z - s.vz * h >= 1.42 && Math.abs(s.x) > 2.78) { this.ev({ t: 'splat', food: s.food, x: s.x, y: s.y, z: 1.6, on: 'curtain' }); this.miss(s); return; }
+    if (s.y < 0.02 && s.vy < 0) { if (s.food === 'melon' && Math.abs(s.vy) > 3) { s.vy *= -0.45; s.y = 0.02; return; } this.ev({ t: 'splat', food: s.food, x: s.x, y: 0, z: s.z, on: 'floor' }); this.miss(s); return; }
+    if (s.z < -3.95) { this.ev({ t: 'splat', food: s.food, x: s.x, y: s.y, z: -4, on: 'back' }); this.miss(s); return; }
+    if (s.t > 3 || s.z > 9) this.miss(s);
+  }
+  private gone(s: Shot): void { s.id = -Math.abs(s.id); if (!s.hit.length) s.hit.push(0); }
+  private miss(s: Shot): void {
+    const empty = !s.hit.length; if (s.food === 'rakett') this.ev({ t: 'boom', food: s.food, x: s.x, y: s.y, z: s.z, r: 1 }); this.gone(s);
+    if (!empty || !s.lead || s.food === 'rakett' || this.show > 0) return;
+    if (this.streak >= 6) this.ev({ t: 'streak', mult: 1 }); this.streak = 0; this.ev({ t: 'miss' });
+    // The nearest ones think that was very funny.
+    const l = this.actors.filter((a) => a.phase === 'hang' && !a.gag && !a.boss && a.frozen <= 0).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y)).slice(0, 2);
+    for (const a of l) if (this.dice.chance(0.7)) { this.setGag(a, 'laugh', 0.9); a.face = 'laugh'; this.ev({ t: 'laugh', id: a.id }); }
+  }
+
+  private arrive(s: Shot, a: Actor): void {
+    s.hit.push(a.id); const dir = clamp((a.x - s.x) / a.rx * 0.8 + s.vx * 0.05, -1, 1), up = clamp((s.y - a.y) / a.ry, -1, 1);
+    const stop = (): void => { if (!s.pierce) this.gone(s); };
+    if (a.umbrella && a.gag === 'shield' && s.food !== 'melon' && s.food !== 'rakett' && a.phase === 'float') { this.ev({ t: 'block', id: a.id, food: s.food, x: s.x, y: s.y, z: s.z, by: 'umbrella' }); this.gone(s); this.ev({ t: 'laugh', id: a.id }); return; }
+    if (a.kind === 'slenga' && !a.held && a.phase === 'hang' && a.frozen <= 0 && this.show <= 0 && a.a <= 0 && !a.ko && !s.pierce && a.gag !== 'laugh' && a.gag !== 'tease') { a.held = s.food; this.gone(s); this.setGag(a, 'hold', 0.95); a.face = 'smug'; this.ev({ t: 'caught', id: a.id, food: a.held }); this.points(a, 'caught', 0); return; }
+    if (a.pan && s.food !== 'rakett') {
+      a.pan = false; a.hurt = 0; const p = this.thing('panne', a.x, a.y + a.ry, a.z + 0.2, 0.42); p.state = 'fall'; p.vx = -dir * 2.4 || 1.6; p.vy = 6.5; p.spin = this.dice.sign() * 9; this.things.push(p);
+      this.ev({ t: 'block', id: a.id, food: s.food, x: s.x, y: s.y, z: s.z, by: 'pan' }); this.points(a, 'pan', 0.4); this.hitOk(0.03); a.face = 'wow'; a.gag = null; this.push(a, dir, 0.5); if (!s.pierce) { this.gone(s); return; }
+    }
+    // Straight into an open mouth?
+    const open = a.gag === 'laugh' || a.gag === 'tease' || a.gag === 'inhale' || a.face === 'scream' || a.face === 'laugh', mouth = open && !a.ko && Math.abs(s.x - a.x) < a.rx * 0.42 && up < 0.35 && up > -0.6;
+    this.strike(a, s.food, s.dmg * (a.boss && a.gag === 'inhale' && mouth ? 3 : 1), dir, s.x, s.y, s.z, mouth);
+    if (s.food === 'pai') this.blast(s, [0, 1.25, 1.6, 2.0][this.perks.pie]!, a);
+    if (s.food === 'rakett') this.blast(s, 1.0, a);
+    if (s.food === 'iskrem') { const r = [0, 1.2, 1.6, 2.1][this.perks.ice]!; for (const o of this.actors) if (o !== a && this.solid(o) && !o.ko && Math.hypot(o.x - s.x, o.y - s.y) < r + o.rx) this.chill(o); }
+    if (s.bounce > 0 && s.id > 0) { const n = this.nearest(s.x, s.y, 4.2, s.hit); if (n) { s.bounce--; const d = Math.hypot(n.x - s.x, n.y - s.y), T = 0.20 + d * 0.055; s.vx = (n.x + n.vx * T - s.x) / T; s.vy = (n.y + clamp(n.vy, -3, 1) * T - s.y) / T + SHOT_G * T / 2; s.vz = (n.z + 0.35 - s.z) / T; s.t = 0; s.prey = n.id; return; } }
+    stop();
+  }
+  private nearest(x: number, y: number, r: number, not: number[]): Actor | null { let b: Actor | null = null, bd = r; for (const o of this.actors) { if (!this.solid(o) || o.ko || not.includes(o.id)) continue; const d = Math.hypot(o.x - x, o.y - y); if (d < bd) { bd = d; b = o; } } return b; }
+  private blast(s: Shot, r: number, not: Actor | null): void { this.ev({ t: 'boom', food: s.food, x: s.x, y: s.y, z: s.z, r }); for (const o of this.actors) if (o !== not && this.solid(o) && !s.hit.includes(o.id) && Math.hypot(o.x - s.x, o.y - s.y) < r + o.rx * 0.6) { s.hit.push(o.id); this.strike(o, s.food, 1, Math.sign(o.x - s.x) || 1, (s.x + o.x) / 2, (s.y + o.y) / 2, s.z, false); } }
+  private chill(a: Actor): void { if (a.boss) return; a.frozen = 2.6 + this.perks.ice * 0.4; a.gag = null; a.held = null; this.ev({ t: 'freeze', id: a.id }); }
+  private push(a: Actor, dir: number, k: number): void { if (a.rope) a.rope.om += dir * k * (a.boss ? 0.15 : 1); }
+
+  private strike(a: Actor, food: Food, dmg: number, dir: number, x: number, y: number, z: number, mouth: boolean): void {
+    if (a.phase === 'fall' && a.ko) {                                                                 // once more, on the way down
+      a.air++; a.vy = 7.2; a.vx = dir * 1.6; a.spin = -a.spin * 1.2 || 6; this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: 1, ko: false, power: 0.8 }); this.points(a, 'air', 1 + a.air, a.air + 1); this.hitOk(0.05); return;
+    }
+    const ice = a.frozen > 0; if (ice) { a.frozen = 0; dmg += 1; this.ev({ t: 'shatter', id: a.id }); }
+    if (a.pan) { a.pan = false; const p = this.thing('panne', a.x, a.y + a.ry, a.z + 0.2, 0.42); p.state = 'fall'; p.vx = dir * 2; p.vy = 6; p.spin = 8; this.things.push(p); this.ev({ t: 'block', id: a.id, food, x, y, z, by: 'pan' }); }
+    a.hp -= dmg; a.hurt = 0; if (a.held) { a.held = null; a.gag = null; } const ko = a.hp <= 0;
+    this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: 0, ko, power: ko ? 1.2 : 1 }); this.hitOk(mouth ? 0.075 : 0.05);
+    if (a.boss) { this.score += 20 * this.mult * dmg; this.ev({ t: 'score', x, y: y + 0.6, z, n: 20 * this.mult * dmg, ...(mouth ? { label: 'mouth' as Label } : {}) }); if (a.gag === 'inhale') { this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = 4; } if (!ko) { this.push(a, dir, 0.6); return; } }
+    if (!ko) {
+      this.points(a, mouth ? 'mouth' : undefined, 0.5); this.push(a, dir, 0.75);
+      if (a.kind === 'blekk' && a.gag === 'puff') { this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = this.dice.f(5, 7); return; }
+      if (a.kind === 'abra' && a.phase === 'hang') { this.vanish(a); return; }
+      if (a.kind === 'slenga') a.a = this.dice.f(4.5, 6.5);
+      a.gag = null; a.face = 'ouch'; a.gagT = 0; a.nextGag = this.dice.f(1.2, 2.5); return;
+    }
+    this.points(a, mouth ? 'mouth' : ice ? 'shatter' : undefined, mouth || ice ? 2 : 1);
+    if (a.kind === 'gele' && !a.small) { this.split(a, dir); return; }
+    if (food === 'chili' && !a.boss) { a.hot = 1.1 + 0.45 * this.perks.chili; a.b = 0; this.ev({ t: 'heat', id: a.id }); }
+    this.topple(a, dir, 0);
+  }
+  private points(a: Actor, label: Label | undefined, k: number, n?: number): void {
+    const p = Math.round(CAST[a.kind].points * k * this.mult * (a.small ? 0.5 : 1)); this.score += p; if (p || label) this.ev({ t: 'score', x: a.x, y: a.y + a.ry + 0.25, z: a.z, n: p, ...(label ? { label } : {}), ...(n ? { k: n } : {}) });
+  }
+  private hitOk(clap: number): void { const m = this.mult; this.streak++; this.hits++; this.bestStreak = Math.max(this.bestStreak, this.streak); if (this.mult > m) this.ev({ t: 'streak', mult: this.mult }); this.please(clap); }
+  private please(k: number): void {
+    if (this.show > 0 || this.state !== 'play') return; this.applause += k * (1 + 0.28 * this.perks.fans) * (this.mode === 'lett' ? 1.2 : 1);
+    if (this.applause >= 1) { this.applause = 1; this.show = 6.5; this.shows++; this.ev({ t: 'show', on: true }); for (const a of this.actors) a.gag = null; }
+  }
+
+  /** Loses its grip. Whatever it had goes with it. */
+  private topple(a: Actor, dir: number, chain: number): void {
+    const wasHang = a.phase === 'hang' || a.phase === 'float' || a.phase === 'fly' || a.phase === 'leap'; a.phase = 'fall'; a.t = 0; a.ko = true; a.chain = Math.max(a.chain, chain); a.gag = null; a.held = null; this.kos++;
+    a.vx = clamp(a.vx * 0.35, -2, 2) + dir * (wasHang ? 0.8 : 1.6); a.vy = a.boss ? 1.2 : wasHang ? 3.0 : 5.4; a.rope = null; a.spin = -dir * this.dice.f(3, 6.5) * (a.boss ? 0.25 : 1) || 4; a.face = a.boss ? 'scream' : 'scream';
+    if (a.umbrella) a.umbrella = false;
+    if (a.bun) { a.bun = false; this.plate++; this.score += 25 * this.mult; this.please(0.1); this.ev({ t: 'saved', id: a.id, x: a.x, y: a.y + a.ry, z: a.z }); this.ev({ t: 'score', x: a.x, y: a.y + 1.2, z: a.z, n: 25 * this.mult, label: 'saved' }); }
+    if (a.boss) { const c = this.thing('krone', a.x, a.y + 1.6, a.z, 0.5); c.state = 'fall'; c.vy = 7; c.vx = -dir * 1.5; c.spin = 4; this.things.push(c); for (const o of this.actors) if (o !== a && !o.ko && this.solid(o)) { o.hp = 0; this.points(o, undefined, 1); this.topple(o, Math.sign(o.x - a.x) || 1, 1); } }
+  }
+  private split(a: Actor, dir: number): void {
+    this.ev({ t: 'split', id: a.id });
+    for (const s of [1, -1]) { const b = this.make('gele', a.x + s * 0.3, true); b.suit = a.suit; b.y = a.y; b.z = a.z; b.hp = b.max = 1; b.phase = 'hop'; b.vx = s * 2.0 + dir * 0.5; b.vy = 5.5; b.face = 'wow'; b.b = 1; this.actors.push(b); this.ev({ t: 'enter', id: b.id, first: false }); }
+    this.ev({ t: 'gone', id: a.id }); a.id = -a.id; this.kos++;
+  }
+
+  /** Those that fall take others with them. */
+  private bump(): void {
+    for (const a of this.actors) {
+      if (a.id < 0 || a.phase !== 'fall' || !a.ko) continue;
+      for (const o of this.actors) {
+        if (o === a || o.id < 0 || o.ko || !this.solid(o) || (a.t < 0.1 && a.hot <= 0)) continue;
+        if (Math.hypot((a.x - o.x) / (a.rx + o.rx), (a.y - o.y) / (a.ry + o.ry)) > 0.80) continue;
+        if (o.umbrella && o.phase === 'float' && a.y > o.y) { a.vy = 6.5; a.vx = (Math.sign(a.x - o.x) || 1) * 2.4; this.ev({ t: 'thing', id: o.id, what: 'hit', x: o.x, y: o.y + 1.1, z: o.z }); continue; }
+        a.chain++; const heavy = a.kind === 'klump' || a.boss || a.hot > 0; o.hp -= heavy ? 3 : 1; o.pan = false; o.hurt = 0;
+        this.ev({ t: 'knock', id: o.id, by: a.id, chain: a.chain }); this.please(0.05 + 0.02 * a.chain); this.points(o, 'chain', o.hp <= 0 ? 1 + a.chain * 0.5 : 0.5, a.chain + 1);
+        if (o.hp <= 0 && !o.boss) { if (o.kind === 'gele' && !o.small) this.split(o, Math.sign(o.x - a.x) || 1); else this.topple(o, Math.sign(o.x - a.x) || 1, a.chain); } else if (o.boss && o.hp <= 0) this.topple(o, 1, 0); else { this.push(o, Math.sign(o.x - a.x) || 1, 0.8); o.gag = null; o.face = 'ouch'; }
+        if (a.hot <= 0) { a.vy = Math.max(a.vy * 0.35, 1.5); a.vx += (Math.sign(a.x - o.x) || 1) * 1.1; }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ things on the stage
+
+  private thump(t: Thing, s: Shot): void {
+    this.ev({ t: 'thing', id: t.id, what: 'hit', x: s.x, y: s.y, z: s.z }); s.hit.push(0);
+    if (t.kind === 'sekk') { t.state = 'fall'; t.vy = 0; t.t = 0; }
+    if (t.kind === 'gong') { t.t = 0; if (this.gongRest <= 0) { this.gongRest = 11; this.hush = 2.3; this.ev({ t: 'gong' }); for (const a of this.actors) if (!a.ko && !a.boss && a.phase !== 'down' && a.phase !== 'exit') { this.setGag(a, 'ears', 2.3); a.face = 'ouch'; } } }
+    if (t.kind === 'pinata') { t.vx += clamp(t.x - s.x, -0.3, 0.3) * 6 + 0.8 * this.dice.sign(); this.hitOk(0.03); if ((t.hp -= s.dmg) <= 0) { this.score += 60 * this.mult; this.please(0.25); this.ev({ t: 'score', x: t.x, y: t.y + 0.5, z: t.z, n: 60 * this.mult }); this.ev({ t: 'thing', id: t.id, what: 'break', x: t.x, y: t.y, z: t.z }); t.state = 'gone'; } }
+  }
+  private drop(t: Thing, h: number): void {
+    t.t += h;
+    if (t.kind === 'pinata') { t.y += ((t.t > 15 ? 11.5 : 6.4) - t.y) * (1 - Math.exp(-1.6 * h)); t.vx += (-t.angle * 9 - t.vx * 0.6) * h; t.angle += t.vx * h * 0.6; if (t.t > 15 && t.y > 10.8) t.state = 'gone'; return; }
+    if (t.state !== 'fall') return;
+    t.vy -= G * h; t.x += t.vx * h; t.y += t.vy * h; t.angle += t.spin * h;
+    for (const a of this.actors) {
+      if (a.ko || !this.solid(a) || a.boss || t.kind === 'krone' || (t.kind === 'panne' && t.t < 0.35) || Math.hypot((t.x - a.x) / (a.rx + t.r * 0.8), (t.y - a.y) / (a.ry + t.r * 0.8)) > 0.9) continue;
+      if (a.umbrella && a.phase === 'float') { t.vy = 5; t.vx = this.dice.sign() * 2.5; continue; }
+      this.ev({ t: 'knock', id: a.id, by: 0, chain: 1 }); this.hitOk(0.08); this.points(a, t.kind === 'sekk' ? 'bag' : 'pan', 2); a.hp = 0; a.pan = false; if (a.kind === 'gele' && !a.small) this.split(a, 1); else this.topple(a, Math.sign(a.x - t.x) || 1, 1); t.vy = 3;
+    }
+    if (t.y < t.r * 0.6 && t.vy < 0) { this.ev({ t: 'thing', id: t.id, what: 'land', x: t.x, y: 0, z: t.z }); t.y = t.r * 0.6; if (-t.vy > 4 && t.kind !== 'sekk') { t.vy *= -0.42; t.vx *= 0.6; t.spin *= 0.6; } else { t.state = 'rest'; t.vy = 0; t.vx = 0; t.spin = 0; t.t = 0; t.kind === 'sekk' || t.kind === 'panne' ? (t.r = 0) : 0; } }
+  }
+}

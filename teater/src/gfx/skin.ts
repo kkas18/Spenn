@@ -7,6 +7,8 @@ export const shared = {
   tFur: { value: null as THREE.Texture | null },
   tNoise: { value: null as THREE.Texture | null },
   uTime: { value: 0 },
+  /** How many layers a coat is drawn in just now. */
+  uShells: { value: 12 },
   uRimA: { value: new THREE.Color('#7fd8ff') },
   uRimB: { value: new THREE.Color('#ff9ad5') },
 };
@@ -55,7 +57,7 @@ varying vec3 vRest;
 varying vec2 vHair;
 varying float vShell;
 varying float vLen;
-uniform float uFurLen;
+uniform float uFurLen, uShells;
 uniform vec3 uSway;
 `;
 
@@ -132,6 +134,14 @@ const RIM = /* glsl */ `
   }
 `;
 
+/** The coat has no gloss of its own; juice and frost on it do. */
+const WET = /* glsl */ `
+  if (gWet > 0.01 || uFrost > 0.01) {
+    vec3 h = normalize(normalize(vViewPosition) + vec3(-0.35, 0.75, 0.55));
+    outgoingLight += vec3(1.0, 0.95, 0.88) * pow(max(dot(normal, h), 0.0), 42.0) * max(gWet, uFrost * 0.8) * 1.1;
+  }
+`;
+
 /** Thin at the rim, deep in the middle; brighter below, where the light that
  *  came in from above gathers. The mouth stays solid. */
 const JELLY = /* glsl */ `
@@ -146,9 +156,8 @@ const JELLY = /* glsl */ `
   }
 `;
 
-function wire(mat: THREE.MeshStandardMaterial, look: Look, shells: number, jelly = false): void {
-  const fur = shells > 0;
-  mat.customProgramCacheKey = () => (jelly ? 'jelly' : fur ? 'coat' + shells : 'skin');
+function wire(mat: THREE.Material, look: Look, fur: boolean, jelly = false): void {
+  mat.customProgramCacheKey = () => (jelly ? 'jelly' : fur ? 'coat' : 'skin');
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, look, shared);
     sh.vertexShader = VERT_HEAD + sh.vertexShader
@@ -157,7 +166,7 @@ function wire(mat: THREE.MeshStandardMaterial, look: Look, shells: number, jelly
         vTint = _tint; vMask = _mask; vRest = position; vHair = uv; vLen = _fur;
         vShell = 0.0;
         ${fur ? `
-        vShell = (float(gl_InstanceID) + 1.0) / ${shells.toFixed(1)};
+        vShell = (float(gl_InstanceID) + 1.0) / uShells;
         float hairLen = _fur * uFurLen;
         // Combed down and back, and lagging behind when it moves.
         vec3 comb = vec3(normal.x * 0.15, -0.75, -0.12);
@@ -194,30 +203,30 @@ function wire(mat: THREE.MeshStandardMaterial, look: Look, shells: number, jelly
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = step(vLen, -0.5);')
       .replace('#include <aomap_fragment>', /* glsl */ `
         reflectedLight.indirectDiffuse *= gAo;
-        reflectedLight.indirectSpecular *= gAo * gAo;
+        ${fur ? '' : 'reflectedLight.indirectSpecular *= gAo * gAo;'}
         reflectedLight.directDiffuse *= mix(0.55, 1.0, gAo);
-        ${fur ? 'reflectedLight.directSpecular *= 0.25 + gWet; reflectedLight.indirectSpecular *= 0.25 + gWet;' : ''}
       `)
-      .replace('#include <opaque_fragment>', RIM.replace('RIM_GAIN', fur ? '(0.35 + 0.9 * vShell)' : jelly ? '1.1' : '0.55') + (jelly ? JELLY : '') + '\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', (fur ? WET : '') + RIM.replace('RIM_GAIN', fur ? '(0.35 + 0.9 * vShell)' : jelly ? '1.1' : '0.55') + (jelly ? JELLY : '') + '\n#include <opaque_fragment>');
   };
 }
 
 export function skinMaterial(look: Look): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
-  wire(m, look, 0);
+  wire(m, look, false);
   return m;
 }
 
-export function coatMaterial(look: Look, shells: number): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
-  wire(m, look, shells);
+/** Lit simply (no gloss, no mirror of the room): it is drawn many times over. */
+export function coatMaterial(look: Look): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  wire(m, look, true);
   return m;
 }
 
 /** Jelly: light goes in, wobbles about and comes out greener at the edges. */
 export function jellyMaterial(look: Look): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.08, metalness: 0, transparent: true, side: THREE.DoubleSide, envMapIntensity: 1.6 });
-  wire(m, look, 0, true);
+  wire(m, look, false, true);
   return m;
 }
 

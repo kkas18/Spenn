@@ -206,7 +206,12 @@ def make(name, spec):
 
 
 if __name__ == '__main__':
-    import creatures, props
-    everything = {**creatures.ALL, **props.ALL}
-    for n in sys.argv[1:] or list(everything):
-        make(n, everything[n]())
+    import creatures, props, scene
+    everything = {**creatures.ALL, **props.ALL, **scene.ALL}
+    for n in sys.argv[1:] or [*everything, 'tittel']:
+        if n == 'tittel':
+            parts, bones, extras = scene.title()
+            m = join(parts); write_glb(os.path.join(OUT, n + '.glb'), m, bones, extras)
+            print('%-10s %5d tris %5d verts, %d bulbs' % (n, len(m['f']), len(m['v']), len(extras['bulbs'])), flush=True)
+        else:
+            make(n, everything[n]())

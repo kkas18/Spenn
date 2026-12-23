@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initShared, shared, skinMaterial, makeLook } from './gfx/skin';
-import { CREATURES, loadModels, model, PROPS, Creature } from './actors/models';
+import { CREATURES, loadModels, model, PROPS, setShells, Creature } from './actors/models';
 import { FaceName, Puppet } from './actors/puppet';
 import { CAST } from './actors/cast';
 
@@ -30,7 +30,7 @@ initShared();
 
 (async () => {
   const shells = num('s', 12), act = q.get('do') ?? 'stand', feel = (q.get('f') ?? 'glad') as FaceName;
-  await loadModels(names, shells, () => {});
+  await loadModels(names, shells, () => {}); setShells(shells);
   const ps: Puppet[] = [];
   names.forEach((n, i) => {
     const x = (i - (names.length - 1) / 2) * num('g', 2.6);

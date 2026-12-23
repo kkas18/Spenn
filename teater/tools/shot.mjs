@@ -14,7 +14,13 @@ export const launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-an
 if (process.argv[1].endsWith('shot.mjs')) {
   const [, , path, out, w = 900, h = 900] = process.argv;
   const s = await serve(), b = await launch(), p = await b.newPage({ viewport: { width: +w, height: +h } });
-  p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GPU stall')) console.log(m.type(), m.text().slice(0, 1500)); });
+  const seen = new Set();
+  p.on('console', m => {
+    if (!['error', 'warning'].includes(m.type()) || /GPU stall|useProgram/.test(m.text())) return;
+    // Shader errors come with the whole program: keep the lines that say what is wrong.
+    const t = m.text(), e = t.match(/ERROR: .*/g), at = t.match(/^> .*$/m), s = e ? [...e.slice(0, 3), at?.[0]].join('\n') : t.slice(0, 600);
+    if (!seen.has(s)) { seen.add(s); console.log(m.type(), s); }
+  });
   p.on('pageerror', e => { console.log('PAGEERROR', e.message); process.exit(1); });
   const t = Date.now(); await p.goto(s.url + path); await p.waitForFunction('window.ready===true', null, { timeout: 45000 }); await p.screenshot({ path: out }); console.log('shot', out, Date.now() - t, 'ms');
   await b.close(); s.close();
