@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, fx, Spring, TAU } from '../core/math';
 import { model } from '../actors/models';
+import { Boxes, BOXES, face, WALL } from './boxes';
 import { Curtain, pelmet, velvet } from './curtain';
 import { Mood, SetName, StageSet } from './sets';
 import { coatMaterial, Look, makeLook, shared, skinMaterial } from './skin';
@@ -27,7 +28,7 @@ export function roomLight(r: THREE.WebGLRenderer): THREE.Texture {
   const p = new THREE.PMREMGenerator(r), t = p.fromScene(s, 0.025).texture; p.dispose(); return t;
 }
 
-interface Guest { group: THREE.Group; look: Look; hop: Spring; phase: number; base: THREE.Vector3; col: string }
+interface Guest { group: THREE.Group; look: Look; hop: Spring; phase: number; base: THREE.Vector3; col: string; box?: boolean }
 
 /** The house: everything that stays put while the sets come and go. */
 export class Stage {
@@ -40,26 +41,25 @@ export class Stage {
   private paws!: THREE.InstancedMesh; private arms!: THREE.InstancedMesh; applause = 0; private guests: Guest[] = []; cheer = 0;
   readonly beams: { m: THREE.Mesh; u: { uCol: { value: THREE.Color }; uGain: { value: number }; uTime: { value: number } }; to: THREE.Vector3; from: THREE.Vector3; gain: number }[] = [];
   party = 0; private t = 0; private mood: Mood | null = null; private bits = 1;
+  /** What only a wide screen sees. */ private sides = new THREE.Group(); private boxed: THREE.Group[] = [];
   readonly spot: THREE.Mesh; private spotAt = V(0, 0.02, 0); private spotGain = 0;
 
   constructor(scene: THREE.Scene, q: Quality) {
     this.bits = q.bits;
     const g = this.group; scene.add(g);
     // ---- the boards
-    const tex = (f: string, srgb = false) => { const t = loader.load(`img/${f}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3.4, 1.25); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const tex = (f: string, srgb = false) => { const t = loader.load(`img/${f}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5.44, 1.25); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
     const wood = new THREE.MeshStandardMaterial({ map: tex('gulv', true), normalMap: tex('gulv_n'), roughnessMap: tex('gulv_r'), roughness: 1.0, color: '#94807c', envMapIntensity: 0.8 });
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 7.2), wood); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -1.1); floor.receiveShadow = true; g.add(floor);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(32, 7.2), wood); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -1.1); floor.receiveShadow = true; g.add(floor);
     const gold = new THREE.MeshStandardMaterial({ color: '#e09a34', metalness: 1, roughness: 0.38, envMapIntensity: 0.8 }), dark = new THREE.MeshStandardMaterial({ color: '#4a1020', roughness: 0.75 }), red = new THREE.MeshStandardMaterial({ color: '#7d1530', roughness: 0.6 });
     const bar = (w: number, r: number, x: number, y: number, z: number, m: THREE.Material) => { const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, w, 6, 12).rotateZ(Math.PI / 2), m); o.position.set(x, y, z); o.receiveShadow = true; g.add(o); return o; };
-    const lip = new THREE.Mesh(new THREE.BoxGeometry(20, 0.22, 0.24), new THREE.MeshStandardMaterial({ color: '#7a3f24', roughness: 0.35 })); lip.position.set(0, -0.11, 2.52); lip.receiveShadow = true; g.add(lip);
-    bar(20, 0.055, 0, -0.27, 2.60, gold); bar(20, 0.035, 0, -1.62, 2.60, gold);
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(24, 4), red); front.position.set(0, -2.2, 2.5); g.add(front);
-    for (let i = -6; i <= 6; i++) {                                               // panels on the front of the stage
-      const s = new THREE.Shape(); const w = 0.70, h = 0.44; s.absellipse(0, 0, w, h, 0, TAU, false, 0); const hole = new THREE.Path(); hole.absellipse(0, 0, w - 0.05, h - 0.05, 0, TAU, true, 0); s.holes.push(hole);
-      const o = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 28 }), gold); o.position.set(i * 1.66, -0.95, 2.52); g.add(o);
-    }
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(32, 0.22, 0.24), new THREE.MeshStandardMaterial({ color: '#7a3f24', roughness: 0.35 })); lip.position.set(0, -0.11, 2.52); lip.receiveShadow = true; g.add(lip);
+    bar(32, 0.055, 0, -0.27, 2.60, gold); bar(32, 0.035, 0, -1.62, 2.60, gold);
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(36, 4), red); front.position.set(0, -2.2, 2.5); g.add(front);
+    const M = new THREE.Matrix4(), ring = new THREE.Shape(), rw = 0.70, rh = 0.44, inside = new THREE.Path(); ring.absellipse(0, 0, rw, rh, 0, TAU, false, 0); inside.absellipse(0, 0, rw - 0.05, rh - 0.05, 0, TAU, true, 0); ring.holes.push(inside);
+    const panels = new THREE.InstancedMesh(new THREE.ExtrudeGeometry(ring, { depth: 0.03, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 28 }), gold, 19); for (let i = 0; i < 19; i++) panels.setMatrixAt(i, M.makeTranslation((i - 9) * 1.66, -0.95, 2.52)); g.add(panels);  // on the front of the stage
     // ---- footlights
-    const sh = model('skjell'), M = new THREE.Matrix4(), look = makeLook('#fff', '#fff', '#fff'); const shells = new THREE.InstancedMesh(sh.geo, skinMaterial(look), BULBS);
+    const sh = model('skjell'), look = makeLook('#fff', '#fff', '#fff'); const shells = new THREE.InstancedMesh(sh.geo, skinMaterial(look), BULBS);
     const bg = new THREE.SphereGeometry(0.088, 14, 12); this.bulbs = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ toneMapped: false }), BULBS);
     this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -74,8 +74,8 @@ export class Stage {
       const c = new THREE.Mesh(col, red); c.position.set(4.75 * s, -0.2, 2.15); c.castShadow = true; c.receiveShadow = true; g.add(c);
       for (const [y, r, w] of [[0.72, 0.50, 0.07], [1.02, 0.44, 0.05], [8.35, 0.47, 0.07], [9.25, 0.74, 0.08]] as const) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, w, 10, 32).rotateX(Math.PI / 2), gold); t.position.set(4.75 * s, y - 0.2, 2.15); g.add(t); }
       const w = new THREE.Mesh(new THREE.PlaneGeometry(14, 16), dark); w.position.set(12.2 * s, 5, 2.1); w.receiveShadow = true; g.add(w);
-      for (let i = 0; i < 3; i++) for (const y of [2.4, 6.6]) { const f = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 8, 4).rotateZ(Math.PI / 4), gold); f.scale.set(0.95, 1.9, 1); f.position.set((6.9 + i * 2.3) * s, y, 2.14); g.add(f); }
     }
+    this.sides.add(new Boxes(gold).group); g.add(this.sides);
     const head = new THREE.Mesh(new THREE.BoxGeometry(26, 3, 0.8), red); head.position.set(0, 11.3, 2.2); g.add(head);
     bar(26, 0.09, 0, 9.86, 2.62, gold);
     const val = pelmet(11.5, 9.98); val.position.z = 1.86; g.add(val);
@@ -119,10 +119,20 @@ export class Stage {
             const base = V(x, y + fx.f(-0.06, 0.06), z); g.position.copy(base); g.scale.setScalar(fx.f(0.86, 1.02)); g.rotation.y = -x * 0.10; this.group.add(g);
       this.guests.push({ group: g, look, hop: new Spring(0, 120, 7), phase: fx.f(9), base, col: c });
     });
+    // In the boxes along the walls, looking across at the stage and out at us.
+    const fine = ['#9a6236', '#a59cc4', '#d08a3c', '#3f9080'];
+    BOXES.forEach(([bx, by], i) => { for (const side of [1, -1]) { const two = (i + (side > 0 ? 0 : 1)) % 3 === 1; for (const d of two ? [-0.40, 0.40] : [0]) {
+      const n = i * 2 + (side > 0 ? 0 : 1) + (d > 0 ? 5 : 0), k = kinds[(n * 3 + 1) % 4]!, c = fine[kinds.indexOf(k)]!, m = model(k), look = makeLook(c, c, c, m.ex.fur ?? 0.07), g = new THREE.Group(); g.add(new THREE.Mesh(m.geo, skinMaterial(look)), face(n % 3 === 0));
+      if (m.coat && q.name !== 'low' && bx < 9) { const coat = new THREE.Mesh(m.coat, coatMaterial(look)); coat.frustumCulled = false; g.add(coat); }
+      const base = V(bx * side + d, by + 1.30, WALL + 0.24); g.position.copy(base); g.scale.setScalar(two ? 0.80 : 0.95); g.rotation.y = side * (2.30 - d * side * 0.25); this.group.add(g); this.boxed.push(g); this.guests.push({ group: g, look, hop: new Spring(0, 120, 7), phase: fx.f(9), base, col: c, box: true });
+    } } });
     // Paws and arms, all in two draw calls.
     const n = this.guests.length * 2, mat = new THREE.MeshStandardMaterial({ roughness: 0.9 }); this.paws = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 14, 10), mat, n); this.arms = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.095, 0.15, 1, 10, 1, true).translate(0, 0.5, 0), mat, n);
     this.guests.forEach((q, i) => { for (const k of [0, 1]) { this.paws.setColorAt(i * 2 + k, tmp.set(q.col).multiplyScalar(1.15)); this.arms.setColorAt(i * 2 + k, tmp.set(q.col)); } }); this.paws.frustumCulled = this.arms.frustumCulled = false; this.group.add(this.paws, this.arms);
   }
+
+  /** Half the width that is seen where the walls are: nobody draws what is out of sight. */
+  fit(half: number): void { this.sides.visible = half > 5.2; for (const g of this.boxed) g.visible = Math.abs(g.position.x) - 1 < half; }
 
   mount(name: SetName): void {
     this.set?.dispose(); this.set = new StageSet(name, this.bits); this.group.add(this.set.group); this.mood = this.set.mood; this.light(1);
@@ -165,6 +175,7 @@ export class Stage {
     this.cheer = Math.max(0, this.cheer - dt * 0.7);
     const wild = Math.max(this.cheer, this.party * 1.2);
     for (const g of this.guests) {
+      if (!g.group.visible) { if (wild > 0.1) { const i = this.guests.indexOf(g); for (const k of [0, 1]) { this.paws.setMatrixAt(i * 2 + k, none); this.arms.setMatrixAt(i * 2 + k, none); } } continue; }
       if (wild > 0.25 && fx.chance(dt * 2.4 * wild)) g.hop.kick(2.4 * wild);
       const h = Math.max(-0.12, g.hop.step(dt, 0)), up = clamp(wild * 1.3 - 0.15), clap = Math.sin(t * 17 + g.phase);
       g.group.position.set(g.base.x, g.base.y + h * 0.16 + Math.sin(t * 1.3 + g.phase) * 0.012, g.base.z); g.group.rotation.z = Math.sin(t * 0.8 + g.phase) * 0.035 + (wild > 0.3 ? Math.sin(t * 7 + g.phase) * 0.07 * wild : 0);
@@ -174,4 +185,4 @@ export class Stage {
     void velvet;
   }
 }
-const tmp = new THREE.Color(), tmp2 = new THREE.Color(), tmpV = V(), down = V(0, -1, 0), up1 = V(0, 1, 0), hand = V(), elbow = V(), size = V(1, 1, 1), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
+const tmp = new THREE.Color(), tmp2 = new THREE.Color(), tmpV = V(), down = V(0, -1, 0), up1 = V(0, 1, 0), hand = V(), elbow = V(), size = V(1, 1, 1), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), none = new THREE.Matrix4().makeScale(0, 0, 0);

@@ -25,12 +25,20 @@ export type Prop = (typeof PROPS)[number];
 const store = new Map<string, Model>();
 export const model = (n: Creature | Prop | House): Model => store.get(n)!;
 
+/** Set by `tools/build.mjs --link`: there the models travel as text, since the
+ *  place the page is shared from only hands out pictures, sound and text. */
+declare const LINK: boolean | undefined;
+async function file(name: string): Promise<ArrayBuffer> {
+  const text = typeof LINK !== 'undefined' && LINK, r = await fetch(`models/${name}.${text ? 'json' : 'glb'}`); if (!r.ok) throw new Error(`${name}: ${r.status}`);
+  return text ? Uint8Array.from(atob(((await r.json()) as { glb: string }).glb), (c) => c.charCodeAt(0)).buffer : r.arrayBuffer();
+}
+
 /** Loads and prepares the named models; `step` hears how far it has come. */
 export async function loadModels(names: readonly string[], shells: number, step: (k: number) => void): Promise<void> {
   const loader = new GLTFLoader();
   let n = 0;
   await Promise.all(names.map(async (name) => {
-    const g = await loader.loadAsync(`models/${name}.glb`);
+    const g = await loader.parseAsync(await file(name), '');
     const ex = (g.parser.json as { extras: Extras }).extras;
     const mesh = g.scene.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
     const geo = mesh.geometry;

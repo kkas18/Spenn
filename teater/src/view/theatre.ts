@@ -9,7 +9,8 @@ import type { Quality } from '../gfx/quality';
 import type { SetName } from '../gfx/sets';
 import { shared } from '../gfx/skin';
 import { Splats } from '../gfx/splats';
-import { roomLight, Stage } from '../gfx/stage';
+import { WALL } from '../gfx/boxes';
+import { roomLight, Stage, VIEW } from '../gfx/stage';
 import type { Actor, Ev, Food, Rope } from '../sim/types';
 import { PLATE, TOP, World } from '../sim/world';
 import type { Popups } from '../ui/popups';
@@ -42,7 +43,7 @@ export class Theatre {
     this.sling = new Sling(this.scene); this.sight = new Sight3(this.scene); this.plate = new Plate(this.scene); this.hatches = new Hatches(this.scene); this.hooks = new Hooks(this.scene); this.post.u.tLens.value = this.lens.tex;
     this.s = { bits: this.bits, interest: V(), heed: 0, shot: null, aimX: 0, aimY: 0, party: 0, time: 0, plate: V(PLATE.x, PLATE.y, PLATE.z), calm: false };
   }
-  resize(wd: number, h: number, dpr: number): void { this.W = wd; this.H = h; this.eye.resize(wd, h); this.post.resize(Math.round(wd * dpr), Math.round(h * dpr), this.q); }
+  resize(wd: number, h: number, dpr: number): void { this.W = wd; this.H = h; this.eye.resize(wd, h); this.stage.fit((VIEW.camZ - WALL) * this.eye.tan * wd / h); this.post.resize(Math.round(wd * dpr), Math.round(h * dpr), this.q); }
   mount(name: SetName): void { this.stage.mount(name); const m = this.stage.set!.mood; this.post.u.uTint.value.set(m.tint); this.post.u.uShade.value.set(m.shade); this.splats.clear(); }
   /** Where a place on the stage is on the screen (CSS pixels). */
   onScreen(p: THREE.Vector3): [number, number] { w.copy(p).project(this.eye.cam); return [(w.x * 0.5 + 0.5) * this.W, (0.5 - w.y * 0.5) * this.H]; }
