@@ -145,10 +145,10 @@ class Game {
   }
   /** One moment of everything. */
   step(dt: number): void {
-    if (this.paused || dt <= 0) return; this.t += dt; const { th, wd } = this;
+    if (this.paused || dt <= 0) return; this.t += dt; const { th } = this;
     for (const a of this.after) a.t -= dt; const due = this.after.filter((a) => a.t <= 0); if (due.length) { this.after = this.after.filter((a) => a.t > 0); for (const a of due) a.f(); }
     const w = this.wd, pace = th.pace(dt) * (this.state === 'act' ? w.calm : 1), wdt = dt * pace; this.snd.rate = pace < 0.1 ? 1 : 0.4 + 0.6 * Math.min(1, pace); w.update(wdt); for (const e of w.drain()) this.event(e);
-    if (this.wd === wd || true) th.update(dt, wdt, this.wd, this.aim); this.title.update(dt); this.peek.update(dt, this.wd.aim.x, this.wd.aim.y, this.aim.on); for (const [i, s] of this.signs.entries()) { s.hover(this.state === 'choose' && this.aim.on && s.has(this.wd.aim.x * 0.89, 6 + (this.wd.aim.y - 6) * 0.89)); s.update(dt, this.signs[i - 1]); }
+    th.update(dt, wdt, this.wd, this.aim); this.title.update(dt); this.peek.update(dt, this.wd.aim.x, this.wd.aim.y, this.aim.on); for (const [i, s] of this.signs.entries()) { s.hover(this.state === 'choose' && this.aim.on && s.has(this.wd.aim.x * 0.89, 6 + (this.wd.aim.y - 6) * 0.89)); s.update(dt, this.signs[i - 1]); }
     if (this.state === 'act') { const left = w.act.cues.reduce((s, c) => s + c.n, 0) + w.actors.filter((a) => !a.ko && !a.small).length; this.ui.act(w.act.n, 1 - left / this.total); this.ui.points(Math.floor(w.score)); this.ui.streak(w.mult); const k = w.actors.find((a) => a.boss); this.ui.king(k && !k.ko ? k.hp / k.max : null); if (!this.saved.seen.includes(w.mode) && w.actTime > 1.6) this.ui.hint(this.aim.on ? null : t(w.mode === 'lett' ? 'hintTap' : 'hintPull'), w.mode === 'lett' ? 'tap' : 'pull', 'low'); }
     this.ui.update(dt);
   }
