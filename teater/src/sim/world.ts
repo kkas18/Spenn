@@ -1,6 +1,7 @@
 import { clamp, Dice, lerp } from '../core/math';
 import { CAST } from '../actors/cast';
 import type { Creature } from '../actors/models';
+import { HELP_LEVEL, kit, LEAD_LEVEL } from './day';
 import { Act, LANES, ROWS, write } from './director';
 import { noPerks, PERK_IDS, PERKS } from './perks';
 import type { Actor, Ev, Food, Gag, Label, Mode, PerkId, Rope, Scenery, Shot, Thing } from './types';
@@ -31,7 +32,18 @@ const GAGS: Record<Creature, Gag[]> = {
 };
 export const FOOD: Record<Food, { r: number; dmg: number }> = { tomat: { r: 0.24, dmg: 1 }, cherry: { r: 0.14, dmg: 1 }, pai: { r: 0.27, dmg: 1 }, iskrem: { r: 0.24, dmg: 1 }, melon: { r: 0.50, dmg: 2 }, chili: { r: 0.18, dmg: 1 }, rakett: { r: 0.2, dmg: 1 } };
 
-export interface Snapshot { v: 1; mode: Mode; act: number; score: number; plate: number; perks: Record<PerkId, number>; seed: number; hits: number; shots: number; kos: number; bestStreak: number; time: number; /** Not in runs saved before v9.0 was finished. */ applause?: number }
+export interface Snapshot { v: 1; mode: Mode; act: number; score: number; plate: number; perks: Record<PerkId, number>; seed: number; hits: number; shots: number; kos: number; bestStreak: number; time: number; /** Not in runs saved before v9.0 was finished. */ applause?: number;
+  /** Since v9.1: which run it is (missions count from a run on), the day it belongs to (0: none), and what has been counted. */ no?: number; day?: number; tally?: Partial<Tally> }
+
+/** What is counted in a run for the sake of missions and medals. It never changes how the run goes. */
+export interface Tally {
+  /** Felled in the back row, hit in the mouth, knocked over by others, and hit once more while falling. */ far: number; mouth: number; knock: number; air: number;
+  /** The most in one chain (with the one that began it), and the most hits on one and the same before it landed. */ most: number; high: number;
+  /** Buns saved, sandbags on heads, showtimes, acts with every bun kept. */ saved: number; bag: number; shows: number; clean: number;
+  /** Kings beaten, burps stopped. */ kings: number; gulps: number;
+  /** Shots that were aimed (not in showtime), and those of them that hit nothing. */ aimed: number; missed: number;
+}
+export const noTally = (): Tally => ({ far: 0, mouth: 0, knock: 0, air: 0, most: 0, high: 0, saved: 0, bag: 0, shows: 0, clean: 0, kings: 0, gulps: 0, aimed: 0, missed: 0 });
 
 export class World {
   time = 0; tick = 0; actTime = 0;
@@ -40,6 +52,8 @@ export class World {
   act: Act = { n: 0, cues: [], cap: 0, boss: false, pinata: false };
   plate = 3; score = 0; streak = 0; bestStreak = 0; applause = 0; show = 0;
   perks = noPerks(); hits = 0; shotsFired = 0; kos = 0; stolen = 0; shows = 0; private showsNow = 0;
+  /** For the missions and medals; which run this is, and the day it is the challenge of (0: an ordinary one). */
+  tally = noTally(); no = 0; day = 0; /** Who has been sent off since somebody last asked. */ felled = new Set<Creature>(); private had = 0;
   aim = { on: false, x: 0, y: 4 }; aimId = 0;
   reload = 0; private wantShot = false; private since: Record<string, number> = {}; private twice = 0; private echo: { t: number; x: number; y: number } | null = null;
   next: Food = 'tomat'; after: Food = 'tomat';
@@ -55,11 +69,14 @@ export class World {
 
   constructor(public seed: number, public mode: Mode = 'vanlig') { this.dice = new Dice(seed); this.plate = mode === 'lett' ? 5 : 3; }
 
+  /** The challenge of a day: the date decides who comes, what the signs offer and what one starts with. */
+  static of(day: number, mode: Mode = 'vanlig'): World { const w = new World(day, mode), k = kit(day); w.day = day; w.perks[k.lead] = LEAD_LEVEL; w.perks[k.help] = HELP_LEVEL; return w; }
+
   // ------------------------------------------------------------ the run
 
   begin(n: number): void {
     this.dice.seed(this.seed * 7919 + n * 104729); this.lobby = false; this.meets = null;
-    this.act = write(n, this.dice, this.mode); this.actors = []; this.shots = []; this.things = []; this.state = 'play'; this.cueT = 0.4; this.quiet = 0; this.hush = 0; this.gongRest = 0; this.actTime = 0; this.echo = null; this.reload = 0; this.showsNow = 0;
+    this.act = write(n, this.dice, this.mode); this.actors = []; this.shots = []; this.things = []; this.state = 'play'; this.cueT = 0.4; this.quiet = 0; this.hush = 0; this.gongRest = 0; this.actTime = 0; this.echo = null; this.reload = 0; this.showsNow = 0; this.had = this.plate;
     for (const s of [1, -1]) this.things.push(this.thing('sekk', 2.28 * s, 6.12, -0.35, 0.44));
     this.things.push(this.thing('gong', 2.03, 1.21, -0.75, 0.54));
     this.pinataAt = this.act.pinata ? this.dice.f(8, 15) : Infinity;
@@ -67,16 +84,20 @@ export class World {
   }
   /** The time in front of the curtain. The applause is kept: it takes more than one act to light all the lamps. */
   idle(): void { this.lobby = true; this.state = 'play'; this.actors = []; this.shots = []; this.things = []; this.reload = 0; this.echo = null; this.show = 0; this.next = this.after = 'tomat'; this.aim.on = false; }
-  save(): Snapshot { return { v: 1, mode: this.mode, act: this.act.n, score: this.score, plate: this.plate, perks: { ...this.perks }, seed: this.seed, hits: this.hits, shots: this.shotsFired, kos: this.kos, bestStreak: this.bestStreak, time: this.time, applause: Math.round(this.applause * 1000) / 1000 }; }
-  static load(s: Snapshot): World { const w = new World(s.seed, s.mode); w.score = s.score; w.plate = s.plate; w.perks = { ...noPerks(), ...s.perks }; w.hits = s.hits; w.shotsFired = s.shots; w.kos = s.kos; w.bestStreak = s.bestStreak; w.time = s.time; w.applause = clamp(Number(s.applause) || 0); w.act.n = s.act; return w; }
+  save(): Snapshot { return { v: 1, mode: this.mode, act: this.act.n, score: this.score, plate: this.plate, perks: { ...this.perks }, seed: this.seed, hits: this.hits, shots: this.shotsFired, kos: this.kos, bestStreak: this.bestStreak, time: this.time, applause: Math.round(this.applause * 1000) / 1000, no: this.no, day: this.day, tally: { ...this.tally } }; }
+  static load(s: Snapshot): World { const w = new World(s.seed, s.mode); w.score = s.score; w.plate = s.plate; w.perks = { ...noPerks(), ...s.perks }; w.hits = s.hits; w.shotsFired = s.shots; w.kos = s.kos; w.bestStreak = s.bestStreak; w.time = s.time; w.applause = clamp(Number(s.applause) || 0); w.act.n = s.act; w.no = s.no ?? 0; w.day = s.day ?? 0; w.tally = { ...noTally(), ...s.tally }; w.shows = w.tally.shows; return w; }
+  /** Is every bun that was there when the act began there still? */
+  get whole(): boolean { return this.plate >= this.had; }
 
   /** Three to choose from (never one that is full). */
   offer(): PerkId[] {
-    const d = new Dice(this.seed * 31 + this.act.n * 977), pool = PERK_IDS.filter((k) => this.perks[k] < PERKS[k].max && !(k === 'bun' && this.plate >= (this.mode === 'lett' ? 6 : 5)) && !(k === 'nose' && this.mode === 'lett')), out: PerkId[] = [];   // in Lett the food finds its way as it is
-    while (out.length < 3 && pool.length) { let r = d.f(pool.reduce((s, k) => s + this.want(k), 0)), i = 0; while (i < pool.length - 1 && (r -= this.want(pool[i]!)) > 0) i++; out.push(...pool.splice(i, 1)); }
-    return out;
+    const d = new Dice(this.seed * 31 + this.act.n * 977), room = (k: PerkId): boolean => this.perks[k] < PERKS[k].max && !(k === 'bun' && this.plate >= (this.mode === 'lett' ? 6 : 5)) && !(k === 'nose' && this.mode === 'lett'), out: PerkId[] = [];   // in Lett the food finds its way as it is
+    // In the challenge of the day all twelve are put in order before anybody looks at what this player has: the signs are the same for everybody, but for those that are full.
+    const pool = this.day ? [...PERK_IDS] : PERK_IDS.filter(room), most = this.day ? pool.length : 3;
+    while (out.length < most && pool.length) { let r = d.f(pool.reduce((s, k) => s + this.want(k), 0)), i = 0; while (i < pool.length - 1 && (r -= this.want(pool[i]!)) > 0) i++; out.push(...pool.splice(i, 1)); }
+    return out.filter(room).slice(0, 3);
   }
-  private want(k: PerkId): number { return PERKS[k].weight * (k === 'bun' && this.plate <= 1 ? 3 : 1) * (this.perks[k] > 0 ? 1.25 : 1); }
+  private want(k: PerkId): number { return PERKS[k].weight * (this.day ? 1 : (k === 'bun' && this.plate <= 1 ? 3 : 1) * (this.perks[k] > 0 ? 1.25 : 1)); }
   take(k: PerkId): void { this.perks[k]++; if (k === 'bun') { this.plate++; this.ev({ t: 'bun' }); } }
 
   get mult(): number { return Math.min(5, 1 + Math.floor(this.streak / 6)); }
@@ -126,7 +147,7 @@ export class World {
   private fire(x: number, y: number, again = false): void {
     const [tx, ty, tz, prey] = this.target(x, y), food: Food = this.show > 0 ? 'rakett' : again ? 'tomat' : this.next;
     if (!again) {
-      this.reload = this.wait; this.shotsFired++; this.wantShot = false;
+      this.reload = this.wait; this.shotsFired++; this.wantShot = false; if (this.show <= 0 && !this.lobby) this.tally.aimed++;
       if (this.show <= 0) { this.next = this.after; this.after = this.draw(); const n = PERKS.twice.every![this.perks.twice - 1]; if (this.perks.twice && ++this.twice >= n!) { this.twice = 0; this.echo = { t: 0.13, x, y }; } }
     }
     const fan = food === 'cherry' ? (this.perks.cherry >= 3 ? [-2, -1, 0, 1, 2] : [-1, 0, 1]) : [0];
@@ -174,7 +195,7 @@ export class World {
     // Over as soon as nobody is left who can do any harm: those already hit fall, see stars and are fetched while the applause begins.
     const busy = this.act.cues.length > 0 || this.actors.some((a) => !a.ko || a.bun || (a.boss && a.phase !== 'exit'));
     this.quiet = busy ? 0 : this.quiet + h;
-    if (this.quiet > 0.9) { this.state = 'clear'; if (this.show > 0) { this.show = 0; this.applause = 0; this.ev({ t: 'show', on: false }); } this.ev({ t: 'clear', n: this.act.n }); }
+    if (this.quiet > 0.9) { this.state = 'clear'; if (this.show > 0) { this.show = 0; this.applause = 0; this.ev({ t: 'show', on: false }); } if (this.whole) this.tally.clean++; this.ev({ t: 'clear', n: this.act.n }); }
   }
 
   // ------------------------------------------------------------ who comes on
@@ -389,7 +410,7 @@ export class World {
   }
   /** A heavy one has landed: those on the floor near it lose their footing. */
   private quake(a: Actor): void {
-    for (const o of this.actors) if (o !== a && !o.ko && !o.boss && (o.phase === 'run' || o.phase === 'grab' || o.phase === 'flee' || o.phase === 'hop' || o.phase === 'land') && Math.abs(o.x - a.x) < (a.boss ? 9 : 2.0)) { a.chain++; this.points(o, 'crash', a.chain + 1, a.chain); this.topple(o, Math.sign(o.x - a.x), a.chain); }
+    for (const o of this.actors) if (o !== a && !o.ko && !o.boss && (o.phase === 'run' || o.phase === 'grab' || o.phase === 'flee' || o.phase === 'hop' || o.phase === 'land') && Math.abs(o.x - a.x) < (a.boss ? 9 : 2.0)) { a.chain++; this.tally.knock++; this.tally.most = Math.max(this.tally.most, a.chain + 1); this.points(o, 'crash', a.chain + 1, a.chain); this.topple(o, Math.sign(o.x - a.x), a.chain); }
   }
 
   // ------------------------------------------------------------ hits
@@ -415,7 +436,7 @@ export class World {
   private miss(s: Shot): void {
     const empty = !s.hit.length; if (s.food === 'rakett') this.ev({ t: 'boom', food: s.food, x: s.x, y: s.y, z: s.z, r: 1 }); this.gone(s);
     if (!empty || !s.lead || s.food === 'rakett' || this.show > 0) return;
-    if (this.streak >= 6) this.ev({ t: 'streak', mult: 1 }); this.streak = 0; this.ev({ t: 'miss' });
+    if (this.streak >= 6) this.ev({ t: 'streak', mult: 1 }); this.streak = 0; if (!this.lobby) this.tally.missed++; this.ev({ t: 'miss' });
     // The nearest ones think that was very funny.
     const l = this.actors.filter((a) => a.phase === 'hang' && !a.gag && !a.boss && a.frozen <= 0).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y)).slice(0, 2);
     for (const a of l) if (this.dice.chance(0.7)) { this.setGag(a, 'laugh', 0.9); a.face = 'laugh'; this.ev({ t: 'laugh', id: a.id }); }
@@ -447,13 +468,13 @@ export class World {
 
   private strike(a: Actor, food: Food, dmg: number, dir: number, x: number, y: number, z: number, mouth: boolean): void {
     if (a.phase === 'fall' && a.ko) {                                                                 // once more, on the way down
-      a.air++; a.vy = 7.2; a.vx = dir * 1.6; a.spin = -a.spin * 1.2 || 6; this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: 1, ko: false, power: 0.8 }); this.points(a, 'air', 1 + a.air, a.air + 1); this.hitOk(0.024); return;
+      a.air++; this.tally.air++; this.tally.high = Math.max(this.tally.high, a.air + 1); a.vy = 7.2; a.vx = dir * 1.6; a.spin = -a.spin * 1.2 || 6; this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: 1, ko: false, power: 0.8 }); this.points(a, 'air', 1 + a.air, a.air + 1); this.hitOk(0.024); return;
     }
     const ice = a.frozen > 0; if (ice) { a.frozen = 0; dmg += 1; this.ev({ t: 'shatter', id: a.id }); }
     if (a.pan) { a.pan = false; const p = this.thing('panne', a.x, a.y + a.ry, a.z + 0.2, 0.42); p.state = 'fall'; p.vx = dir * 2; p.vy = 6; p.spin = 8; this.things.push(p); this.ev({ t: 'block', id: a.id, food, x, y, z, by: 'pan' }); }
-    a.hp -= dmg; a.hurt = 0; if (a.held) { a.held = null; a.gag = null; } const ko = a.hp <= 0;
+    if (mouth) this.tally.mouth++; a.hp -= dmg; a.hurt = 0; if (a.held) { a.held = null; a.gag = null; } const ko = a.hp <= 0;
     this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: 0, ko, power: ko ? 1.2 : 1 }); this.hitOk(mouth ? 0.045 : 0.024);
-    if (a.boss) { this.score += 20 * this.mult * dmg; this.ev({ t: 'score', x, y: y + 0.6, z, n: 20 * this.mult * dmg, ...(mouth ? { label: 'mouth' as Label } : {}) }); if (a.gag === 'inhale' && a.b !== 1) { this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = 4; } if (!ko) { this.push(a, dir, 0.6); return; } }
+    if (a.boss) { this.score += 20 * this.mult * dmg; this.ev({ t: 'score', x, y: y + 0.6, z, n: 20 * this.mult * dmg, ...(mouth && !ko ? { label: 'mouth' as Label } : {}) }); if (a.gag === 'inhale' && a.b !== 1) { this.tally.gulps++; this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = 4; } if (!ko) { this.push(a, dir, 0.6); return; } }
     if (!ko) {
       this.points(a, mouth ? 'mouth' : undefined, 0.5); this.push(a, dir, 0.75);
       if (a.kind === 'blekk' && a.gag === 'puff') { this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = this.dice.f(5, 7); return; }
@@ -461,7 +482,7 @@ export class World {
       if (a.kind === 'slenga') a.a = this.dice.f(4.5, 6.5);
       a.gag = null; a.face = 'ouch'; a.gagT = 0; a.nextGag = this.dice.f(1.2, 2.5); return;
     }
-    this.points(a, mouth ? 'mouth' : ice ? 'shatter' : a.z < -3 && !a.small ? 'far' : undefined, !a.boss && (mouth || ice) ? 2 : 1);
+    if (a.z < -3 && !a.small) this.tally.far++; this.points(a, mouth ? 'mouth' : ice ? 'shatter' : a.z < -3 && !a.small ? 'far' : undefined, !a.boss && (mouth || ice) ? 2 : 1);
     if (a.kind === 'gele' && !a.small) { this.split(a, dir); return; }
     if (food === 'chili' && !a.boss) { a.hot = 1.1 + 0.45 * this.perks.chili; a.b = 0; this.ev({ t: 'heat', id: a.id }); }
     this.topple(a, dir, 0); this.fling(a);
@@ -474,15 +495,15 @@ export class World {
   private please(k: number): void {
     if (this.show > 0 || this.state !== 'play') return; this.applause = Math.min(1, this.applause + k * (this.shows ? 1 : 1.7) * (1 + 0.28 * this.perks.fans) * (this.mode === 'lett' ? 1.15 : 1) / ((1 + 0.09 * (this.act.n - 1)) * (1 + 0.8 * this.showsNow)));
     // All the lamps are lit: showtime, if there are enough left to make a show of. If not, it waits for the next act.
-    if (this.applause >= 1 && this.more >= 4) { this.show = 6.5; this.cueT = Math.min(this.cueT, 0.3); this.shows++; this.showsNow++; this.ev({ t: 'show', on: true }); for (const a of this.actors) a.gag = null; }
+    if (this.applause >= 1 && this.more >= 4) { this.show = 6.5; this.cueT = Math.min(this.cueT, 0.3); this.shows++; this.showsNow++; this.tally.shows++; this.ev({ t: 'show', on: true }); for (const a of this.actors) a.gag = null; }
   }
 
   /** Loses its grip. Whatever it had goes with it. */
   private topple(a: Actor, dir: number, chain: number): void {
-    const wasHang = a.phase === 'hang' || a.phase === 'float' || a.phase === 'fly' || a.phase === 'leap'; a.phase = 'fall'; a.t = 0; a.ko = true; a.chain = Math.max(a.chain, chain); a.gag = null; a.held = null; this.kos++;
+    const wasHang = a.phase === 'hang' || a.phase === 'float' || a.phase === 'fly' || a.phase === 'leap'; a.phase = 'fall'; a.t = 0; a.ko = true; a.chain = Math.max(a.chain, chain); a.gag = null; a.held = null; this.kos++; this.felled.add(a.kind); if (a.boss) this.tally.kings++;
     a.vx = clamp(a.vx * 0.35, -2, 2) + dir * (wasHang ? 0.8 : 1.6); a.vy = a.boss ? 1.2 : wasHang ? 3.0 : 5.4; a.rope = null; a.spin = -dir * this.dice.f(3, 6.5) * (a.boss ? 0.25 : 1) || 4; a.face = a.boss ? 'scream' : 'scream';
     if (a.umbrella) a.umbrella = false;
-    if (a.bun) { a.bun = false; this.plate++; this.score += 25 * this.mult; this.please(0.08); this.ev({ t: 'saved', id: a.id, x: a.x, y: a.y + a.ry, z: a.z }); this.ev({ t: 'score', x: a.x, y: a.y + 1.2, z: a.z, n: 25 * this.mult, label: 'saved' }); }
+    if (a.bun) { a.bun = false; this.plate++; this.tally.saved++; this.score += 25 * this.mult; this.please(0.08); this.ev({ t: 'saved', id: a.id, x: a.x, y: a.y + a.ry, z: a.z }); this.ev({ t: 'score', x: a.x, y: a.y + 1.2, z: a.z, n: 25 * this.mult, label: 'saved' }); }
     if (a.boss) { const c = this.thing('krone', a.x, a.y + 1.6, a.z, 0.5); c.state = 'fall'; c.vy = 7; c.vx = -dir * 1.5; c.spin = 4; this.things.push(c); for (const o of this.actors) if (o !== a && !o.ko && this.solid(o)) { o.hp = 0; this.points(o, undefined, 1); this.topple(o, Math.sign(o.x - a.x) || 1, 1); } }
   }
   /** Knocked off its rope it flies into somebody else if there is anybody near,
@@ -496,7 +517,7 @@ export class World {
   private split(a: Actor, dir: number): void {
     this.ev({ t: 'split', id: a.id });
     for (const s of [1, -1]) { const b = this.make('gele', a.x + s * 0.3, 0, true); b.suit = a.suit; b.y = a.y; b.z = a.z; b.hp = b.max = 1; b.phase = 'hop'; b.vx = s * 2.0 + dir * 0.5; b.vy = 5.5; b.face = 'wow'; b.b = 1; this.actors.push(b); this.ev({ t: 'enter', id: b.id, first: false }); }
-    this.ev({ t: 'gone', id: a.id }); a.id = -a.id; this.kos++;
+    this.ev({ t: 'gone', id: a.id }); a.id = -a.id; this.kos++; this.felled.add(a.kind);
   }
 
   /** Those that fall take others with them. */
@@ -507,7 +528,7 @@ export class World {
         if (o === a || o.id < 0 || o.ko || Math.abs(a.z - o.z) > 0.9 || !this.solid(o) || (a.t < 0.1 && a.hot <= 0)) continue;
         if (Math.hypot((a.x - o.x) / (a.rx + o.rx), (a.y - o.y) / (a.ry + o.ry)) > 0.70) continue;
         if (o.umbrella && o.phase === 'float' && a.y > o.y) { a.vy = 6.5; a.vx = (Math.sign(a.x - o.x) || 1) * 2.4; this.ev({ t: 'thing', id: o.id, what: 'hit', x: o.x, y: o.y + 1.1, z: o.z }); continue; }
-        a.chain++; a.took++; const heavy = a.kind === 'klump' || a.boss || a.hot > 0; o.hp -= heavy ? 3 : 1; o.pan = false; o.hurt = 0;
+        a.chain++; a.took++; this.tally.knock++; this.tally.most = Math.max(this.tally.most, a.chain + 1); const heavy = a.kind === 'klump' || a.boss || a.hot > 0; o.hp -= heavy ? 3 : 1; o.pan = false; o.hurt = 0;
         this.ev({ t: 'knock', id: o.id, by: a.id, chain: a.chain }); this.please(0.010 + 0.005 * a.chain); this.points(o, 'chain', o.hp <= 0 ? 1 + a.chain * 0.5 : 0.5, a.chain + 1);
         if (o.hp <= 0 && !o.boss) { if (o.kind === 'gele' && !o.small) this.split(o, Math.sign(o.x - a.x) || 1); else this.topple(o, Math.sign(o.x - a.x) || 1, a.chain); } else if (o.boss && o.hp <= 0) this.topple(o, 1, 0); else { this.push(o, Math.sign(o.x - a.x) || 1, 0.8); o.gag = null; o.face = 'ouch'; }
         if (a.hot <= 0) { a.vy = Math.max(a.vy * 0.35, 1.5); a.vx += (Math.sign(a.x - o.x) || 1) * 1.1; }
@@ -531,7 +552,7 @@ export class World {
     for (const a of this.actors) {
       if (a.ko || !this.solid(a) || a.boss || t.kind === 'krone' || (t.kind === 'panne' && t.t < 0.35) || this.gap(a, t.x, t.y, t.z) > (Math.min(a.rx, a.ry) + t.r * 0.8) * 0.95) continue;
       if (a.umbrella && a.phase === 'float') { t.vy = 5; t.vx = this.dice.sign() * 2.5; continue; }
-      this.ev({ t: 'knock', id: a.id, by: 0, chain: 1 }); this.hitOk(0.05); this.points(a, t.kind === 'sekk' ? 'bag' : 'pan', 2); a.hp = 0; a.pan = false; if (a.kind === 'gele' && !a.small) this.split(a, 1); else this.topple(a, Math.sign(a.x - t.x) || 1, 1); t.vy = 3;
+      this.ev({ t: 'knock', id: a.id, by: 0, chain: 1 }); if (t.kind === 'sekk') this.tally.bag++; this.hitOk(0.05); this.points(a, t.kind === 'sekk' ? 'bag' : 'pan', 2); a.hp = 0; a.pan = false; if (a.kind === 'gele' && !a.small) this.split(a, 1); else this.topple(a, Math.sign(a.x - t.x) || 1, 1); t.vy = 3;
     }
     if (t.y < t.r * 0.6 && t.vy < 0) { this.ev({ t: 'thing', id: t.id, what: 'land', x: t.x, y: 0, z: t.z }); t.y = t.r * 0.6; if (-t.vy > 4 && t.kind !== 'sekk') { t.vy *= -0.42; t.vx *= 0.6; t.spin *= 0.6; } else { t.state = 'rest'; t.vy = 0; t.vx = 0; t.spin = 0; t.t = 0; t.kind === 'sekk' || t.kind === 'panne' ? (t.r = 0) : 0; } }
   }

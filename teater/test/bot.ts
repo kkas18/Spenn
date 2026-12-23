@@ -37,9 +37,9 @@ export class Bot {
 }
 
 export interface Played { act: number; acts: { n: number; secs: number; lost: number; score: number }[]; w: World; events: Record<string, number>; stuck: string | null }
-/** Plays a whole run (or up to `max` acts). */
-export function play(seed: number, hand: Hand, mode: 'vanlig' | 'lett' = 'vanlig', max = 30, watch?: (w: World, e: Ev[]) => void): Played {
-  const w = new World(seed, mode), bot = new Bot(hand, seed), out: Played = { act: 0, acts: [], w, events: {}, stuck: null }, d = new Dice(seed + 77);
+/** Plays a whole run (or up to `max` acts); `w`: another evening than the ordinary one of this seed. */
+export function play(seed: number, hand: Hand, mode: 'vanlig' | 'lett' = 'vanlig', max = 30, watch?: (w: World, e: Ev[]) => void, w = new World(seed, mode)): Played {
+  const bot = new Bot(hand, seed), out: Played = { act: 0, acts: [], w, events: {}, stuck: null }, d = new Dice(seed + 77);
   for (let n = 1; n <= max; n++) {
     const plate = w.plate, score = w.score; w.begin(n); let t = 0;
     while (w.state === 'play') {

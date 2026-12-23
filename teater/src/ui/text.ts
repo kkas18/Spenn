@@ -1,4 +1,6 @@
 import type { SetName } from '../gfx/sets';
+import { asDate } from '../sim/day';
+import { FEAT, FeatId, QuestId } from '../sim/goals';
 import type { Label, PerkId } from '../sim/types';
 
 /** Everything that is written, in Norwegian and English. */
@@ -17,6 +19,11 @@ const W = {
   hintPull: ['Dra ned og slipp', 'Pull down and let go'], hintTap: ['Trykk på monsteret', 'Tap the monster'], hintBun: ['Pass på bollene! Treff tyven før den rekker ut.', 'Mind the buns! Hit the thief before it gets out.'],
   language: ['Språk', 'Language'], sound: ['Lyd', 'Sound'], music: ['Musikk i menyen', 'Music in the menu'], pull: ['Draglengde', 'Pull length'], short: ['Kort', 'Short'], mid: ['Middels', 'Medium'], long: ['Lang', 'Long'], big: ['Større tekst', 'Larger text'], calm: ['Rolig kamera', 'Calm camera'], shake: ['Vibrasjon', 'Vibration'], gfx: ['Grafikk', 'Graphics'], auto: ['Auto', 'Auto'], low: ['Lav', 'Low'], high: ['Høy', 'High'], on: ['På', 'On'], off: ['Av', 'Off'], how: ['Slik spiller du', 'How to play'], credits: ['Takk til', 'Credits'],
   how1: ['Dra ned hvor som helst på skjermen og slipp. Maten flyr dit siktet peker.', 'Pull down anywhere on the screen and let go. The food flies where the sight points.'], how2: ['Monstre som når gulvet, løper etter bollene. Treff dem før de er ute av scenen, så kommer bollen tilbake.', 'Monsters that reach the floor go for the buns. Hit them before they leave the stage and the bun comes back.'], how3: ['Treff på rad gir flere poeng. Lampene nederst viser applausen: når alle lyser, er det showtime.', 'Hits in a row score more. The lamps in front show the applause: when all are lit, it is showtime.'], how4: ['Prøv alt på scenen: sandsekker, gong, måne og teppe.', 'Try everything on stage: sandbags, the gong, the moon and the curtain.'], how5: ['Pause: trykk raskt to ganger (i Lett: med to fingre), eller bruk tilbakeknappen.', 'Pause: tap twice quickly (in Easy: with two fingers), or use the back button.'],
+  day: ['Dagens utfordring', 'Daily challenge'], dayBest: ['Dagens rekord', 'Best today'], dayWhy: ['Den samme forestillingen for alle i dag. Prøv så mange ganger du vil.', 'The same show for everybody today. Try as often as you like.'], dayKit: ['I dag starter du med', 'Today you start with'], dayGo: ['Start', 'Start'],
+  quests: ['Oppdrag', 'Missions'], questsWhy: ['Hvert oppdrag gjelder én runde.', 'Each mission is for one run.'], questDone: ['Oppdrag fullført', 'Mission complete'], questNext: ['Nytt fra neste runde', 'New from the next run'], questNear: ['Nærmest i mål', 'Closest to done'], ofGoal: ['{n} av {m}', '{n} of {m}'], bestTry: ['Beste så langt: {n}', 'Best so far: {n}'],
+  cloths: ['Tepper', 'Curtains'], clothNew: ['Nytt teppe', 'New curtain'], clothIn: ['Nytt teppe om {n} oppdrag', 'New curtain in {n} missions'], clothOne: ['Ett oppdrag til, så får du et nytt teppe', 'One more mission for a new curtain'], clothAll: ['Alle teppene er dine', 'All the curtains are yours'], clothAt: ['Etter {n} oppdrag', 'After {n} missions'],
+  feats: ['Prestasjoner', 'Achievements'], featNew: ['Ny prestasjon', 'New achievement'], featOn: ['Vunnet {d}', 'Won {d}'], unseen: ['Nytt: {n}', 'New: {n}'],
+  how6: ['Dagens utfordring er den samme for alle i dag, med egen rekord. I morgen kommer en ny.', 'The daily challenge is the same for everybody today, with a record of its own. Tomorrow brings another.'], how7: ['Du har tre oppdrag om gangen, og hvert av dem gjelder én runde. De gir nye tepper til teateret.', 'You have three missions at a time, each for one run. They bring new curtains for the theatre.'],
   loading: ['Skrur på lampene', 'Lighting the lamps'], failed: ['Spillet trenger WebGL for å vise scenen, og det er ikke tilgjengelig her. Prøv en annen nettleser.', 'The game needs WebGL to draw the stage, and it is not available here. Please try another browser.'], retry: ['Prøv igjen', 'Try again'], lost: ['Noe av spillet ble ikke lastet ned. Sjekk nettet og prøv igjen.', 'Part of the game did not load. Check the connection and try again.'],
 } as const satisfies Record<string, readonly [string, string]>;
 export type Key = keyof typeof W;
@@ -44,6 +51,52 @@ const PERK: Record<PerkId, { name: [string, string]; text: (l: number) => [strin
 };
 export const perkName = (p: PerkId): string => PERK[p].name[lang === 'no' ? 0 : 1];
 export const perkText = (p: PerkId, level: number): string => PERK[p].text(level)[lang === 'no' ? 0 : 1];
+
+const two = (s: readonly [string, string]): string => s[lang === 'no' ? 0 : 1];
+const QUEST: Record<QuestId, (n: number) => [string, string]> = {
+  kos: (n) => [`Få ${n} monstre av scenen`, `Send ${n} monsters off stage`],
+  score: (n) => [`Få ${num(n)} poeng`, `Score ${num(n)} points`],
+  act: (n) => [`Kom til akt ${n}`, `Reach act ${n}`],
+  clean: (n) => [`Klar ${n} akter uten å miste en bolle`, `Clear ${n} acts without losing a bun`],
+  shows: (n) => (n === 1 ? ['Få showtime', 'Get to showtime'] : [`Få showtime ${n} ganger`, `Get to showtime ${n} times`]),
+  king: (n) => (n === 1 ? ['Slå Kong Rap', 'Beat King Burp'] : [`Slå Kong Rap ${n} ganger`, `Beat King Burp ${n} times`]),
+  mouth: (n) => [`Treff ${n} monstre midt i munnen`, `Hit ${n} monsters right in the mouth`],
+  knock: (n) => [`Velt ${n} monstre med andre monstre`, `Knock over ${n} monsters with other monsters`],
+  air: (n) => [`Treff ${n} ganger mens de faller`, `Hit them ${n} times as they fall`],
+  far: (n) => [`Få ned ${n} i bakerste rad`, `Take down ${n} in the back row`],
+  saved: (n) => [`Redd ${n} boller fra tyvene`, `Save ${n} buns from the thieves`],
+  streak: (n) => [`Få ${n} treff på rad`, `Get ${n} hits in a row`],
+  bag: (n) => (n === 1 ? ['Slipp en sandsekk i hodet på noen', 'Drop a sandbag on a head'] : [`Slipp ${n} sandsekker i hodet på noen`, `Drop ${n} sandbags on heads`]),
+};
+export const questText = (id: QuestId, goal: number): string => two(QUEST[id](goal));
+
+/** Small numbers in letters, so the texts cannot say something else than the rules. */
+const LETTERS: Record<number, [string, string]> = { 3: ['tre', 'three'], 4: ['fire', 'four'], 5: ['fem', 'five'], 6: ['seks', 'six'], 7: ['sju', 'seven'], 8: ['åtte', 'eight'], 9: ['ni', 'nine'], 10: ['ti', 'ten'] };
+const word = (n: number, l: 0 | 1): string => LETTERS[n]?.[l] ?? String(n);
+const FEAT_SAYS: Record<FeatId, { name: [string, string]; how: [string, string] }> = {
+  first: { name: ['Teppet går opp', 'Curtain up'], how: ['Klar den første akten', 'Clear the first act'] },
+  nose: { name: ['Nysgjerrig nese', 'Nosy'], how: ['Treff et monster som titter frem i menyen', 'Hit a monster that peeks out in the menu'] },
+  mouth: { name: ['God appetitt', 'Dinner is served'], how: ['Treff et monster midt i munnen', 'Hit a monster right in the mouth'] },
+  bag: { name: ['Se opp!', 'Look out below!'], how: ['Skyt ned en sandsekk så den treffer et monster', 'Shoot down a sandbag so that it lands on a monster'] },
+  show: { name: ['Showtime!', 'Showtime!'], how: ['Få alle lampene foran scenen til å lyse', 'Light all the lamps in front of the stage'] },
+  king: { name: ['Detronisert', 'Dethroned'], how: ['Slå Kong Rap', 'Beat King Burp'] },
+  burp: { name: ['Svelg den!', 'Swallow it!'], how: ['Treff kongen mens han trekker pusten, så han ikke får rapt', 'Hit the King while he breathes in, so that he cannot burp'] },
+  chain: { name: ['Dominoeffekt', 'Domino effect'], how: [`Få ${word(FEAT.chain, 0)} monstre med i én domino`, `Get ${word(FEAT.chain, 1)} monsters into one domino`] },
+  air: { name: ['Sjonglør', 'Juggler'], how: [`Treff det samme monsteret ${word(FEAT.air, 0)} ganger før det lander`, `Hit the same monster ${word(FEAT.air, 1)} times before it lands`] },
+  clean: { name: ['Fullt fat', 'Full plate'], how: [`Klar de ${word(FEAT.clean, 0)} første aktene uten å miste en bolle`, `Clear the first ${word(FEAT.clean, 1)} acts without losing a bun`] },
+  chef: { name: ['Kjøkkensjef', 'Head chef'], how: [`Få ${word(FEAT.stars, 0)} stjerner på en oppgradering`, `Get ${word(FEAT.stars, 1)} stars on one upgrade`] },
+  cast: { name: ['Hele ensemblet', 'The whole cast'], how: [`Få alle de ${word(FEAT.cast, 0)} slagene monstre av scenen`, `Send all ${word(FEAT.cast, 1)} kinds of monsters off stage`] },
+  sharp: { name: ['Skarpskytter', 'Sharpshooter'], how: [`Treff med ni av ti skudd i en runde i Vanlig, minst ${FEAT.shots} skudd`, `Hit with nine shots out of ten in a Normal run, at least ${FEAT.shots} shots`] },
+  late: { name: ['Nattforestilling', 'Late show'], how: [`Kom til akt ${FEAT.late}`, `Reach act ${FEAT.late}`] },
+  guest: { name: ['Stamgjest', 'Regular guest'], how: [`Spill dagens utfordring på ${word(FEAT.days, 0)} forskjellige dager`, `Play the daily challenge on ${word(FEAT.days, 1)} different days`] },
+};
+export const featName = (id: FeatId): string => two(FEAT_SAYS[id].name);
+export const featHow = (id: FeatId): string => two(FEAT_SAYS[id].how);
+
+const CLOTH: [string, string][] = [['Rød fløyel', 'Red velvet'], ['Stjernenatt', 'Starry night'], ['Sukkertøy', 'Candy stripes'], ['Harlekin', 'Harlequin'], ['Havets dyp', 'The deep sea'], ['Tigeren', 'The tiger'], ['Lappeteppet', 'Patchwork'], ['Gullteppet', 'Cloth of gold']];
+export const clothName = (i: number): string => two(CLOTH[i] ?? CLOTH[0]!);
+/** A day as it is written: «Onsdag 23. desember», or short: «23. des.» */
+export const dayName = (day: number, short = false): string => { const s = asDate(day).toLocaleDateString(lang === 'no' ? 'nb-NO' : 'en-GB', short ? { day: 'numeric', month: 'short' } : { weekday: 'long', day: 'numeric', month: 'long' }); return s[0]!.toUpperCase() + s.slice(1); };
 /** What is shouted. */
 export const SHOUT: Record<'laugh' | 'tease' | 'ouch' | 'moon' | 'splash', [string[], string[]]> = { laugh: [['HA HA!', 'HI HI!', 'HÆ HÆ!'], ['HA HA!', 'HEE HEE!', 'HEH!']], tease: [['BÆÆ!', 'BOM!', 'NA-NA!'], ['NYAH!', 'MISSED!', 'NA-NA!']], ouch: [['AU!', 'OI!', 'UFF!'], ['OW!', 'OOF!', 'HEY!']], moon: [['Hei!', 'Au!', 'Hør her!'], ['Hey!', 'Ow!', 'I say!']], splash: [['SPLASJ!', 'SMASK!', 'KLASK!'], ['SPLAT!', 'SQUISH!', 'SMACK!']] };
 export const shout = (k: keyof typeof SHOUT): string => { const l = SHOUT[k][lang === 'no' ? 0 : 1]; return l[Math.floor(Math.random() * l.length)]!; };

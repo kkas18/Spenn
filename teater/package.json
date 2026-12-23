@@ -1,13 +1,13 @@
 {
   "name": "spenn-teater",
   "private": true,
-  "version": "9.0.0",
+  "version": "9.1.0",
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
     "check": "tsc --noEmit && tsc --noEmit -p test",
     "icon": "node art/icon.mjs",
-    "test:rules": "node tools/run.mjs test/words.ts && node tools/run.mjs test/rules.ts && node tools/run.mjs test/sounds.ts",
+    "test:rules": "node tools/run.mjs test/words.ts && node tools/run.mjs test/rules.ts && node tools/run.mjs test/goals.ts && node tools/run.mjs test/sounds.ts",
     "test:page": "node test/web.mjs run && node test/web.mjs lett && node test/web.mjs screens"
   },
   "dependencies": {
