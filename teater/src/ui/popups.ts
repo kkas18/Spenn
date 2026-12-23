@@ -8,7 +8,7 @@ export class Popups {
   private put(cls: string, x: number, y: number, html: string, ms: number, style: Partial<Record<string, string>> = {}): HTMLElement {
     const e = document.createElement('div'); e.className = `pop ${cls}`; e.innerHTML = html; const w = this.root.clientWidth, m = 14; const H = this.root.clientHeight; y = Math.max(y, H * 0.16);
     e.style.left = `${Math.max(m, Math.min(w - m, x)).toFixed(0)}px`; e.style.top = `${y.toFixed(0)}px`; for (const [k, v] of Object.entries(style)) e.style.setProperty(k, v!);
-    this.root.appendChild(e); this.n++; const b = e.offsetWidth / 2 + 6, cx = Math.max(b, Math.min(w - b, x)); e.style.left = `${cx.toFixed(0)}px`;
+    this.root.appendChild(e); this.n++; const b = e.offsetWidth * 0.61 + 6, cx = Math.max(b, Math.min(w - b, x)); e.style.left = `${cx.toFixed(0)}px`;
     for (let k = 0; k < 5 && this.near.some((q) => Math.abs(q.x - cx) < b + 40 && Math.abs(q.y - y) < 40); k++) y += 40; e.style.top = `${y.toFixed(0)}px`; this.near.push({ x: cx, y, t: this.clock, e }); setTimeout(() => { e.remove(); this.n--; }, ms); return e;
   }
   /** Points, with a word above them if there is one. */

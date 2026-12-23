@@ -243,6 +243,8 @@ export class Puppet {
 
   /** Six arms with a mind of their own. `goal` of the first two can hold on. */
   hold: THREE.Vector3 | null = null;
+  /** One arm lifted to wave: how far (0..1) and which side (-1 or 1). */
+  salute = 0; saluteSide = 1;
   private tentacles(t: number, side: number, j: number): void {
     const B = this.bones, R = this.rest, o = R.body!;
     for (let i = 0; i < 6; i++) {
@@ -260,6 +262,9 @@ export class Puppet {
           const wave = 0.32 + 0.42 * Math.sin(t * 2.6 + i * 1.05 - k * 0.95) * (0.4 + k * 0.3) - j * 0.5 + this.flapAmp * 0.8;
           const sw = 0.30 * Math.sin(t * 1.7 + i * 2.1 - k * 0.7) + side * (0.5 + k * 0.3);
           dx = ox * wave + sw * Math.abs(oz) + side * 0.3; dy = -1; dz = oz * wave - sw * ox * 0.5;
+          if (this.salute > 0.01 && i === (this.saluteSide > 0 ? 1 : 4)) {                              // out, up, and from side to side
+            const u = this.salute, q = Math.sin(t * 12 - k * 0.8); dx = lerp(dx, this.saluteSide * (k === 0 ? 1.0 : 0.42 + 0.75 * q * (k / 3)), u); dy = lerp(dy, k === 0 ? 0.25 : 1.1, u); dz = lerp(dz, 0.45, u);
+          }
         }
         const n = Math.hypot(dx, dy, dz) || 1, L = Math.abs(len), stretch = grip ? clamp(n / 4 / L * (4 - k) , 1, 1.6) : 1;
         by.set(-dx / n, -dy / n, -dz / n); bz.set(ox, 0, oz); bx.crossVectors(by, bz).normalize(); bz.crossVectors(bx, by);

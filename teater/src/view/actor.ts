@@ -41,7 +41,7 @@ export class ActorView {
     this.p = new Puppet(a.kind, suit, a.size); scene.add(this.p.group); this.p.group.position.set(a.x, a.y, a.z);
     if (a.pan) this.wearPan();
     if (a.kind === 'dusk') {
-      const g = new THREE.Group(), l = (this.canopy = makeLook('#ff5f8f', '#fff4e6', '#7a3a2a')), m = new THREE.Mesh(model('paraply').geo, skinMaterial(l)); m.castShadow = true; m.position.y = 1.0; g.add(m); this.umbrella = g; this.p.group.add(g);
+      const g = new THREE.Group(), l = (this.canopy = makeLook('#e8437a', '#efdcc2', '#8a2f4f')), m = new THREE.Mesh(model('paraply').geo, skinMaterial(l)); l.uPattern.value.set(5, 1, 1, 0); m.castShadow = true; m.position.y = 1.0; g.add(m); this.umbrella = g; this.p.group.add(g);
     }
     if (a.boss) {
       seatGeo ??= new RoundedBoxGeometry(3.3, 0.2, 1.0, 3, 0.08); seatMat ??= new THREE.MeshStandardMaterial({ color: '#d99a34', metalness: 0.9, roughness: 0.35 });
@@ -57,12 +57,13 @@ export class ActorView {
   /** Something hit it at this place on the stage. */
   hit(x: number, y: number, dir: number, power: number, col: string, r: number): void {
     const { a, p } = this; p.hitBy(v1.set(dir, 0, 0), power); p.look.uFlash.value = a.boss ? 0.32 : 0.62;
-    if (a.kind === 'gele' && a.small) r *= 1.2;
-    const c = Math.cos(-p.group.rotation.z), s = Math.sin(-p.group.rotation.z), dx = x - a.x, dy = y - a.y; let lx = clamp((c * dx - s * dy) / a.rx, -0.92, 0.92), ly = clamp((s * dx + c * dy) / a.ry, -0.92, 0.92); const l = Math.hypot(lx, ly); if (l > 0.92) { lx *= 0.92 / l; ly *= 0.92 / l; }
+    if (a.kind === 'gele' && a.small) r *= 1.2; if (a.boss) r *= 1.45;
+    const c = Math.cos(-p.group.rotation.z), s = Math.sin(-p.group.rotation.z), dx = x - a.x, dy = y - a.y; let lx = clamp((c * dx - s * dy) / a.rx, -0.92, 0.92), ly = clamp((s * dx + c * dy) / a.ry, -0.92, 0.92); if (Math.abs(lx) < 0.52 && ly < 0.42) { lx = 0.60 * Math.sign(lx || dir || 1); ly = Math.max(ly, -0.35) * 0.7 + 0.10; }   // on the cheek: round a nose and a mouth it does not look like food
+    const l = Math.hypot(lx, ly); if (l > 0.92) { lx *= 0.92 / l; ly *= 0.92 / l; }
     const R = a.rx / a.size, Ry = a.ry / a.size; p.splat(v2.set(lx * R, ly * Ry, Math.sqrt(Math.max(0, 1 - lx * lx - ly * ly)) * R * 0.96), r / a.size, col);
   }
   losePan(): void { if (this.pan) { this.pan.removeFromParent(); this.pan = null; this.p.hatUp.kick(3); } }
-  bounceUmbrella(col: string): void { this.brollyKick = 1; const c = this.canopy; if (c) { c.uSplat.value[0]!.set(0.1, 0.46, 0.25, 0.44); c.uSplatCol.value[0]!.set(col); c.uFlash.value = 0.6; } }
+  bounceUmbrella(col: string): void { this.brollyKick = 1; const c = this.canopy; if (c) { c.uSplat.value[0]!.set(0.1, 0.46, 0.25, 0.44); c.uSplatCol.value[0]!.set(col); c.uFlash.value = 0.28; } }
   /** The top of its head, on the stage. */
   top(out = V()): THREE.Vector3 { const a = this.a; return out.set(a.x, this.at.y + a.ry + 0.1, a.z); }
 
@@ -131,7 +132,7 @@ export class ActorView {
     }
     if (a.gag === 'ears') { hands = 0; for (const i of [0, 1]) goal(i, side(i) * R * 0.94, top * 0.55, 0.14); p.tremble = 1; f = 'ouch'; ht = Math.sin(t * 30) * 0.06; }
     // ---- arms on the rope
-    const h2 = p.hold; if (a.kind === 'blekk') { if (a.phase === 'hang') p.hold = (h2 ?? V()).copy(p.toBody(v3.set(0, grip(a) + 0.2, 0))); else p.hold = null; if (a.phase === 'fall') p.flapAmp = 1.2; else if (a.phase !== 'hang') p.flapAmp = 0.35; }
+    const h2 = p.hold; if (a.kind === 'blekk') { p.salute = damp(p.salute, a.gag === 'wave' ? 1 : 0, 9, dt); p.saluteSide = F ? -1 : 1; if (a.phase === 'hang') p.hold = (h2 ?? V()).copy(p.toBody(v3.set(0, grip(a) + 0.2, 0))); else p.hold = null; if (a.phase === 'fall') p.flapAmp = 1.2; else if (a.phase !== 'hang') p.flapAmp = 0.35; }
     if (hands > 0 && !a.boss) { const w = Math.sin(t * 1.3) * 0.02; goal(L, side(L) * 0.035, up.y + 0.13 + w, up.z); if (hands > 1) goal(F, side(F) * 0.035, up.y - 0.03 + w, up.z); }
     if (a.boss && a.phase === 'hang') for (const i of [0, 1]) { if (hands < 2 && i === F) continue; goal(i, side(i) * 1.46, 0.42, 0.20); }
     this.dress(dt, s, f, goal);
@@ -186,7 +187,7 @@ export class ActorView {
     if (this.held) { const m = p.arms[1 - this.hand]; if (m) this.held.position.copy(m.now).add(v1.set(m.s * 0.06, 0.10, 0.05)); this.held.rotation.y += dt * 3; }
   }
   private freeze(on: boolean): void {
-    if (on && !this.ice) { iceGeo ??= new RoundedBoxGeometry(2, 2, 2, 3, 0.28); iceMat ??= new THREE.MeshPhysicalMaterial({ color: '#c8f0ff', transparent: true, opacity: 0.36, roughness: 0.08, metalness: 0, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false }); this.ice = new THREE.Mesh(iceGeo, iceMat); this.ice.renderOrder = 4; const a = this.a, r = a.rx / a.size; this.ice.scale.set(r * 1.18, (a.ry + a.foot) / a.size * 0.56, r * 1.05); this.ice.position.set(0, (a.ry - a.foot) / a.size * 0.5, 0); this.ice.rotation.y = 0.18; this.p.group.add(this.ice); }
+    if (on && !this.ice) { iceGeo ??= new RoundedBoxGeometry(2, 2, 2, 3, 0.28); iceMat ??= new THREE.MeshPhysicalMaterial({ color: '#7fd0f7', transparent: true, opacity: 0.32, roughness: 0.08, metalness: 0, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false }); this.ice = new THREE.Mesh(iceGeo, iceMat); this.ice.renderOrder = 4; const a = this.a, r = a.rx / a.size; this.ice.scale.set(r * 1.18, (a.ry + a.foot) / a.size * 0.56, r * 1.05); this.ice.position.set(0, (a.ry - a.foot) / a.size * 0.5, 0); this.ice.rotation.y = 0.18; this.p.group.add(this.ice); }
     if (!on && this.ice) { this.ice.removeFromParent(); this.ice = null; }
   }
   private halo(on: boolean, dt: number): void {

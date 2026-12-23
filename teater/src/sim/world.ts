@@ -217,6 +217,9 @@ export class World {
     if (g === 'inhale') { this.setGag(a, 'burp', 0.8); a.face = 'scream'; this.belch(a); }
   }
   private king(a: Actor, h: number): void {
+    // He greets the house as only he can, and nobody can stop him the first time (b: 0 not yet, 1 now, 2 done).
+    if (a.b === 0) { if (a.y < 7.7 && !a.gag) { a.b = 1; this.setGag(a, 'inhale', 1.25); a.face = 'scream'; this.ev({ t: 'inhale', id: a.id }); } return; }
+    if (a.b === 1) { if (a.gag !== 'inhale' && a.gag !== 'burp') a.b = 2; else return; }
     if (a.gag || (a.a -= h) > 0 || a.y > 8.6) return;
     a.a = this.dice.f(5, 7) * (a.hp < a.max / 2 ? 0.75 : 1); this.setGag(a, 'inhale', this.mode === 'lett' ? 2.3 : 1.7); a.face = 'scream'; this.ev({ t: 'inhale', id: a.id });
   }
@@ -403,7 +406,7 @@ export class World {
     if (a.pan) { a.pan = false; const p = this.thing('panne', a.x, a.y + a.ry, a.z + 0.2, 0.42); p.state = 'fall'; p.vx = dir * 2; p.vy = 6; p.spin = 8; this.things.push(p); this.ev({ t: 'block', id: a.id, food, x, y, z, by: 'pan' }); }
     a.hp -= dmg; a.hurt = 0; if (a.held) { a.held = null; a.gag = null; } const ko = a.hp <= 0;
     this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: 0, ko, power: ko ? 1.2 : 1 }); this.hitOk(mouth ? 0.045 : 0.024);
-    if (a.boss) { this.score += 20 * this.mult * dmg; this.ev({ t: 'score', x, y: y + 0.6, z, n: 20 * this.mult * dmg, ...(mouth ? { label: 'mouth' as Label } : {}) }); if (a.gag === 'inhale') { this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = 4; } if (!ko) { this.push(a, dir, 0.6); return; } }
+    if (a.boss) { this.score += 20 * this.mult * dmg; this.ev({ t: 'score', x, y: y + 0.6, z, n: 20 * this.mult * dmg, ...(mouth ? { label: 'mouth' as Label } : {}) }); if (a.gag === 'inhale' && a.b !== 1) { this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = 4; } if (!ko) { this.push(a, dir, 0.6); return; } }
     if (!ko) {
       this.points(a, mouth ? 'mouth' : undefined, 0.5); this.push(a, dir, 0.75);
       if (a.kind === 'blekk' && a.gag === 'puff') { this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = this.dice.f(5, 7); return; }

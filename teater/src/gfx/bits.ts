@@ -25,7 +25,7 @@ void main() {
   }
   mv.xy += q * s;
   gl_Position = projectionMatrix * mv;
-  if (abs(vKind - 2.0) < 0.5) { vec4 b = projectionMatrix * (mv + vec4(0.0, 0.0, 0.4 + s * 2.6, 0.0)); gl_Position.z = b.z / b.w * gl_Position.w; }  // smoke is not cut off by the floor
+  if (abs(vKind - 2.0) < 0.5 || abs(vKind - 6.0) < 0.5) { vec4 b = projectionMatrix * (mv + vec4(0.0, 0.0, 0.4 + s * 2.6, 0.0)); gl_Position.z = b.z / b.w * gl_Position.w; }  // smoke and rings are not cut off by the floor
 }`;
 
 const FRAG = /* glsl */ `
@@ -58,7 +58,8 @@ void main() {
     float x = q.x + 0.55 * q.y * q.y - 0.2; float w = 0.34 * (1.0 - smoothstep(-0.9, 0.95, q.y)); if (abs(q.y) > 0.95 || abs(x) > w) discard;
     c *= 0.70 + 0.5 * smoothstep(-1.0, 1.0, q.y) - 0.35 * abs(x) / max(w, 0.01); a = vCol.a;
   } else if (kind == 6.0) {                             // a ring of air
-    float g = smoothstep(0.14, 0.0, abs(r - 0.84)) ; add = 1.0; c *= g * vCol.a * vLife * 1.6;
+    float w = mix(0.03, 0.20, vLife), an = atan(q.y, q.x), n = texture2D(tNoise, vec2(an * 0.32 + vSeed, vSeed * 5.0)).z;
+    float g = smoothstep(0.92, 0.89, r) * smoothstep(0.90 - w, 0.90, r) * mix(1.0, smoothstep(0.32, 0.62, n), 0.75); add = 1.0; c *= g * vCol.a * smoothstep(0.0, 0.5, vLife) * 1.5;
   } else if (kind == 7.0) {                             // a sweet in its paper
     float b = length(q * vec2(1.0, 1.25)); vec2 w = vec2(abs(q.x), q.y); float wing = step(0.45, w.x) * step(abs(w.y), (w.x - 0.40) * 0.95) * step(w.x, 0.96);
     if (b > 0.56 && wing < 0.5) discard; float s = smoothstep(-0.1, 0.1, sin((q.x + q.y * 0.5) * 11.0)); c = mix(c, vec3(1.0), s * 0.85 * step(b, 0.56));

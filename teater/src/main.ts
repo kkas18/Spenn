@@ -13,6 +13,7 @@ import { read, Saved, write } from './store';
 import { getLang, perkName, perkText, setLang, setName, t } from './ui/text';
 import { Popups } from './ui/popups';
 import { UI } from './ui/ui';
+import { DISH } from './view/food';
 import { perkIcon, PERK_COLOUR } from './view/icons';
 import { Peek } from './view/peek';
 import { Theatre } from './view/theatre';
@@ -54,7 +55,7 @@ class Game {
   private setMode(m: Mode): void { this.saved.mode = m; write(this.saved); this.wd.mode = m; this.drawMenu(); }
   /** Food thrown before the curtain goes up: at the letters, a nose, a sign. */
   private met(s: Shot): boolean {
-    const juice = '#ff3f1a'; if (this.state === 'choose') { if (s.z > 2.35 || s.z < 1.6) return false; for (const g of this.signs) if (g.has(s.x, s.y)) { this.splash(s, juice); this.choose(g, s.x); return true; } return false; }
+    const juice = DISH.tomat.juice; if (this.state === 'choose') { if (s.z > 2.35 || s.z < 1.6) return false; for (const g of this.signs) if (g.has(s.x, s.y)) { this.splash(s, juice); this.choose(g, s.x); return true; } return false; }
     if (s.z < 2.5 && s.z > 1.9 && Math.abs(s.y - this.title.y) < 0.75 && this.title.hit(s.x)) { this.splash(s, juice); this.snd.play('wood', { x: s.x }); this.snd.play('metal', { x: s.x, gain: 0.5 }); this.th.bits.sparks(new THREE.Vector3(s.x, s.y, s.z), 12, '#ffe0a0', 6); this.go(); return true; }
     if (s.z < 2.9 && s.z > 1.3) { const who = this.peek.hit(s.x, s.y, juice); if (who) { this.splash(s, juice); this.snd.say(who, 'ouch', s.x, 0.9); this.th.hold(0.06); this.go(); return true; } } return false;
   }
@@ -68,17 +69,17 @@ class Game {
   }
   /** Up with the curtain. */
   private open(n: number): void {
-    this.state = 'opening'; this.wd.idle(); this.wd.act.n = n; this.set(setOf(n)); this.saved.run = { ...this.wd.save(), act: n }; write(this.saved); this.ui.hudOn(true); this.ui.act(n, 0); this.ui.streak(this.wd.mult); this.ui.points(this.wd.score, true); const boss = isBoss(n);
+    this.state = 'opening'; this.wd.idle(); this.wd.act.n = n; this.set(setOf(n)); this.saved.run = { ...this.wd.save(), act: n }; write(this.saved); this.ui.hudOn(true); this.ui.between(false); this.ui.act(n, 0); this.ui.streak(this.wd.mult); this.ui.points(this.wd.score, true); const boss = isBoss(n);
     this.later(0.25, () => { this.ui.card(t('act', { n }), boss ? t('coming') : setName(setOf(n)), boss ? 2300 : 1900, boss ? 'gold' : ''); this.snd.make(boss ? 'roll' : 'drape', { gain: boss ? 0.8 : 0.7 }); if (!boss) this.snd.play('intro', { gain: 0.8, delay: 0.05 }); });
     this.later(boss ? 1.15 : 0.45, () => { this.peek.clear(); this.th.stage.curtain.open.to = 1; if (boss) this.snd.make('drape', { gain: 0.6 }); this.th.stage.please(0.8); }); this.later(boss ? 2.0 : 1.35, () => this.play(n));
   }
   private play(n: number): void { this.th.empty(); this.wd.begin(n); this.state = 'act'; this.total = this.wd.act.cues.reduce((s, c) => s + c.n, 0) || 1; this.hurt = this.wd.plate; this.helped = 0; }
   private cleared(): void {
-    this.state = 'clear'; const n = this.wd.act.n, whole = this.wd.plate >= this.hurt; let sub = ''; if (whole) { const b = 50 * n; this.wd.score += b; sub = `${t('perfect')} +${b}`; } this.ui.hint(null); this.ui.king(null); this.saved.run = { ...this.wd.save(), act: n + 1 }; this.keep(); write(this.saved);
+    this.state = 'clear'; const n = this.wd.act.n, whole = this.wd.plate >= this.hurt; let sub = ''; if (whole) { const b = 50 * n; this.wd.score += b; sub = `${t('perfect')} +${b}`; this.later(0.8, () => this.ui.points(this.wd.score)); } this.ui.hint(null); this.ui.king(null); this.saved.run = { ...this.wd.save(), act: n + 1 }; this.keep(); write(this.saved);
     this.later(0.35, () => this.ui.card(t('clear'), sub, 2100, 'gold')); this.later(1.9, () => { this.th.stage.curtain.open.to = 0; this.snd.make('drape', { gain: 0.6 }); }); this.later(2.9, () => this.offer());
   }
   private offer(): void {
-    const wd = this.wd, list = wd.offer(); this.th.empty(); this.set(setOf(wd.act.n + 1)); const n = wd.act.n; wd.idle(); wd.act.n = n; if (!list.length) { this.open(n + 1); return; } this.state = 'choose'; wd.meets = (s) => this.met(s); this.offers = list; const Y = [7.15, 5.35, 3.55];
+    const wd = this.wd, list = wd.offer(); this.th.empty(); this.set(setOf(wd.act.n + 1)); const n = wd.act.n; wd.idle(); wd.act.n = n; if (!list.length) { this.open(n + 1); return; } this.state = 'choose'; this.ui.between(true); wd.meets = (s) => this.met(s); this.offers = list; const Y = [6.95, 5.2, 3.45];
     this.signs = list.map((k, i) => { const l = wd.perks[k] + 1; return new Sign(this.th.scene, { title: perkName(k), text: perkText(k, l), level: l > 1 && k !== 'bun' ? `${'★'.repeat(Math.min(l, 3))}` : '', colour: PERK_COLOUR[k], icon: perkIcon(k) }, i, Y[i]!, 0.12 + i * 0.16); }); this.signs.forEach((_, i) => this.snd.play('creak', { gain: 0.5, delay: 0.15 + i * 0.16, gap: 0 })); this.snd.play('reveal', { gain: 0.7, delay: 0.3 }); this.later(0.9, () => this.ui.hint(t(this.saved.mode === 'lett' ? 'chooseEasy' : 'choose')));
   }
   private choose(g: Sign, x: number): void { if (this.state !== 'choose') return; const k = this.offers[g.i]!; this.state = 'opening'; this.wd.take(k); this.wd.drain(); this.ui.hint(null); for (const q of this.signs) q.choose(q === g, x); this.snd.play('record', { gain: 0.8 }); this.snd.make('cheer', { gain: 0.5, gap: 0 }); this.th.stage.please(0.6); const p = new THREE.Vector3(0, g.y, 2.6); this.th.bits.confetti(p, new THREE.Vector3(0, 0.5, 0.4), 40, 7, 1.2); this.th.bits.stars(p, 10, 5, 0.16); this.later(1.35, () => this.open(this.wd.act.n + 1)); this.later(2.6, () => this.clearSigns()); }
@@ -116,7 +117,7 @@ class Game {
   private move(e: PointerEvent): void {
     const p = this.ptr; if (!p || e.pointerId !== p.id) return; if (this.th.lens.on) { this.th.wipe(e.clientX, e.clientY, !this.wiping); this.wiping = true; } const dx = e.clientX - p.x, dy = e.clientY - p.y, d = Math.hypot(dx, dy); p.far = Math.max(p.far, d);
     const H = this.th.H, W = this.th.W, len = [0.74, 1, 1.32][this.saved.set.pull]! * clamp(H / 800, 0.78, 1.3), room = H - 10 - p.y; const fy = Math.max(105, Math.min(230 * len, room)), fx2 = Math.min(118 * len, W * 0.36); if (d < 12 && !this.aim.on) return;
-    const reach = Math.min(3.35, (16 * 0.4416 * W) / H + 0.15), x = clamp(-dx / fx2, -1.05, 1.05) * reach, y = 0.9 + clamp(dy / fy, -0.12, 1.04) * 8.3; if (!this.aim.on) this.snd.play('twang', { gain: 0.35, rate: 0.8, gap: 200 }); this.aim = { on: true, pull: clamp(Math.hypot(dx / fx2 * 0.5, dy / fy), 0.08, 1), x, y }; this.wd.aim = { on: true, x, y };
+    const reach = Math.min(3.35, (16 * this.th.eye.tan * W) / H + 0.15), x = clamp(-dx / fx2, -1.05, 1.05) * reach, y = 0.9 + clamp(dy / fy, -0.12, 1.04) * 8.3; if (!this.aim.on) this.snd.play('twang', { gain: 0.35, rate: 0.8, gap: 200 }); this.aim = { on: true, pull: clamp(Math.hypot(dx / fx2 * 0.5, dy / fy), 0.08, 1), x, y }; this.wd.aim = { on: true, x, y };
   }
   private up(e: PointerEvent): void {
     this.fingers.delete(e.pointerId); if (this.twoAt && this.fingers.size === 0) { const q = performance.now() - this.twoAt; this.twoAt = 0; if (q < 350) this.pause(!this.paused); return; } const p = this.ptr; if (!p || e.pointerId !== p.id) return; this.ptr = null; this.th.lens.lift();
@@ -131,7 +132,7 @@ class Game {
 
   // ------------------------------------------------------------ the picture
 
-  private size(): void { const w = innerWidth, h = innerHeight, q = TIERS[this.gov.tier]; this.dpr = Math.min(devicePixelRatio || 1, q.maxDpr) * this.gov.scale; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.th.resize(w, h, this.dpr); this.title.fit((16 - this.title.z) * 0.4416 * (w / h)); Sign.fit((16 - 2.2) * 0.4416 * (w / h)); this.dirty = true; }
+  private size(): void { const w = innerWidth, h = innerHeight, q = TIERS[this.gov.tier]; this.dpr = Math.min(devicePixelRatio || 1, q.maxDpr) * this.gov.scale; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.th.resize(w, h, this.dpr); const half = this.th.eye.tan * (w / h); this.title.fit((16 - this.title.z) * half); Sign.fit((16 - 2.2) * half); this.dirty = true; }
   private frame(now: number): void {
     requestAnimationFrame((n) => this.frame(n)); if (this.hidden) return; const ms = now - this.last; this.last = now; if (!this.paused && this.gov.frame(ms)) this.retune(); this.step(clamp(ms / 1000, 0, 0.05)); if (!this.paused || this.dirty) { this.dirty = false; this.th.draw(); }
   }

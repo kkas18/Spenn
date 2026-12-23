@@ -1,9 +1,11 @@
 // node tools/shot.mjs <path?query> <out.png> [w] [h] : a picture of a page in dist/.
 import { createRequire } from 'node:module';
-import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join } from 'node:path';
-const { chromium } = createRequire('/opt/node-tools/')('playwright');
+import http from 'node:http'; import { existsSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
+// The browser that is there already, or the one the project has installed (CI).
+const { chromium } = createRequire(existsSync('/opt/node-tools/') ? '/opt/node-tools/' : import.meta.url)('playwright');
+const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary', '.json': 'application/json', '.ogg': 'audio/ogg', '.png': 'image/png', '.css': 'text/css', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.webp': 'image/webp' };
-export async function serve(root = 'dist') {
+export async function serve(root = DIST) {
   const s = http.createServer(async (q, r) => {
     try { const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); const f = await readFile(join(root, p === '/' ? 'index.html' : p)); r.writeHead(200, { 'content-type': MIME[extname(p) || '.html'] ?? 'application/octet-stream' }); r.end(f); }
     catch { r.writeHead(404); r.end(); }

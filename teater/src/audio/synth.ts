@@ -36,8 +36,14 @@ export function voice(s: Say): Float32Array {
     for (let j = 0; j < 4; j++) { const y = A[j]! * x + B[j]! * y1[j]! + C[j]! * y2[j]!; y2[j] = y1[j]!; y1[j] = y; x = y; }
     lp += (x - lp) * 0.85; out[i] = Math.tanh(lp * (s.drive ?? 1.6)) * at(s.amp, t);
   }
-  return level(out, 0.5);
+  return loud(level(out, 1));
 }
+
+/** How loud it is to the ear: the loudest tenth of a second, with the deep end
+ *  counted less (a phone hardly plays it). */
+export function loudness(a: Float32Array): number { let lp = 0, e = 0, top = 1e-9; const w = RATE * 0.1, q = 1 - Math.exp(-2 * Math.PI * 260 / RATE); for (const x of a) { lp += (x - lp) * q; const y = x - lp; e += (y * y - e) / w; top = Math.max(top, e); } return Math.sqrt(top); }
+/** Brings it to that loudness; what sticks out is bent over, not cut. */
+export function loud(a: Float32Array, to = 0.24): Float32Array { const k = to / loudness(a), s = 0.55, r = 0.38; for (let i = 0; i < a.length; i++) { const v = a[i]! * k, m = Math.abs(v); a[i] = m <= s ? v : Math.sign(v) * (s + r * Math.tanh((m - s) / r)); } return a; }
 
 export function level(a: Float32Array, to: number): Float32Array { let p = 1e-6; for (const x of a) p = Math.max(p, Math.abs(x)); const k = to / p, n = a.length, e = Math.min(220, n >> 2); for (let i = 0; i < n; i++) a[i] = a[i]! * k * Math.min(1, i / 60, (n - 1 - i) / e); return a; }
 const mix = (dur: number, parts: [Float32Array, number, number][]): Float32Array => { const o = new Float32Array(Math.floor(dur * RATE)); for (const [a, t, g] of parts) { const s = Math.floor(t * RATE); for (let i = 0; i < a.length && s + i < o.length; i++) o[s + i]! += a[i]! * g; } return o; };

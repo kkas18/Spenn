@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Lens } from './lens';
 import type { Quality } from './quality';
 
 /** The picture's last leg: a high-range image of the stage, a glow round
@@ -67,8 +68,8 @@ void main() {
     float a = smoothstep(0.10, 0.42, lens.a);
     vec3 paint = lens.rgb / max(lens.a, 0.02);
     paint *= paint;
-    float lit = 0.72 + 1.5 * (slope.y * 0.9 - slope.x * 0.6);
-    vec3 wet = paint * max(lit, 0.25) + vec3(1.0) * smoothstep(0.16, 0.42, slope.y * 0.9 - slope.x * 0.6) * 0.8;
+    float tip = slope.y * 0.9 - slope.x * 0.6;
+    vec3 wet = paint * max(0.78 + 1.2 * tip, 0.3) + vec3(1.0, 0.97, 0.92) * smoothstep(0.14, 0.44, tip) * smoothstep(0.9, 0.35, lens.a) * 0.55;
     c = mix(c, wet, a * 0.97);
   }
   float r2 = dot(m, m);
@@ -90,7 +91,7 @@ const LEVELS = 5;
 export class Post {
   readonly u = {
     tScene: { value: null as THREE.Texture | null }, tBloom: { value: null as THREE.Texture | null }, tLens: { value: null as THREE.Texture | null },
-    uLensPx: { value: new THREE.Vector2(1 / 192, 1 / 416) }, uTint: { value: new THREE.Color(1, 1, 1) }, uShade: { value: new THREE.Color(0.2, 0.1, 0.5) },
+    uLensPx: { value: Lens.px }, uTint: { value: new THREE.Color(1, 1, 1) }, uShade: { value: new THREE.Color(0.2, 0.1, 0.5) },
     uBloom: { value: 0.42 }, uKick: { value: 0 }, uFlash: { value: 0 }, uFade: { value: 1 }, uTime: { value: 0 }, uLens: { value: 0 }, uVig: { value: 0.55 }, uSat: { value: 1.06 },
   };
   private main: THREE.WebGLRenderTarget | null = null;

@@ -32,6 +32,8 @@ export class UI {
   points(n: number, now = false): void { if (n !== this.to && n > this.to && !now) { this.pts.classList.remove('hop'); void this.pts.offsetWidth; this.pts.classList.add('hop'); } this.to = n; if (now) { this.shown = n; this.pts.textContent = num(n); } }
   streak(m: number): void { if (m === this.m) return; this.m = m; this.mult.hidden = m < 2; this.mult.textContent = `×${m}`; this.mult.className = `mult m${m}`; }
   act(n: number, k: number): void { const s = t('act', { n }); if (this.where.textContent !== s) this.where.textContent = s; this.way.style.transform = `scaleX(${Math.max(0, Math.min(1, k)).toFixed(3)})`; }
+  /** The way through the act; not wanted between two of them. */
+  between(on: boolean): void { this.hud.classList.toggle('between', on); }
   king(k: number | null): void { this.bar.hidden = k === null; if (k !== null) this.hp.style.transform = this.lag.style.transform = `scaleX(${Math.max(0, k).toFixed(3)})`; }
   update(dt: number): void { if (this.shown === this.to) return; const d = this.to - this.shown, s = Math.sign(d) * Math.max(1, Math.abs(d) * Math.min(1, dt * 9)); this.shown = Math.abs(s) >= Math.abs(d) ? this.to : this.shown + s; this.pts.textContent = num(this.shown); }
   card(text: string, sub = '', ms = 1800, cls = ''): void { this.root.querySelectorAll('.card').forEach((e) => e.remove()); const e = h('div', `card ${cls}`); [...text].forEach((c, i) => { const s = h('span', '', c === ' ' ? '\u00a0' : c); s.style.setProperty('--i', String(i)); e.append(s); }); if (sub) e.append(h('small', '', sub)); e.style.setProperty('--ms', `${ms}ms`); e.style.setProperty('--n', String(Math.max(6, text.length))); this.root.append(e); setTimeout(() => e.remove(), ms); }
@@ -49,7 +51,7 @@ export class UI {
   // ---- the programme
   get open(): boolean { return !!this.veil; }
   private page(make: () => HTMLElement, clear = false): void { this.stack.push(make); this.draw(clear); }
-  private draw(clear = false): void { this.veil?.remove(); this.veil = null; const m = this.stack[this.stack.length - 1]; if (!m) return; const p = m(); p.classList.add('page'); p.setAttribute('role', 'dialog'); this.veil = h('div', `veil${clear ? ' clear' : ''}`, p); this.root.append(this.veil); }
+  private draw(clear = false): void { this.veil?.remove(); this.veil = null; const m = this.stack[this.stack.length - 1]; this.root.classList.toggle('paged', !!m); if (!m) return; const p = m(); p.classList.add('page'); p.setAttribute('role', 'dialog'); this.veil = h('div', `veil${clear ? ' clear' : ''}`, p); this.root.append(this.veil); }
   /** One page back. Says whether there was one. */
   back(): boolean { if (!this.stack.length) return false; this.stack.pop(); this.draw(); return true; }
   shut(): void { this.stack = []; this.draw(); }

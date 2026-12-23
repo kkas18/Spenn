@@ -83,8 +83,8 @@ vec3 creatureColour() {
   float m = clamp(vMask.x + vMask.y + vMask.z, 0.0, 1.0);
   vec3 a = uA, b = uB;
   // A print in the third colour. x: 1 spots, 2 stripes, 3 hearts,
-  // 4 a melon's rind; y: how
-  // strong; z: scale; w: on the first (0) or the second colour (1).
+  // 4 a melon's rind, 5 the seams of an umbrella; y: how strong; z: scale;
+  // w: on the first (0) or the second colour (1).
   if (uPattern.y > 0.0) {
     vec2 q = vec2(atan(vRest.x, vRest.z) * 0.95, vRest.y) * uPattern.z;
     q.x += floor(q.y) * 0.5;
@@ -92,6 +92,11 @@ vec3 creatureColour() {
     float k;
     if (uPattern.x < 1.5) k = smoothstep(-0.03, 0.03, 0.30 - length(g + (n.xy - 0.5) * 0.35));
     else if (uPattern.x < 2.5) k = smoothstep(0.2, 0.55, sin(vRest.y * 3.6 * uPattern.z + n.x * 5.0 + abs(vRest.x) * 2.5));
+    else if (uPattern.x > 4.5) {
+      float r = length(vRest.xz), seam = smoothstep(0.022, 0.008, abs(sin(atan(vRest.x, vRest.z) * 4.0)) * r * 0.25);
+      k = max(seam * 0.8, smoothstep(0.735, 0.745, r) * 0.9); float deep = 0.72 + 0.28 * smoothstep(0.75, 0.1, r);
+      a *= deep; b = mix(b * deep, uC, k);
+    }
     else if (uPattern.x > 3.5) {
       float an = atan(vRest.x, vRest.y) * uPattern.z + (texture2D(tNoise, vRest.xz * 1.6).z - 0.5) * 2.4;
       k = smoothstep(-0.1, 0.5, sin(an * 1.0));
@@ -198,7 +203,7 @@ function wire(mat: THREE.Material, look: Look, fur: boolean, jelly = false): voi
         diffuseColor.rgb = mix(mix(deep, diffuseColor.rgb, clamp(shade, 0.0, 1.0)) * max(shade, 1.0), diffuseColor.rgb, gWet * 0.6);
         gAo *= mix(0.62, 1.0, vShell);` : `
         diffuseColor.rgb *= mix(1.0, 0.55, step(0.05, vLen));`}
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.86, 1.0) * (0.75 + 0.5 * texture2D(tNoise, vRest.xy * 1.7).w), uFrost * 0.72);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.66, 0.94) * (0.60 + 0.75 * texture2D(tNoise, vRest.xy * 1.7).w), uFrost * 0.68);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.16, 0.04), uHeat * 0.75);
       `)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
@@ -299,7 +304,7 @@ export function lidMaterial(look: Look, u: { uLid: { value: THREE.Vector3 } }): 
         float k = max(up, lo);
         if (k < 0.0) discard;
         diffuseColor.rgb = uA * mix(0.38, 0.92, smoothstep(0.0, 0.12, k));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.86, 1.0), uFrost * 0.7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.72, 0.95), uFrost * 0.7);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.16, 0.04), uHeat * 0.75);
       `)
       .replace('#include <opaque_fragment>', RIM.replace('RIM_GAIN', '0.4') + '\n#include <opaque_fragment>');

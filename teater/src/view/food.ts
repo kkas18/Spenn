@@ -6,12 +6,12 @@ import type { Food } from '../sim/types';
 /** What each food looks like and what colour it leaves behind. */
 export interface Dish { prop: Prop; size: number; juice: string; crumbs?: string[]; splat: number; lens: string }
 export const DISH: Record<Food, Dish> = {
-  tomat: { prop: 'tomat', size: 1, juice: '#ff3f1a', crumbs: ['#ffd98a', '#ff7a4a', '#5fb83a'], splat: 0.62, lens: '#ff3f1a' },
-  cherry: { prop: 'tomat', size: 0.60, juice: '#ff4a20', crumbs: ['#ffd98a', '#ff7a4a'], splat: 0.40, lens: '#ff4a20' },
+  tomat: { prop: 'tomat', size: 1, juice: '#ff5420', crumbs: ['#ffd98a', '#ff8a4a', '#5fb83a'], splat: 0.62, lens: '#ff5420' },
+  cherry: { prop: 'tomat', size: 0.60, juice: '#ff5c26', crumbs: ['#ffd98a', '#ff8a4a'], splat: 0.40, lens: '#ff5c26' },
   pai: { prop: 'pai', size: 1.05, juice: '#fff0d2', crumbs: ['#d99a4a', '#b9742c', '#f2c98a'], splat: 0.86, lens: '#fff0d2' },
   iskrem: { prop: 'iskrem', size: 0.95, juice: '#ff9fce', crumbs: ['#e0a85a', '#c98a3c'], splat: 0.62, lens: '#ff9fce' },
   melon: { prop: 'melon', size: 1.0, juice: '#ff4a5a', crumbs: ['#2f8f3a', '#1c1420', '#9be06a'], splat: 0.95, lens: '#ff4a5a' },
-  chili: { prop: 'chili', size: 1.0, juice: '#ff5a14', splat: 0.55, lens: '#ff5a14' },
+  chili: { prop: 'chili', size: 1.0, juice: '#ff7414', splat: 0.55, lens: '#ff7414' },
   rakett: { prop: 'tomat', size: 0.8, juice: '#ffd23a', splat: 0.45, lens: '#ffd23a' },
 };
 let mat: THREE.MeshStandardMaterial | null = null;

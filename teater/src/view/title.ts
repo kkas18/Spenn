@@ -42,11 +42,11 @@ export class Sign {
   readonly group = new THREE.Group(); private ropes: RopeView[]; private drop: Spring; private swing = new Spring(0, 30, 2.0); private tip = new Spring(0, 40, 2.2); private t = 0; private wait: number; private icon: THREE.Object3D; private out = 0; private spin = 0; private pick = -1; private glow = 0; private tex: THREE.CanvasTexture;
   static readonly W = 5.05; static readonly H = 1.42;
   /** Smaller on a narrow screen (half the width that can be seen). */
-  static k = 1; static fit(half: number): void { Sign.k = Math.min(1.08, (half * 2 * 0.93) / Sign.W); }
+  static k = 1; static fit(half: number): void { Sign.k = Math.min(1, (half * 2 * 0.93) / Sign.W); }
   constructor(scene: THREE.Object3D, readonly o: Offer, readonly i: number, readonly y: number, delay: number) {
     this.wait = delay; this.drop = new Spring(1, 48, 7.5); const W = Sign.W, H = Sign.H, sh = new THREE.Shape(), r = 0.20, w = W / 2, h = H / 2; sh.moveTo(-w + r, -h); sh.lineTo(w - r, -h); sh.quadraticCurveTo(w - 0.02, -h + 0.02, w, -h + r); sh.lineTo(w, h - r); sh.quadraticCurveTo(w - 0.02, h - 0.02, w - r, h); sh.lineTo(-w + r, h); sh.quadraticCurveTo(-w + 0.02, h - 0.02, -w, h - r); sh.lineTo(-w, -h + r); sh.quadraticCurveTo(-w + 0.02, -h + 0.02, -w + r, -h);
     const wood = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.10, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 }), new THREE.MeshStandardMaterial({ color: new THREE.Color(o.colour).multiplyScalar(0.62), roughness: 0.55 })); wood.castShadow = wood.receiveShadow = true; this.group.add(wood);
-    this.tex = this.paint(); const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: this.tex, color: '#b4ada4', roughness: 0.9, transparent: true })); face.position.z = 0.135; face.receiveShadow = true; this.group.add(face);
+    this.tex = this.paint(); const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: this.tex, color: '#c4c6cf', roughness: 0.9, transparent: true })); face.position.z = 0.135; face.receiveShadow = true; this.group.add(face);
     this.icon = o.icon; this.icon.position.set(-W / 2 + 0.72, 0, 0.42); this.group.add(this.icon); this.group.position.set(0, y + 9, 2.05); scene.add(this.group); this.ropes = [-1, 1].map(() => { const q = new RopeView('#ffd27a', 0.030, 0.22); scene.add(q.mesh); return q; });
   }
   private paint(): THREE.CanvasTexture {

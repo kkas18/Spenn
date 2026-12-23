@@ -13,6 +13,8 @@ export class Eye {
     const a = w / h, tan = Math.max(0.402, 3.262 / (VIEW.camZ * a)); this.cam.aspect = a;
     this.cam.fov = THREE.MathUtils.radToDeg(Math.atan(Math.min(tan, 0.56)) * 2); this.cam.updateProjectionMatrix();
   }
+  /** Half the height seen, for each unit away. */
+  get tan(): number { return Math.tan(THREE.MathUtils.degToRad(this.cam.fov) / 2); }
   aim(x: number, y: number): void { this.to.set(x, y); }
   bang(k: number): void { this.shake = Math.min(1, this.shake + k); this.roll.kick((Math.random() - 0.5) * k * 0.9); }
   update(dt: number): void {
