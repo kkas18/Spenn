@@ -24,7 +24,7 @@ Stabilitet og spillfølelse kommer først, deretter bilde og lyd, så utvidelser
 | 7 | Kode og motor | Vurdert: ytelse målt per del, motoren blir på 4.3 (se beslutninger) |
 | 8 | Sluttkontroll og levering | Ferdig for denne runden (v8.5). Det som gjenstår, er å prøve spillet på en telefon |
 | 9 | Varig moro for voksne: bygg din runde (v8.9), raske økter (v8.10), mål som varer | v8.9 og v8.10 ferdig. Mål som varer er ikke bestilt ennå |
-| 10 | Nytt spill, tegnet i 2D med dybde: Spenn Teater (v9.0) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 10» nederst |
+| 10 | Nytt spill, tegnet i 2D med dybde: Spenn Teater (v9.0), med dagens utfordring, oppdrag og prestasjoner (v9.1) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 10» nederst |
 
 Rekkefølgen følger det du har bedt om underveis. Etter v8.0 ba du om et visuelt løft og
 et spill man vil spille om og om igjen, så det visuelle (trinn 2) og det som får deg til
@@ -1173,11 +1173,43 @@ aldri kom, fordi applausen ble nullstilt mellom aktene.
 | Monstre slått ut i et showtime (midt på) | 1–2 | 6–9 |
 | Tom scene under showtime | 68–75 % | 3–29 % |
 
+### Dagens utfordring, oppdrag og prestasjoner (v9.1)
+
+**Dagens utfordring** får frøet sitt av datoen. Datoen velger også to oppgraderinger: én rett
+på nivå to og én hjelper på nivå én. Med dem kommer botene omtrent like langt som i en vanlig
+runde, eller litt lenger (akten runden endte i, 10 % – midt på – 90 %):
+
+| | Vanlig runde | Dagens utfordring |
+|---|---|---|
+| Vanlig, barn | 2 – 3 – 6 | 2 – 4 – 7 |
+| Vanlig, vanlig spiller | 7 – 12 – 21 | 8 – 16 – 23 |
+| Lett, barn | 13 – 17 – 23 | 16 – 21 – 25 |
+
+En runde som varer over midnatt, teller for dagen den begynte på. Etterpå viser plakaten den
+nye dagen.
+
+**Oppdragene** i v8 kunne låse seg (funn 19) og trakk fra rundens terninger (funn 15). Her er
+begge deler unngått fra starten: målene har et tak, et oppdrag som ikke går, byttes ut etter
+seks runder, og ingenting i oppdragene rører rundens terninger. Et nytt oppdrag teller først fra
+neste runde. Slik gikk det med boter som spilte runde etter runde:
+
+| | Oppdrag per runde | Teppe nr. 2 | Teppe nr. 4 | Alle åtte |
+|---|---|---|---|---|
+| Vanlig, barn (2 × 60 runder) | 0,5 | runde 1–2 | runde 5–8 | ikke nådd (seks av åtte) |
+| Vanlig, vanlig spiller (30 runder) | 2,2 | runde 1 | runde 4 | runde 22 |
+| Lett, barn (25 runder) | 2,8 | runde 1 | runde 4 | runde 19 |
+
+**Medaljene:** en ivrig bot tok 12 av 15 i den første runden. De tre siste krever at du leker
+med menyen, at du nesten aldri bommer, eller at du kommer igjen sju forskjellige dager.
+
+Ingenting av dette minner om seg selv utenfor spillet, teller ned eller tar noe fra deg.
+
 ### Tester
 
-21 regeltester, 4 for tekst og lagring, 70 lyder og 118 sjekker i nettleser, der hele turen
-også er kjørt på en maskin som er gjort seks ganger tregere. Fem av regeltestene gjelder
-dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test:
+21 regeltester, 18 for dagens utfordring, oppdrag og medaljer, 7 for tekst og lagring, 70 lyder
+og 211 sjekker i nettleser, der hele turen også er kjørt på en maskin som er gjort seks ganger
+tregere. Fem av regeltestene gjelder dybden og fire tempoet. Én av nettleserdelene spiller
+dagens utfordring over midnatt, vinner oppdrag, tepper og medaljer, og sjekker at alt huskes. Feil som ble funnet på veien og har fått hver sin test:
 
 - **Dobbelttrykk på en treg telefon** ble målt når telefonen fikk tid til å behandle
   trykkene, ikke når fingeren traff.
@@ -1211,6 +1243,5 @@ dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test
 
 - Spillet er **ikke prøvd på en fysisk telefon**. Hvor jevnt det går, hvor varm telefonen
   blir, og hvordan lyd og vibrasjon kjennes, vet vi ikke før noen har prøvd.
-- Dagens utfordring, oppdrag, prestasjoner, dager på rad og hurtigstart er ikke flyttet
-  over.
+- Dager på rad og hurtigstart finnes bare i det gamle spillet.
 - Trinn 5 (lyd) gjelder v8. Det nye spillet har nye stemmer og ellers de samme lydene.

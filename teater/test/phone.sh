@@ -33,7 +33,7 @@ a shell settings put secure immersive_mode_confirmations confirmed
 T=90 a shell am start -W -n "$APP/.MainActivity" | grep -E "TotalTime|Status"
 for i in $(seq 1 100); do ready && break; [ $((i % 10)) = 0 ] && { there || gone "while the page was loading"; }; sleep 2; done
 ready && say ok "the page is ready after about $((i * 2)) s" || say FAIL "the page never got ready"
-machine; sleep 14; snap 1_menu
+machine; sleep 26; snap 1_menu  # the title is let down first, and there is about one picture a second
 read -r W H < <(a shell wm size | tail -1 | sed 's/.*: //; s/x/ /'); [ -n "${H:-}" ] || gone "when asked for its size"
 playing && say FAIL "it started by itself"
 a shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 80 / 100)) 700

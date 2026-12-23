@@ -30,6 +30,16 @@ scenen, kommer bollen tilbake. Når alle lampene foran scenen lyser, er det show
 av køen strømmer inn, og du skyter raketter så fort du orker. Etter hver akt skyter du ned
 skiltet med oppgraderingen du vil ha. Hver femte akt kommer Kong Rap.
 
+### Noe å gå etter
+
+- **Dagens utfordring:** den samme forestillingen for alle på samme dag, med to ting å starte
+  med og en egen rekord. En vanlig runde som venter, blir ikke rørt.
+- **Oppdrag:** tre om gangen, og hvert gjelder én runde. De gir nye tepper til scenen, åtte i
+  alt. På oppdragssiden velger du hvilket som skal henge der.
+- **Prestasjoner:** femten medaljer du beholder.
+
+Fremgangen lagres på telefonen og sendes ingen steder.
+
 ## Kjøre fra kildekoden
 
 Krever Node 22.
@@ -48,12 +58,12 @@ brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og 
 
 | Mappe | Innhold |
 |---|---|
-| `src/sim/` | Reglene: tau, kast, akter, monstrenes oppførsel, oppgraderinger. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
+| `src/sim/` | Reglene: tau, kast, akter, monstrenes oppførsel, oppgraderinger, dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
 | `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet |
 | `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), kulissene i malte lag, søl, røyk og kameraet |
 | `src/actors/` | Hvem som er hvem, og hvordan ansikt, armer og bein beveger seg |
 | `src/audio/` | Lyder: stemmene lages i farten, resten er korte klipp |
-| `src/ui/` | Meny, innstillinger og ordene på skjermen, på norsk og engelsk |
+| `src/ui/` | Meny, innstillinger, sidene om dagens utfordring, oppdrag og medaljer, og ordene på skjermen, på norsk og engelsk |
 | `art/` | Figurene og rekvisittene, skrevet som former i Python og bygd i Blender (se `art/README.md`) |
 | `android/` | Appen: én skjerm rundt siden, uten andre biblioteker |
 | `test/` | Testene |
@@ -72,15 +82,17 @@ seg hver for seg, og det er det som gir dybden.
 ```bash
 npm run check         # typene
 npm run test:rules    # reglene, lagringen, tekstene og lydene, ca. 15 sekunder
-npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, fortsett og fem skjermformer
+npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, dagens utfordring, oppdrag og fem skjermformer
 ```
 
 | Test | Hva den passer på |
 |---|---|
 | `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen |
+| `test/goals.ts` | Dagens utfordring er lik for alle på samme dag. Oppdragene låser seg aldri og rører ikke rundens terninger. Hver medalje kan vinnes, og bare når den er fortjent |
 | `test/words.ts` | Lagret fremgang tåler skadet innhold, og alt er skrevet på begge språk |
 | `test/sounds.ts` | Hver av de 70 lydene: ingen klipping, ingen klikk, stemmene like sterke |
-| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen. `SLOW=6` foran gjør maskinen seks ganger tregere |
+| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i fire deler: `run`, `lett`, `goals` og `screens`. `SLOW=6` foran gjør maskinen seks ganger tregere |
+| `test/career.ts` | Ingen test, men en måling: hvor fort oppdrag, tepper og medaljer kommer for den som spiller runde etter runde |
 | `test/phone.sh` | Appen på en telefon (i CI: en simulert): installer, start, skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |
 
 `.github/workflows/teater.yml` kjører alt dette ved hver endring, bygger appen og legger

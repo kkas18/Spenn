@@ -4,6 +4,39 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v9.1 – Noe å gå etter i Spenn Teater
+
+Dagens utfordring, oppdrag og prestasjoner er flyttet over fra det gamle spillet og gjort om,
+så de passer i teateret. Du trenger ikke bry deg om dem for å spille: det første skuddet
+starter en runde, akkurat som før.
+
+### Dagens utfordring
+
+- **Den samme forestillingen for alle på samme dag:** de samme monstrene i samme rekkefølge
+  og de samme skiltene å velge mellom. Prøv så mange ganger du vil.
+- **To ting å starte med**, som datoen bestemmer. Hver dag har sin plakat, som viser hva
+  dagens rett gjør med dem som blir truffet.
+- **Egen rekord og egen runde.** En vanlig runde som venter på deg, blir ikke rørt.
+
+### Oppdrag og tepper
+
+- **Tre oppdrag om gangen**, og hvert gjelder én runde. Målet blir høyere for hver gang. Er et
+  oppdrag for vanskelig, blir det byttet ut etter seks runder.
+- **Oppdragene gir nye tepper til scenen.** Det er åtte, og et nytt ruller ned over det gamle
+  så snart du har vunnet det. På oppdragssiden velger du hvilket som skal henge der.
+
+### Prestasjoner
+
+- **Femten medaljer** du beholder for alltid, tegnet med spillets egne figurer. Siden viser
+  hva som skal til for dem du mangler.
+- «En hel uke» fra det gamle spillet er byttet ut med «Stamgjest»: spill dagens utfordring på
+  sju forskjellige dager. De trenger ikke komme etter hverandre.
+
+### Sidene
+
+- Pausen viser hvordan det går med oppdragene, og resultatet viser hva du vant.
+- Er en side lang, glir innholdet forbi mens knappene står i ro.
+
 ## v9.0 – Spenn Teater, tegnet i 2D med dybde
 
 Et nytt spill i egen app, ved siden av det gamle. Grunnen er to tilbakemeldinger:
@@ -61,8 +94,9 @@ norsk og engelsk, og at en runde kan tas opp igjen der du slapp.
 
 ### Ikke tatt med
 
-Dagens utfordring, oppdrag, prestasjoner, dager på rad og hurtigstart finnes bare i v8.10.
-Rekorder og fremgang derfra følger ikke med, for det er et annet spill med andre poeng.
+Dager på rad og hurtigstart finnes bare i v8.10. (Dagens utfordring, oppdrag og prestasjoner
+kom i v9.1.) Rekorder og fremgang derfra følger ikke med, for det er et annet spill med andre
+poeng.
 
 ## v8.10 – Raske økter
 

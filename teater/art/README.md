@@ -15,6 +15,7 @@ changed in the source and built again.
 | `scene.py` | footlights, the crest, the moon, the audience and the title |
 | `textures.py` | the sheet of splats |
 | `icon.ts` | the app's icon, drawn by the game (`npm run icon`) |
+| `pictures.ts` | the medals, the samples of the curtains and the posters of the day, drawn by the game (`npm run pictures`) |
 | `build.py` | mesh, occlusion, bone weights, and the GLB file |
 | `pack.mjs` | makes the files smaller and adds a lighter set of triangles for weak phones |
 
