@@ -129,13 +129,13 @@ def open_mouth(f, my, mz, w, h, d, bend, front=0.15, lipcol=P3, puff=0.04, lipx=
     cav = smile(p, my, mz, w, h, d, bend)
     f.d = f.d - puff * np.exp(-(cav / 0.07) ** 2) * step(front - 0.1, front, p[..., 2])
     f.setfur(np.exp(-(cav / 0.075) ** 4) * step(front, front + 0.15, p[..., 2]), 0.0)
-    f.paint(np.exp(-(cav / 0.045) ** 4) * step(front, front + 0.15, p[..., 2]) * 0.8, Skin(SKIN, mask=lipcol, fur=0, gloss=0.55))
+    f.paint(np.exp(-(cav / 0.045) ** 4) * step(front, front + 0.15, p[..., 2]) * 0.8, Skin(SKIN, mask=lipcol, fur=0, gloss=0.0))
     f.sway('jaw', (1 - step(0.02, 0.24, cav)) * (1 - step(-0.05, 0.05, p[..., 1] - my - bend * p[..., 0] ** 2)) * step(0.0, 0.25, p[..., 2]))
     lx = lipx or w; ly = my + bend * lx * lx
     lz = lipz if lipz is not None else mz * 0.85
     for s in (1, -1):
         f.sway(side('lip', s), 0.85 * np.exp(-(ln(p - A(lx * s, ly, lz)) / (0.36 * w)) ** 2))
-    f.cut(cav, 0.02, Skin(MOUTH, fur=0, gloss=0.7))
+    f.cut(cav, 0.02, Skin(MOUTH, fur=0, gloss=0.0))
     return cav
 
 

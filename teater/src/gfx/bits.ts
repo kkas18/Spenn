@@ -22,8 +22,13 @@ void main() {
     if (vKind == 1.0) { vTurn = cos(r * 2.3 + vSeed * 9.0); q *= vec2(0.62, 0.22 + 0.78 * abs(vTurn)); }
     float c = cos(r), z = sin(r); if (vKind != 10.0 && vKind != 13.0) q = vec2(c * q.x - z * q.y, z * q.x + c * q.y);
   }
+  if (vKind == 13.0) q.y *= 2.1;
   mv.xy += q * s; gl_Position = projectionMatrix * mv;
-  if (vKind == 2.0 || vKind == 6.0) { vec4 b = projectionMatrix * (mv + vec4(0.0, 0.0, 0.4 + s * 2.2, 0.0)); gl_Position.z = b.z / b.w * gl_Position.w; }  // smoke and rings are not cut off by the floor
+  if (vKind == 2.0 || vKind == 6.0) { vec4 b = projectionMatrix * (mv + vec4(0.0, 0.0, 0.4 + s * 2.2, 0.0)); gl_Position.z = b.z / b.w * gl_Position.w; }
+#ifdef LINES
+  if (vKind != 2.0) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+#endif
+   // smoke and rings are not cut off by the floor
 }`;
 
 const FRAG = /* glsl */ `
@@ -41,10 +46,13 @@ void main() {
     c = mix(c * uShadow, c, crisp(q.y + 0.32)); c = mix(c, vec3(1.0), crisp(0.20 - length(q - vec2(0.28, 0.34)))); c = mix(ink, c, crisp(d - w * 1.1)); a = vCol.a;
   } else if (kind == 1.0) {                             // paper, light on one side
     d = 0.95 - max(abs(q.x), abs(q.y)); if (d < 0.0) discard; c = mix(c * uShadow, min(c * 1.12 + 0.03, vec3(1.0)), crisp(vTurn)); a = vCol.a;
-  } else if (kind == 2.0) {                             // a cartoon cloud of smoke or dust, eaten away from one side
-    float an = atan(q.y, q.x); d = 0.78 + 0.17 * abs(sin(an * 2.5 + vSeed * 9.0)) + 0.04 * sin(an * 7.0 + vSeed * 30.0) - r;
-    vec2 e = q - 0.75 * vec2(cos(vSeed * 40.0), sin(vSeed * 40.0)); d = min(d, length(e) + 0.10 * sin(atan(e.y, e.x) * 5.0 + vSeed * 9.0) - mix(-0.25, 1.75, t * t * (1.6 - 0.6 * t))); if (d < 0.0) discard;
-    vec2 u = q + vec2(0.16, -0.20); c = mix(c * mix(uShadow, vec3(1.0), 0.45), c, crisp(0.62 + 0.10 * sin(atan(u.y, u.x) * 5.0 + vSeed * 12.0) - length(u))); c = mix(mix(c * 0.32, ink, 0.4), c, crisp(d - w)); a = vCol.a;
+  } else if (kind == 2.0) {                             // a cartoon cloud of smoke or dust; those that touch become one, with one line round them
+    float an = atan(q.y, q.x), pa = vSeed * 9.0, pb = vSeed * 23.0; d = 0.66 + 0.17 * abs(sin(an * 2.5 + pa)) + 0.13 * abs(sin(an * 1.5 + pb)) - r;
+#ifdef LINES
+    if (d < -0.02) discard; c = mix(c * 0.30, ink, 0.45); a = vCol.a;
+#else
+    d -= w * 0.85; if (d < 0.0) discard; vec2 u = q + vec2(0.10, -0.16); c = mix(c * mix(uShadow, vec3(1.0), 0.58), c, crisp(0.55 + 0.12 * abs(sin(atan(u.y, u.x) * 2.5 + pa)) + 0.09 * abs(sin(atan(u.y, u.x) * 1.5 + pb)) - length(u))); a = vCol.a;
+#endif
   } else if (kind == 3.0) {                             // a streak of light
     d = (1.0 - q.x * q.x) * smoothstep(0.0, 0.45, vLife) - abs(q.y) * 1.5; if (d < 0.0) discard; c = mix(c, vec3(1.0), crisp(d - 0.45)); a = vCol.a;
   } else if (kind == 4.0) {                             // a star
@@ -52,7 +60,7 @@ void main() {
   } else if (kind == 5.0) {                             // a lock of hair
     float x = q.x + 0.55 * q.y * q.y - 0.2; d = 0.40 * (1.0 - smoothstep(-0.7, 0.98, q.y)) * smoothstep(-0.98, -0.7, q.y) - abs(x); if (d < 0.0) discard; c = mix(c * uShadow, c, crisp(0.02 - x)); c = mix(ink, c, crisp(d - w * 0.45)); a = vCol.a;
   } else if (kind == 6.0) {                             // a ring of air that breaks up
-    float g = 0.015 + 0.13 * vLife, an = atan(q.y, q.x); d = g - abs(r - 0.93 + g + 0.03); float cut = crisp(0.62 + 0.62 * sin(an * 5.0 + vSeed * 20.0) + 0.3 * sin(an * 11.0) - t * 1.5); float k = crisp(d + 0.022) * cut; if (k < 0.01) discard; c = mix(ink, c, crisp(d)); a = k * vCol.a;
+    float an = atan(q.y, q.x), k = 0.5 + 0.5 * sin(an * 4.0 + vSeed * 20.0) + 0.22 * sin(an * 9.0 + vSeed * 7.0), g = (0.012 + 0.075 * vLife * vLife) * clamp((k + 1.15 - t * 2.1) * 1.6, 0.0, 1.0); d = g - abs(r - 0.90); if (g < 0.006 || d < -0.018) discard; c = mix(ink, c, crisp(d)); a = vCol.a;
   } else if (kind == 7.0) {                             // a sweet in its paper
     float b = 0.56 - length(q * vec2(1.0, 1.25)), g = min(min(abs(q.x) - 0.40, 0.95 - abs(q.x)), (abs(q.x) - 0.36) * 0.95 - abs(q.y)); d = max(b, g); if (d < 0.0) discard;
     vec3 p = mix(c, vec3(1.0, 0.97, 0.94), crisp(sin((q.x + q.y * 0.5) * 11.0))); p = mix(p * uShadow, p, crisp(q.y + 0.18)); p = mix(p, vec3(1.0), crisp(0.10 - length(q - vec2(-0.16, 0.20)))); c = b > 0.0 ? p : mix(c * uShadow, c, crisp(sin(atan(q.y, abs(q.x)) * 9.0))); c = mix(ink, c, crisp(max(b, g) - w * 0.8)); a = vCol.a;
@@ -69,7 +77,7 @@ void main() {
     float an = atan(q.y, q.x) / 6.2831853 * 11.0 + vSeed * 11.0, i = floor(an), f = 1.0 - abs(fract(an) - 0.5) * 2.0, R = mix(0.50, 0.99 - 0.24 * hash(i + floor(vSeed * 50.0)), f); d = min(R - r, r - mix(-0.1, 1.05, smoothstep(0.30, 1.0, t))); if (d < 0.0) discard;
     c = mix(c, vec3(1.0, 0.985, 0.92), crisp(R * 0.70 - r)); c = mix(ink, c, crisp(d - w)); a = vCol.a;
   } else if (kind == 13.0) {                            // steam: one curling line
-    d = 0.15 * (1.0 - q.y * q.y) * smoothstep(0.0, 0.5, vLife) - abs(q.x - 0.30 * sin(q.y * 4.2 - uTime * 3.0 + vSeed * 6.0)); if (d < 0.0) discard; a = vCol.a * smoothstep(1.0, 0.8, vLife);
+    d = 0.20 * (1.0 - q.y * q.y) * smoothstep(0.0, 0.5, vLife) - abs(q.x - (0.30 + 0.25 * q.y) * sin(q.y * 3.6 - uTime * 2.2 + vSeed * 6.0)); if (d < 0.0) discard; a = vCol.a * smoothstep(1.0, 0.8, vLife);
   } else {                                              // a dash that shoots away from where something hit
     d = (0.5 + 0.5 * q.x) * smoothstep(1.0, 0.82, q.x) * 0.9 * smoothstep(0.0, 0.7, vLife) - abs(q.y); if (d < 0.0) discard; c = mix(ink, c, crisp(d - 0.22)); a = vCol.a;
   }
@@ -83,7 +91,7 @@ const col = new THREE.Color();
 export const PARTY = ['#ff4f6d', '#ffc93a', '#3fc7e8', '#7be04a', '#b06bff', '#ff8a2e'];
 
 export class Bits {
-  readonly mesh: THREE.Mesh;
+  readonly mesh: THREE.Mesh; private lines: THREE.Mesh;
   private n = 0; private at = 0;
   // place, speed, size, turn, spin, kind, age, life, fall, drag, colour, alpha, end size
   private p: Float32Array; private v: Float32Array; private c: Float32Array; private a: Float32Array;
@@ -98,8 +106,8 @@ export class Bits {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const at = (n: number) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); b.setUsage(THREE.DynamicDrawUsage); return b; };
     this.ip = at(3); this.iv = at(3); this.ic = at(4); this.ia = at(4); g.setAttribute('iPos', this.ip); g.setAttribute('iVel', this.iv); g.setAttribute('iCol', this.ic); g.setAttribute('iA', this.ia); g.instanceCount = 0;
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { tNoise: shared.tNoise, uShadow: shared.uShadow, uTime: shared.uTime }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true, side: THREE.DoubleSide }));
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
+    const mat = (defines: Record<string, string>): THREE.ShaderMaterial => new THREE.ShaderMaterial({ defines, vertexShader: VERT, fragmentShader: FRAG, uniforms: { tNoise: shared.tNoise, uShadow: shared.uShadow, uTime: shared.uTime }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true, side: THREE.DoubleSide });
+    this.mesh = new THREE.Mesh(g, mat({})); this.lines = new THREE.Mesh(g, mat({ LINES: '1' })); this.mesh.add(this.lines); this.mesh.frustumCulled = this.lines.frustumCulled = false; this.mesh.renderOrder = 6; this.lines.renderOrder = 5.9;
   }
   get alive(): number { return this.n; }
 
@@ -127,7 +135,11 @@ export class Bits {
   /** A slow fall of paper from the flies. */
   rain(n: number, w = 3.4, cols = PARTY): void { for (let i = this.many(n); i > 0; i--) this.add(K.paper, fx.f(-w, w), fx.f(9.2, 11.5), fx.f(-1.6, 1.8), fx.f(-0.6, 0.6), fx.f(-1.5, 0), fx.f(-0.3, 0.3), fx.f(0.05, 0.095), fx.f(4, 6.5), fx.pick(cols), { fall: 3.6, drag: 1.9, spin: fx.f(-6, 6) }); }
   puff(p: THREE.Vector3, n: number, c: string, size = 0.3, speed = 1.4, o: { up?: number; life?: number; alpha?: number; flat?: number } = {}): void {
-    for (let i = this.many(n); i > 0; i--) { const a = fx.f(TAU), s = speed * fx.f(0.3, 1); this.add(K.puff, p.x + Math.cos(a) * size * 0.4, p.y + Math.sin(a) * size * 0.4 * (o.flat ?? 1), p.z + fx.f(-0.1, 0.2), Math.cos(a) * s, Math.sin(a) * s * (o.flat ?? 1) + (o.up ?? 0.3), fx.f(-0.2, 0.5) * s, size * fx.f(0.6, 1.2), (o.life ?? 0.7) * fx.f(0.7, 1.3), c, { drag: 3, spin: fx.f(-1, 1), alpha: o.alpha ?? 0.92, grow: 1.9 }); }
+    for (let i = this.many(n); i > 0; i--) { const a = fx.f(TAU), s = speed * fx.f(0.3, 1); this.add(K.puff, p.x + Math.cos(a) * size * 0.4, p.y + Math.sin(a) * size * 0.4 * (o.flat ?? 1), p.z + fx.f(-0.1, 0.2), Math.cos(a) * s, Math.sin(a) * s * (o.flat ?? 1) + (o.up ?? 0.3), fx.f(-0.2, 0.5) * s, size * fx.f(0.6, 1.2), (o.life ?? 0.7) * fx.f(0.7, 1.3), c, { drag: 3, spin: fx.f(-1, 1), alpha: o.alpha ?? 1, grow: 1.7 }); }
+  }
+  /** Dust that rolls away to both sides along the floor when something lands: `w` is half as wide as what fell. */
+  dust(p: THREE.Vector3, w: number, n: number, size = 0.2, speed = 2.2, c = '#ecdcc6'): void {
+    for (const s of [-1, 1]) for (let i = this.many(n); i > 0; i--) { const q = fx.f(); this.add(K.puff, p.x + s * w * (0.65 + 0.35 * q), size * 0.5 + fx.f(0, size * 0.5), p.z + fx.f(0, 0.2), s * speed * (0.35 + 0.65 * q), fx.f(0.2, 0.7), 0, size * fx.f(0.65, 1.15) * (1.15 - 0.4 * q), fx.f(0.38, 0.72), c, { drag: 3.4, spin: s * -1.5, grow: 1.5 }); }
   }
   sparks(p: THREE.Vector3, n: number, c: string, speed = 6, size = 0.05, fall = 7): void { for (let i = this.many(n); i > 0; i--) { const a = fx.f(TAU), s = speed * fx.f(0.25, 1); this.add(K.spark, p.x, p.y, p.z, Math.cos(a) * s, Math.sin(a) * s + 0.6, fx.f(-0.4, 1) * s * 0.5, size * fx.f(0.6, 1.4), fx.f(0.25, 0.7), c, { fall, drag: 1.4 }); } }
   stars(p: THREE.Vector3, n: number, speed = 4, size = 0.13, c: string | string[] = '#ffd23a'): void { for (let i = this.many(n); i > 0; i--) { const a = fx.f(TAU), s = speed * fx.f(0.4, 1); this.add(K.star, p.x, p.y, p.z + 0.2, Math.cos(a) * s, Math.sin(a) * s + 1.4, fx.f(0, 1.4), size * fx.f(0.6, 1.25), fx.f(0.5, 0.95), typeof c === 'string' ? c : fx.pick(c), { fall: 9, drag: 1.2, spin: fx.f(-8, 8) }); } }
@@ -143,7 +155,7 @@ export class Bits {
   zed(p: THREE.Vector3): void { this.add(K.note, p.x, p.y, p.z, 0.35, 0.75, 0, 0.10, 1.5, '#dfe8ff', { grow: 2.0, turn: fx.f(-0.25, 0.25), spin: fx.f(-0.2, 0.2) }); }
 
   update(dt: number): void {
-    const { p, v, a, c } = this;
+    const { p, v, a, c } = this; let puffs = 0;
     for (let i = 0; i < this.n; i++) {
       if (this.delay[i]! > 0) { this.delay[i]! -= dt; a[i * 4 + 3] = 0; continue; }
       const age = (this.age[i]! += dt), k = 1 - age / this.life[i]!, j = i * 3; const kind = a[i * 4 + 2]!;
@@ -161,10 +173,10 @@ export class Bits {
       if (kind === K.paper) { v[j]! += Math.sin(age * 5 + i) * dt * 2.2; }
       p[j]! += v[j]! * dt; p[j + 1]! += v[j + 1]! * dt; p[j + 2]! += v[j + 2]! * dt; a[i * 4 + 1]! += this.spin[i]! * dt; a[i * 4 + 3] = k;
       const g = this.grow[i]!, s0 = this.size[i]!; let s = s0;
-      if (kind === K.puff || kind === K.note) s = s0 * (1 + (g - 1) * (1 - k * k)); else if (kind === K.ring || kind === K.burst) s = s0 * (g + (1 - g) * (1 - k * k * k * k)); else if (kind === K.flame) s = s0 * (g + (1 - g) * k); else s = s0 * clamp(k * 4) * clamp(0.4 + age * 14);
+      if (kind === K.puff) { s = s0 * (0.55 + (g - 0.55) * (1 - k * k * k)) * Math.min(1, k * 2.2) ** 0.7; puffs++; } else if (kind === K.note) s = s0 * (1 + (g - 1) * (1 - k * k)); else if (kind === K.ring || kind === K.burst) s = s0 * (g + (1 - g) * (1 - k * k * k * k)); else if (kind === K.flame) s = s0 * (g + (1 - g) * k); else s = s0 * clamp(k * 4) * clamp(0.4 + age * 14);
       a[i * 4] = s;
     }
-    const n = this.n; (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = n; this.mesh.visible = n > 0; if (!n) return;
+    const n = this.n; (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = n; this.mesh.visible = n > 0; this.lines.visible = puffs > 0; if (!n) return;
     for (const [at, src, w] of [[this.ip, p, 3], [this.iv, v, 3], [this.ic, c, 4], [this.ia, a, 4]] as const) { (at.array as Float32Array).set(src.subarray(0, n * w)); at.clearUpdateRanges(); at.addUpdateRange(0, n * w); at.needsUpdate = true; }
     // Those still waiting are not to be seen.
     for (let i = 0; i < n; i++) if (this.delay[i]! > 0) (this.ia.array as Float32Array)[i * 4] = 0;

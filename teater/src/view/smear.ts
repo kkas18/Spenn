@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /** What the eye sees of something fast in a cartoon: its own colour, drawn
  *  out behind it and torn at the end. */
-const N = 7, LONG = 0.085, index = Array.from({ length: N }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2]).flat();
+const N = 7, LONG = 0.055, index = Array.from({ length: N }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2]).flat();
 const paint = new Map<string, THREE.ShaderMaterial>();
 const material = (col: string): THREE.ShaderMaterial => { let m = paint.get(col); if (!m) paint.set(col, (m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uCol: { value: new THREE.Color(col) } },
   vertexShader: 'varying vec2 vS; void main() { vS = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',

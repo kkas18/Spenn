@@ -86,7 +86,7 @@ export class Sign {
     if (this.pick >= 0) { this.pick += dt; if (this.pick > 0.95 && this.out === 0) this.leave(); }
     const d = this.drop.step(dt), s = this.swing.step(dt, 0) + Math.sin(this.t * 1.1 + this.i) * 0.03, p = this.tip.step(dt, 0), pop = Sign.k * (this.pick >= 0 ? 1 + 0.045 * ease.back(this.pick * 3) : 1 + 0.02 * this.glow); this.group.position.set(Math.sin(s * 0.07) * 3, this.y + d * 9, 2.05 + (this.pick >= 0 ? 0.25 * ease.out(this.pick * 3) : 0)); this.group.rotation.set(0, 0, s * 0.055); this.group.scale.set(pop * (1 + p * 0.008), pop * (1 - p * 0.03), pop);
     const hop = this.pick >= 0 ? Math.abs(Math.sin(Math.min(this.pick, 0.9) * 7.0)) : 0; this.icon.rotation.z = 0.13 * Math.sin(this.t * 2.1 + this.i) + (this.pick >= 0 ? 0.35 * Math.sin(this.pick * 14) * Math.exp(-this.pick * 2) : 0); this.icon.position.y = 0.03 * Math.sin(this.t * 2.6 + this.i) + 0.16 * hop; this.icon.scale.set(1 - 0.06 * hop, 1 + 0.09 * hop, 1); this.group.updateMatrixWorld();
-    this.ropes.forEach((r, k) => { const sx = (k ? 1 : -1) * (Sign.W / 2 - 0.55); v.set(sx, Sign.H / 2 - 0.05, 0.05).applyMatrix4(this.group.matrixWorld); r.set(V(sx * 0.97 * Sign.k, 13 + d * 6, 2.0), v.clone(), this.swing.v * 0.08, dt); });
+    this.ropes.forEach((r, k) => { const sx = (k ? 1 : -1) * (Sign.W / 2 - 0.55); v.set(sx, Sign.H / 2 - 0.10, -0.07).applyMatrix4(this.group.matrixWorld); r.set(V(sx * 0.97 * Sign.k, 13 + d * 6, 1.93), v.clone(), this.swing.v * 0.08, dt); });
   }
   dispose(): void { this.group.removeFromParent(); this.ropes.forEach((r) => r.dispose()); this.tex.dispose(); }
 }

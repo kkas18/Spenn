@@ -3,8 +3,8 @@ import type { Creature } from '../src/actors/models';
 import { Dice } from '../src/core/math';
 import { isBoss, LANES, ROWS, setOf, write } from '../src/sim/director';
 import { PERK_IDS, PERKS } from '../src/sim/perks';
-import type { Mode } from '../src/sim/types';
-import { STEP, World } from '../src/sim/world';
+import type { Actor, Ev, Mode } from '../src/sim/types';
+import { BACK, HILL, STEP, World } from '../src/sim/world';
 import { HANDS, play } from './bot';
 import { done, is, it, same } from './check';
 /** The rules of the play, without a picture. */
@@ -56,5 +56,42 @@ it('the wait between shots is felt, and gets shorter', () => {
 });
 it('Lett is kinder: more buns, larger sight, slower', () => {
   const a = new World(1, 'vanlig'), b = new World(1, 'lett'); is(b.plate > a.plate, 'buns'); is(write(9, new Dice(1), 'lett').cap < write(9, new Dice(1), 'vanlig').cap, 'how many at once');
+});
+// ---- the stage in depth: three rows, scenery between them, a hill to hide behind
+/** What a test may touch that a game may not. */
+interface Inside { enter(kind: Creature, x: number, n?: number, row?: number): void; hide(kind: Creature, x: number): void }
+/** An empty stage with these on it, hanging still at the height given: kind, x, y, row. */
+function stage(list: [Creature, number, number, number][], mode: Mode = 'vanlig'): { w: World; a: Actor[] } {
+  const w = new World(7, mode); w.begin(1); w.act.cues.length = 0; w.act.cues.push({ kind: 'lodden', gap: 999, x: 0, n: 1, row: 0, peek: false }); (w as unknown as { cueT: number }).cueT = 999; w.things.length = 0;
+  for (const [kind, x, y, row] of list) { (w as unknown as Inside).enter(kind, x, 1, row); const a = w.actors[w.actors.length - 1]!; a.nextGag = 999; a.pan = false; if (a.rope) { a.rope.len = 0; for (let i = 0; i < 40 && a.y > y; i++) { a.rope.len += 0.25; a.y -= 0.25; } a.rope.th = a.rope.om = 0; a.x = a.rope.ax; } }
+  return { w, a: [...w.actors] };
+}
+const seen = (w: World, a: Actor): [number, number] => { const e = w.eye, s = e.z / (e.z - a.z); return [e.x + (a.x - e.x) * s, e.y + (a.y - e.y) * s]; };
+const run = (w: World, secs: number): Ev[] => { const out: Ev[] = []; for (let t = 0; t < secs; t += STEP) { w.update(STEP); out.push(...w.drain()); } return out; };
+it('three rows: further in is smaller to hit, worth more, and nobody in front is in the way', () => {
+  for (const row of [0, 1, 2]) {
+    const { w, a } = stage([['lodden', 0, 5, row]]); const [x, y] = seen(w, a[0]!); is(Math.abs(a[0]!.z - ROWS[row]!.z) < 0.25, `row ${row} is at ${a[0]!.z}`); same(w.pick(x, y)?.id, a[0]!.id, `row ${row}: found where it is seen`);
+    w.aim = { on: true, x, y }; w.release(); const ev = run(w, 1.2); is(ev.some((e) => e.t === 'hit' && e.ko), `row ${row}: hit`); is(w.score >= [10, 12, 15][row]!, `row ${row}: ${w.score} points`); same(ev.some((e) => e.t === 'score' && e.label === 'far'), row === 2, `row ${row}: called a long shot`);
+  }
+  // Two in the same place on the screen but for a head: the food flies over the one in front.
+  const { w, a } = stage([['klump', 0, 4.2, 0], ['prikk', 0, 6.9, 2]]); const [x, y] = seen(w, a[1]!); same(w.pick(x, y)?.id, a[1]!.id, 'aims at the far one'); w.aim = { on: true, x, y }; w.release(); run(w, 1.2); is(a[1]!.ko || a[1]!.id < 0, 'the far one is hit'); is(!a[0]!.ko && a[0]!.hp === a[0]!.max, 'the near one is not');
+});
+it('food that hits nobody ends on the first sheet behind the sight', () => {
+  const { w } = stage([]); w.scenery = { depth: () => -3.25, stops: (_x, _y, z0, z1) => (z0 >= -3.25 && z1 < -3.25 ? -3.25 : null) }; w.aim = { on: true, x: 0.4, y: 6 }; w.release();
+  const e = run(w, 1.5).find((q) => q.t === 'splat'); is(!!e && e.t === 'splat' && e.on === 'back' && Math.abs(e.z + 3.25) < 1e-6, `on the cloud: ${JSON.stringify(e)}`);
+  w.scenery = null; w.release(); const f = run(w, 2).find((q) => q.t === 'splat'); is(!!f && f.t === 'splat' && f.z === BACK, `else on the sky: ${JSON.stringify(f)}`);
+});
+it('those behind the hill pop up, can be hit while up and not while down, and then come over', () => {
+  const { w } = stage([]); (w as unknown as Inside).hide('lodden', -1.2); const a = w.actors[0]!; let ups = 0, over = false, down = 0, up = 0; is(!w.solid(a), 'hidden at first');
+  for (let t = 0; t < 14 && a.phase !== 'run' && a.phase !== 'land'; t += STEP) { w.update(STEP); for (const e of w.drain()) if (e.t === 'peek') ups++; if (a.phase === 'peek') { if (w.solid(a)) up += STEP; else down += STEP; is(a.z < HILL, 'stays behind the hill'); } if (a.phase === 'over' && a.y > 1.2) over = true; }
+  same(ups, 2, 'times up'); is(up > 1.5 && down > 0.5, `up ${up.toFixed(1)} s, down ${down.toFixed(1)} s`); is(over, 'jumps over'); is(a.z > HILL + 0.5, `lands on our side: ${a.z}`);
+  const b = stage([]); (b.w as unknown as Inside).hide('prikk', 0); const p = b.w.actors[0]!; for (let t = 0; t < 4 && !(b.w.solid(p) && p.t > 0.3); t += STEP) b.w.update(STEP); const [x, y] = seen(b.w, p); b.w.aim = { on: true, x, y }; b.w.release(); is(run(b.w, 1).some((e) => e.t === 'hit' && e.ko), 'hit while up');
+});
+it('whoever comes down behind the hill has to jump it before the buns are in reach', () => {
+  for (const kind of ['lodden', 'prikk', 'gele', 'klump'] as const) { const { w, a } = stage([[kind, -1, 2.2, 2]]), l = a[0]!; let jumped = false; for (let t = 0; t < 20 && l.id > 0 && !l.bun; t += STEP) { w.update(STEP); w.drain(); if (l.phase === 'over') jumped = true; if (l.phase === 'run' || l.phase === 'grab' || l.phase === 'hop') is(jumped && l.z > HILL, `${kind} runs at z ${l.z.toFixed(2)}`); } is(jumped, `${kind} jumps`); is(l.bun || l.id < 0, `${kind} gets there`); }
+});
+it('knocked off its rope, one falls into another now and then, also in another row', () => {
+  let hit = 0; for (let i = 1; i <= 40; i++) { const { w, a } = stage([['lodden', -0.6, 5.4, 0], ['lodden', 0.9, 4.6, 1]]); for (let k = 0; k < i; k++) w.dice.f(); const [x, y] = seen(w, a[0]!); w.aim = { on: true, x, y }; w.release(); if (run(w, 1.6).some((e) => e.t === 'knock')) hit++; }
+  is(hit >= 12 && hit <= 38, `${hit} of 40`);
 });
 done();

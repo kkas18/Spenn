@@ -1,8 +1,10 @@
 import { HANDS, play } from './bot';
-/** Not a test: how far each kind of player gets, and how long the acts are. */
-const N = Number(process.argv[2] ?? 40), t0 = Date.now();
+/** Not a test: how far each kind of player gets, and how long the acts are.
+ *  `balance.ts [runs] [vanlig|lett] [child|casual|keen]` */
+const [, , count = '40', only, who] = process.argv, N = Number(count), t0 = Date.now();
 const q = (a: number[], p: number): number => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))]!;
 for (const mode of ['vanlig', 'lett'] as const) for (const [name, h] of Object.entries(HANDS)) {
+  if ((only && only !== mode) || (who && who !== name)) continue;
   const runs = Array.from({ length: N }, (_, i) => play(i + 1, h, mode, 25)), stuck = runs.filter((r) => r.stuck);
   const acts = runs.map((r) => r.act), secs = (n: number): string => { const s = runs.flatMap((r) => r.acts.filter((a) => a.n === n).map((a) => a.secs)); return s.length ? q(s, 0.5).toFixed(0) : '-'; };
   const ev: Record<string, number> = {}; for (const r of runs) for (const [k, v] of Object.entries(r.events)) ev[k] = (ev[k] ?? 0) + v / N; const tot = runs.reduce((s, r) => s + r.act, 0) / N;

@@ -164,7 +164,7 @@ export function cane(h: number, x: number, z: number, flip = 1): Cut[] {
 /** A pair of leaves and the like along a drooping string, for the corners
  *  nearest to us. `item` draws one hanging thing at x, y. */
 export function garland(side: number, string: string, item: (x: number, y: number, i: number) => Cut[], n = 4): Cut[] {
-  const at = (t: number): P2 => { const x = 2.95 - t * 2.05; return [side * x, 7.35 + 1.55 * t ** 1.5 - 0.42 * Math.sin(Math.PI * t)]; }, up: P2[] = [], lo: P2[] = [], out: Cut[] = [];
+  const at = (t: number): P2 => { const x = 2.95 - t * 2.05; return [side * x, 7.78 + 1.18 * t ** 1.5 - 0.40 * Math.sin(Math.PI * t)]; }, up: P2[] = [], lo: P2[] = [], out: Cut[] = [];
   for (let i = 0; i <= 16; i++) { const [x, y] = at(i / 16); up.push([x, y + 0.02]); lo.push([x, y - 0.02]); }
   out.push({ shape: hard([...up, ...lo.reverse()]), top: string, line: 0.014, lit: 0 }); for (let i = 0; i < n; i++) { const [x, y] = at(0.10 + (i / (n - 1)) * 0.72); out.push(...item(x, y, i)); } return out;
 }

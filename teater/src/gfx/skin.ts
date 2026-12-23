@@ -179,7 +179,7 @@ void main() {
   #elif defined(VERTEX_PAINT)
   vec3 base = vPaint; ao = 1.0; gloss = uGloss;
   #else
-  vec3 base = creatureColour(); gloss *= 1.0 - gThroat;
+  vec3 base = creatureColour(); gloss *= 1.0 - gThroat; gloss *= step(fwidth(gloss), 3.0 * length(fwidth(vRest)));   // no light on the seam between wet and dry
   #endif
   vec3 n = normalize(vN);
   float sh = mix(0.35, 1.0, getShadowMask()); if (vLock.x > 0.0) { ao = 1.0; gloss = 0.0; }

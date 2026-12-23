@@ -13,6 +13,8 @@ export const BACK = -7.5, HILL = -2.95;
 const G = 21, SWING = 17, SHOT_G = 20, BEHIND = HILL + 0.4;
 /** How long food is in the air on its way to something this far off. */
 export const flight = (d: number): number => 0.30 + d * 0.0175;
+/** Where one can hide behind the hill and still be seen from the seats (the gong stands to the right). */
+const HIDES = [-2.35, -1.25, -0.15, 0.9];
 /** Things look smaller further in: how much wider the stage is there than at z 0. */
 const wide = (z: number): number => (EYE.z - z) / EYE.z;
 
@@ -56,8 +58,8 @@ export class World {
   begin(n: number): void {
     this.dice.seed(this.seed * 7919 + n * 104729); this.lobby = false; this.meets = null;
     this.act = write(n, this.dice, this.mode); this.actors = []; this.shots = []; this.things = []; this.state = 'play'; this.cueT = 0.4; this.quiet = 0; this.hush = 0; this.gongRest = 0; this.actTime = 0; this.echo = null; this.reload = 0; this.showsNow = 0;
-    for (const s of [1, -1]) this.things.push(this.thing('sekk', 2.28 * s, 6.55, -0.35, 0.44));
-    this.things.push(this.thing('gong', 2.12, 1.42, -0.75, 0.62));
+    for (const s of [1, -1]) this.things.push(this.thing('sekk', 2.28 * s, 6.12, -0.35, 0.44));
+    this.things.push(this.thing('gong', 2.03, 1.21, -0.75, 0.54));
     this.pinataAt = this.act.pinata ? this.dice.f(8, 15) : Infinity;
     this.ev({ t: 'act', n });
   }
@@ -183,7 +185,7 @@ export class World {
   }
 
   /** Behind the hill, waiting to pop up. */
-  private hide(kind: Creature, x: number): void { const a = this.make(kind, x, 2); a.z = HILL - 0.22; a.phase = 'peek'; a.pan = false; a.y = -a.ry - 0.6; a.b = this.dice.f(0.5, 0.9); a.a = this.mode === 'lett' ? 3 : 2; this.actors.push(a); const first = !this.met.has(kind); this.met.add(kind); this.ev({ t: 'enter', id: a.id, first }); }
+  private hide(kind: Creature, x: number): void { const a = this.make(kind, HIDES.reduce((b, l) => (Math.abs(l - x) < Math.abs(b - x) ? l : b)), 2); a.z = HILL - 0.22; a.phase = 'peek'; a.pan = false; a.y = -a.ry - 0.6; a.b = this.dice.f(0.5, 0.9); a.a = this.mode === 'lett' ? 3 : 2; this.actors.push(a); const first = !this.met.has(kind); this.met.add(kind); this.ev({ t: 'enter', id: a.id, first }); }
   private enter(kind: Creature, x: number, n = 1, row = 0): void {
     const rope: Rope | null = kind === 'flaks' || kind === 'dusk' ? null : { ax: x, len: 1.0, th: this.dice.f(-0.05, 0.05), om: 0, drive: kind === 'slenga' ? 0.30 : kind === 'kong' ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.act.n, 8) * 0.012), tick: 0 };
     for (let i = 0; i < n; i++) {
@@ -294,7 +296,7 @@ export class World {
         if (a.side > 0) { a.y = low; if (a.t > a.b) { a.t = 0; a.side = -1; if (a.a <= 0) { a.phase = 'over'; a.b = 0.12; a.y = a.foot; a.face = 'scream'; return; } a.a--; a.b = this.mode === 'lett' ? this.dice.f(1.9, 2.6) : this.dice.f(1.15, 1.75); this.ev({ t: 'peek', id: a.id }); } return; }
         const q = Math.min(1, a.t / 0.20), out = Math.min(1, Math.max(0, (a.t - a.b) / 0.16)); a.y = lerp(low, high, q * (2 - q)) - (high - low) * out * out;
         if (!a.gag && a.t > 0.3 && a.t < a.b - 0.5 && a.hurt > 0.8) { const g = this.dice.pick(['tease', 'laugh', 'wave'] as const); this.setGag(a, g, Math.min(1.2, a.b - a.t)); a.face = g === 'wave' ? 'glad' : g; if (g === 'laugh') this.ev({ t: 'laugh', id: a.id }); }
-        if (out >= 1) { a.t = 0; a.side = 1; a.gag = null; a.b = this.dice.f(0.45, 0.95); const lane = LANES.filter((l) => Math.abs(l - a.x) > 0.9); a.x = this.dice.pick(lane) + this.dice.f(-0.2, 0.2); }
+        if (out >= 1) { a.t = 0; a.side = 1; a.gag = null; a.b = this.dice.f(0.45, 0.95); a.x = this.dice.pick(HIDES.filter((l) => Math.abs(l - a.x) > 0.8)) + this.dice.f(-0.15, 0.15); }
         return;
       }
       case 'over': {

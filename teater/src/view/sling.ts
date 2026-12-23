@@ -50,7 +50,7 @@ export class Sling {
     if (this.load && this.loadKind !== now) { this.load.removeFromParent(); this.load = null; }
     if (!this.load && ready) { this.load = foodMesh(now); this.load.castShadow = false; this.loadKind = now; this.pop.set(0.2); this.group.add(this.load); }
     if (this.load) { const p = this.pop.step(dt, 1); v.set(0, now === 'rakett' ? 0.20 : 0.075, 0).applyAxisAngle(FRONT, turn); this.load.position.set(this.at.x + v.x * big, this.at.y + v.y * big, Z + 0.10); this.load.scale.setScalar(foodSize(now) * p * big); this.load.rotation.z = turn + (now === 'rakett' ? 0 : Math.sin(this.t * 1.3) * 0.06); }
-    const next: Food | null = show > 0 ? null : ready ? wd.after : wd.next; this.cushion.visible = !!next;
+    const next: Food | null = show > 0 || wd.lobby ? null : ready ? wd.after : wd.next; this.cushion.visible = !!next;
     if (this.tray && this.tray.kind !== next) { this.tray.m.removeFromParent(); this.tray = null; } if (next && !this.tray) { this.tray = { m: foodMesh(next), kind: next, pop: new Spring(0.2, 200, 12) }; this.tray.m.castShadow = false; this.group.add(this.tray.m); }
     if (this.tray && next) { const p = this.tray.pop.step(dt, 1), sz = foodSize(next) * 0.70; this.tray.m.position.set(1.02, 0.36 + SITS[next] * 0.70 + 0.012 * Math.sin(this.t * 2.2), Z - 0.06); this.tray.m.scale.set(sz * p, sz * (2 - p) * clamp(p * 3), sz * p); this.tray.m.rotation.z = Math.sin(this.t * 1.1) * 0.05; }
   }

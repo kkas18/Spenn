@@ -27,7 +27,7 @@ export class Popups {
   /** Points, with a word above them if there is one. */
   score(x: number, y: number, n: number, word?: string, hot = 0, series = false): void {
     if (this.n > 16 && !word) return; if (series) { if (this.run && this.clock - this.run.t < 1.1) { n += this.run.sum; this.run.e.remove(); this.near = this.near.filter((q) => q.e !== this.run!.e); } }  // one growing word, not a heap of them
-    const s = 1 + Math.min(0.7, n / 240), e = this.put('score', word ? 'word' : '', x, y, `${word ? `<b>${word}</b>` : ''}${n ? `<i>+${n}</i>` : ''}`, 1150, { '--s': s.toFixed(2), '--h': `${46 - Math.min(40, hot * 9)}`, '--r': `${(Math.random() * 10 - 5).toFixed(1)}deg` }, !!word); if (series) this.run = { e, sum: n, t: this.clock };
+    const s = 1 + Math.min(0.7, n / 240), e = this.put('score', word ? 'word' : '', x, y, `${word ? `<b>${word}</b>` : ''}${n ? `<i>+${n}</i>` : ''}`, 1150, { '--s': s.toFixed(2), '--h': `${46 - Math.min(40, hot * 9)}`, '--r': `${(Math.random() * 10 - 5).toFixed(1)}deg` }, !!word, 1.12 * s); if (series) this.run = { e, sum: n, t: this.clock };
   }
   /** A bubble from somebody's mouth. */
   bubble(x: number, y: number, text: string, side: number): void { if (this.n > 12) return; this.put('bubble', side > 0 ? 'l' : 'r', x, y, `<span>${text}</span>`, 1000, { '--r': `${(Math.random() * 8 - 4).toFixed(1)}deg` }); }

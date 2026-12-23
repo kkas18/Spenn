@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { clamp, damp, fx, Spring, TAU } from '../core/math';
 import { model, shadowOnly } from '../actors/models';
-import { Cut, Flat, hard, P2, soft } from './boards';
+import { Cut, Flat, paintMaterial } from './boards';
 import { Boxes, BOXES, face, WALL } from './boxes';
 import { Curtain, pelmet } from './curtain';
-import { inkShape } from './ink';
+import { raised, SEATED, seated } from './guests';
 import type { Quality } from './quality';
 import { Mood, SetName, StageSet } from './sets';
 import { disc, marks, rect, stroke } from './shapes';
-import { inkMaterial, Look, makeLook, SHADOWS, shared, skinMaterial } from './skin';
+import { makeLook, SHADOWS, shared, skinMaterial } from './skin';
 
 /** Footlights: they are also the applause meter. */
 export const BULBS = 11;
@@ -35,7 +35,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-interface Guest { group: THREE.Group; look: Look; hop: Spring; phase: number; base: THREE.Vector3; box?: boolean }
+interface Guest { group: THREE.Group; hop: Spring; phase: number; base: THREE.Vector3; box?: boolean; colour?: string }
 
 /** The house: everything that stays put while the sets come and go. */
 export class Stage {
@@ -43,7 +43,7 @@ export class Stage {
   /** The one lamp that throws shadows, from the left above the audience. */ readonly key: THREE.DirectionalLight;
   private wood = { uW: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] }, uBack: { value: new THREE.Color() }, uPool: { value: V(0.6, 0, 0) } };
   private bulbs: THREE.InstancedMesh; private glow: THREE.InstancedBufferAttribute; private lit: number[] = Array(BULBS).fill(0) as number[];
-  private paws!: THREE.InstancedMesh; private arms!: THREE.InstancedMesh; applause = 0; private guests: Guest[] = []; cheer = 0;
+  private arms!: THREE.InstancedMesh; applause = 0; private guests: Guest[] = []; cheer = 0;
   readonly beams: { m: THREE.Mesh; u: { uCol: { value: THREE.Color }; uGain: { value: number }; uFrom: { value: THREE.Vector2 }; uTo: { value: THREE.Vector2 } }; to: THREE.Vector3; gain: number }[] = [];
   party = 0; private t = 0; private mood: Mood | null = null; private bits = 1;
   /** What only a wide screen sees. */ private sides = new THREE.Group(); private boxed: THREE.Group[] = [];
@@ -90,25 +90,26 @@ export class Stage {
       vertexShader: 'varying vec2 vQ; void main() { vQ = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'varying vec2 vQ; uniform float uGain, uTime; uniform vec3 uCol; float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); } void main() { float r = length(vQ), a = atan(vQ.y, vQ.x), d = crisp(sin(a * 9.0 + uTime * 3.0) + 0.45); float k = max((1.0 - crisp(r - 0.72)) * 0.30, crisp(r - 0.80) * (1.0 - crisp(r - 0.97)) * d); gl_FragColor = vec4(uCol, k * uGain);\n#include <colorspace_fragment>\n}' }));
     this.spot.scale.set(1.9, 1, 1.5); this.spot.renderOrder = 1; g.add(this.spot);
-    this.seat(q);
+    this.seat();
   }
   private sheet(cuts: Cut[], z: number): Flat { const f = new Flat(cuts, V(0, 0, z), false, false); this.group.add(f.group); return f; }
 
   /** Two rows of guests, dark against the light from the stage. */
-  private seat(q: Quality): void {
-    const kinds = ['bjorn', 'kanin', 'katt', 'fugl'] as const, cols = [['#5a2c44', '#64324a'], ['#4c3560', '#573e6c'], ['#6a3844', '#5c2f40'], ['#38395e', '#42406a']] as const;
-    const spots: [number, number, number][] = []; for (const [z, y, n, off] of [[4.0, -0.72, 9, 0.0], [5.45, -0.42, 10, 0.5]] as const) for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 1.02 + (off - 0.25) * 0.3; if (z > 5 && Math.abs(x) < 0.9) continue; spots.push([x, y, z]); }
-    const sit = (k: (typeof kinds)[number], c: string, base: THREE.Vector3, size: number, turn: number, box: boolean, glasses = false): void => {
-      const look = makeLook(c, c, c, 0.030), g = new THREE.Group(), m = new THREE.Mesh(model(k).geo, skinMaterial(look)); shadowOnly(m); g.add(m); if (box) g.add(face(glasses, look)); look.uCard.value = base.z; if (box) look.uInk.value.set('#2b0f2c'); else { look.uInk.value.set(c).multiplyScalar(0.28); }
-      g.position.copy(base); g.scale.setScalar(size); g.rotation.y = turn; this.group.add(g); if (box) this.boxed.push(g); this.guests.push({ group: g, look, hop: new Spring(0, 120, 7), phase: fx.f(9), base, box });
-    };
-    spots.forEach(([x, y, z], i) => { const k = kinds[(i * 7 + (z > 5 ? 2 : 0)) % 4]!, c = cols[kinds.indexOf(k)]![i % 2]!; sit(k, z > 5 ? '#' + tmp.set(c).multiplyScalar(0.62).getHexString() : c, V(x, y + fx.f(-0.06, 0.06), z), fx.f(0.86, 1.02), -x * 0.10, false); });
+  private seat(): void {
+    const kinds = ['bjorn', 'kanin', 'katt', 'fugl'] as const, cols = ['#5c2f55', '#43406f', '#6b3247', '#355069', '#5a3f6e'], mat = paintMaterial();
+    const add = (g: THREE.Group, base: THREE.Vector3, size: number, box: boolean, colour?: string): void => { g.position.copy(base); g.scale.setScalar(size); this.group.add(g); if (box) this.boxed.push(g); this.guests.push({ group: g, hop: new Spring(0, 120, 7), phase: fx.f(9), base, box, colour }); };
+    // The stalls: heads from behind, the nearer row darker.
+    let n = 0; for (const [z, y, count, off, dim] of [[4.0, -0.98, 9, 0.0, 1], [5.45, -0.74, 8, 0.30, 0.60]] as const) for (let i = 0; i < count; i++) {
+      const x = (i - (count - 1) / 2) * 1.13 + off, k = SEATED[(n * 3 + (z > 5 ? 1 : 0)) % SEATED.length]!, c = '#' + tmp.set(cols[(n * 2 + (z > 5 ? 3 : 0)) % cols.length]!).multiplyScalar(dim).getHexString(); n++; if (z > 5 && Math.abs(x) < 0.85) continue;
+      const g = new THREE.Group(), m = new THREE.Mesh(seated(k, c), mat); m.scale.x = i % 2 ? -1 : 1; g.add(m); add(g, V(x, y + fx.f(-0.05, 0.05), z + i * 0.004), fx.f(0.96, 1.06), false, c);
+    }
     // In the boxes along the walls, looking across at the stage and out at us.
+    const sit = (k: (typeof kinds)[number], c: string, base: THREE.Vector3, size: number, turn: number, glasses: boolean): void => { const look = makeLook(c, c, c, 0.030), g = new THREE.Group(), m = new THREE.Mesh(model(k).geo, skinMaterial(look)); shadowOnly(m); g.add(m, face(glasses, look)); look.uCard.value = base.z; look.uInk.value.set('#2b0f2c'); g.rotation.y = turn; add(g, base, size, true); };
     const fine = ['#b8743e', '#b9aede', '#e89a44', '#4aa894'];
-    BOXES.forEach(([bx, by], i) => { for (const side of [1, -1]) { const two = (i + (side > 0 ? 0 : 1)) % 3 === 1; for (const d of two ? [-0.40, 0.40] : [0]) { const n = i * 2 + (side > 0 ? 0 : 1) + (d > 0 ? 5 : 0), k = kinds[(n * 3 + 1) % 4]!; sit(k, fine[kinds.indexOf(k)]!, V(bx * side + d, by + 1.30, WALL + 0.24 + d * 0.05), two ? 0.80 : 0.95, side * (2.30 - d * side * 0.25), true, n % 3 === 0); } } });
-    // Paws and arms, all in two draw calls.
-    const n = this.guests.length * 2, look = makeLook('#5a2c44', '#5a2c44', '#5a2c44', 0.026); look.uInk.value.set('#2a1224'); const mat = inkMaterial(look, { paint: 'plain' }); this.paws = new THREE.InstancedMesh(inkShape(new THREE.SphereGeometry(0.15, 14, 10)), mat, n); this.arms = new THREE.InstancedMesh(inkShape(new THREE.CylinderGeometry(0.095, 0.15, 1, 10, 1).translate(0, 0.5, 0)), mat, n);
-    this.paws.frustumCulled = this.arms.frustumCulled = false; this.group.add(this.paws, this.arms); void q;
+    BOXES.forEach(([bx, by], i) => { for (const side of [1, -1]) { const two = (i + (side > 0 ? 0 : 1)) % 3 === 1; for (const d of two ? [-0.40, 0.40] : [0]) { const q = i * 2 + (side > 0 ? 0 : 1) + (d > 0 ? 5 : 0), k = kinds[(q * 3 + 1) % 4]!; sit(k, fine[kinds.indexOf(k)]!, V(bx * side + d, by + 1.30, WALL + 0.24 + d * 0.05), two ? 0.80 : 0.95, side * (2.30 - d * side * 0.25), q % 3 === 0); } } });
+    // Their arms, all in one draw call.
+    this.arms = new THREE.InstancedMesh(raised(), mat, this.guests.length * 2); this.guests.forEach((g, i) => { for (const k of [0, 1]) { this.arms.setColorAt(i * 2 + k, tmp.set(g.colour ?? '#ffffff')); this.arms.setMatrixAt(i * 2 + k, none); } });
+    this.arms.frustumCulled = false; this.group.add(this.arms);
   }
 
   /** Half the width that is seen where the walls are: nobody draws what is out of sight. */
@@ -143,14 +144,13 @@ export class Stage {
     this.cheer = Math.max(0, this.cheer - dt * 0.7);
     const wild = Math.max(this.cheer, p * 1.2);
     this.guests.forEach((g, i) => {
-      if (!g.group.visible) { if (wild > 0.1) for (const k of [0, 1]) { this.paws.setMatrixAt(i * 2 + k, none); this.arms.setMatrixAt(i * 2 + k, none); } return; }
+      if (!g.group.visible) return;
       if (wild > 0.25 && fx.chance(dt * 2.4 * wild)) g.hop.kick(2.4 * wild);
       const h = Math.max(-0.12, g.hop.step(dt, 0)), up = clamp(wild * 1.3 - 0.15), clap = Math.sin(t * 17 + g.phase);
       g.group.position.set(g.base.x, g.base.y + h * 0.16 + Math.sin(t * 1.3 + g.phase) * 0.012, g.base.z); g.group.rotation.z = Math.sin(t * 0.8 + g.phase) * 0.035 + (wild > 0.3 ? Math.sin(t * 7 + g.phase) * 0.07 * wild : 0);
-      if (up > 0.02) { g.group.updateMatrixWorld(); for (const k of [0, 1]) { const s = k ? -1 : 1; if (g.box) { this.paws.setMatrixAt(i * 2 + k, none); this.arms.setMatrixAt(i * 2 + k, none); continue; } hand.set(s * (0.56 - up * (0.26 + 0.16 * clap)), -0.70 + up * 1.28 + h * 0.1, -0.20 - up * 0.12).applyMatrix4(g.group.matrixWorld); elbow.set(s * 0.44, -0.72, -0.02).applyMatrix4(g.group.matrixWorld); this.paws.setMatrixAt(i * 2 + k, M4.makeTranslation(hand.x, hand.y, hand.z)); tmpV.copy(hand).sub(elbow); const l = tmpV.length(); Q.setFromUnitVectors(up1, tmpV.normalize()); this.arms.setMatrixAt(i * 2 + k, M4.compose(elbow, Q, size.set(1, l, 1))); } }
+      if (up > 0.02 && !g.box) { g.group.updateMatrixWorld(); for (const k of [0, 1]) { const s = k ? -1 : 1; this.arms.setMatrixAt(i * 2 + k, M4.makeRotationZ(-s * (0.20 - 0.26 * clap)).setPosition(s * 0.50, 0.04 + (up - 1) * 1.5 + h * 0.1, -0.02).premultiply(g.group.matrixWorld)); } }
     });
-    this.paws.visible = this.arms.visible = clamp(wild * 1.3 - 0.15) > 0.02; if (this.paws.visible) this.paws.instanceMatrix.needsUpdate = this.arms.instanceMatrix.needsUpdate = true;
+    this.arms.visible = clamp(wild * 1.3 - 0.15) > 0.02; if (this.arms.visible) this.arms.instanceMatrix.needsUpdate = true;
   }
 }
-const tmp = new THREE.Color(), tmpV = V(), up1 = V(0, 1, 0), hand = V(), elbow = V(), size = V(1, 1, 1), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), none = new THREE.Matrix4().makeScale(0, 0, 0);
-void hard; void soft; export type { P2 };
+const tmp = new THREE.Color(), M4 = new THREE.Matrix4(), none = new THREE.Matrix4().makeScale(0, 0, 0);

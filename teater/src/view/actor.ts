@@ -71,7 +71,7 @@ export class ActorView {
   top(out = V()): THREE.Vector3 { const a = this.a; return out.set(a.x, this.at.y + a.ry + 0.1, a.z); }
 
   update(dt: number, s: Sight): void {
-    const { a, p } = this, froz = a.frozen > 0; this.t += dt; const t = this.t + this.off; if (a.phase !== this.phase) { this.turn(a.phase, s); this.phase = a.phase; this.since = 0; } this.since += dt;
+    const { a, p } = this, froz = a.frozen > 0; this.t += dt; const t = this.t + this.off; if (a.phase !== this.phase) { this.turn(a.phase); this.phase = a.phase; this.since = 0; } this.since += dt;
     const g = p.group, k = a.size, dance = s.party > 0.3 && (a.phase === 'hang' || a.phase === 'run' || a.phase === 'fly' || a.phase === 'float' || a.phase === 'hop') && !froz;
     // ---- place
     let y = a.y, z = a.z, x = a.x, rot = 0, scale = k; let yaw = clamp(-a.x * 0.06, -0.16, 0.16) + 0.05 * Math.sin(t * 0.7), back = false, spin = false;
@@ -163,10 +163,10 @@ export class ActorView {
   }
 
   /** A new phase begins. */
-  private turn(ph: string, s: Sight): void {
+  private turn(ph: string): void {
     const { a, p } = this;
-    if (ph === 'land') { p.squash.kick(-8); p.jig.kick(16); s.bits.puff(v1.set(a.x, 0.12, a.z + 0.2), 5, '#c9a68a', 0.20, 1.8, { flat: 0.35 }); }
-    if (ph === 'down') { this.tilt = ((a.angle + Math.PI) % TAU + TAU) % TAU - Math.PI; this.lift = 0; p.squash.kick(-9); s.bits.puff(v1.set(a.x, 0.12, a.z + 0.3), a.boss ? 16 : 7, '#c9a68a', a.boss ? 0.5 : 0.24, a.boss ? 4 : 2.2, { flat: 0.35 }); }
+    if (ph === 'land') { p.squash.kick(-8); p.jig.kick(16); }
+    if (ph === 'down') { this.tilt = ((a.angle + Math.PI) % TAU + TAU) % TAU - Math.PI; this.lift = 0; p.squash.kick(-9); }
     if (ph === 'over') p.squash.kick(6);
     if (ph === 'flee' && a.bun) p.squash.kick(6); if (ph === 'leap') p.squash.kick(5); if (ph === 'exit') this.gone = 0; if (ph === 'fall') this.halo(false, 0);
   }

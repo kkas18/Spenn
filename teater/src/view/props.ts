@@ -57,7 +57,7 @@ export class ThingView {
     else if (th.kind === 'gong') {
       const rod = (r: number, l: number): THREE.BufferGeometry => new THREE.CapsuleGeometry(r, l, 4, 12), red = '#c23a48', m = new Made(); this.body = propMesh('gong'); this.body.scale.setScalar(1.0);
       for (const s of [1, -1]) m.add(rod(0.060, 2.06).translate(s * 0.80, -0.30, 0), red).add(rod(0.062, 0.36).rotateZ(Math.PI / 2).translate(s * 0.80, -1.36, 0), red).add(new THREE.SphereGeometry(0.095, 14, 12).translate(s * 1.0, 0.80, 0), GOLD); m.add(rod(0.066, 1.86).rotateZ(Math.PI / 2).translate(0, 0.80, 0.01), red);
-      const f = madeMesh(m.geo(), { gloss: 0.4, line: 0.034 }); f.castShadow = true; f.position.z = -0.10; this.mesh.add(f);
+      const f = madeMesh(m.geo(), { gloss: 0.4, line: 0.034 }); f.castShadow = true; f.position.z = -0.10; this.mesh.add(f); this.mesh.scale.setScalar(0.87);
     } else this.body = propMesh(th.kind as 'sekk');
     if (!this.body.parent) this.mesh.add(this.body); scene.add(this.mesh);
     if (th.kind === 'sekk' || th.kind === 'pinata') { this.rope = new RopeView(th.kind === 'sekk' ? '#d9c39a' : '#ff9ac8', th.kind === 'sekk' ? 0.038 : 0.030); scene.add(this.rope.mesh); }

@@ -16,6 +16,9 @@ const VERT = /* glsl */ `
 attribute vec4 paint; varying vec4 vPaint; varying vec2 vAt; varying float vFar;
 void main() {
   vPaint = paint; vAt = position.xy + modelMatrix[3].xy * 0.37; vec3 transformed = position;
+#ifdef USE_INSTANCING_COLOR
+  vPaint.rgb *= instanceColor;
+#endif
   #include <project_vertex>
   #include <worldpos_vertex>
   #include <shadowmap_vertex>
