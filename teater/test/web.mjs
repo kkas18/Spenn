@@ -29,7 +29,10 @@ if (part === 'run') {
   is(!ink.stroked.length && ink.edge >= 12, 'the edge of the letters lies behind them, also in older browsers', ink);
   const lean = async (to) => { const m = g.p.mouse; await m.move(206, 560); await m.down(); for (let i = 1; i <= 4; i++) { await m.move(206 + (to * i) / 4, 560 + i * 40); await g.pass(0.05); } await g.pass(0.8); const x = await g.run(() => window.game.probe.wd.eye.x); await m.up(); await g.pass(0.8); return x; };
   const left = await lean(110), right = await lean(-110); is(left < -0.7 && right > 0.7, 'the painted layers slide with the aim, to both sides', [left, right]);
-  is(await until(g, 'choose', 75, (t) => g.play(t)), 'act 1 can be played to its end', await see(g)); await g.pass(1.6); s = await see(g); is(s.saved.run?.act === 2, 'the run is saved at act 2', s.saved.run);
+  is(await until(g, 'choose', 75, (t) => g.play(t)), 'act 1 can be played to its end', await see(g));
+  // Three signs come down on their ropes. Two in the same place would mix their words.
+  let gap = 9; for (let i = 0; i < 80; i++) { await g.pass(1 / 50, 50); gap = Math.min(gap, await g.run(() => { const s = window.game.probe.signs; return Math.min(...s.slice(1).map((q, i) => s[i].at - q.at - q.tall)); })); }
+  is(gap > 0.02, 'the signs never pass through each other on the way down', gap); s = await see(g); is(s.saved.run?.act === 2, 'the run is saved at act 2', s.saved.run);
   const sign = await g.run(() => window.game.probe.signs[2]); await tap(g, sign.x, sign.y); is(await until(g, 'act', 8), 'choosing a sign starts the next act'); s = await see(g); is(s.act === 2 && s.perks === 1, 'act 2 with one thing more', s);
   await twice(g, 200, 500); await g.pass(0.1); is((await see(g)).paused && (await words(g, '.page h2'))[0] === 'Pause', 'two taps pause'); const was = await see(g); await g.pass(1); const now = await see(g); is(was.score === now.score && now.paused, 'nothing moves in the pause');
   await g.p.click('.page .ticket:nth-child(2)'); is((await words(g, '.page h2'))[0] === 'Innstillinger', 'settings from the pause'); await g.p.click('.row:nth-of-type(1) .seg button:nth-child(2)'); is((await words(g, '.page h2'))[0] === 'Settings', 'the language changes at once');

@@ -57,7 +57,7 @@ export class Sign {
   /** Smaller on a narrow screen (half the width that can be seen). */
   static k = 1; static fit(half: number): void { Sign.k = Math.min(1, (half * 2 * 0.93) / Sign.W); }
   constructor(scene: THREE.Object3D, readonly o: Offer, readonly i: number, readonly y: number, delay: number) {
-    this.wait = delay; this.drop = new Spring(1, 48, 7.5); const W = Sign.W, H = Sign.H, k = o.colour, nail = (x: number, y: number): Cut[] => [{ shape: disc(0.058, x, y, 14), top: '#ffd45a', low: '#e08a2a', z: 0.03, line: 0.016, lit: 0 }, marks([disc(0.018, x - 0.016, y + 0.018, 8)], '#fffbe0', 0.035)];
+    this.wait = delay; this.drop = new Spring(1, 48, 8.4); const W = Sign.W, H = Sign.H, k = o.colour, nail = (x: number, y: number): Cut[] => [{ shape: disc(0.058, x, y, 14), top: '#ffd45a', low: '#e08a2a', z: 0.03, line: 0.016, lit: 0 }, marks([disc(0.018, x - 0.016, y + 0.018, 8)], '#fffbe0', 0.035)];
     const board: Cut[] = [{ shape: plate(W, H, 0.20), top: mix(k, '#ffffff', 0.10), low: mix(k, '#2a0828', 0.34), line: 0.045 }, marks([0.20, 0.45, 0.80].map((q, i) => stroke((i - 1) * 1.1, -H / 2 + 0.055 + q * 0.03, 1.2, 0.022, 0, 0.02)), mix(k, '#2a0828', 0.45), 0.01), { shape: plate(W - 0.20, H - 0.22, 0.14), top: '#fff4dc', low: '#ffe3b8', z: 0.012, line: 0.022, lit: 0 }, ...[-1, 1].flatMap((x) => [-1, 1].flatMap((y) => nail(x * (W / 2 - 0.11), y * (H / 2 - 0.12))))];
     const wood = new THREE.Mesh(mergeGeometries(board.map(saw)), paintMaterial()); wood.castShadow = true; this.group.add(wood);
     this.tex = this.paint(); const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false })); face.position.z = 0.02; this.group.add(face);
@@ -81,10 +81,12 @@ export class Sign {
   leave(delay = 0): void { this.out = 1e-4 + delay; }
   hover(on: boolean): void { this.glow = on ? 1 : 0; }
   get gone(): boolean { return this.drop.x > 0.97 && this.out < 0; }
-  update(dt: number): void {
+  /** Knocked by the one above when that swings too low: the two are never in the same place, or their words would be mixed. */
+  private bump(up: Sign): void { if (up.pick >= 0 || up.out || this.pick >= 0 || this.out) return; const top = (up.y - this.y - Sign.H * Sign.k * 1.03 - 0.05) / 9 + up.drop.x; if (this.drop.x <= top) return; this.drop.x = top; if (this.drop.v > up.drop.v) this.drop.v = up.drop.v = (this.drop.v + up.drop.v) / 2; }
+  update(dt: number, up?: Sign): void {
     this.t += dt; if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) this.drop.to = 0; } if (this.out > 0 && (this.out -= dt) <= 0) { this.drop.to = 1.05; this.out = -1; }
     if (this.pick >= 0) { this.pick += dt; if (this.pick > 0.45 && this.out === 0) this.leave(); }
-    const d = this.drop.step(dt), s = this.swing.step(dt, 0) + Math.sin(this.t * 1.1 + this.i) * 0.03, p = this.tip.step(dt, 0), pop = Sign.k * (this.pick >= 0 ? 1 + 0.045 * ease.back(this.pick * 3) : 1 + 0.02 * this.glow); this.group.position.set(Math.sin(s * 0.07) * 3, this.y + d * 9, 2.05 + (this.pick >= 0 ? 0.25 * ease.out(this.pick * 3) : 0)); this.group.rotation.set(0, 0, s * 0.055); this.group.scale.set(pop * (1 + p * 0.008), pop * (1 - p * 0.03), pop);
+    this.drop.step(dt); if (up) this.bump(up); const d = this.drop.x, s = this.swing.step(dt, 0) + Math.sin(this.t * 1.1 + this.i) * 0.03, p = this.tip.step(dt, 0), pop = Sign.k * (this.pick >= 0 ? 1 + 0.045 * ease.back(this.pick * 3) : 1 + 0.02 * this.glow); this.group.position.set(Math.sin(s * 0.07) * 3, this.y + d * 9, 2.05 + (this.pick >= 0 ? 0.25 * ease.out(this.pick * 3) : 0)); this.group.rotation.set(0, 0, s * 0.055); this.group.scale.set(pop * (1 + p * 0.008), pop * (1 - p * 0.03), pop);
     const hop = this.pick >= 0 ? Math.abs(Math.sin(Math.min(this.pick, 0.9) * 7.0)) : 0; this.icon.rotation.z = 0.13 * Math.sin(this.t * 2.1 + this.i) + (this.pick >= 0 ? 0.35 * Math.sin(this.pick * 14) * Math.exp(-this.pick * 2) : 0); this.icon.position.y = 0.03 * Math.sin(this.t * 2.6 + this.i) + 0.16 * hop; this.icon.scale.set(1 - 0.06 * hop, 1 + 0.09 * hop, 1); this.group.updateMatrixWorld();
     this.ropes.forEach((r, k) => { const sx = (k ? 1 : -1) * (Sign.W / 2 - 0.55); v.set(sx, Sign.H / 2 - 0.10, -0.07).applyMatrix4(this.group.matrixWorld); r.set(V(sx * 0.97 * Sign.k, 13 + d * 6, 1.93), v.clone(), this.swing.v * 0.08, dt); });
   }

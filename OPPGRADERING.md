@@ -1173,7 +1173,7 @@ aldri kom, fordi applausen ble nullstilt mellom aktene.
 
 ### Tester
 
-20 regeltester, 4 for tekst og lagring, 70 lyder og 112 sjekker i nettleser, der hele turen
+20 regeltester, 4 for tekst og lagring, 70 lyder og 113 sjekker i nettleser, der hele turen
 også er kjørt på en maskin som er gjort seks ganger tregere. Fem av regeltestene gjelder
 dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test:
 
@@ -1187,6 +1187,8 @@ dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test
   hverandre når mye skjedde. I det verste kaoset gjaldt det 53 av 226 ordpar, nå 1 av 135.
 - **Fikk siden aldri vite at en finger slapp**, tok ikke spretterten imot flere skudd. Nå
   glemmer spillet fingre som er borte.
+- **De tre skiltene falt gjennom hverandre** på vei ned, så to tekster ble blandet et
+  øyeblikk. Nå kommer det nederste først, og skiltene dytter borti hverandre.
 
 ### Gjenstår
 
