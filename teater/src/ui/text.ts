@@ -34,13 +34,14 @@ const W = {
 export type Key = keyof typeof W;
 export const t = (k: Key, o: Record<string, string | number> = {}): string => W[k][lang === 'no' ? 0 : 1].replace(/\{(\w+)\}/g, (_, q: string) => String(o[q] ?? ''));
 
-const LABEL: Record<Label, [string, string]> = { far: ['Langskudd!', 'Long shot!'], mouth: ['Midt i munnen!', 'Right in the mouth!'], chain: ['Domino', 'Domino'], air: ['Luftpost', 'Air mail'], saved: ['Reddet!', 'Saved!'], pan: ['Klonk!', 'Clonk!'], bag: ['Sekk i hodet!', 'Sandbagged!'], shatter: ['Knas!', 'Crack!'], crash: ['Overende!', 'Bowled over!'], brake: ['Bremset!', 'Stopped!'], tangle: ['Nå detter han!', 'Down he goes!'], streak: ['På rad', 'In a row'], umbrella: ['Boing!', 'Boing!'], caught: ['Fanget!', 'Caught!'], rope: ['Klipp!', 'Snip!'], zap: ['Zapp!', 'Zap!'] };
+const LABEL: Record<Label, [string, string]> = { far: ['Langskudd!', 'Long shot!'], mouth: ['Midt i munnen!', 'Right in the mouth!'], chain: ['Domino', 'Domino'], air: ['Luftpost', 'Air mail'], saved: ['Reddet!', 'Saved!'], pan: ['Klonk!', 'Clonk!'], bag: ['Sekk i hodet!', 'Sandbagged!'], shatter: ['Knas!', 'Crack!'], crash: ['Overende!', 'Bowled over!'], brake: ['Bremset!', 'Stopped!'], tangle: ['Nå detter han!', 'Down he goes!'], lit: ['Avslørt!', 'Found you!'], streak: ['På rad', 'In a row'], umbrella: ['Boing!', 'Boing!'], caught: ['Fanget!', 'Caught!'], rope: ['Klipp!', 'Snip!'], zap: ['Zapp!', 'Zap!'] };
 export const label = (l: Label, k?: number): string => { const s = LABEL[l][lang === 'no' ? 0 : 1]; return k && k > 1 && (l === 'chain' || l === 'air' || l === 'rope') ? `${s} ×${k}` : l === 'chain' || l === 'air' ? `${s}!` : s; };
 
 /** The bosses: the card before their act, what is said when they are beaten, and what one ought to know the first time. */
 const BOSS: Record<Boss, Record<'coming' | 'beaten' | 'hint', [string, string]>> = {
   kong: { coming: ['Kongen kommer', 'The King is coming'], beaten: ['Kongen er slått!', 'The King is beaten!'], hint: ['Kongen tar fart! Treff ham før han slipper seg ned.', 'The King is taking a run-up! Hit him before he swoops.'] },
   snorre: { coming: ['Dukkeføreren kommer', 'The puppeteer is coming'], beaten: ['Dukkeføreren er slått!', 'The puppeteer is beaten!'], hint: ['Dukkene er av tre. Skyt av trådene deres!', 'The puppets are made of wood. Shoot their strings!'] },
+  lusken: { coming: ['Skyggen kommer', 'The shadow is coming'], beaten: ['Skyggen er slått!', 'The shadow is beaten!'], hint: ['Hold lyset på skyggen til den sprekker. Da kan du treffe ham.', 'Keep the light on the shadow until it pops. Then hit him!'] },
 };
 const no = (): 0 | 1 => (lang === 'no' ? 0 : 1);
 export const coming = (k: Boss): string => BOSS[k].coming[no()];

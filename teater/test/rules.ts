@@ -1,7 +1,7 @@
 import { CAST } from '../src/actors/cast';
 import type { Creature } from '../src/actors/models';
 import { Dice } from '../src/core/math';
-import { canDare, isBoss, LANES, ROWS, setOf, twistOf, twists, write } from '../src/sim/director';
+import { bossOf, canDare, isBoss, LANES, ROWS, setOf, twistOf, twists, write } from '../src/sim/director';
 import { PERK_IDS, PERKS } from '../src/sim/perks';
 import type { Actor, Ev, Food, Mode, Shot, Twist } from '../src/sim/types';
 import { BACK, HILL, MASS, STEP, TOP, World } from '../src/sim/world';
@@ -251,6 +251,47 @@ it('Lett: Snorre has two dolls and all the time in the world, and a tap on a dol
   const { w, dolls, s } = puppets('lett'); same(dolls().length, 2, 'dolls'); let on = 0, all = 0; for (const a of dolls()) for (let i = 0; i < 40; i++) { const k = 16 / (16 - a.z), x = (a.x + Math.cos(i) * a.rx * 0.9 * (i / 40)) * k, y = 6 + (a.y + Math.sin(i) * a.ry * 0.9 * (i / 40) - 6) * k; all++; if (w.target(x, y)[4] === a.id) on++; } same(on, all, 'taps that take the thread');
   const a = dolls()[0]!, ev = shoot(w, a.x, a.y, a.z, 0.7); is(ev.some((e) => e.t === 'cut'), 'the thread holds'); s.plot!.T = 0; run(w, 1.5); is(w.plate === 5, 'the bun is gone already');
 });
+it('three bosses take turns, each in its own place', () => {
+  same([5, 10, 15, 20, 25, 30].map(bossOf), ['kong', 'snorre', 'lusken', 'kong', 'snorre', 'lusken'], 'who'); same([5, 10, 15, 30].map(setOf), ['slott', 'slott', 'natt', 'natt'], 'where');
+  for (const m of MODES) for (let n = 5; n <= 45; n += 5) same(write(n, new Dice(n), m).cues[0]!.kind, bossOf(n), `first on stage in act ${n}`);
+});
+/** Lusken when he has put the lamps out, with nothing in mind just yet, and the lamp turned away from him. */
+function shadow(mode: Mode = 'vanlig', hp = 0): { w: World; s: Actor; light: (on: boolean, x?: number, y?: number) => void } {
+  const { w } = stage([], mode); w.act.n = 15; (w as unknown as Inside).enter('lusken', 0); const s = w.actors[0]!, light = (on: boolean, x = s.x, y = s.y): void => { const k = 16 / (16 - s.z); w.aim = { on: true, x: on ? x * k : -s.x || 3, y: on ? 6 + (y - 6) * k : s.y > 4 ? 0.9 : 8 }; };
+  light(false); for (let t = 0; t < 8 && s.phase !== 'shade'; t += STEP) { w.update(STEP); w.drain(); } if (hp) s.hp = hp; s.a = 99; light(false); run(w, 0.7); return { w, s, light };
+}
+/** Follows him with the lamp until something has happened, or the time is up. */
+const follow = (q: ReturnType<typeof shadow>, end: () => boolean, secs = 4, on = true): Ev[] => { const out: Ev[] = []; for (let t = 0; t < secs && !end(); t += STEP) { q.light(on); q.w.update(STEP); out.push(...q.w.drain()); } return out; };
+it('Lusken: comes on tiptoe with the lamps on, puts them out, and then food goes right through him', () => {
+  const { w } = stage([]); (w as unknown as Inside).enter('lusken', 0); const s = w.actors[0]!; is(w.solid(s) && Math.abs(s.x) > 3.5 && !w.dark, 'he is not in the wings'); let ev = run(w, 2.2); is(Math.abs(s.x) < 0.1 && w.solid(s) && !w.dark, `on his way: ${s.x.toFixed(1)}`); ev = run(w, 1.6); is(ev.some((e) => e.t === 'dark' && e.on) && ev.some((e) => e.t === 'shade') && w.dark, 'the lamps are on'); is(s.phase === 'shade' && !w.solid(s), `he can be hit: ${s.phase}`);
+  const q = shadow(), hp = q.s.hp; for (let y = 0.5; y < 8; y += 0.25) for (let x = -3; x <= 3; x += 0.25) is(q.w.target(x, y)[3] !== q.s.id, 'he can be aimed at'); same(q.w.omen(), null, 'an omen');
+  q.s.plot!.now = 'lurk'; q.s.plot!.t = 0; q.s.plot!.T = 99; ev = shoot(q.w, q.s.x, q.s.y, q.s.z, 0.9); is(ev.some((e) => e.t === 'through' && e.id === q.s.id), 'it does not go through him'); is(!ev.some((e) => e.t === 'hit') && ev.some((e) => e.t === 'miss') && q.s.hp === hp, 'he is hurt');
+  // Hit on his way in he has no time to wave.
+  const b = stage([]); (b.w as unknown as Inside).enter('lusken', 0); const c = b.w.actors[0]!; run(b.w, 1); smack(b.w, c); run(b.w, 0.1); is(c.phase === 'shade' && b.w.dark && c.hp === c.max - 1, 'he goes on as if nothing had happened');
+});
+it('Lusken: the lamp bursts his shadow, not at once, and only while it is on him; then he can be hit until he has got it back', () => {
+  const q = shadow(), { w, s } = q; same([w.beam.r < 1.6, s.plot!.twins.length], [true, 0], 'the lamp, and shadows that are nobody\'s'); follow(q, () => s.plot!.burn > 0.4); is(s.phase === 'shade', 'gone already'); const was = s.plot!.burn; follow(q, () => false, 0.3, false); is(s.plot!.burn < was, 'it does not cool off');
+  const ev = follow(q, () => s.phase === 'bare', 3); is(ev.some((e) => e.t === 'bare') && ev.some((e) => e.t === 'score' && e.label === 'lit') && w.solid(s), `the lamp does nothing: ${s.plot!.burn.toFixed(2)}`); is(w.pick(...seen(w, s)) === s, 'he cannot be aimed at'); run(w, 0.4); const hp = s.hp, hit = shoot(w, s.x, s.y, s.z, 0.6); is(hit.some((e) => e.t === 'hit' && e.id === s.id) && s.hp === hp - 1, 'he is not hit');
+  is(run(w, 2.2).some((e) => e.t === 'shade') && s.phase === 'shade' && !w.solid(s), 'he does not get it back'); const y = shadow(), P = (): string => y.s.phase; follow(y, () => P() === 'bare'); let n = 0; while (P() === 'bare' && n < 20) { smack(y.w, y.s); n++; run(y.w, 0.05); } is(n >= 3 && n <= 10 && y.s.hp > 0, `${n} hits in one go of ${y.s.max}`);
+});
+it('Lusken: he sneaks up on the buns, and drops what he has got when the light takes him', () => {
+  const go = (): ReturnType<typeof shadow> & { had: number; ev: Ev[] } => { const q = shadow(), had = q.w.plate; q.s.a = 0; const ev = follow(q, () => q.s.bun, 5, false); is(ev.some((e) => e.t === 'prowl') && ev.some((e) => e.t === 'grab') && q.w.plate === had - 1, 'he takes none'); return { ...q, had, ev }; };
+  const a = go(), lost = follow(a, () => !a.s.bun, 4, false); is(lost.some((e) => e.t === 'stolen' && e.id === a.s.id) && a.w.plate === a.had - 1, 'nobody lights him, and he does not eat it');
+  const b = go(), ev = follow(b, () => b.s.phase === 'bare', 2); is(b.s.phase === 'bare' && ev.some((e) => e.t === 'saved') && !b.s.bun && b.w.plate === b.had, 'the bun is not back');
+});
+it('Lusken: when half of him is gone there are three shadows, and two of them are nobody\'s (never in Lett)', () => {
+  for (const mode of MODES) {
+    const q = shadow(mode, 1), { w, s } = q; s.hp = Math.floor(s.max / 2); follow(q, () => s.phase === 'bare'); run(w, mode === 'lett' ? 4 : 2.2); is(s.phase === 'shade', 'he has not got it back'); if (mode === 'lett') { same(s.plot!.twins.length, 0, 'others in Lett'); continue; } same(s.plot!.twins.length, 2, 'others'); s.a = 99; q.light(false); run(w, 1.5); const t = s.plot!.twins[0]!, had = w.plate, ev: Ev[] = []; for (let k = 0; k < 2 && t.gone <= 0; k += STEP) { q.light(true, t.x, t.y); w.update(STEP); ev.push(...w.drain()); }
+    is(ev.some((e) => e.t === 'fake') && t.gone > 0 && s.phase === 'shade' && w.plate === had, 'the light does nothing to it'); q.light(false); run(w, 3.6); is(t.gone <= 0, 'it stays away');
+  }
+});
+it('Lusken: showtime bares him for as long as it lasts, and when he is beaten the lamps come on again', () => {
+  const q = shadow(), { w, s } = q, P = (): string => s.phase; w.show = 3; run(w, 0.1); is(P() === 'bare' && !w.dark, `showtime: ${P()}`); s.hp = 99; for (let i = 0; i < 8; i++) { smack(w, s); run(w, 0.2); } is(P() === 'bare', 'he hides in showtime'); is(run(w, 4).some((e) => e.t === 'dark' && e.on) && w.dark && P() === 'shade', 'no dark after it');
+  const b = shadow('vanlig', 1); follow(b, () => b.s.phase === 'bare'); (b.w as unknown as Inside).enter('lodden', 1.5); b.w.act.cues.push({ kind: 'lodden', gap: 9, x: 0, n: 1, row: 0, peek: false }); smack(b.w, b.s); const ev = run(b.w, 0.1); is(b.s.ko && b.w.actors.every((a) => a.ko) && !b.w.gloom && !b.w.dark && ev.some((e) => e.t === 'dark' && !e.on), 'the lamps stay out, or the others stay on'); is(run(b.w, 6).some((e) => e.t === 'clear'), 'the act goes on without him'); same([b.w.tally.kings, b.w.things.filter((t) => t.kind === 'krone' || t.kind === 'lue').length], [1, 0], 'bosses counted, and hats');
+  // And out of the way the dark does not come along to the next act.
+  const c = shadow(); c.w.idle(); is(!c.w.dark, 'dark in front of the curtain'); c.w.begin(16); run(c.w, 0.5); is(!c.w.gloom && c.w.beam.r === 1.7, 'the next act has his lamp');
+});
+it('Lett: the lamp finds Lusken by itself', () => { for (let s = 1; s <= 5; s++) { const q = shadow('lett'); for (let i = 0; i < s * 3; i++) q.w.dice.f(); q.w.aim.on = false; is(run(q.w, 6).some((e) => e.t === 'bare'), 'it does not'); is(q.w.beam.r >= 2, 'it is no bigger'); } });
 it('Lett: whoever is tapped gets hit, also on the move', () => {
   // The rest is taken by somebody, or something, that stands in the way.
   let hit = 0, all = 0; for (const n of [3, 6, 9, 12]) for (let seed = 1; seed <= 3; seed++) {

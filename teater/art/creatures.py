@@ -824,4 +824,61 @@ def dukke():
     ], 'extras': {'eyes': eyes, 'brow': [0.108, 0.532, 0.225, 0.090, 0.026], 'top': 0.60, 'radius': 0.30, 'fur': 0.0, 'foot': -0.80}}
 
 
-ALL = {'lodden': lodden, 'klump': klump, 'prikk': prikk, 'blekk': blekk, 'flaks': flaks, 'gele': gele, 'abra': abra, 'slenga': slenga, 'dusk': dusk, 'kong': kong, 'snorre': snorre, 'dukke': dukke}
+# ---------------------------------------------------------------- Lusken: next to nothing, but his shadow has horns
+
+def lusken():
+    sh, L1, L2 = (0.215, -0.15, 0.05), 0.13, 0.12
+    hip, l1, l2 = (0.115, -0.36, 0.02), 0.09, 0.08
+    my, mz, mw, mh, b = -0.095, 0.30, 0.225, 0.080, 1.15
+    eyes = [(0.136, 0.205, 0.245, 0.137), (-0.136, 0.205, 0.245, 0.137)]
+    ear = [(0.19, 0.34, -0.02), (0.43, 0.50, -0.03), (0.60, 0.76, -0.03), (0.50, 1.06, -0.02)]
+    tail = [(0, -0.34, -0.16), (0, -0.34, -0.40), (0, -0.34, -0.64), (0, -0.34, -0.88)]
+
+    def body(f):                                                                             # a big head on hardly any body, with tufts on the cheeks
+        p = f.p
+        d = pear(p, ((0, 0.11, 0), (0.375, 0.320, 0.320)), ((0, -0.26, -0.01), (0.225, 0.220, 0.205)), k=0.13)
+        for s in (1, -1):
+            for (a, c, r) in [((0.27, 0.03, 0.06), (0.485, -0.045, 0.02), 0.085), ((0.24, -0.06, 0.08), (0.405, -0.175, 0.04), 0.075)]:
+                d = smin(d, cone(p, (a[0] * s, a[1], a[2]), (c[0] * s, c[1], c[2]), r, 0.012), 0.05)[0]
+        f.add(d, 0.1, Skin(SKIN, mask=P1, fur=1.0, gloss=0.15, w=split_head(-0.045, 0.55, 0.07)))
+        for s in (1, -1):                                                                    # light round the eyes and the muzzle, and down the chest
+            f.paint(1 - step(0.80, 1.02, ln((p - A(0.132 * s, 0.185, 0.30)) / A(0.200, 0.200, 0.24))), Skin(SKIN, mask=P2, fur=0.5, gloss=0.2))
+        f.paint(1 - step(0.80, 1.02, ln((p - A(0, -0.06, 0.30)) / A(0.28, 0.135, 0.25))), Skin(SKIN, mask=P2, fur=0.5, gloss=0.2))
+        f.paint(1 - step(0.75, 1.05, ln((p - A(0, -0.29, 0.20)) / A(0.150, 0.170, 0.20))), Skin(SKIN, mask=P2, fur=1.0, gloss=0.2))
+        f.setfur(1 - step(0.7, 1.2, ln((p - A(0, 0.08, 0.32)) / A(0.31, 0.25, 0.25))), 0.30)
+        for s in (1, -1):
+            arm(f, s, sh, L1, L2, 0.044, Skin(SKIN, mask=P1, fur=0.22, gloss=0.2), Skin(SKIN, mask=P3, fur=0.0, gloss=0.4), palm=0.058, fl=0.062, k=0.05)
+            leg(f, s, hip, l1, l2, 0.052, Skin(SKIN, mask=P1, fur=0.3, gloss=0.2), Skin(SKIN, mask=P3, fur=0.0, gloss=0.4), size=(0.092, 0.058, 0.150), k=0.05)
+        f.add(chain(p, tail, [0.050, 0.095, 0.130, 0.050], 0.06), 0.05, Skin(SKIN, mask=P1, fur=1.0, gloss=0.15, w=limb(['tail', 'tailB', 'tailC'], tail, 0.3)))
+        f.paint(1 - step(-0.80, -0.70, p[..., 2]), Skin(SKIN, mask=P2, fur=1.0, gloss=0.15))
+        open_mouth(f, my, mz, mw, mh, 0.21, b, front=0.1, lipcol=P2, puff=0.018)
+        sockets(f, eyes)
+
+    def ears(f):                                                                             # long leaves, thin as paper, that curl in at the top
+        p = f.p
+        for s in (1, -1):
+            pts, rr = curve([(q[0] * s, q[1], q[2]) for q in ear], [0.066, 0.122, 0.092, 0.010])
+            q = p.copy(); q[..., 2] = -0.02 + (q[..., 2] + 0.02) / 0.34
+            w = limb([side('ear', s), side('earB', s)], [(ear[0][0] * s, *ear[0][1:]), (0.52 * s, 0.62, -0.03), (ear[3][0] * s, *ear[3][1:])], 0.30)
+            f.add(chain(q, pts, rr, 0.03) * 0.42, 0.006, Skin(SKIN, mask=P1, fur=0.35, gloss=0.15, w=w))
+            pts, rr = curve([(q[0] * s, q[1], 0.03) for q in ear], [0.020, 0.068, 0.046, 0.003])
+            f.paint((1 - step(-0.012, 0.012, chain(p * A(1, 1, 0), [(u[0], u[1], 0) for u in pts], rr, 0.03))) * step(-0.022, -0.008, p[..., 2]), Skin(SKIN, mask=P3, fur=0.0, gloss=0.3))
+
+    def nose(f):
+        f.add(ell(f.p, (0, 0.030, 0.345), (0.042, 0.030, 0.030)), 0.01, Skin(SKIN, mask=P3, gloss=0.9, w={'head': 1}))
+
+    hands = [((0.57 * s, -0.15, 0.05), 0.15) for s in (1, -1)]
+    bones = base(-0.10, (0, -0.06, -0.06)) + mouth_bones(my, mw, b, 0.27, 0.06, 0.24, my - .04) + \
+        [(side('ear', s), 'head', (ear[0][0] * s, *ear[0][1:])) for s in (1, -1)] + [(side('earB', s), side('ear', s), (0.52 * s, 0.62, -0.03)) for s in (1, -1)] + \
+        [(n, 'body', q) for n, q in zip(('tail', 'tailB', 'tailC'), tail)] + arm_bones(sh, L1, L2) + leg_bones(hip, l1, l2)
+    return {'bones': bones, 'parts': [
+        {'fn': body, 'lo': (-0.76, -0.66, -1.02), 'hi': (0.76, 0.50, 0.46), 'res': 190, 'tris': 5200, 'uv': True, 'keep': near_mouth(my, mz, mw, mh, b, hands)},
+        {'fn': ears, 'lo': (-0.78, 0.22, -0.12), 'hi': (0.78, 1.12, 0.08), 'res': 220, 'tris': 1300, 'uv': True},
+        {'fn': nose, 'lo': (-.08, -.02, .28), 'hi': (.08, .09, .41), 'res': 30, 'tris': 100},
+        tongue_part(my - 0.038, 0.05, 0.24, 0.085, 0.5),
+        teeth_part([(x, my + 0.066 + 1.1 * x * x, 0.352 - 0.9 * x * x, 0.028, 0.062, 'head', 0.95) for x in (-0.135, -0.048, 0.048, 0.135)]),
+        teeth_part([(x, my - 0.066 + 1.1 * x * x, 0.336 - 0.9 * x * x, 0.024, -0.048, 'jaw', 0.95) for x in (-0.092, 0.092)]),
+    ], 'extras': {'eyes': eyes, 'brow': [0.138, 0.365, 0.290, 0.105, 0.032], 'top': 0.43, 'radius': 0.38, 'fur': 0.070, 'foot': -0.60}}
+
+
+ALL = {'lodden': lodden, 'klump': klump, 'prikk': prikk, 'blekk': blekk, 'flaks': flaks, 'gele': gele, 'abra': abra, 'slenga': slenga, 'dusk': dusk, 'kong': kong, 'snorre': snorre, 'dukke': dukke, 'lusken': lusken}

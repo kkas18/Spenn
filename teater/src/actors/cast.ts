@@ -49,6 +49,8 @@ export const CAST: Record<Creature, Role> = {
     suits: [{ a: '#ff7a63', b: '#fff1d6', c: '#ffc02e', iris: '#2f9b8f', brow: '#1f1a3d', print: [6, 1, 42, 1] }] },
   dukke: { guest: true, no: 'Marionette', en: 'Marionette', size: 1.06, hp: 99, points: 60, from: 10, pace: 0.3, moods: ['glad', 'wow', 'shut'], pitch: 2.0, growl: 0,
     suits: [{ a: '#f0b468', b: '#ef3f52', c: '#ffeec6', iris: '#5b3a26', brow: '#5a2f1c' }, { a: '#f0b468', b: '#ffcf3a', c: '#ffeec6', iris: '#5b3a26', brow: '#5a2f1c' }, { a: '#f0b468', b: '#2fb676', c: '#ffeec6', iris: '#5b3a26', brow: '#5a2f1c' }, { a: '#f0b468', b: '#a866ee', c: '#ffeec6', iris: '#5b3a26', brow: '#5a2f1c' }] },
+  lusken: { guest: true, no: 'Skyggen Lusken', en: 'Skulk', size: 1.06, hp: 12, points: 250, from: 15, pace: 0.16, moods: ['smug', 'laugh', 'glad'], pitch: 1.7, growl: 0.1,
+    suits: [{ a: '#cdb6f5', b: '#fff4fb', c: '#ff8fb4', iris: '#ffb01f', brow: '#5b3f8f' }] },
 };
 
 /** The ensemble: everybody the medal is about. */

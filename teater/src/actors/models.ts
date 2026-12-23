@@ -13,7 +13,7 @@ export interface Extras {
 }
 export interface Model { root: THREE.Object3D; geo: THREE.BufferGeometry; ex: Extras; bones: string[]; /** Triangles: all of them, and the lighter set (each with its line). */ full: THREE.BufferAttribute; low?: THREE.BufferAttribute }
 
-export const CREATURES = ['lodden', 'klump', 'prikk', 'blekk', 'flaks', 'gele', 'abra', 'slenga', 'dusk', 'kong', 'snorre', 'dukke'] as const;
+export const CREATURES = ['lodden', 'klump', 'prikk', 'blekk', 'flaks', 'gele', 'abra', 'slenga', 'dusk', 'kong', 'snorre', 'dukke', 'lusken'] as const;
 export const PROPS = ['tomat', 'pai', 'iskrem', 'melon', 'chili', 'bolle', 'panne', 'paraply', 'sekk', 'gong', 'pinata', 'sprettert'] as const;
 /** The house: the crest, footlights, moon, audience and title letters. */
 export const HOUSE = ['kam', 'skjell', 'maane', 'bjorn', 'kanin', 'katt', 'fugl', 'tittel'] as const;

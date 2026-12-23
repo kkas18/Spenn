@@ -124,6 +124,15 @@ if (part === 'bosses') {
       for (let i = 0; i < 9 && (await boss()).dolls; i++) { await see1("w.actors.some((o) => o.doll && !o.ko && o.doll.job !== 'come')", 4); await g.run(() => { const w = window.game.probe.wd, o = w.actors.find((q) => q.doll && !q.ko && q.doll.job !== 'come'), R = o?.rope; if (R) window.at(R.ax + (o.x - R.ax) * 0.45, R.top + (o.y - R.top) * 0.45, o.z); }); await g.pass(0.7); }
       is(!(await boss()).dolls, `their strings can be shot off (${n})`, await boss()); is(await said('Nå detter han!', 2), 'and then he falls'); is(await see1("a.phase === 'dangle'", 4), 'and hangs there by a foot', await boss()); await g.pass(0.5); const b4 = await boss(); await g.run(() => { const a = window.boss(); window.at(a.x, a.y, a.z); }); await g.pass(0.7); is((await boss()).boss.hp < b4.boss.hp, 'where he can be hit', [b4, await boss()]);
     }],
+    ['lusken', 15, 'Skyggen kommer', 'Hold lyset på skyggen til den sprekker. Da kan du treffe ham.', 'Skyggen er slått!', async () => {
+      const seen = () => g.run(() => { const a = window.boss(), T = window.game.th; return { own: T.actors.get(a.id).p.group.visible, dark: window.game.probe.wd.dark, shadow: !!T.umbra }; });
+      is(await see1("a.phase === 'shade' && a.plot.now !== 'slip'", 12), 'the lamps are out and there is only a shadow', await boss()); await g.pass(0.3); const s = await seen(); is(!s.own && s.dark && s.shadow, 'nobody but the shadow is to be seen', s);
+      const b4 = await boss(); await g.run(() => { const a = window.boss(); window.at(a.x, a.y, a.z); }); await g.pass(0.5); is((await boss()).boss.hp === b4.boss.hp && (await g.run(() => window.game.probe.wd.shots.every((q) => q.z < window.boss().z - 0.5 || q.dead))), 'food goes right through it', [b4, await boss()]);
+      // The lamp follows the aim: a finger that holds it there.
+      const hold = () => g.run(() => { const w = window.game.probe.wd, a = window.boss(), e = w.eye, s = e.z / (e.z - a.z); w.aim.on = true; w.aim.x = e.x + (a.x - e.x) * s; w.aim.y = e.y + (a.y - e.y) * s; return a.phase; }); let ph = ''; for (let i = 0; i < 90 && ph !== 'bare'; i++) { ph = await hold(); await g.pass(0.05); }
+      is(ph === 'bare', 'the light bursts it', await boss()); is(await said('Avslørt!', 1), 'and that is said', await words(g, '.pop')); await g.run(() => window.game.drop()); is((await seen()).own, 'and there he is himself', await seen());
+      const b5 = await boss(); for (let i = 0; i < 4 && (await boss()).boss.hp === b5.boss.hp; i++) { await g.run(() => { const a = window.boss(); a.plot.T = 99; window.at(a.x, a.y, a.z); }); await g.pass(0.6); } is((await boss()).boss.hp < b5.boss.hp, 'where he can be hit', [b5, await boss()]);
+    }],
   ];
   for (const [kind, n, card, hint, end, how] of WHO) {
     await g.run((n) => { window.game.jump(n - 1, { cherry: 1 }, 'vanlig', 11); const w = window.game.probe.wd; w.plate = w.had = 5; w.actors = []; w.act.cues = []; }, n); is(await until(g, 'choose', 9), `before act ${n}`); await g.pass(1.2); const q = await g.run(() => window.game.probe.signs[0]); await pull(g, q.x, q.y, q.x + 10, q.y + 10);
@@ -132,7 +141,7 @@ if (part === 'bosses') {
     let tip = ''; for (let i = 0; i < 90 && !tip; i++) { await g.pass(0.2); tip = (await words(g, '.hint'))[0] ?? ''; await g.run(() => { const w = window.game.probe.wd; w.plate = Math.max(w.plate, 3); }); } is(tip === hint, 'the first time one is told what to do', tip);
     await g.run(() => { const w = window.game.probe.wd; w.plate = 5; w.act.cues = []; for (const o of w.actors) if (!o.boss && !o.doll) o.hp = 0; w.actors = w.actors.filter((o) => o.boss || o.doll); }); await how();
     await g.run(() => { const a = window.boss(), w = window.game.probe.wd; a.hp = 1; w.strike(a, 'tomat', 1, 0.3, 0.2, a.x, a.y, a.z + 0.4, false); }); is(await said(end, 2), 'beaten, and that is said', await words(g, '.pop')); is((await boss()).boss?.ko !== false, 'he is', await boss()); await g.pass(0.3); is(await g.run(() => [...document.querySelectorAll('.boss, .king, .bar')].every((b) => b.hidden || !b.getClientRects().length)), 'and the bar goes');
-    await g.run(() => { const w = window.game.probe.wd; w.act.cues = []; }); is(await until(g, 'choose', 14), 'the act ends', await boss()); is(await g.run(() => !window.game.th.bridge), 'and the stage is empty again');
+    await g.run(() => { const w = window.game.probe.wd; w.act.cues = []; }); is(await until(g, 'choose', 14), 'the act ends', await boss()); is(await g.run(() => !window.game.th.bridge && !window.game.th.umbra && !window.game.probe.wd.dark), 'and the stage is empty and lit again');
     await g.run((n) => window.game.jump(n, { cherry: 1 }, 'vanlig', 12), n); let again = 0; for (let i = 0; i < 40; i++) { await g.pass(0.25); if ((await words(g, '.hint'))[0] === hint) again++; } is(!again, 'the second time one knows', again); is(!ERR().length, 'no errors on the way', ERR());
   }
   await g.close();

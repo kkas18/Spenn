@@ -23,7 +23,7 @@ await g.close();
 const sets = Object.keys(ACT), pad = (s, n) => String(s).padStart(n); console.log(`${''.padEnd(12)}${sets.map((s) => pad(s, 9)).join('')}`); let bad = 0, n = 0;
 console.log(`${'light'.padEnd(12)}${sets.map((s) => pad(mid(ground[s].map((c) => c[0])).toFixed(2), 9)).join('')}\n${'colour'.padEnd(12)}${sets.map((s) => pad(mid(ground[s].map((c) => Math.hypot(c[1], c[2]))).toFixed(3), 9)).join('')}`);
 // The bosses, and what they bring, have a set of their own.
-const HOME = { kong: ['slott'], snorre: ['slott'], dukke: ['slott'] };
+const HOME = { kong: ['slott'], snorre: ['slott'], dukke: ['slott'], lusken: ['natt'] };
 for (const [kind, role] of Object.entries(CAST)) role.suits.forEach((suit, i) => {
   const v = hex(suit.a); console.log(`${`${kind} ${i}`.padEnd(12)}${sets.map((s) => { const worn = (HOME[kind] ?? sets).includes(s) && wardrobe(kind, s).includes(i); if (!worn && !all) return pad('-', 9); const p = (100 * ground[s].filter((c) => Math.hypot(c[0] - v[0], c[1] - v[1], c[2] - v[2]) < NEAR).length) / ground[s].length; if (worn) { n++; if (p >= MOST) bad++; } return pad(`${Math.round(p)}${worn ? (p >= MOST ? '!' : ' ') : 'x'}`, 9); }).join('')}`);
 });

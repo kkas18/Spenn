@@ -21,16 +21,22 @@ export type Phase =
   | 'land' | 'run' | 'grab' | 'flee' | 'hop' | 'eat'
   | 'swoop'     // the king on his swing, down past the buns and up again
   | 'bridge'    // Snorre on his bridge, where nobody reaches him
-  | 'dangle';   // and under it, upside down in his own threads
+  | 'dangle'    // and under it, upside down in his own threads
+  | 'tiptoe'    // Lusken on his way in, as small as he is
+  | 'shade'     // when he has put the lamps out: nothing but a shadow, and food goes through it
+  | 'bare';     // the light has burst it, and there he hangs, paddling with his ears
 
 export type Gag = 'wave' | 'tease' | 'butt' | 'laugh' | 'swing' | 'nap' | 'puff' | 'hold' | 'shield' | 'ears' | 'inhale' | 'burp' | 'cough' | 'yum'
   | 'gloat' | 'giddy'    // shows off what it has got hold of; does not know up from down
-  | 'bow' | 'duck';      // takes the applause; gets out of the way of something
+  | 'bow' | 'duck' | 'blow';   // takes the applause; gets out of the way of something; blows the lamps out
 
 /** What a boss is up to (bosses.ts): which part of its number, how long it has been at it and is to be, how many hits it
  *  still takes to stop it, which number it is in the row, where it set off, and whether the moment that counts is over. */
-export type Move = 'plain' | 'greet' | 'rest' | 'breathe' | 'swing' | 'sweep' | 'gloat' | 'giddy' | 'stomp' | 'dolls' | 'totter' | 'dangle' | 'climb';
-export interface Plot { now: Move; t: number; T: number; need: number; n: number; x: number; y: number; z: number; over: boolean }
+export type Move = 'plain' | 'greet' | 'rest' | 'breathe' | 'swing' | 'sweep' | 'gloat' | 'giddy' | 'stomp' | 'dolls' | 'totter' | 'dangle' | 'climb'
+  | 'sneak' | 'lurk' | 'slip' | 'creep' | 'snatch' | 'carry' | 'bare';
+export interface Plot { now: Move; t: number; T: number; need: number; n: number; x: number; y: number; z: number; over: boolean; /** Lusken: how far the light has got with his shadow (0 .. 1), and the shadows that are nobody's. */ burn: number; twins: Twin[] }
+/** A shadow with nobody in it: where it is and where it is going, how long it stays there, how far the light has got with it, and how long it is gone. */
+export interface Twin { x: number; y: number; tx: number; ty: number; wait: number; burn: number; gone: number }
 
 /** A rope from the flies (or from `top`, if it is tied lower down). Those on it share it: `tick` keeps it from being
  *  moved twice. `drive` is how far it is made to swing (radians). */
@@ -80,7 +86,7 @@ export interface Scenery {
 
 export type PerkId = 'cherry' | 'pie' | 'ice' | 'melon' | 'chili' | 'bounce' | 'quick' | 'calm' | 'bun' | 'fans' | 'nose' | 'twice';
 
-export type Label = 'far' | 'mouth' | 'chain' | 'air' | 'saved' | 'pan' | 'bag' | 'shatter' | 'crash' | 'streak' | 'umbrella' | 'caught' | 'rope' | 'zap' | 'brake' | 'tangle';
+export type Label = 'far' | 'mouth' | 'chain' | 'air' | 'saved' | 'pan' | 'bag' | 'shatter' | 'crash' | 'streak' | 'umbrella' | 'caught' | 'rope' | 'zap' | 'brake' | 'tangle' | 'lit';
 
 export type Ev =
   | { t: 'act'; n: number } | { t: 'enter'; id: number; first: boolean }
@@ -106,5 +112,7 @@ export type Ev =
   | { t: 'huff'; id: number } | { t: 'sweep'; id: number } | { t: 'brake'; id: number }  // the king gathers himself, comes down on his swing, is stopped
   | { t: 'wood'; id: number; food: Food; x: number; y: number; z: number; k: number }  // food against wood: a doll (id) or the front of the bridge (0)
   | { t: 'duck'; id: number } | { t: 'haul'; id: number } | { t: 'tangle'; id: number } | { t: 'climb'; id: number }  // Snorre ducks, sends a doll down, falls off his bridge, scrambles up again
+  | { t: 'shade'; id: number } | { t: 'bare'; id: number; x: number; y: number; z: number } | { t: 'prowl'; id: number }  // Lusken gets his shadow round him, loses it in the light, sets off for the buns
+  | { t: 'through'; id: number; food: Food; x: number; y: number; z: number } | { t: 'fake'; x: number; y: number; z: number }  // food goes right through a shadow (0: nobody's), and there was nobody in the one the light was on
   | { t: 'peek'; id: number } | { t: 'laugh'; id: number } | { t: 'gag'; id: number; gag: Gag }
   | { t: 'show'; on: boolean } | { t: 'clear'; n: number; /** Dared, and lost nothing. */ /** What daring brought: a bun, or points if the plate is full. */ won: 'bun' | 'bonus' | null } | { t: 'over' };

@@ -216,7 +216,7 @@ class Game {
       case 'over': this.fell(); break;
       case 'enter': { const a = this.wd.find(e.id); if (!a || !e.first) break; const k = `m:${a.kind}`; if (!this.saved.seen.includes(k)) { this.saved.seen.push(k); if (this.wd.act.n > 1 && !a.boss) this.ui.fresh(getLang() === 'no' ? CAST[a.kind].no : CAST[a.kind].en); } break; }
       case 'land': { const a = this.wd.find(e.id); if (a && !a.ko && !a.boss && !this.saved.seen.includes('bun')) { this.saved.seen.push('bun'); this.ui.hint(t('hintBun')); this.later(3.2, () => this.ui.hint(null)); } break; }
-      case 'huff': case 'haul': { const k = bossOf(this.wd.act.n); if (!this.saved.seen.includes(k)) { this.saved.seen.push(k); this.ui.hint(bossHint(k), null, 'low'); this.later(4.0, () => this.ui.hint(null)); } break; }
+      case 'huff': case 'haul': case 'shade': { const k = bossOf(this.wd.act.n); if (!this.saved.seen.includes(k)) { this.saved.seen.push(k); this.ui.hint(bossHint(k), null, 'low'); this.later(4.0, () => this.ui.hint(null)); } break; }
       case 'show': if (e.on) this.air.make(this.ui.card(t('show'), '', 1250, 'gold show'), 1.2); break;
       default: break;
     }

@@ -16,7 +16,7 @@ export class Shades {
   }
   update(actors: Actor[], things: Thing[], real: Map<number, { at: THREE.Vector3 }>): void {
     let n = 0; const put = (x: number, z: number, r: number, h: number): void => { if (n >= MAX || z < -2.7) return; const k = clamp(h / 9.5); this.at.setXYZW(n++, x, z, r * (1.05 - 0.45 * k), 0.42 - 0.26 * k); };
-    for (const a of actors) if (a.id > 0 && a.phase !== 'exit' && a.phase !== 'bridge') { const p = real.get(a.id)?.at; put(p?.x ?? a.x, p?.z ?? a.z, a.rx * (a.phase === 'down' ? 1.25 : 1), Math.max(0, (p?.y ?? a.y) - a.foot)); }
+    for (const a of actors) if (a.id > 0 && a.phase !== 'exit' && a.phase !== 'bridge' && a.phase !== 'shade') { const p = real.get(a.id)?.at; put(p?.x ?? a.x, p?.z ?? a.z, a.rx * (a.phase === 'down' ? 1.25 : 1), Math.max(0, (p?.y ?? a.y) - a.foot)); }
     for (const t of things) if (t.kind !== 'gong' && t.state !== 'gone' && t.r > 0) put(t.x, t.z, Math.max(0.3, t.r) * 0.9, Math.max(0, t.y - t.r));
     this.mesh.count = n; this.at.needsUpdate = true;
   }

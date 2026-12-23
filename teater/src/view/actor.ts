@@ -83,6 +83,7 @@ export class ActorView {
 
   update(dt: number, s: Sight): void {
     const { a, p } = this, froz = a.frozen > 0; this.t += dt; const t = this.t + this.off; if (a.phase !== this.phase) { this.turn(a.phase); this.phase = a.phase; this.since = 0; } this.since += dt;
+    if ((p.group.visible = a.phase !== 'shade') === false) { this.at.set(a.x, a.y, a.z); return; }   // there is nothing of him but his shadow (umbra.ts)
     const g = p.group, k = a.size, dance = s.party > 0.3 && (a.phase === 'hang' || a.phase === 'run' || a.phase === 'fly' || a.phase === 'float' || a.phase === 'hop') && !froz;
     // ---- place
     let y = a.y, z = a.z, x = a.x, rot = 0, scale = k, tall = 1; let yaw = clamp(-a.x * 0.06, -0.16, 0.16) + 0.05 * Math.sin(t * 0.7), back = false, spin = false;
@@ -156,6 +157,19 @@ export class ActorView {
         for (const i of [0, 1, 2, 3]) { const w = t * (up ? 15 : 6.5) + i * 1.9; if (up) goal(i, side(i) * 0.20, -0.55 - 0.45 * Math.max(0, Math.sin(w)), 0.35); else goal(i, side(i) * (i < 2 ? 0.40 : 0.82) + 0.15 * Math.cos(w), (i < 2 ? 1.22 : 0.62) + 0.15 * Math.sin(w), 0.25); }
         if (up && a.plot!.t / a.plot!.T > 0.62) for (const i of [0, 1, 2, 3]) { goal(i, side(i) * (i < 2 ? 0.55 : 0.9), 0.04, 0.4); if (i < 2) p.footing[i]!.set(side(i) * 0.16, p.legs[i]!.at.y + 0.16, 0.25); }   // over the rail: the rest of him comes after
         ht = 0.16 * Math.sin(t * 4.3); f = a.hurt < 0.45 ? 'ouch' : up ? 'angry' : a.t < 0.6 ? 'scream' : Math.sin(t * 1.7) > 0.2 ? 'dizzy' : 'scared'; look.set(Math.sin(t * 2.6) * 0.6, 0.5, 0.8); break;
+      }
+      case 'tiptoe': {
+        // Knees high and not a sound; but he cannot help waving.
+        const T = a.plot!, w = Math.sin(t * 13);
+        if (T.now === 'sneak') { const v = Math.abs(a.vx), d = Math.sign(a.vx) || 1, u = this.steps * TAU; this.steps = (this.steps + dt * Math.max(v, 0.3) / (0.70 * k)) % 1; p.walk = this.steps; yaw = 0.75 * d * smooth(0.1, 0.9, v); y += 0.09 * k * Math.abs(Math.sin(u)); lean = -0.14 * d + 0.06 * Math.sin(u * 2); nod = 0.14; hturn = -0.5 * d * smooth(0.9, 0.2, v); for (const i of [0, 1]) goal(i, side(i) * 0.14 + 0.10 * d, -0.02 + 0.06 * Math.sin(u + i * Math.PI), 0.36, side(i) * 0.5); f = v < 0.5 ? 'smug' : 'shut'; p.wag = 0.6; }
+        else if (gag === 'wave') { goal(F, side(F) * (0.46 + 0.14 * w), top + 0.10, 0.22, 0.4 * w); goal(L, side(L) * 0.26, -0.24, 0.22); lean = -0.10 * side(F); ht = 0.16 * side(F); f = 'glad'; p.wag = 0.9; }
+        else if (gag === 'blow') { const q = 1 - a.gagT / 0.55, deep = smooth(0, 0.45, q), out = smooth(0.50, 0.66, q); nod = -0.32 * deep + 0.66 * out; hn = -0.14 * deep + 0.24 * out; p.squash.to = 1 + 0.20 * deep - 0.34 * out; for (const i of [0, 1]) goal(i, side(i) * (0.26 + 0.18 * deep), 0.06 - 0.22 * out, 0.22 - 0.34 * out); f = out > 0.3 ? 'blow' : 'wow'; if (out > 0.4) for (let i = 0; i < 2; i++) s.bits.add(3, x + fx.f(-0.1, 0.1), y + 0.02, z + 0.4, fx.f(-2.6, 2.6), fx.f(1.5, 5.5), 4, 0.05, 0.36, '#e8f4ff', { alpha: 0.7 }); }
+        else { for (const i of [0, 1]) goal(i, side(i) * 0.15, -0.12, 0.34); f = 'smug'; } break;
+      }
+      case 'bare': {
+        // No shadow, no rope: his ears will have to do.
+        const T = a.plot!, w = t * 19, late = smooth(T.T - 0.45, T.T - 0.05, T.t), hit = a.hurt < 0.38; p.flap += dt * 30; p.flapAmp = 1; rot = clamp(-a.vx * 0.17, -0.8, 0.8) + 0.08 * Math.sin(t * 6.1); if (a.t < 0.4) rot += (1 - a.t / 0.4) ** 2 * 5 * (a.side || 1); y += 0.05 * k * Math.sin(p.flap); p.dangle = 3.5; yaw = clamp(a.vx * 0.12, -0.4, 0.4);
+        for (const i of [0, 1]) goal(i, side(i) * (0.36 + 0.10 * Math.cos(w + i * 2)), 0.05 + 0.20 * Math.sin(w + i * 2), 0.18); f = hit ? 'ouch' : dance ? 'laugh' : late > 0.3 ? 'smug' : a.t < 0.7 ? 'scream' : a.face; if (!hit && late <= 0.3 && !dance) look.set(Math.sin(t * 3.1) * 0.7, -0.4, 0.8); break;
       }
       case 'leap': { rot = a.angle; const q = clamp(a.t / a.b); goal(0, a.side * 0.75, 0.55 + 0.3 * q, 0.1); goal(1, a.side * 0.55, 0.75, 0.0); lean = -a.side * 0.5 * hump(q); p.dangle = 3; f = 'laugh'; yaw = a.side * 0.5; if (!arms.length) hands = 0; break; }
       case 'peek': {

@@ -104,7 +104,7 @@ const SHADE = new THREE.Color(0.74, 0.60, 0.80);
 export function glowDisc(col: string, gain: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { uCol: { value: new THREE.Color(col) }, uGain: { value: gain } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; vec4 p = vec4(position, 1.0);\n#ifdef USE_INSTANCING\np = instanceMatrix * p;\n#endif\ngl_Position = projectionMatrix * modelViewMatrix * p; }',
     fragmentShader: 'varying vec2 vUv; uniform vec3 uCol; uniform float uGain; void main() { float r = length(vUv), g = max(1.0 - r, 0.0); gl_FragColor = vec4(uCol * g * g * uGain, 1.0); }',
   });
 }

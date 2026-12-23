@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, fx, lerp, Spring, TAU } from '../core/math';
 import { inkShape } from '../gfx/ink';
-import { eyeMaterial, EyeWays, inkMaterial, jellyMaterial, LINE, Look, makeLook, MAX_SPLATS, skinMaterial } from '../gfx/skin';
+import { eyeMaterial, EyeWays, inkMaterial, jellyMaterial, LINE, Look, makeLook, MAX_SPLATS, Shade, shadeMaterial, skinMaterial } from '../gfx/skin';
 import { body, Creature, Extras, shadowOnly } from './models';
 
 export interface Face {
@@ -24,12 +24,13 @@ export const FACES = {
   ouch: { open: 1.1, smile: -0.8, lid: 0.0, squint: 1, mood: 0.5, brow: -0.3, pupil: 0.3, tongue: 0.2, dizzy: 0 },
   sleepy: { open: 0.25, smile: 0.1, lid: 0.15, squint: 0.1, mood: 0.4, brow: 0.1, pupil: 0.5, tongue: 0, dizzy: 0 },
   blind: { open: 0.45, smile: -0.35, lid: 0.20, squint: 0.85, mood: 0.45, brow: -0.25, pupil: 0.10, tongue: 0, dizzy: 0 },
+  blow: { open: 0.40, smile: -1, lid: 0.30, squint: 0.6, mood: 0.2, brow: 0.7, pupil: 0.4, tongue: 0, dizzy: 0 },
   shut: { open: 0.05, smile: 0.4, lid: 0.8, squint: 0.1, mood: 0, brow: 0.1, pupil: 0.5, tongue: 0, dizzy: 0 },
 } satisfies Record<string, Face>;
 export type FaceName = keyof typeof FACES;
 
 /** How far the jaw swings up before the mouth is shut (radians). */
-const JAW: Record<Creature, number> = { lodden: 0.5, klump: 0.27, prikk: 0.31, blekk: 0, flaks: 0.42, gele: 0.48, abra: 0.3, slenga: 0.36, dusk: 0.28, kong: 0.6, snorre: 0.36, dukke: 0.30 };
+const JAW: Record<Creature, number> = { lodden: 0.5, klump: 0.27, prikk: 0.31, blekk: 0, flaks: 0.42, gele: 0.48, abra: 0.3, slenga: 0.36, dusk: 0.28, kong: 0.6, snorre: 0.36, dukke: 0.30, lusken: 0.36 };
 
 interface Limb { a: THREE.Bone; b: THREE.Bone; c: THREE.Bone; s: number; at: THREE.Vector3; l1: number; l2: number; axis: 'x' | 'y'; goal: THREE.Vector3; now: THREE.Vector3; vel: THREE.Vector3; twist: number }
 
@@ -74,14 +75,15 @@ export class Puppet {
   readonly size: number;
   readonly mesh: THREE.SkinnedMesh;
 
-  constructor(readonly kind: Creature, col: Colours, size = 1) {
+  /** With `shade` it is not somebody but the shadow of somebody. */
+  constructor(readonly kind: Creature, col: Colours, size = 1, shade?: Shade) {
     this.size = size;
     const b = body(kind);
     this.ex = b.model.ex; this.mesh = b.mesh;
     this.look = makeLook(col.a, col.b, col.c);
     if (col.print) this.look.uPattern.value.set(...col.print);
-    b.mesh.material = this.ex.jelly ? jellyMaterial(this.look) : skinMaterial(this.look);
-    b.mesh.castShadow = true; b.mesh.frustumCulled = false; shadowOnly(b.mesh);
+    b.mesh.material = shade ? shadeMaterial(this.look, shade) : this.ex.jelly ? jellyMaterial(this.look) : skinMaterial(this.look);
+    b.mesh.castShadow = !shade; b.mesh.frustumCulled = false; shadowOnly(b.mesh);
     if (this.ex.jelly) b.mesh.renderOrder = 2;
     this.group.add(b.root); this.group.scale.setScalar(size);
     for (const o of b.mesh.skeleton.bones) { this.bones[o.name] = o; }
@@ -98,11 +100,11 @@ export class Puppet {
     for (const [x, y, z, r] of eyes) {
       const s = one ? 0 : Math.sign(x);
       const u: EyeWays = { uGaze: { value: V(0, 0, 1) }, uPupil: { value: 0.5 }, uIris: { value: new THREE.Color(col.iris) }, uDizzy: { value: 0 }, uLid: { value: V(1, -1.2, 0) }, uPop: { value: r * size * 0.62 } };
-      const mesh = new THREE.Mesh(eyeGeo, eyeMaterial({ ...this.look, uLine: { value: LINE * 0.62 } }, u)); mesh.position.set(x, y, z).sub(h0); mesh.scale.setScalar(r); head.add(mesh);
-      if (this.ex.jelly) mesh.renderOrder = 3;
+      const mesh = new THREE.Mesh(eyeGeo, eyeMaterial({ ...this.look, uLine: { value: LINE * 0.62 } }, u, shade)); mesh.position.set(x, y, z).sub(h0); mesh.scale.setScalar(r); head.add(mesh);
+      if (this.ex.jelly) mesh.renderOrder = 3; if (shade) mesh.renderOrder = 0.1;
       this.eyes.push({ mesh, u, s });
     }
-    if (this.ex.brow) {
+    if (this.ex.brow && !shade) {
       const L = { ...this.look, uLine: { value: LINE * 0.7 }, uA: { value: new THREE.Color(col.brow ?? col.c) } }, mm = inkMaterial(L, { paint: 'plain', pop: 0.12 * size });
       for (const s of one ? [0] : [1, -1]) {
         const m = new THREE.Mesh(browGeo, mm);
@@ -196,6 +198,8 @@ export class Puppet {
     const j = this.jig.step(dt, clamp(-this.acc.y * 0.012, -0.5, 0.5));
     const side = clamp(-this.acc.x * 0.02 - this.vel.x * 0.03, -0.6, 0.6);
     for (const s of [1, -1]) { const e = B[s > 0 ? 'earL' : 'earR']; if (e) e.rotation.set(-j * 0.5, 0, s * j * 0.7 + side * 0.5 + s * 0.05 * Math.sin(t * 2.1 + s)); }
+    // Long ones have a joint, and can be flown with (after a fashion).
+    if (B.earBL) { const fl = clamp(this.flapAmp); for (const s of [1, -1]) { const S = s > 0 ? 'L' : 'R'; B['ear' + S]!.rotation.z += s * fl * (0.62 * Math.sin(this.flap) - 0.30); B['earB' + S]!.rotation.set(0, 0, s * (j * 0.6 + fl * 0.85 * Math.sin(this.flap - 1.1)) + side * 0.5 + s * 0.06 * Math.sin(t * 2.1 - 0.8 + s)); } }
     if (B.hair) B.hair.rotation.set(-j * 0.8 + 0.05 * Math.sin(t * 3), 0, side + 0.10 * Math.sin(t * 2.3));
     if (B.hat) { const r = R.hat!, h = R.head!; const up = Math.max(0, this.hatUp.step(dt)); B.hat.position.set(r.x - h.x, r.y - h.y + up * 0.5, r.z - h.z); B.hat.rotation.z = side * 0.3 + Math.sin(t * 9) * Math.min(up, 0.5) * 0.6; }
     if (B.drip) B.drip.scale.set(1, 1 + 0.16 * Math.sin(t * 2.7) + j * 0.5, 1);

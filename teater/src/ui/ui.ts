@@ -4,7 +4,7 @@ import type { Mode } from '../sim/types';
 import type { World } from '../sim/world';
 import type { Best, Saved, Settings } from '../store';
 import { PERK_COLOUR } from '../view/icons';
-import { CROSS, CROWN, featPic, FINGER, GEAR, h, perkPic, poster, questPic, sample, svg } from './dom';
+import { CROSS, CROWN, featPic, FINGER, GEAR, h, perkPic, poster, questPic, sample, SHADOW, svg } from './dom';
 import { featsPage, got, missionsPage, posterPage, Press, sheet, task } from './programme';
 import { clothName, dayName, featName, Key, num, questText, t } from './text';
 
@@ -40,7 +40,7 @@ export class UI {
   /** The way through the act; not wanted between two of them. */
   between(on: boolean): void { this.hud.classList.toggle('between', on); }
   /** What is left of the boss, and which of them it is. */
-  king(k: number | null, who = 'kong'): void { this.bar.hidden = k === null; if (k !== null && this.who !== who) { this.who = who; this.bar.firstElementChild!.replaceWith(svg(who === 'snorre' ? CROSS : CROWN)); } if (k !== null) this.hp.style.transform = this.lag.style.transform = `scaleX(${Math.max(0, k).toFixed(3)})`; }
+  king(k: number | null, who = 'kong'): void { this.bar.hidden = k === null; if (k !== null && this.who !== who) { this.who = who; this.bar.firstElementChild!.replaceWith(svg(who === 'snorre' ? CROSS : who === 'lusken' ? SHADOW : CROWN)); } if (k !== null) this.hp.style.transform = this.lag.style.transform = `scaleX(${Math.max(0, k).toFixed(3)})`; }
   update(dt: number): void { if (this.shown === this.to) return; const d = this.to - this.shown, s = Math.sign(d) * Math.max(1, Math.abs(d) * Math.min(1, dt * 9)); this.shown = Math.abs(s) >= Math.abs(d) ? this.to : this.shown + s; this.pts.textContent = num(this.shown); }
   card(text: string, sub = '', ms = 1800, cls = ''): HTMLElement { this.root.querySelectorAll('.card').forEach((e) => e.remove()); const e = h('div', `card ${cls}`); [...text].forEach((c, i) => { const s = h('span', '', c === ' ' ? '\u00a0' : c); s.style.setProperty('--i', String(i)); e.append(s); }); if (sub) e.append(h('small', '', sub)); e.style.setProperty('--ms', `${ms}ms`); e.style.setProperty('--n', String(Math.max(6, text.length))); this.root.append(e); setTimeout(() => e.remove(), ms); return e; }
   fresh(name: string): void { this.root.querySelectorAll('.fresh').forEach((e) => e.remove()); const e = h('div', 'fresh', h('small', '', t('fresh')), name); this.root.append(e); setTimeout(() => e.remove(), 2600); }

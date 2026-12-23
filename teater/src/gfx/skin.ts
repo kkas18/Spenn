@@ -51,9 +51,15 @@ export function makeLook(a: string, b: string, c: string, line = LINE): Look {
  *  comes nearer than another, and who stands in front is wholly in front. */
 export const CARD = /* glsl */ `
 uniform float uCard;
+#ifdef SHADE
+uniform float uFray, uFlat;
+#endif
 vec4 card(vec4 mv, vec3 at, float back) {
   if (uCard > -900.0) at.z = uCard;
   float za = (viewMatrix * vec4(at, 1.0)).z, zd = za + (mv.z - back - za) * 0.16; vec4 p = projectionMatrix * vec4(mv.xy, za, 1.0);
+#ifdef SHADE
+  if (uFlat > 0.5) return p;                                                // all of it at one depth: every pixel is darkened once
+#endif
   p.z = (projectionMatrix[2][2] * zd + projectionMatrix[3][2]) / -zd * p.w; return p;
 }
 `;
@@ -79,8 +85,15 @@ void main() {
   #include <skinnormal_vertex>
   #include <defaultnormal_vertex>
   vec3 transformed = position + uSway * _lock.x * _lock.x * 0.10;     // the tips lag behind
+  #ifdef SHADE
+  // From the hips down there is only a wisp of it.
+  float low = smoothstep(-0.20, -0.62, position.y) * (1.0 - uFlat); transformed.x = mix(transformed.x, transformed.x * (0.30 - 0.28 * low) + 0.17 * low * sin(uTime * 4.1 + position.y * 6.0), low); transformed.y -= low * low * 0.50; transformed.z *= 1.0 - low * 0.7;
+  #endif
   #include <skinning_vertex>
   #include <project_vertex>
+  #ifdef SHADE
+  mvPosition.xy += uFray * vec2(sin(mvPosition.y * 5.3 + uTime * 8.0) + 0.5 * sin(mvPosition.y * 11.0 - uTime * 13.0), 0.7 * cos(mvPosition.x * 4.7 + uTime * 7.0));
+  #endif
   #include <worldpos_vertex>
   #include <shadowmap_vertex>
   vN = normalize(transformedNormal);
@@ -182,7 +195,17 @@ uniform float uGloss, uAlpha;
 #ifdef VERTEX_PAINT
 varying vec3 vPaint;
 #endif
+#ifdef SHADE
+uniform float uFlat, uGrin;
+#endif
 void main() {
+  #ifdef SHADE
+  // One dark colour with a glimmer along the edge. The mouth glows, and the teeth in it are as dark as the rest.
+  vec3 s = mix(uA, uB, crisp(0.40 - normalize(vN).z) * (1.0 - uFlat)); if (vInk < 0.5) s = mix(uInk, uA, uFlat); else if (vMask.x + vMask.y + vMask.z < 0.5 && vTint.g < 0.62) s = mix(uA, uC * mix(0.72, 1.0, crisp(vRest.y + 0.10)), uGrin);
+  gl_FragColor = vec4(struck(s, 1.0), uAlpha);
+  #include <colorspace_fragment>
+  return;
+  #endif
   if (vInk < 0.5) { gl_FragColor = vec4(seen(weather(uInk)), 1.0);
     #include <colorspace_fragment>
     return; }
@@ -219,19 +242,37 @@ export function inkMaterial(look: Look, o: Ways = {}): THREE.ShaderMaterial {
     uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, uGloss: { value: o.gloss ?? 0 }, uAlpha: { value: o.alpha ?? 1 }, uPop: { value: o.pop ?? 0 } } });
 }
 export const skinMaterial = (look: Look): THREE.ShaderMaterial => inkMaterial(look);
+/** A shadow that goes about by itself. */
+export interface Shade { /** How it flickers along the edge (metres). */ uFray: { value: number }; /** 1: it lies on the scenery, as a shadow should. */ uFlat: { value: number }; /** How much its mouth glows. */ uGrin: { value: number }; uAlpha: { value: number } }
+export function shadeMaterial(look: Look, u: Shade): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: { SHADE: '' }, lights: true, transparent: true, depthFunc: THREE.LessDepth, uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, uGloss: { value: 0 }, uPop: { value: 0 }, ...u } });
+}
 /** Jelly: one sees a little of what is behind it, and there are bubbles in it. */
 export const jellyMaterial = (look: Look): THREE.ShaderMaterial => inkMaterial(look, { jelly: true });
 
 export interface EyeWays { uGaze: { value: THREE.Vector3 }; uPupil: { value: number }; uIris: { value: THREE.Color }; uDizzy: { value: number }; /** Upper lid, lower lid (radians) and how they slant. */ uLid: { value: THREE.Vector3 }; uPop: { value: number } }
 /** An eye, drawn: white, a big iris in two tones, a pupil, two lights that
  *  never go out, and the lids with a line along their edge. */
-export function eyeMaterial(look: Look, u: EyeWays): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({ vertexShader: VERT.replace('vRest = position;', 'vRest = position; vEye = normalize(position);').replace('void main() {', 'varying vec3 vEye;\nvoid main() {'), lights: true,
+export function eyeMaterial(look: Look, u: EyeWays, shade?: Shade): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({ defines: shade ? { SHADE: '' } : {}, transparent: !!shade, vertexShader: VERT.replace('vRest = position;', 'vRest = position; vEye = normalize(position);').replace('void main() {', 'varying vec3 vEye;\nvoid main() {'), lights: true,
     fragmentShader: /* glsl */ `
 ${SHADOWS}
 ${COLOUR}
 varying vec3 vEye; uniform vec3 uGaze, uIris, uLid; uniform float uPupil, uDizzy;
+#ifdef SHADE
+uniform float uAlpha;
+#endif
 void main() {
+#ifdef SHADE
+  {
+    // A shadow's: two lights with a slit in them. Where there is no eye yet there is nothing to see.
+    vec3 q = normalize(vEye), g = normalize(uGaze), side = normalize(cross(vec3(0.0, 1.0, 0.0), g)), top = cross(g, side); float ty = q.y + q.x * uLid.z, th = atan(ty, q.z), k = max(th - uLid.x, uLid.y - th); bool off = vInk < 0.5 || k > 0.0; if (off && uAlpha < 0.99) discard;
+    vec3 c = mix(uIris * vec3(1.0, 0.52, 0.30), uIris, crisp(dot(q, top) + 0.30)); c = mix(c, vec3(1.0, 0.93, 0.62), crisp(0.40 - length(vec2(dot(q, side) + 0.42, dot(q, top) - 0.42)) * 2.0)); c = mix(c, uA, crisp(1.0 - length(vec2(dot(q, side) / mix(0.10, 0.34, uPupil), dot(q, top) / 0.60))));
+    gl_FragColor = vec4(off ? uA : c, 1.0);
+    #include <colorspace_fragment>
+    return;
+  }
+#endif
   if (vInk < 0.5) { gl_FragColor = vec4(seen(weather(uInk)), 1.0);
     #include <colorspace_fragment>
     return; }
@@ -250,5 +291,5 @@ void main() {
   c = weather(c); gl_FragColor = vec4(k > 0.0 ? seen(c) : max(seen(c), c * 0.80), 1.0);                       // open eyes are seen in the dark
   #include <colorspace_fragment>
 }`,
-    uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, ...u } });
+    uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, ...u, ...(shade && { ...shade, uFlat: { value: 0 } }) } });
 }

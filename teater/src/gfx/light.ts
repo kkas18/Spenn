@@ -62,7 +62,7 @@ const v = new THREE.Vector3(), col = new THREE.Color();
 export class Lights {
   /** The lamps have gone out (0..1), and how much of a storm there is. */ dark = 0; storm = 0;
   /** Calm pictures: nothing flickers. */ calm = false;
-  /** A small light that is always there when the lamps are out: the candle by the buns. */ readonly candle = new THREE.Vector3(0, 0.9, 1.4); private wick = 0;
+  /** A small light that is always there when the lamps are out: the candle by the buns. */ readonly candle = new THREE.Vector3(0, 0.9, 1.4); private wick = 0; /** Something is near it that it is afraid of (0..1). */ gutter = 0;
   private set: SetLight = LIGHT.natt; private flares: Flare[] = []; private off = 0; private failing = 9; private bolt = 0;
   private x = new Spring(0, 34, 9.5); private y = new Spring(4, 34, 9.5); private iris = new Spring(0, 90, 15); private z = 0; private wide = 1.4; private hand = false; private on = false;
   /** Where the follow spot stands just now, and how wide it is (0 when it is shut). */
@@ -95,6 +95,6 @@ export class Lights {
     const [sx, sy] = at(v.set(this.x.x, this.y.x, this.z)); L.uSpot.value.set(sx, sy, r > 0.03 ? r * px(this.z) : -9, lerp(1.34, 1.0, d));
     // The two brightest of what flares up.
     for (const f of this.flares) f.age += dt; this.flares = this.flares.filter((f) => f.age < f.life); const now = (f: Flare): number => f.gain * (1 - f.age / f.life) ** 1.4; const l = [...this.flares].sort((p, q) => now(q) - now(p));
-    for (let i = 0; i < FLARES; i++) { const f = l[i], u = L.uFlare.value[i]!; if (!f) { u.w = 0; if (i === l.length && d > 0.02) { this.wick += dt; const [x, y] = at(this.candle), q = this.calm ? 1 : 1 + 0.035 * Math.sin(this.wick * 11) + 0.025 * Math.sin(this.wick * 27); u.set(x, y, 1.75 * px(this.candle.z) * q, 0.80 * d); L.uFlareC.value[i]!.setRGB(1.0, 0.80, 0.52); } continue; } const [x, y] = at(f.at); u.set(x, y, f.r * px(f.at.z) * (0.86 + 0.14 * clamp(f.age / 0.09)), now(f)); L.uFlareC.value[i]!.copy(col.copy(f.c)); }
+    for (let i = 0; i < FLARES; i++) { const f = l[i], u = L.uFlare.value[i]!; if (!f) { u.w = 0; if (i === l.length && d > 0.02) { this.wick += dt; const [x, y] = at(this.candle), G = this.gutter, q = this.calm ? 1 - 0.12 * G : 1 + (0.035 + 0.07 * G) * Math.sin(this.wick * 11) + (0.025 + 0.05 * G) * Math.sin(this.wick * 27) - 0.16 * G; u.set(x, y, 1.75 * px(this.candle.z) * q, 0.80 * d); L.uFlareC.value[i]!.setRGB(1.0, 0.80, 0.52); } continue; } const [x, y] = at(f.at); u.set(x, y, f.r * px(f.at.z) * (0.86 + 0.14 * clamp(f.age / 0.09)), now(f)); L.uFlareC.value[i]!.copy(col.copy(f.c)); }
   }
 }

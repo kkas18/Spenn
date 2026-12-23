@@ -8,7 +8,7 @@ import { EYE, FOOD, World } from '../src/sim/world';
  *  find a target and drag, `miss` how far off the sight tends to be (metres),
  *  `wise` how often it thinks of where the one it hits will fly, or goes for
  *  the rope of those that are tough, `trim` how much of a gust it makes up for,
- *  `twig` how often it remembers that dolls are of wood, and only their threads are any good. */
+ *  `twig` how often it remembers that dolls are of wood, and only their threads are any good, and sees which of the shadows is the real one. */
 export interface Hand { think: number; miss: number; lead: number; wise: number; trim: number; twig: number }
 export const HANDS = {
   child: { think: 1.55, miss: 1.25, lead: 0, wise: 0, trim: 0.3, twig: 0.7 },
@@ -18,13 +18,14 @@ export const HANDS = {
 
 export class Bot {
   private wait = 0.6; private aimT = 0; private goal: Actor | null = null; private off: [number, number] = [0, 0]; private plan: [number, number] = [0, 0]; private cut = false; private d: Dice;
+  /** With the lamp on a shadow: how long until it is there, until it looks up again, and which of them it takes for the real one. */ private lamp = { find: 0, look: 0, who: null as { x: number; y: number; gone?: number } | null };
   constructor(private hand: Hand, seed: number) { this.d = new Dice(seed + 5); }
   /** Who matters most: those nearest the buns, and a boss who is on his way to them. */
   private worst(w: World): Actor | null {
     let b: Actor | null = null, bs = -Infinity;
     for (const a of w.actors) {
-      if (!w.solid(a) || a.ko || a.y > 9.3 || a.frozen > 0.8 || w.behind(a)) continue;
-      const s = (a.bun ? 30 : 0) + (a.phase === 'run' || a.phase === 'grab' || a.phase === 'hop' ? 20 : 0) + (a.phase === 'dive' ? 24 : 0) - a.y + (a.gag === 'shield' ? -8 : 0) + (a.gag === 'puff' || a.gag === 'hold' ? 10 : 0) + (a.plot && a.plot.need > 0 && (a.plot.now === 'swing' || a.plot.now === 'sweep') ? 22 : 0) + (a.phase === 'dangle' ? 16 : 0) + (a.doll ? (a.doll.job === 'down' || a.doll.job === 'take' ? 24 : 7) : 0) + this.d.f(1.5);
+      if ((!w.solid(a) && a.phase !== 'shade') || a.ko || a.y > 9.3 || a.frozen > 0.8 || w.behind(a)) continue;
+      const s = (a.bun ? 30 : 0) + (a.phase === 'run' || a.phase === 'grab' || a.phase === 'hop' ? 20 : 0) + (a.phase === 'dive' ? 24 : 0) - a.y + (a.gag === 'shield' ? -8 : 0) + (a.gag === 'puff' || a.gag === 'hold' ? 10 : 0) + (a.plot && a.plot.need > 0 && (a.plot.now === 'swing' || a.plot.now === 'sweep') ? 22 : 0) + (a.phase === 'dangle' ? 16 : 0) + (a.phase === 'bare' ? 14 : 0) + (a.phase !== 'shade' ? 0 : w.mode === 'lett' ? -99 : a.plot!.now === 'creep' || a.plot!.now === 'snatch' ? 24 : 6) + (a.doll ? (a.doll.job === 'down' || a.doll.job === 'take' ? 24 : 7) : 0) + this.d.f(1.5);
       if (s > bs) { bs = s; b = a; }
     }
     return b;
@@ -35,13 +36,21 @@ export class Bot {
     if (g.rope && !g.boss && g.phase === 'hang' && g.y < 8 && (on > 1 || g.hp > 1) && this.d.chance(0.5)) { this.cut = true; return; }
     if (g.hp > 1 || g.pan || g.boss) return; for (const [x, y] of [[0, 0], [-0.6, 0], [0.6, 0], [-0.5, -0.5], [0.5, -0.5]] as const) if (w.course(g, x, y, kg).to) { this.plan = [x * g.rx, y * g.ry]; return; }
   }
+  /** A shadow: there is no use in throwing at it, but the lamp can be held on it. It takes a while to get there, and the hand gets steadier. */
+  private light(w: World, g: Actor, dt: number): void {
+    const L = this.lamp, p = g.plot!, all = p.twins.filter((q) => q.gone <= 0); if (w.mode === 'lett') { w.aim.on = false; return; }
+    if (!L.who || (L.who !== g && (L.who.gone ?? 0) > 0)) { L.who = all.length && !this.d.chance(this.hand.twig) ? this.d.pick(all) : g; L.find = this.hand.think * this.d.f(0.7, 1.1); const a = this.d.f(6.28), r = this.hand.miss * Math.sqrt(this.d.f()); this.off = [Math.cos(a) * r, Math.sin(a) * r]; }
+    w.aim.on = true; if ((L.find -= dt) > 0) return; const k = Math.exp(-dt * 1.4); this.off = [this.off[0] * k, this.off[1] * k]; const s = EYE.z / (EYE.z - g.z); w.aim.x = L.who.x * s + this.off[0]; w.aim.y = EYE.y + (L.who.y - EYE.y) * s + this.off[1];
+  }
   step(w: World, dt: number): void {
     if (w.state !== 'play') return;
     this.wait -= dt * (w.show > 0 ? 3 : 1);
-    if (this.goal && (this.goal.id < 0 || !w.solid(this.goal))) this.goal = null;
+    if (this.goal && (this.goal.id < 0 || (!w.solid(this.goal) && this.goal.phase !== 'shade'))) this.goal = null;
+    if (this.lamp.who && this.goal && this.goal.phase !== 'shade') { this.lamp.who = null; this.goal = null; this.wait = Math.max(this.wait, 0.25 + 0.2 * this.hand.think); }   // there he is!
+    if (this.goal?.phase === 'shade' && (this.lamp.look -= dt) < 0) { const b = this.worst(w); if (b !== this.goal) { this.goal = b; this.aimT = 0; this.lamp.who = null; } this.lamp.look = 0.6; }
     if (!this.goal) { this.goal = this.worst(w); this.aimT = 0; const blind = this.goal && w.dark && !w.lights(this.goal) ? 1.35 : 1, a = this.d.f(6.28), r = this.hand.miss * blind * Math.sqrt(this.d.f()); if (blind > 1) this.wait += 0.12;   // in the dark there are only the eyes to go by
       this.off = [Math.cos(a) * r, Math.sin(a) * r]; if (this.goal) this.scheme(w, this.goal); }
-    const g = this.goal; w.aim.on = !!g; if (!g) return;
+    const g = this.goal; if (g?.phase === 'shade') { this.light(w, g, dt); return; } w.aim.on = !!g; if (!g) return;
     this.aimT += dt; const t = 0.42 * this.hand.lead, s = EYE.z / (EYE.z - g.z);
     let x = g.x + g.vx * t + this.plan[0] * 1.5, y = g.y + Math.max(-3, g.vy * t) + this.plan[1] * 1.5;
     if (this.cut && g.rope) { const R = g.rope, th = R.th + R.om * t, above = w.actors.reduce((m, o) => (o.rope === R ? Math.max(m, o.off) : m), 0); y = tie(R) - Math.cos(th) * (R.len - above) + (g.doll ? Math.min(0.7, R.len * 0.6) : 0.8); x = R.ax + Math.tan(th) * (tie(R) - y); }

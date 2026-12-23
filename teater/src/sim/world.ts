@@ -2,6 +2,7 @@ import { clamp, Dice, lerp } from '../core/math';
 import { CAST, wardrobe } from '../actors/cast';
 import type { Creature } from '../actors/models';
 import { boss, cast, doll, hangs, lower, perch, play, prize, strength, struck, sweep, WORTH } from './bosses';
+import { NEAR } from './lusken';
 import { HELP_LEVEL, kit, LEAD_LEVEL } from './day';
 import { Act, LANES, ROWS, setOf, twists, write } from './director';
 import { noPerks, PERK_IDS, PERKS } from './perks';
@@ -26,22 +27,24 @@ const HIDES = [-2.35, -1.25, -0.15, 0.9];
 /** Half width, half height, feet below the middle. */
 const BODY: Record<Creature, [number, number, number]> = {
   lodden: [0.60, 0.62, 0.95], klump: [0.76, 0.84, 1.10], prikk: [0.32, 0.36, 0.52], blekk: [0.52, 0.56, 0.95], flaks: [0.42, 0.42, 0.54],
-  gele: [0.56, 0.58, 0.62], abra: [0.36, 0.74, 1.0], slenga: [0.46, 0.52, 0.76], dusk: [0.46, 0.55, 1.13], kong: [1.28, 1.30, 1.72], snorre: [0.46, 0.98, 1.26], dukke: [0.36, 0.60, 0.80],
+  gele: [0.56, 0.58, 0.62], abra: [0.36, 0.74, 1.0], slenga: [0.46, 0.52, 0.76], dusk: [0.46, 0.55, 1.13], kong: [1.28, 1.30, 1.72], snorre: [0.46, 0.98, 1.26], dukke: [0.36, 0.60, 0.80], lusken: [0.42, 0.46, 0.60],
 };
 const GAGS: Record<Creature, Gag[]> = {
   lodden: ['wave', 'tease', 'butt', 'laugh', 'swing'], klump: ['nap', 'laugh', 'butt'], prikk: ['wave', 'laugh', 'swing'], blekk: ['wave', 'laugh'], flaks: ['tease', 'laugh'],
-  gele: ['wave', 'laugh', 'swing'], abra: ['wave', 'laugh'], slenga: ['tease', 'laugh', 'wave'], dusk: ['shield', 'wave'], kong: ['laugh'], snorre: ['laugh'], dukke: ['wave'],
+  gele: ['wave', 'laugh', 'swing'], abra: ['wave', 'laugh'], slenga: ['tease', 'laugh', 'wave'], dusk: ['shield', 'wave'], kong: ['laugh'], snorre: ['laugh'], dukke: ['wave'], lusken: ['laugh'],
 };
 /** `kg`: how hard it pushes, with a tomato as one. */
 export const FOOD: Record<Food, { r: number; dmg: number; kg: number }> = { tomat: { r: 0.24, dmg: 1, kg: 1 }, cherry: { r: 0.14, dmg: 1, kg: 0.5 }, pai: { r: 0.27, dmg: 1, kg: 1.1 }, iskrem: { r: 0.24, dmg: 1, kg: 0.9 }, melon: { r: 0.50, dmg: 2, kg: 3 }, chili: { r: 0.18, dmg: 1, kg: 0.8 }, rakett: { r: 0.2, dmg: 1, kg: 1.2 } };
 /** What they weigh, with Lodden as one. */
-export const MASS: Record<Creature, number> = { lodden: 1, klump: 2.4, prikk: 0.5, blekk: 1.2, flaks: 0.55, gele: 0.9, abra: 0.85, slenga: 0.95, dusk: 0.7, kong: 9, snorre: 9, dukke: 0.6 };
+export const MASS: Record<Creature, number> = { lodden: 1, klump: 2.4, prikk: 0.5, blekk: 1.2, flaks: 0.55, gele: 0.9, abra: 0.85, slenga: 0.95, dusk: 0.7, kong: 9, snorre: 9, dukke: 0.6, lusken: 0.6 };
 const mass = (a: Actor): number => MASS[a.kind] * (a.small ? 0.4 : 1);
+/** Makes the floor shake when it falls. (Lusken is a boss, but nothing of him is heavy.) */
+const heavy = (a: Actor): boolean => a.kind === 'klump' || (a.boss && a.kind !== 'lusken');
 /** How much of a rope can be shot off: so far up from the hands of whoever holds it. */
 export const FREE = 1.5;
 /** A doll hangs in a whole bundle of threads, and they can be shot off anywhere: so far to the side of the middle one. */
 const BUNDLE = 0.30, bare = (a: Actor): number => (a.doll ? 9 : FREE);
-/** What the bosses have on their heads, and lose. */
+/** What those of the bosses who wear something have on their heads, and lose. */
 const HATS: Partial<Record<Creature, Thing['kind']>> = { kong: 'krone', snorre: 'lue' };
 /** How somebody sets off when it has lost its grip, and into whom it flies and when (0: nobody). */
 export interface Flight { vx: number; vy: number; vz: number; to: number; T: number }
@@ -73,8 +76,8 @@ export class World {
   reload = 0; private wantShot = false; private since: Record<string, number> = {}; private twice = 0; private echo: { t: number; x: number; y: number } | null = null;
   next: Food = 'tomat'; after: Food = 'tomat';
   /** The player asked to have the next act harder. */ dared = false;
-  /** How hard it blows (-1 .. 1, more than 0 to the right). In the dark the player holds the lamp: where it points on the play's own plane. */
-  wind = 0; readonly beam = { x: 0, y: 4.6, r: BEAM }; private gale = { to: 0, t: 1.4, side: 1 }; private bolt = { t: 5, wait: 0, id: 0 }; private black = false; private held = 0; private sweep = 0;
+  /** How hard it blows (-1 .. 1, more than 0 to the right). In the dark the player holds the lamp: where it points on the play's own plane, and how wide it is. */
+  wind = 0; readonly beam = { x: 0, y: 4.6, r: BEAM }; private gale = { to: 0, t: 1.4, side: 1 }; private bolt = { t: 5, wait: 0, id: 0 }; private black = false; private held = 0; private sweep = 0; /** Somebody has put the lamps out, and out they stay until he is beaten. */ gloom = false;
   /** While it is above nought everybody has their hands over their ears. */
   hush = 0; private gongRest = 0; private quiet = 0; private cueT = 0; private pinataAt = 0;
   /** In front of the closed curtain nothing happens by itself; food can still
@@ -94,14 +97,14 @@ export class World {
 
   begin(n: number): void {
     this.dice.seed(this.seed * 7919 + n * 104729); this.lobby = false; this.meets = null;
-    this.act = write(n, this.dice, this.mode, twists(n, this.seed, this.mode, this.dared), this.dared); this.wind = 0; this.black = false; this.held = 0; this.sweep = 0; this.beam.x = 0; this.beam.y = 4.6; this.actors = []; this.shots = []; this.things = []; this.state = 'play'; this.cueT = 0.4; this.quiet = 0; this.hush = 0; this.gongRest = 0; this.actTime = 0; this.echo = null; this.reload = 0; this.showsNow = 0; this.had = this.plate;
+    this.act = write(n, this.dice, this.mode, twists(n, this.seed, this.mode, this.dared), this.dared); this.wind = 0; this.black = this.gloom = false; this.held = 0; this.sweep = 0; this.beam.x = 0; this.beam.y = 4.6; this.beam.r = BEAM; this.actors = []; this.shots = []; this.things = []; this.state = 'play'; this.cueT = 0.4; this.quiet = 0; this.hush = 0; this.gongRest = 0; this.actTime = 0; this.echo = null; this.reload = 0; this.showsNow = 0; this.had = this.plate;
     for (const s of [1, -1]) this.things.push(this.thing('sekk', 2.28 * s, 6.12, -0.35, 0.44));
     this.things.push(this.thing('gong', 2.03, 1.21, -0.75, 0.54));
     this.pinataAt = this.act.pinata ? this.dice.f(8, 15) : Infinity; if (this.act.twist.includes('storm')) { this.gale = { to: 0, t: 1.4, side: this.dice.sign() }; this.bolt = { t: this.dice.f(4.5, 7), wait: 0, id: 0 }; }
     this.ev({ t: 'act', n });
   }
   /** The time in front of the curtain. The applause is kept: it takes more than one act to light all the lamps. */
-  idle(): void { this.wind = 0; this.black = false; this.lobby = true; this.state = 'play'; this.actors = []; this.shots = []; this.things = []; this.reload = 0; this.echo = null; this.show = 0; this.next = this.after = 'tomat'; this.aim.on = false; }
+  idle(): void { this.wind = 0; this.black = this.gloom = false; this.lobby = true; this.state = 'play'; this.actors = []; this.shots = []; this.things = []; this.reload = 0; this.echo = null; this.show = 0; this.next = this.after = 'tomat'; this.aim.on = false; }
   save(): Snapshot { return { v: 1, mode: this.mode, act: this.act.n, score: this.score, plate: this.plate, perks: { ...this.perks }, seed: this.seed, hits: this.hits, shots: this.shotsFired, kos: this.kos, bestStreak: this.bestStreak, time: this.time, applause: Math.round(this.applause * 1000) / 1000, no: this.no, day: this.day, tally: { ...this.tally }, ...(this.dared ? { dared: true } : {}) }; }
   static load(s: Snapshot): World { const w = new World(s.seed, s.mode); w.score = s.score; w.plate = s.plate; w.perks = { ...noPerks(), ...s.perks }; w.hits = s.hits; w.shotsFired = s.shots; w.kos = s.kos; w.bestStreak = s.bestStreak; w.time = s.time; w.applause = clamp(Number(s.applause) || 0); w.act.n = s.act; w.no = s.no ?? 0; w.day = s.day ?? 0; w.tally = { ...noTally(), ...s.tally }; w.shows = w.tally.shows; w.dared = s.dared === true; return w; }
   /** Is every bun that was there when the act began there still? */
@@ -111,13 +114,15 @@ export class World {
   get full(): boolean { return this.plate >= FULL; }
 
   /** Is it dark on the stage just now? In showtime every lamp in the house is lit. */
-  get dark(): boolean { return this.act.twist.includes('dark') && !this.lobby && this.state === 'play' && this.actTime > DARK_AT && this.show <= 0; }
+  get dark(): boolean { return (this.gloom || (this.act.twist.includes('dark') && this.actTime > DARK_AT)) && !this.lobby && this.state === 'play' && this.show <= 0; }
   /** Where the sight really is: a storm takes it along. */
   get sight(): { x: number; y: number } { return { x: this.aim.x + (this.lobby ? 0 : this.wind * DRIFT), y: this.aim.y }; }
   /** How hard the wind bends the way of what is thrown now. */
   get bend(): number { return this.lobby ? 0 : this.wind * BEND; }
   /** Does the lamp fall on it? */
-  lights(a: Actor): boolean { const B = this.beam; return this.dark && this.gap(a, B.x, B.y, 0) < B.r + a.rx * 0.4; }
+  lights(a: Actor): boolean { return a.phase === 'shade' ? this.inLamp(a, NEAR * this.beam.r) : this.inLamp(a, this.beam.r + a.rx * 0.4); }
+  /** Is this place no further than so from the middle of the lamp's light, as it looks from the seats? */
+  inLamp(o: { x: number; y: number; z: number }, r: number): boolean { return this.dark && this.gap(o, this.beam.x, this.beam.y, 0) < r; }
 
   /** Three to choose from (never one that is full). */
   offer(): PerkId[] {
@@ -155,8 +160,10 @@ export class World {
     return best;
   }
   /** Can be aimed at and hit. */
-  solid(a: Actor): boolean { return a.id > 0 && a.phase !== 'bridge' && a.doll?.job !== 'come' && a.phase !== 'down' && a.phase !== 'exit' && a.y < 9.9 && !(a.phase === 'peek' && a.y < 0.30) && !(a.phase === 'over' && a.t < a.b); }
+  solid(a: Actor): boolean { return a.id > 0 && a.phase !== 'bridge' && a.phase !== 'shade' && a.doll?.job !== 'come' && a.phase !== 'down' && a.phase !== 'exit' && a.y < 9.9 && !(a.phase === 'peek' && a.y < 0.30) && !(a.phase === 'over' && a.t < a.b); }
   private at(x: number, y: number, z: number): [number, number, number] { const e = this.eye, k = (e.z - z) / e.z; return [e.x + (x - e.x) * k, e.y + (y - e.y) * k, z]; }
+  /** Where something seems to be on the play's own plane. */
+  private front(o: { x: number; y: number; z: number }): [number, number] { const e = this.eye, k = e.z / (e.z - o.z); return [e.x + (o.x - e.x) * k, e.y + (o.y - e.y) * k]; }
   /** How far something is from (x, y) at the depth z, as it looks from the seats. */
   private gap(o: { x: number; y: number; z: number }, x: number, y: number, z: number): number { const e = this.eye, k = (e.z - z) / (e.z - o.z); return Math.hypot(e.x + (o.x - e.x) * k - x, e.y + (o.y - e.y) * k - y); }
 
@@ -269,8 +276,8 @@ export class World {
   /** The dark, the lamp in it, the wind and the lightning. */
   private weather(h: number): void {
     const dark = this.dark, B = this.beam, d = this.dice; if (dark !== this.black) { this.black = dark; this.ev({ t: 'dark', on: dark }); }
-    // The lamp goes where one aims, stays there a little, and looks about by itself when nobody does.
-    this.held = this.aim.on ? 0.9 : Math.max(0, this.held - h); const S = this.sight; if (this.held > 0) { if (this.aim.on || this.held > 1.2) { const k = 1 - Math.exp(-18 * h); B.x += (S.x - B.x) * k; B.y += (S.y - B.y) * k; } } else { this.sweep += h; const k = 1 - Math.exp(-1.6 * h); B.x += (Math.sin(this.sweep * 0.8) * 1.6 - B.x) * k; B.y += (4.5 + Math.sin(this.sweep * 1.13 + 1) * 2.4 - B.y) * k; }
+    // The lamp goes where one aims, stays there a little, and looks about by itself when nobody does. (In Lett it finds Lusken by itself.)
+    this.held = this.aim.on ? 0.9 : Math.max(0, this.held - h); const S = this.sight; if (this.held > 0) { if (this.aim.on || this.held > 1.2) { const k = 1 - Math.exp(-18 * h); B.x += (S.x - B.x) * k; B.y += (S.y - B.y) * k; } } else { this.sweep += h; const k = 1 - Math.exp(-1.6 * h), l = this.mode === 'lett' ? this.actors.find((a) => a.phase === 'shade') : undefined, [x, y] = l ? this.front(l) : [Math.sin(this.sweep * 0.8) * 1.6, 4.5 + Math.sin(this.sweep * 1.13 + 1) * 2.4]; B.x += (x - B.x) * k; B.y += (y - B.y) * k; }
     if (!this.act.twist.includes('storm') || this.state !== 'play') { this.wind += -this.wind * (1 - Math.exp(-3 * h)); return; }
     // It comes in gusts, now from one side and now from the other, with a breath in between.
     const G = this.gale; if ((G.t -= h) <= 0) { if (G.to) { G.to = 0; G.t = d.f(0.8, 1.7); } else { G.side = d.chance(0.75) ? -G.side : G.side; G.to = G.side * d.f(0.62, 1); G.t = d.f(1.7, 2.8); } this.ev({ t: 'gust', to: G.to }); }
@@ -314,13 +321,13 @@ export class World {
   /** Behind the hill, waiting to pop up. */
   private hide(kind: Creature, x: number): void { const a = this.make(kind, HIDES.reduce((b, l) => (Math.abs(l - x) < Math.abs(b - x) ? l : b)), 2); a.z = HILL - 0.22; a.phase = 'peek'; a.pan = false; a.y = -a.ry - 0.6; a.b = this.dice.f(0.5, 0.9); a.a = this.mode === 'lett' ? 3 : 2; this.actors.push(a); const first = !this.met.has(kind); this.met.add(kind); this.ev({ t: 'enter', id: a.id, first }); }
   private enter(kind: Creature, x: number, n = 1, row = 0): void {
-    const rope: Rope | null = kind === 'flaks' || kind === 'dusk' || kind === 'snorre' ? null : { ax: x, len: 1.0, th: this.dice.f(-0.05, 0.05), om: 0, drive: kind === 'slenga' ? 0.30 : boss(kind) ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.act.n, 8) * 0.012), tick: 0 };
+    const rope: Rope | null = kind === 'flaks' || kind === 'dusk' || kind === 'snorre' || kind === 'lusken' ? null : { ax: x, len: 1.0, th: this.dice.f(-0.05, 0.05), om: 0, drive: kind === 'slenga' ? 0.30 : boss(kind) ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.act.n, 8) * 0.012), tick: 0 };
     const low = this.show > 0 ? this.dice.f(4.4, 7.2) : 0;
     for (let i = 0; i < n; i++) {
       const a = this.make(kind, x, row, false); if (i) a.z = this.actors[this.actors.length - 1]!.z; a.rope = rope; a.off = i * 0.98; a.nextGag = this.dice.f(1.6, 3.6);
       if (!a.boss) a.rush = this.show > 0 ? low : 8.3;
       if (rope) { rope.len = Math.max(rope.len, 0.9); this.hangAt(a); } else { a.phase = kind === 'flaks' ? 'fly' : 'float'; a.y = 9.9; a.a = this.dice.f(6.28); a.b = kind === 'flaks' ? (this.show > 0 ? Math.max(low, 5.4) : 8.6 - this.dice.f(1.4)) : x; }
-      if (kind === 'flaks') a.x = a.vx = 0; if (kind === 'snorre') { a.phase = 'bridge'; a.plot!.y = 4.4; a.y = BRIDGE.stand + 4.4; }
+      if (kind === 'flaks') a.x = a.vx = 0; if (kind === 'snorre') { a.phase = 'bridge'; a.plot!.y = 4.4; a.y = BRIDGE.stand + 4.4; } if (kind === 'lusken') { a.phase = 'tiptoe'; a.x = 3.9 * a.side; a.y = a.foot; a.vx = 0; }
       this.actors.push(a); const first = !this.met.has(kind); this.met.add(kind); this.ev({ t: 'enter', id: a.id, first: first && i === 0 });
       if (kind === 'abra' && rope) { rope.len = this.dice.f(1.6, 3.4) + 0.6; this.hangAt(a); this.ev({ t: 'puff', id: a.id, x: a.x, y: a.y, z: a.z }); }
     }
@@ -436,6 +443,7 @@ export class World {
       case 'swoop': sweep(this, a, h); return;
       case 'bridge': this.think(a, h); if (a.phase === 'bridge') perch(this, a, h, this.still(a)); return;
       case 'dangle': this.think(a, h); if (a.phase === 'dangle') hangs(a, h); return;
+      case 'tiptoe': case 'shade': case 'bare': this.think(a, h); return;
       case 'fall': return this.tumble(a, h);
       case 'down': if (a.t > (a.boss ? 1.7 : a.z < BEHIND ? 0.3 : 0.95)) { if (a.z < BEHIND) a.exit = 'poof'; a.phase = 'exit'; a.t = 0; this.ev({ t: 'exit', id: a.id }); } return;
       case 'exit': if (a.t > 0.8) this.leave(a); return;
@@ -511,9 +519,9 @@ export class World {
     if (a.to) { const o = this.find(a.to); a.eta -= h; if (!o || o.ko || a.eta < 0.03) a.to = 0; else { const T = a.eta; a.vx = clamp((o.x - a.x) / T, -11, 11); a.vy = clamp((o.y - a.y) / T + (G * T) / 2, -12, 10); a.vz = (o.z - a.z) / T; } }
     a.vy = Math.max(a.vy - G * h, -17); a.x += a.vx * h; a.y += a.vy * h; a.z = clamp(a.z + a.vz * h, -4.8, 0.55); a.angle += a.spin * h;
     const E = EDGE * wide(a.z); if (Math.abs(a.x) > E) { a.x = E * Math.sign(a.x); a.vx *= -0.5; }
-    const low = a.boss ? 1.1 * a.size : a.rx * 0.75; if (a.y > low || a.vy > 0) return;
+    const low = heavy(a) && a.boss ? 1.1 * a.size : a.rx * 0.75; if (a.y > low || a.vy > 0) return;
     const hard = -a.vy; a.y = low; a.vz *= 0.3; if (a.frozen > 0) { a.frozen = 0; this.ev({ t: 'shatter', id: a.id }); } if (Math.abs(a.z - HILL) < 0.4) a.z = HILL + (a.z > HILL - 0.1 ? 0.45 : -0.45); this.ev({ t: 'land', id: a.id, hard });
-    if (a.kind === 'klump' || a.boss) this.quake(a);
+    if (heavy(a)) this.quake(a);
     if (hard > 6.5) { a.vy = (hard * 0.30) / Math.min(1.7, Math.max(0.8, mass(a) ** 0.4)); a.vx *= 0.5; a.spin *= 0.45; } else { a.vx = a.vy = a.vz = 0; a.spin = 0; a.phase = 'down'; a.t = 0; a.face = 'dizzy'; if (a.chain > 0 && a.chain >= 3) this.please(0.05); }
   }
   /** A heavy one has landed: those on the floor near it lose their footing. */
@@ -615,7 +623,7 @@ export class World {
     if (a.pan) { a.pan = false; const p = this.thing('panne', a.x, a.y + a.ry, a.z + 0.2, 0.42); p.state = 'fall'; p.vx = dir * 2; p.vy = 6; p.spin = 8; this.things.push(p); this.ev({ t: 'block', id: a.id, food, x, y, z, by: 'pan' }); }
     if (mouth) this.tally.mouth++; a.hp -= dmg; a.hurt = 0; if (a.held) { a.held = null; a.gag = null; } const ko = a.hp <= 0;
     this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: -hy * 0.5, ko, power: (ko ? 1.2 : 1) * clamp((kg / mass(a)) ** 0.3, 0.7, 1.3) }); this.hitOk(mouth ? 0.045 : 0.024);
-    if (a.boss) { this.ev({ t: 'score', x, y: y + 0.6, z, n: this.earn(WORTH[this.mode] * this.mult * dmg), ...(mouth && !ko ? { label: 'mouth' as Label } : {}) }); struck(this, a, dmg, mouth); if (!ko) { this.push(a, dir, 0.45 * kg); return; } }
+    if (a.boss) { this.ev({ t: 'score', x, y: y + 0.6, z, n: this.earn(WORTH[this.mode] * this.mult * dmg), ...(mouth && !ko ? { label: 'mouth' as Label } : {}) }); struck(this, a, dmg, mouth, dir); if (!ko) { this.push(a, dir, 0.45 * kg); return; } }
     if (!ko) {
       this.points(a, mouth ? 'mouth' : undefined, 0.5); this.push(a, dir, 0.85 * kg);
       if (a.kind === 'blekk' && a.gag === 'puff') { this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = this.dice.f(5, 7); return; }
@@ -648,7 +656,7 @@ export class World {
     if (a.umbrella) a.umbrella = false;
     if (a.bun) this.free(a);
     // The end of a boss is the end of its act: nobody else comes on.
-    if (a.boss) { this.act.cues.length = 0; const c = this.thing(HATS[a.kind]!, a.x, a.y + (Math.cos(a.angle) > 0 ? 1.6 : -0.9), a.z, 0.5); c.state = 'fall'; c.vy = 7; c.vx = -dir * 1.5; c.spin = 4; this.things.push(c); for (const o of this.actors) if (o !== a && !o.ko && this.solid(o)) { o.hp = 0; this.points(o, undefined, 1); this.topple(o, Math.sign(o.x - a.x) || 1, 1); } }
+    if (a.boss) { this.act.cues.length = 0; this.gloom = false; const hat = HATS[a.kind]; if (hat) { const c = this.thing(hat, a.x, a.y + (Math.cos(a.angle) > 0 ? 1.6 : -0.9), a.z, 0.5); c.state = 'fall'; c.vy = 7; c.vx = -dir * 1.5; c.spin = 4; this.things.push(c); } for (const o of this.actors) if (o !== a && !o.ko && this.solid(o)) { o.hp = 0; this.points(o, undefined, 1); this.topple(o, Math.sign(o.x - a.x) || 1, 1); } }
   }
   private split(a: Actor, dir: number): void {
     if (a.id < 0) return; this.ev({ t: 'split', id: a.id });
@@ -664,7 +672,7 @@ export class World {
         if (o === a || o.id < 0 || o.ko || Math.abs(a.z - o.z) > 0.9 || !this.solid(o) || (a.t < 0.1 && a.hot <= 0)) continue;
         if (Math.hypot((a.x - o.x) / (a.rx + o.rx), (a.y - o.y) / (a.ry + o.ry)) > 0.70) continue;
         if (o.umbrella && o.phase === 'float' && a.y > o.y) { a.vy = 6.5; a.vx = (Math.sign(a.x - o.x) || 1) * 2.4; this.ev({ t: 'thing', id: o.id, what: 'hit', x: o.x, y: o.y + 1.1, z: o.z }); continue; }
-        a.to = 0; a.chain++; a.took++; this.tally.knock++; this.tally.most = Math.max(this.tally.most, a.chain + 1); const heavy = a.kind === 'klump' || a.boss || a.hot > 0; o.hp -= heavy ? 3 : 1; o.pan = false; o.hurt = 0;
+        a.to = 0; a.chain++; a.took++; this.tally.knock++; this.tally.most = Math.max(this.tally.most, a.chain + 1); o.hp -= heavy(a) || a.hot > 0 ? 3 : 1; o.pan = false; o.hurt = 0;
         this.ev({ t: 'knock', id: o.id, by: a.id, chain: a.chain }); this.please(0.010 + 0.005 * a.chain); this.points(o, 'chain', o.hp <= 0 ? 1 + a.chain * 0.5 : 0.5, a.chain + 1);
         // What one of them loses the other gets, shared by what they weigh.
         const side = Math.sign(o.x - a.x) || 1, ma = mass(a), mo = mass(o), far = Math.hypot(o.x - a.x, o.y - a.y) || 1, nx = (o.x - a.x) / far || side * 0.1, ny = (o.y - a.y) / far, j = (1.3 * Math.max(1.5, (a.vx - o.vx) * nx + (a.vy - o.vy) * ny)) / (1 / ma + 1 / mo);
