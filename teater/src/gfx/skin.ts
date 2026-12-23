@@ -208,8 +208,6 @@ export function inkMaterial(look: Look, o: Ways = {}): THREE.ShaderMaterial {
 export const skinMaterial = (look: Look): THREE.ShaderMaterial => inkMaterial(look);
 /** Jelly: one sees a little of what is behind it, and there are bubbles in it. */
 export const jellyMaterial = (look: Look): THREE.ShaderMaterial => inkMaterial(look, { jelly: true });
-/** One colour all over. */
-export const plainMaterial = (col: string, gloss = 0, line = LINE): THREE.ShaderMaterial => inkMaterial(makeLook(col, col, col, line), { paint: 'plain', gloss });
 
 export interface EyeWays { uGaze: { value: THREE.Vector3 }; uPupil: { value: number }; uIris: { value: THREE.Color }; uDizzy: { value: number }; /** Upper lid, lower lid (radians) and how they slant. */ uLid: { value: THREE.Vector3 }; uPop: { value: number } }
 /** An eye, drawn: white, a big iris in two tones, a pupil, two lights that

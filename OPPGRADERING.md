@@ -24,7 +24,7 @@ Stabilitet og spillfølelse kommer først, deretter bilde og lyd, så utvidelser
 | 7 | Kode og motor | Vurdert: ytelse målt per del, motoren blir på 4.3 (se beslutninger) |
 | 8 | Sluttkontroll og levering | Ferdig for denne runden (v8.5). Det som gjenstår, er å prøve spillet på en telefon |
 | 9 | Varig moro for voksne: bygg din runde (v8.9), raske økter (v8.10), mål som varer | v8.9 og v8.10 ferdig. Mål som varer er ikke bestilt ennå |
-| 10 | Nytt spill på ny motor: Spenn Teater (v9.0) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 10» nederst |
+| 10 | Nytt spill, tegnet i 2D med dybde: Spenn Teater (v9.0) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 10» nederst |
 
 Rekkefølgen følger det du har bedt om underveis. Etter v8.0 ba du om et visuelt løft og
 et spill man vil spille om og om igjen, så det visuelle (trinn 2) og det som får deg til
@@ -1083,41 +1083,90 @@ Tallene er median, med laveste og høyeste runde i parentes.
   arbeidet. Berøring, haptikk, lydnivå i høyttaler og faktisk bildefrekvens er bare
   kontrollert gjennom kode, tester og målinger på PC.
 
-## Trinn 10: nytt spill på ny motor (v9.0)
+## Trinn 10: nytt spill, tegnet i 2D med dybde (v9.0)
 
 **Bakgrunn.** En seksåring prøvde v8.10 og syntes fiendene ble kjedelige. I tillegg så
 ikke figurene profesjonelle ut, og effektene og animasjonene var for svake. Ønsket var en
 annen motor, hvis det gjorde spillet mer interessant og interaktivt.
 
-**Vurdering.** I v8 tegnes hver figur som flate former med kode. Det kan pusses på, men
-det blir aldri en figur med kropp, pels og ansikt som reagerer. Derfor er spillet laget på
-nytt i 3D i stedet for å bytte motor under det gamle.
+Første svar var et nytt spill i 3D. Tilbakemeldingen var at det ble mye bedre, men at det
+ikke skulle være 3D: det skulle være 2D, som et 2.5D-spill med dybde. Derfor er alt som
+synes, tegnet på nytt. Ideen, monstrene, reglene og lydene er beholdt.
+
+### Motor
 
 | Motor | Vurdert | Valgt |
 |---|---|---|
 | Unity, Unreal | Best kjente verktøy, men de kan ikke installeres eller lisensieres der spillet bygges, så ingenting kunne vært prøvd | Nei |
-| Godot i 3D | Mulig, men ikke prøvd i denne runden | Nei |
-| **Three.js med Blender** | Ekte 3D, samme spill i app og nettleser, og alt kan bygges og testes automatisk | Ja |
+| Godot på nytt | Mulig, men ikke prøvd i denne runden | Nei |
+| **Three.js med Blender** | Samme spill i app og nettleser, og alt kan bygges og testes automatisk | Ja |
 
-**Hva som ble målt** (på utviklingsmaskinen, uten skjermkort):
+Motoren er beholdt da spillet ble 2D. Figurene har skjelett, så de kan bevege armer, bein,
+øyne og munn fritt, og det er vanskelig å få til med ferdig tegnede bilder. Lagene i scenen
+får riktig rekkefølge og riktig forskyvning av seg selv. Prisen er at spillet krever mer av
+telefonen enn flate bilder ville gjort.
 
-| | Lav grafikk | Høy grafikk |
-|---|---|---|
-| Tegnekall per bilde | 108–236 | 165–270 |
-| Trekanter per bilde | 121 000–293 000 | 456 000–767 000 |
-| Egen kode per bilde (95 av 100 bilder) | under 0,5 ms | under 0,5 ms |
+### Slik blir det tegnet
 
-Spillet velger grafikk selv og går ned et trinn hvis bildene kommer for sent. Tre runder
-på rad ga ingen lekkasjer.
+- **Figurene** males i to–tre flate farger med rette skyggekanter, uten gradvise overganger
+  eller uskarphet. Streken og pelstustene ligger i samme modell. Hver figur flates ut
+  på sin egen dybde, så den ser ut som en utklippet tegning uansett hvor den henger.
+- **Kulisser, teppe, publikum, skilt og ikoner** er flate tegninger skrevet som kurver.
+- **Effektene** er tegninger som skifter form. Skyer som berører hverandre, får én samlet
+  strek i stedet for én hver.
+- **Lerretet** har et svakt papirpreg, og farger lenger bak går mot luften i kulissen.
 
-**Balanse med botspillere:** et barn kommer til akt 3 på Vanlig og 9–16 på Lett, en vanlig
-spiller til akt 8–16. Det er tall fra boter. En person avgjør om det er riktig.
+### Dybden
 
-**Gjenstår**
+| Rekke | Avstand fra den første | Størrelse på skjermen | Poeng |
+|---|---|---|---|
+| Foran | 0 | 100 % | 1 |
+| Midten | 2,2 | 88 % | 1,2 |
+| Bak | 4,9 | 76 % | 1,5 |
 
-- Spillet er prøvd i nettleser og på en simulert telefon, men **ikke på en fysisk
-  telefon**. Hvor jevnt det går, hvor varm telefonen blir, og hvordan lyd og vibrasjon
-  kjennes, vet vi ikke før noen har prøvd.
+- Rekkene er like brede på skjermen, så ingen henger utenfor teppet.
+- Siktet gjelder det du ser: henger to over hverandre, treffer du den som er foran.
+- Maten bruker litt lengre tid til de bakerste (inntil 0,09 sekunder), så avstanden merkes
+  uten at det blir urettferdig.
+- De som lander bak bakken, må hoppe over den før bollene er innen rekkevidde.
+
+### Hva som er målt
+
+På utviklingsmaskinen, uten skjermkort:
+
+| | Lav grafikk | Middels | Høy |
+|---|---|---|---|
+| Tegnekall per bilde | 78–219 | 99–223 | 99–223 |
+| Trekanter per bilde | 130 000–395 000 | 166 000–395 000 | 256 000–735 000 |
+| Egen kode per bilde (95 av 100 bilder) | under 1,5 ms | under 2 ms | under 1,5 ms |
+
+Det høyeste tallet er akt 19 med seksten monstre på scenen. Spillet velger grafikk selv og
+går ned et trinn hvis bildene kommer for sent.
+
+**Balanse med botspillere**, 30 runder hver, akten runden endte i:
+
+| | De svakeste (10 %) | Midt på | De beste (10 %) |
+|---|---|---|---|
+| Vanlig, barn | 2 | 3 | 6 |
+| Vanlig, vanlig spiller | 7 | 13 | 21 |
+| Vanlig, ivrig | 19 | 25 | 25 |
+| Lett, barn | 13 | 16 | 24 |
+| Lett, vanlig spiller | 25 | 25 | 25 |
+
+Målingen stopper ved akt 25. Det er tall fra boter. En person avgjør om det er riktig.
+
+### Tester
+
+16 regeltester, 4 for tekst og lagring, 70 lyder og 107 sjekker i nettleser, der hele turen
+også er kjørt på en maskin som er gjort seks ganger tregere. Fem av regeltestene er nye og
+gjelder dybden. Testen for dobbelttrykk fant en feil da den ble kjørt på en treg maskin: to
+raske trykk ble målt når telefonen fikk tid til å behandle dem, ikke når fingeren traff.
+Det er rettet.
+
+### Gjenstår
+
+- Spillet er **ikke prøvd på en fysisk telefon**. Hvor jevnt det går, hvor varm telefonen
+  blir, og hvordan lyd og vibrasjon kjennes, vet vi ikke før noen har prøvd.
 - Dagens utfordring, oppdrag, prestasjoner, dager på rad og hurtigstart er ikke flyttet
   over.
 - Trinn 5 (lyd) gjelder v8. Det nye spillet har nye stemmer og ellers de samme lydene.

@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { CREATURES, HOUSE, loadModels, PROPS, setDetail } from './actors/models';
 import { CAST } from './actors/cast';
 import { Sound } from './audio/sound';
-import { clamp, fx } from './core/math';
+import { clamp } from './core/math';
 import { Governor, guess, Quality, TIERS } from './gfx/quality';
-import { initShared, shared } from './gfx/skin';
+import { initShared } from './gfx/skin';
 import type { SetName } from './gfx/sets';
 import { isBoss, setOf } from './sim/director';
 import type { Ev, Mode, PerkId, Shot } from './sim/types';
@@ -170,4 +170,4 @@ class Game {
   jump(n: number, perks: Partial<Record<PerkId, number>> = {}, mode: Mode = 'vanlig', seed = 7): void { this.after = []; this.ui.shut(); this.ui.menu(false); this.title.show(false); this.peek.clear(); this.clearSigns(); this.wd = new World(seed, mode); Object.assign(this.wd.perks, perks); this.set(setOf(n)); this.th.stage.curtain.open.set(1); this.ui.hudOn(true); this.play(n); }
 }
 const game = new Game(); void game.boot();
-(window as unknown as { spennBack: () => boolean }).spennBack = () => game.back(); void shared; void fx;
+(window as unknown as { spennBack: () => boolean }).spennBack = () => game.back();

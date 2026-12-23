@@ -4,37 +4,47 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
-## v9.0 – Spenn Teater, på ny motor
+## v9.0 – Spenn Teater, tegnet i 2D med dybde
 
-Et nytt spill i egen app, ved siden av det gamle. Grunnen er tilbakemeldingen om at
-figurene ikke så profesjonelle ut, at effektene og animasjonene var for svake, og at
-fiendene ble kjedelige for en seksåring. Den gamle motoren tegnet flate figurer med kode,
-og der var det ikke mer å hente. v8.10 er ikke endret og kan fortsatt spilles.
+Et nytt spill i egen app, ved siden av det gamle. Grunnen er to tilbakemeldinger:
 
-Kildekoden og en forklaring ligger i [teater/](teater/README.md).
+1. Figurene så ikke profesjonelle ut, effektene og animasjonene var for svake, og fiendene
+   ble kjedelige for en seksåring. Derfor ble det et nytt spill på en ny motor, først i 3D.
+2. Det ble mye bedre, men det skulle ikke være 3D. Det skulle være 2D med dybde (2.5D).
+   Derfor er alt du ser, tegnet på nytt. Teateret, monstrene og reglene er beholdt.
 
-### Motor og figurer
+3D-utgaven ble aldri lagt ut. v8.10 er ikke endret og kan fortsatt spilles. Kildekoden og
+en forklaring ligger i [teater/](teater/README.md).
 
-- **Three.js og ekte 3D** i stedet for flate tegninger i Godot. Unity og Unreal lar seg
-  ikke kjøre der spillet bygges, og denne motoren gir samme spill i appen og i en
-  nettleser.
-- **Ti monstre modellert i Blender**, med skjelett, pels, øyne som følger maten, og munn
-  som faktisk åpner seg: Lodden, Klumpen, Prikken, Blekka, Flaksa, Geléo, Abra, Slenga,
-  Fru Dusk og Kong Rap.
-- **En teaterscene** med fløyelsteppe, lyskastere, publikum og fem kulisser: under månen,
-  i høstskogen, på de syv hav, i godterilandet og i kongens slott. På brede skjermer ser
-  du også losjene, med dyr som følger med i teaterkikkert.
+### Tegnet som en tegnefilm
+
+- **Flate farger og strek.** Hver figur har to–tre farger med rene skyggekanter, mørk strek
+  rundt og pels som stikker ut i tuster. Øyne, tenner og tunge er tegnet på samme måte.
+- **Ti monstre**, hver med sin måte å være på: Lodden, Klumpen, Prikken, Blekka, Flaksa,
+  Geléo, Abra, Slenga, Fru Dusk og Kong Rap. Øynene følger maten, og munnen åpner seg.
+- **Tegnede effekter:** søl som renner, støvskyer med én samlet strek, smell, stjerner,
+  fartsstreker og en grønn sky når kongen raper.
+- **Fem kulisser som papirteater:** under månen, i høstskogen, på de syv hav, i
+  godterilandet og i kongens slott. Månen og sola følger med, og de liker ikke å bli truffet.
+- **Publikum** er silhuetter bakfra som løfter labbene når du gjør det bra.
+
+### Dybde (2.5D)
+
+- **Monstrene henger i tre rekker.** De bakerste er mindre og litt blekere. Du sikter på den
+  du ser, og maten flyr forbi dem som henger foran. Treff i midten gir 20 % mer poeng, og
+  helt bak 50 % mer. Et rent treff bakerst heter «Langskudd».
+- **Noen gjemmer seg bak bakken**, titter opp og erter, og hopper så over den.
+- **Slår du et monster av tauet, kan det falle inn i et annet**, også i en annen rekke.
+- **Kulissene ligger i opptil tolv lag** som flytter seg hver for seg når du sikter. Mat som
+  bommer, treffer det nærmeste laget bak: en sky, et hus eller himmelen.
 
 ### Spillet
 
 - **Monstrene er ute etter bollene dine.** De firer seg ned, erter, sovner, gjemmer seg
   bak paraply eller kasserolle, svinger seg mellom tauene og løper av gårde med en bolle.
   Treffer du tyven i tide, kommer bollen tilbake.
-- **Du ser hva du har truffet med.** Mat som spruter, renner og blir sittende i pelsen,
-  monstre som deiser i gulvet med stjerner i øynene, og blekk på skjermen som du tørker av
-  med fingeren.
 - **Det meste på scenen kan treffes:** sandsekker som faller i hodet på dem, gongen,
-  månen, sola og en piñata.
+  månen, sola og en piñata. Blekk på skjermen tørker du av med fingeren.
 - **Showtime** når alle lampene foran scenen lyser, og **Kong Rap** i hver femte akt.
 - **Skyt ned skiltet** med oppgraderingen du vil ha. Tolv å velge i.
 - **Lett**, for de minste: trykk på monsteret, så flyr maten. Fem boller og roligere

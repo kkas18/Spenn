@@ -22,7 +22,6 @@ function coat(p: Prop | null, of: Look | null, line: number): THREE.ShaderMateri
   const make = (): THREE.ShaderMaterial => { const l = looksWith(of, line); if (p === 'melon') { l.uA.value.set('#7cc653'); l.uB.value.set('#7cc653'); l.uC.value.set('#1f6b34'); l.uPattern.value.set(4, 1, 9, 0); } return skinMaterial(l); };
   if (of) return make(); const k = `${p === 'melon'}${line}`; let m = paint.get(k); if (!m) paint.set(k, (m = make())); return m;
 }
-export const propMaterial = (): THREE.ShaderMaterial => coat(null, null, LINE * 0.85);
 /** Turned first and tipped after, so `rotation.z` always spins it in the picture. */
 export function propMesh(p: Prop, shadow = true, of: Look | null = null, line = LINE * 0.85): THREE.Mesh { const m = new THREE.Mesh(model(p).geo, coat(p, of, line)); m.castShadow = shadow; m.rotation.order = 'ZXY'; return m; }
 

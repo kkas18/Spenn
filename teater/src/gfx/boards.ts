@@ -82,7 +82,7 @@ export function saw(c: Cut): THREE.BufferGeometry {
   const a = new THREE.Color(c.top), b = new THREE.Color(c.low ?? c.top), k = new THREE.Color(), size = Math.min(x1 - x0, y1 - y0), at = (h: number): THREE.Color => k.copy(b).lerp(a, Math.max(0, Math.min(1, (h - y0) / Math.max(y1 - y0, 1e-3))));
   const put = (px: number, py: number, dz: number, q: THREE.Color, w: number): number => { pos.push(px + x, py + y, z + dz); col.push(q.r, q.g, q.b, w); return pos.length / 3 - 1; };
   // The sheet itself.
-  const all = [out, ...hs], own = c.glow ? 0 : 1, first: number[] = all.map((l) => { const s = pos.length / 3; for (const p of l) put(p.x, p.y, 0, at(p.y), own); return s; }); void first; for (const [i, j, m] of THREE.ShapeUtils.triangulateShape(out, hs) as [number, number, number][]) ix.push(i, j, m);
+  const all = [out, ...hs], own = c.glow ? 0 : 1; for (const l of all) for (const p of l) put(p.x, p.y, 0, at(p.y), own); for (const [i, j, m] of THREE.ShapeUtils.triangulateShape(out, hs) as [number, number, number][]) ix.push(i, j, m);
   // Along every edge: the line outside it, light or shade inside.
   const line = c.line ?? Math.min(0.045, 0.014 + size * 0.035), lit = c.lit ?? Math.min(0.085, size * 0.10), dark = new THREE.Color(c.ink ?? '#000'); if (!c.ink) dark.copy(b).multiplyScalar(0.22).lerp(INK, 0.55);
   for (const l of all) {

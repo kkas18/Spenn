@@ -1,8 +1,9 @@
 # Spenn Teater
 
-Den nye utgaven av Spenn, laget på nytt i ekte 3D. Monstrene firer seg ned i tau på en
-teaterscene for å stjele de nybakte bollene dine. Du skyter dem ned med mat fra
-spretterten.
+Den nye utgaven av Spenn, tegnet som en tegnefilm i 2D, med dybde i lag (2.5D). Monstrene
+firer seg ned i tau på en teaterscene for å stjele de nybakte bollene dine. De henger i
+tre rekker, nær og langt bak, og noen gjemmer seg bak kulissene. Du skyter dem ned med mat
+fra spretterten.
 
 Den er et eget spill med egen app (`no.kkas18.spenn.teater`) og ligger ved siden av den
 vanlige Spenn-appen. Den rører verken appen, rekordene eller innstillingene der.
@@ -20,6 +21,9 @@ vanlige Spenn-appen. Den rører verken appen, rekordene eller innstillingene der
 | Boller | 3 | 5 |
 | Tempo | øker for hver akt | roligere hele veien |
 | Pause | dobbelttrykk eller Tilbake | to fingre eller Tilbake |
+
+Du trenger bare å sikte på monsteret slik du ser det. Maten finner selv riktig dybde, og de
+som henger foran, er ikke i veien. Treff lenger bak gir flere poeng.
 
 Et monster som når gulvet, løper etter en bolle. Treffer du tyven før den er ute av
 scenen, kommer bollen tilbake. Når alle lampene foran scenen lyser, er det showtime. Etter
@@ -45,14 +49,23 @@ brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og 
 | Mappe | Innhold |
 |---|---|
 | `src/sim/` | Reglene: tau, kast, akter, monstrenes oppførsel, oppgraderinger. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
-| `src/view/` | Alt som viser reglene: dukkene, tauene, spretterten, rekvisittene, siktet |
-| `src/gfx/` | Scenen, lyset, pelsen, søl, partikler, kameraet og etterbehandlingen |
+| `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet |
+| `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), kulissene i malte lag, søl, røyk og kameraet |
 | `src/actors/` | Hvem som er hvem, og hvordan ansikt, armer og bein beveger seg |
 | `src/audio/` | Lyder: stemmene lages i farten, resten er korte klipp |
 | `src/ui/` | Meny, innstillinger og ordene på skjermen, på norsk og engelsk |
-| `art/` | Figurene og rekvisittene, skrevet som former i Python og laget i Blender (se `art/README.md`) |
+| `art/` | Figurene og rekvisittene, skrevet som former i Python og bygd i Blender (se `art/README.md`) |
 | `android/` | Appen: én skjerm rundt siden, uten andre biblioteker |
 | `test/` | Testene |
+
+## Slik blir det en tegning
+
+Figurene er bygd som former med skjelett, slik at de kan bevege seg fritt. Det du ser, er
+likevel tegnet: `src/gfx/skin.ts` maler hver figur i to–tre flate farger med rette
+skyggekanter, `src/gfx/ink.ts` legger strek rundt og tuster av pels på, og hver figur
+flates ut til en skive på sin egen dybde. Kulissene er flate tegninger (`shapes.ts`,
+`boards.ts`, `sets.ts`) på opptil tolv forskjellige avstander. Når du sikter, flytter lagene
+seg hver for seg, og det er det som gir dybden.
 
 ## Tester
 
@@ -64,11 +77,11 @@ npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, fort
 
 | Test | Hva den passer på |
 |---|---|
-| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig |
+| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde |
 | `test/words.ts` | Lagret fremgang tåler skadet innhold, og alt er skrevet på begge språk |
 | `test/sounds.ts` | Hver av de 70 lydene: ingen klipping, ingen klikk, stemmene like sterke |
-| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen |
-| `test/phone.sh` | Appen på en telefon (i CI: en simulert): installer, start, skyt, Tilbake, hjem og inn igjen |
+| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen. `SLOW=6` foran gjør maskinen seks ganger tregere |
+| `test/phone.sh` | Appen på en telefon (i CI: en simulert): installer, start, skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |
 
 `.github/workflows/teater.yml` kjører alt dette ved hver endring, bygger appen og legger
 den ut som `spenn-teater` når alt har bestått.

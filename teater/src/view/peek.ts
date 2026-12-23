@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CAST } from '../actors/cast';
 import type { Creature } from '../actors/models';
 import { FaceName, FACES, Puppet } from '../actors/puppet';
-import { clamp, ease, fx, hump, TAU } from '../core/math';
+import { clamp, ease, fx, hump } from '../core/math';
 import type { Curtain } from '../gfx/curtain';
 import { propMesh } from './food';
 
@@ -40,6 +40,6 @@ export class Peek {
     else { x = s * 1.35; y = -1.0 + (0.72 + foot * 0.25) * k; z = 2.86; rot = 0.08 * Math.sin(this.t * 3); for (const i of [0, 1]) goal(i, sd(i) * (R + 0.12), 0.02, 0.28); if (q.mood !== 'scared') goal(1, sd(1) * (R + 0.35 + 0.15 * w), 0.7, 0.1); }
     if (q.duck > 0.1) { const d = ease.in((q.duck - 0.1) / 0.35); y -= d * (q.spot === 'pit' || q.spot === 'gap' ? 1.2 : 0); }
     if (q.bun) { const top = p.ex.top ?? 0.6; goal(0, sd(0) * 0.26, top + 0.20, 0.14); goal(1, sd(1) * 0.26, top + 0.20, 0.14); const m = Math.floor(t / 0.9) % 2; q.mood = m ? 'laugh' : 'glad'; q.bun.position.set(x - Math.sin(rot) * (top + 0.32) * p.size, y + Math.cos(rot) * (top + 0.32) * p.size, z + 0.1); q.bun.rotation.set(0.42, 0, 0.16 * Math.sin(this.t * 6), 'ZXY'); q.bun.visible = k > 0.05; }
-    p.vel.set(0, (y - q.y) / Math.max(dt, 1e-3) * 0.3, 0); q.y = y; g.position.set(x, y, z); g.rotation.z = rot; p.headTilt.to = 0.18 * Math.sin(this.t * 2.7); p.squash.to = 1 + 0.05 * hump((t % 0.6) / 0.6); p.gaze.set(aiming ? (aimX - x) * 0.2 : Math.sin(this.t * 1.3) * 0.5, aiming ? (aimY - y) * 0.1 : -0.15, 1); if (q.spot === 'top') p.gaze.multiplyScalar(-1).setZ(1); p.feel(FACES[t < 0.4 ? 'wow' : q.mood]); p.update(dt); void TAU; return open;
+    p.vel.set(0, (y - q.y) / Math.max(dt, 1e-3) * 0.3, 0); q.y = y; g.position.set(x, y, z); g.rotation.z = rot; p.headTilt.to = 0.18 * Math.sin(this.t * 2.7); p.squash.to = 1 + 0.05 * hump((t % 0.6) / 0.6); p.gaze.set(aiming ? (aimX - x) * 0.2 : Math.sin(this.t * 1.3) * 0.5, aiming ? (aimY - y) * 0.1 : -0.15, 1); if (q.spot === 'top') p.gaze.multiplyScalar(-1).setZ(1); p.feel(FACES[t < 0.4 ? 'wow' : q.mood]); p.update(dt); return open;
   }
 }

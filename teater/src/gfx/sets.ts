@@ -276,4 +276,3 @@ export class StageSet {
     this.drift = new Drift('stick', ['#ff5f8a', '#ffd23a', '#5fd0ff', '#8affa0', '#ffffff'], Math.round(22 * bits) + 6, 0.42, 0.085); this.group.add(this.drift.mesh);
   }
 }
-void TAU;

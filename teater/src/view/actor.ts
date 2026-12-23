@@ -125,9 +125,9 @@ export class ActorView {
       }
       case 'down': {
         // Sat up, seeing stars.
-        this.tilt = damp(this.tilt, 0, 9, dt); rot = this.tilt; this.lift = damp(this.lift, Math.max(0, a.ry * 0.86 - a.y), 12, dt); f = 'dizzy'; ht = Math.sin(t * 5) * 0.28; hn = Math.cos(t * 5) * 0.16; lean = Math.sin(t * 5) * 0.10; goal(0, side(0) * (R + 0.30), -a.ry / k * 0.72, 0.30); goal(1, side(1) * (R + 0.30), -a.ry / k * 0.72, 0.30); p.dangle = 0.2; yaw = clamp(-a.x * 0.12, -0.4, 0.4); this.halo(true, dt); break;
+        this.tilt = damp(this.tilt, 0, 9, dt); rot = this.tilt; this.lift = damp(this.lift, Math.max(0, a.ry * 0.86 - a.y), 12, dt); f = 'dizzy'; ht = Math.sin(t * 5) * 0.28; hn = Math.cos(t * 5) * 0.16; lean = Math.sin(t * 5) * 0.10; goal(0, side(0) * (R + 0.30), -a.ry / k * 0.72, 0.30); goal(1, side(1) * (R + 0.30), -a.ry / k * 0.72, 0.30); p.dangle = 0.2; yaw = clamp(-a.x * 0.12, -0.4, 0.4); this.halo(true); break;
       }
-      case 'exit': { rot = this.tilt; f = this.gone < 0.35 ? 'dizzy' : 'wow'; this.halo(this.gone < 0.12, dt); [x, y, z, rot, scale] = this.leave(dt, x, y + this.lift, z, s); goal(0, side(0) * 0.45, top + 0.75, 0.1); goal(1, side(1) * 0.45, top + 0.75, 0.1); break; }
+      case 'exit': { rot = this.tilt; f = this.gone < 0.35 ? 'dizzy' : 'wow'; this.halo(this.gone < 0.12); [x, y, z, rot, scale] = this.leave(dt, x, y + this.lift, z, s); goal(0, side(0) * 0.45, top + 0.75, 0.1); goal(1, side(1) * 0.45, top + 0.75, 0.1); break; }
       case 'land': { lean = 0; goal(0, side(0) * (R + 0.6), 0.2, 0.2); goal(1, side(1) * (R + 0.6), 0.2, 0.2); yaw = 0; f = 'smug'; p.dangle = 0.1; break; }
       case 'run': case 'flee': {
         const v = Math.hypot(a.vx, 0.4), len = Math.abs((p.ex.foot ?? -1) + (R > 0.7 ? 0.7 : 0.45)) + 0.25; this.steps = (this.steps + dt * v / (len * k * 1.7)) % 1; if (!froz) p.walk = this.steps; yaw = a.yaw; const w = Math.sin(this.steps * TAU);
@@ -145,7 +145,7 @@ export class ActorView {
     const h2 = p.hold; if (a.kind === 'blekk') { p.salute = damp(p.salute, a.gag === 'wave' ? 1 : 0, 9, dt); p.saluteSide = F ? -1 : 1; if (a.phase === 'hang') p.hold = (h2 ?? V()).copy(p.toBody(v3.set(0, grip(a) + 0.2, 0))); else p.hold = null; if (a.phase === 'fall') p.flapAmp = 1.2; else if (a.phase !== 'hang') p.flapAmp = 0.35; }
     if (hands > 0 && !a.boss) { const w = Math.sin(t * 1.3) * 0.02; goal(L, side(L) * 0.035, up.y + 0.13 + w, up.z); if (hands > 1) goal(F, side(F) * 0.035, up.y - 0.03 + w, up.z); }
     if (a.boss && a.phase === 'hang') for (const i of [0, 1]) { if (hands < 2 && i === F) continue; goal(i, side(i) * 1.46, 0.42, 0.20); }
-    this.dress(dt, s, f, goal);
+    this.dress(dt, s, goal);
     // ---- the whole of it
     if (a.kind === 'blekk') { const w = a.gag === 'puff' ? 0.34 * ease.out(1 - a.gagT / 1.25) : 0; this.swell = damp(this.swell, w, a.gag === 'puff' ? 10 : 22, dt); scale *= 1 + this.swell; }
     if (a.kind === 'kong' && a.gag === 'inhale') scale *= 1 + 0.05 * Math.sin(t * 20) * 0.3 + 0.05;
@@ -168,7 +168,7 @@ export class ActorView {
     if (ph === 'land') { p.squash.kick(-8); p.jig.kick(16); }
     if (ph === 'down') { this.tilt = ((a.angle + Math.PI) % TAU + TAU) % TAU - Math.PI; this.lift = 0; p.squash.kick(-9); }
     if (ph === 'over') p.squash.kick(6);
-    if (ph === 'flee' && a.bun) p.squash.kick(6); if (ph === 'leap') p.squash.kick(5); if (ph === 'exit') this.gone = 0; if (ph === 'fall') this.halo(false, 0);
+    if (ph === 'flee' && a.bun) p.squash.kick(6); if (ph === 'leap') p.squash.kick(5); if (ph === 'exit') this.gone = 0; if (ph === 'fall') this.halo(false);
   }
 
   /** The way out: sunk through the floor, hooked, or gone in smoke. */
@@ -183,7 +183,7 @@ export class ActorView {
   get left(): number { return this.gone; }
 
   /** Umbrella, saucepan, bun, food in the hand. */
-  private dress(dt: number, s: Sight, f: FaceName, goal: (i: number, x: number, y: number, z: number, tw?: number) => void): void {
+  private dress(dt: number, s: Sight, goal: (i: number, x: number, y: number, z: number, tw?: number) => void): void {
     const { a, p } = this;
     if (this.pan && !a.pan) this.losePan(); if (!this.pan && a.pan) this.wearPan();
     if (this.umbrella) {
@@ -191,7 +191,7 @@ export class ActorView {
       if (on) {
         this.brolly = damp(this.brolly, a.gag === 'shield' ? 1 : 0, 11, dt); this.brollyKick = damp(this.brollyKick, 0, 6, dt); if (this.canopy) this.canopy.uFlash.value = Math.max(0, this.canopy.uFlash.value - dt * 6); const b = this.brolly, w = Math.sin(this.t * 1.6) * 0.06, kick = this.brollyKick * Math.sin(this.t * 40) * 0.25;
         U.position.set(lerp(0.10, 0.0, b), lerp(0.42, -0.25, b), lerp(0.16, 0.55, b)); U.rotation.set(lerp(-0.05, 1.28, b) + kick, 0, w * (1 - b) + kick * 0.5); U.scale.setScalar(1 + this.brollyKick * 0.12);
-        goal(0, lerp(0.10, 0.06, b), lerp(0.60, -0.12, b), lerp(0.20, 0.62, b)); goal(1, lerp(0.10, -0.06, b), lerp(0.44, -0.20, b), lerp(0.20, 0.58, b)); void f;
+        goal(0, lerp(0.10, 0.06, b), lerp(0.60, -0.12, b), lerp(0.20, 0.62, b)); goal(1, lerp(0.10, -0.06, b), lerp(0.44, -0.20, b), lerp(0.20, 0.58, b));
       }
     }
     if (a.bun && !this.bun) { this.bun = propMesh('bolle', true, p.look); this.p.group.add(this.bun); p.squash.kick(5); } else if (!a.bun && this.bun) { this.bun.removeFromParent(); this.bun = null; }
@@ -203,13 +203,13 @@ export class ActorView {
     if (on && !this.ice) { const a = this.a, k = a.size; this.ice = iceBlock(a.rx / k * 1.22, (a.ry + a.foot) / k * 0.56); this.ice.position.set(0, (a.ry - a.foot) / k * 0.5, 0.45); this.p.group.add(this.ice); }
     if (!on && this.ice) { this.ice.removeFromParent(); this.ice = null; }
   }
-  private halo(on: boolean, dt: number): void {
+  private halo(on: boolean): void {
     if (on && !this.stars) { starGeo ??= sheet([{ shape: star(0.13), top: '#ffe04a', low: '#ffa52a', line: 0.026 }]); this.stars = new THREE.Group(); for (let i = 0; i < 4; i++) this.stars.add(new THREE.Mesh(starGeo, paintMaterial())); this.p.group.parent!.add(this.stars); }
     if (!on && this.stars) { this.stars.removeFromParent(); this.stars = null; }
-    if (this.stars) { const a = this.a, q = this.t * 5.5, r = a.rx * 0.95; this.stars.position.set(a.x, this.at.y + a.ry + 0.22, a.z); this.stars.children.forEach((c, i) => { const w = q + (i / 4) * TAU; const n = Math.sin(w); c.position.set(Math.cos(w) * r, 0.07 * Math.sin(w * 2) - n * 0.10, n * r * 0.55); c.scale.setScalar(1 + 0.22 * n); c.rotation.z = 0.25 * Math.sin(w * 2); }); void dt; }
+    if (this.stars) { const a = this.a, q = this.t * 5.5, r = a.rx * 0.95; this.stars.position.set(a.x, this.at.y + a.ry + 0.22, a.z); this.stars.children.forEach((c, i) => { const w = q + (i / 4) * TAU; const n = Math.sin(w); c.position.set(Math.cos(w) * r, 0.07 * Math.sin(w * 2) - n * 0.10, n * r * 0.55); c.scale.setScalar(1 + 0.22 * n); c.rotation.z = 0.25 * Math.sin(w * 2); }); }
   }
   /** The colour of what it is made of (for tufts and drops). */
   get colour(): string { const r = CAST[this.a.kind].suits; return r[this.a.suit % r.length]!.a; }
   juice(): string { return this.a.held ? DISH[this.a.held].juice : this.colour; }
-  dispose(): void { this.halo(false, 0); this.seat?.removeFromParent(); this.p.dispose(); if (this.umbrella) this.umbrella.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.dispose?.()); }
+  dispose(): void { this.halo(false); this.seat?.removeFromParent(); this.p.dispose(); if (this.umbrella) this.umbrella.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.dispose?.()); }
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
 import { looksWith } from '../gfx/made';
-import { disc, marks, rect, star, stroke } from '../gfx/shapes';
+import { disc, marks, star, stroke } from '../gfx/shapes';
 import { eyeMaterial } from '../gfx/skin';
 import { inkShape } from '../gfx/ink';
 import type { PerkId } from '../sim/types';
@@ -41,4 +41,4 @@ export function perkIcon(k: PerkId): THREE.Object3D {
   }
   return g;
 }
-let eye: THREE.BufferGeometry | null = null; void rect;
+let eye: THREE.BufferGeometry | null = null;

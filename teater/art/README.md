@@ -1,8 +1,11 @@
 # Models and pictures
 
-Everything the theatre is made of is written as shapes in Python and turned
-into meshes by Blender's Python module (`bpy`). Nothing is drawn or modelled by
-hand, so anything can be changed in the source and built again.
+The figures and the props are written as shapes in Python and turned into meshes by
+Blender's Python module (`bpy`). The game then draws them flat, with ink lines and tufts
+of fur (`../src/gfx/skin.ts`, `ink.ts`). The scenery, the curtain and the people in the
+stalls are flat drawings written in the game itself (`../src/gfx/shapes.ts`, `sets.ts`,
+`curtain.ts`, `guests.ts`). Nothing is drawn or modelled by hand, so anything can be
+changed in the source and built again.
 
 | File | What it holds |
 | --- | --- |
@@ -10,7 +13,8 @@ hand, so anything can be changed in the source and built again.
 | `creatures.py` | the ten monsters: bodies, bones, fur, faces |
 | `props.py` | food, frying pan, umbrella, gong, slingshot and so on |
 | `scene.py` | footlights, the crest, the moon, the audience and the title |
-| `textures.py` | the floor and the sheet of splats |
+| `textures.py` | the sheet of splats |
+| `icon.ts` | the app's icon, drawn by the game (`npm run icon`) |
 | `build.py` | mesh, occlusion, bone weights, and the GLB file |
 | `pack.mjs` | makes the files smaller and adds a lighter set of triangles for weak phones |
 
