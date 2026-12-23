@@ -6,8 +6,8 @@ og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 st
 
 ## v9.2 – Lys, vekt og tre sjefer i Spenn Teater
 
-Spillet er mer spennende og krever mer, med ny lyssetting, roligere farger og bedre fysikk.
-«Lett» er ikke blitt vanskeligere.
+Sjefene er farligere, aktene mer varierte, og du kan velge å våge mer. Lyset, fargene og
+fysikken er nye. «Lett» er ikke blitt vanskeligere.
 
 ### Lys og farger
 
@@ -24,13 +24,14 @@ Spillet er mer spennende og krever mer, med ny lyssetting, roligere farger og be
 - **Tauet kan skytes av** rett over hendene. Da faller alle som henger i det.
 - **De som henger ved siden av hverandre, dulter borti hverandre.**
 
-### Akter med en vri (fra akt 6, aldri i «Lett»)
+### Akter med en vri (aldri i «Lett»)
 
-- **Strømbrudd:** lampene går, og siktet er lykta di. Den som blir blendet, går saktere.
-- **Storm:** vinden tar med seg siktet, maten og tauene, og lynet slår ned i den som har kjele
-  på hodet.
-- **Et rødt skilt for deg som våger mer.** Skyt på det mellom to akter. Da får neste akt
-  halvparten flere monstre og en vri, mot dobbel poengsum, og en bolle hvis ingen går tapt.
+- **Strømbrudd** (fra akt 6): lampene går, og siktet er lykta di. Den som blir blendet, går saktere.
+- **Storm** (fra akt 6): vinden tar med seg siktet, maten og tauene, og lynet slår ned i den som
+  har kjele på hodet.
+- **Et rødt skilt for deg som våger mer** (fra akt 4). Skyt på det mellom to akter. Da får
+  neste akt halvparten flere monstre og en vri, mot dobbel poengsum, og en bolle hvis ingen går
+  tapt.
 
 ### Tre sjefer på rundgang
 
