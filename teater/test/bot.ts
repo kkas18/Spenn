@@ -17,12 +17,12 @@ export const HANDS = {
 export class Bot {
   private wait = 0.6; private aimT = 0; private goal: Actor | null = null; private off: [number, number] = [0, 0]; private plan: [number, number] = [0, 0]; private cut = false; private d: Dice;
   constructor(private hand: Hand, seed: number) { this.d = new Dice(seed + 5); }
-  /** Who matters most: those nearest the buns. */
+  /** Who matters most: those nearest the buns, and a boss who is on his way to them. */
   private worst(w: World): Actor | null {
     let b: Actor | null = null, bs = -Infinity;
     for (const a of w.actors) {
       if (!w.solid(a) || a.ko || a.y > 9.3 || a.frozen > 0.8) continue;
-      const s = (a.bun ? 30 : 0) + (a.phase === 'run' || a.phase === 'grab' || a.phase === 'hop' ? 20 : 0) + (a.phase === 'dive' ? 24 : 0) - a.y + (a.gag === 'shield' ? -8 : 0) + (a.gag === 'puff' || a.gag === 'hold' ? 10 : 0) + this.d.f(1.5);
+      const s = (a.bun ? 30 : 0) + (a.phase === 'run' || a.phase === 'grab' || a.phase === 'hop' ? 20 : 0) + (a.phase === 'dive' ? 24 : 0) - a.y + (a.gag === 'shield' ? -8 : 0) + (a.gag === 'puff' || a.gag === 'hold' ? 10 : 0) + (a.plot && a.plot.need > 0 && (a.plot.now === 'swing' || a.plot.now === 'sweep') ? 22 : 0) + this.d.f(1.5);
       if (s > bs) { bs = s; b = a; }
     }
     return b;

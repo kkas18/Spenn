@@ -1,7 +1,9 @@
 import { Dice } from '../core/math';
 import { CAST } from '../actors/cast';
 import type { Creature } from '../actors/models';
+import { bossOf, isBoss } from './bosses';
 import type { Mode, Twist } from './types';
+export { bossOf, isBoss };
 
 /** Who comes on, when and where: `gap` is the wait after the one before, `row`
  *  how far in (0 in front), `peek` that it does not come down on a rope but
@@ -14,7 +16,6 @@ export const LANES = [-2.15, -1.1, 0, 1.1, 2.15];
 export const ROWS = [{ z: 0.3, wide: 0.98 }, { z: -1.9, wide: 1.09 }, { z: -4.6, wide: 1.26 }] as const;
 /** Those who like to hide behind the scenery. */
 export const PEEKERS: readonly Creature[] = ['lodden', 'klump', 'prikk', 'gele'];
-export const isBoss = (n: number): boolean => n % 5 === 0;
 /** The set changes every other act; the king always has his castle. */
 export const setOf = (n: number): 'natt' | 'skog' | 'slott' | 'hav' | 'godteri' => { if (isBoss(n)) return 'slott'; const k = Math.floor(((n - 1) % 20) / 5) * 2 + ((n - 1) % 5 >= 2 ? 1 : 0); return (['natt', 'skog', 'hav', 'godteri'] as const)[k % 4]!; };
 
@@ -55,9 +56,9 @@ export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = 
   if (FIRST[n]) return act(FIRST[n]!.map(([k, g, l, r, m]) => cue(k, g * 1.2, l, r, m)), false, n >= 2);
   const cues: Cue[] = [], boss = isBoss(n);
   if (boss) {
-    cues.push({ kind: 'kong', gap: 0.6, x: 0, n: 1, row: 0, peek: false });
-    for (let i = 0; i < 2 + Math.floor(n / 5) * 2; i++) cues.push(cue(d.pick(n > 5 ? ['lodden', 'prikk', 'flaks', 'dusk'] as const : ['lodden', 'prikk', 'flaks'] as const), 7.5, d.pick([0, 4]), i % 2, i % 2 ? 1 : 3));
-    return act(cues, true, false);
+    cues.push({ kind: bossOf(n), gap: 0.6, x: 0, n: 1, row: 0, peek: false }); const k = Math.floor(n / 5);
+    for (let i = 0; i < (easy ? 2 + k * 2 : 5 + k * 3); i++) cues.push(cue(d.pick(n > 5 ? ['lodden', 'prikk', 'flaks', 'dusk'] as const : ['lodden', 'prikk', 'flaks'] as const), easy ? 7.5 : i ? Math.max(2.2, 4.8 - n * 0.11) : 6, d.pick([0, 4]), i % 2, i % 2 ? 1 : 3));
+    return { ...act(cues, true, false), ...(easy ? {} : { cap: Math.min(cap, 4 + Math.floor(n / 10)) }) };
   }
   let left = 11 + n * 2.6 + Math.max(0, n - 6) * 1.2; const gap = Math.max(0.34, 1.9 - n * 0.135); let was: Creature | null = null, lane = 2, inkers = 0;
   while (left > 0) {

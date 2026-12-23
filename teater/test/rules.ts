@@ -59,7 +59,7 @@ it('Lett is kinder: more buns, larger sight, slower', () => {
 });
 // ---- the stage in depth: three rows, scenery between them, a hill to hide behind
 /** What a test may touch that a game may not. */
-interface Inside { enter(kind: Creature, x: number, n?: number, row?: number): void; hide(kind: Creature, x: number): void; pace(a: Actor): number; grip(a: Actor): number; hangAt(a: Actor): void }
+interface Inside { enter(kind: Creature, x: number, n?: number, row?: number): void; hide(kind: Creature, x: number): void; pace(a: Actor): number; grip(a: Actor): number; hangAt(a: Actor): void; strike(a: Actor, food: Food, dmg: number, hx: number, hy: number, x: number, y: number, z: number, mouth: boolean): void }
 /** An empty stage with these on it, hanging still at the height given: kind, x, y, row. */
 function stage(list: [Creature, number, number, number][], mode: Mode = 'vanlig'): { w: World; a: Actor[] } {
   const w = new World(7, mode); w.begin(1); w.act.cues.length = 0; w.act.cues.push({ kind: 'lodden', gap: 999, x: 0, n: 1, row: 0, peek: false }); (w as unknown as { cueT: number }).cueT = 999; w.things.length = 0;
@@ -185,6 +185,26 @@ it('who dares gets half as many again, double points, and a bun if none is lost;
   const pay = (dared: boolean): number => { const { w, a } = stage([['lodden', 0, 5, 0]]); w.act = { ...w.act, dared }; a[0]!.hp = 1; at(w, a[0]!, -0.5); w.release(); run(w, 1); is(a[0]!.ko, 'not hit'); return w.score; }; same(pay(true), pay(false) * 2, 'the points');
   const end = (plate: number, lose = 0): [string | null, number, boolean] => { const w = new World(3); w.plate = plate; w.dared = true; w.begin(7); w.plate -= lose; w.act.cues = []; w.actors = []; const c = run(w, 1.5).find((e) => e.t === 'clear'); is(c?.t === 'clear', 'it does not end'); return [c.won, w.plate, w.dared]; }; same([end(3), end(5), end(6), end(3, 1)], [['bun', 4, false], ['bun', 6, false], ['bonus', 6, false], [null, 2, false]], 'the prize');
   const w = new World(5); w.dared = true; const s = World.load(JSON.parse(JSON.stringify(w.save())) as ReturnType<World['save']>); is(s.dared, 'it is forgotten when the page is closed'); s.begin(8); is(s.act.dared, 'and does not count'); s.dared = false; s.begin(9); is(!s.act.dared, 'it goes on for ever');
+});
+// ---- the bosses
+const smack = (w: World, a: Actor, mouth = false): void => (w as unknown as Inside).strike(a, 'tomat', 1, 0, 0, a.x, a.y, a.z + a.rx, mouth);
+/** Kong Rap on his swing, when he has greeted the house. */
+function king(mode: Mode = 'vanlig', hp = 0): { w: World; k: Actor } { const { w, a } = stage([['kong', 0, 6.1, 0]], mode), k = a[0]!; if (hp) k.hp = hp; k.b = 2; k.gag = null; if (mode === 'vanlig') Object.assign(k.plot!, { now: 'rest', t: 0, T: 0 }); return { w, k }; }
+it('the king takes a run-up: enough hits stop him, else he comes for a bun, and more hits make him let go of it', () => {
+  const swing = (hits: number, mouth = false): { w: World; k: Actor; ev: Ev[]; had: number } => { const { w, k } = king(), had = w.plate, ev = run(w, 0.1); is(k.plot!.now === 'swing' && ev.some((e) => e.t === 'huff'), 'he takes no run-up'); for (let i = 0; i < hits; i++) { smack(w, k, mouth); ev.push(...run(w, 0.2)); } return { w, k, ev, had }; };
+  for (const [n, mouth] of [[5, false], [3, true]] as const) { const { w, k, ev, had } = swing(n, mouth); same(k.plot!.now, 'giddy', `${n} hits${mouth ? ' in the mouth' : ''}`); is(ev.some((e) => e.t === 'brake'), 'nobody is told'); is(!run(w, 3).some((e) => e.t === 'sweep') && w.plate === had, 'he comes all the same'); }
+  const { w, k, ev, had } = swing(1); ev.push(...run(w, 6)); const s = ev.findIndex((e) => e.t === 'sweep'), g = ev.findIndex((e) => e.t === 'grab'); is(s >= 0 && g > s && k.bun && w.plate === had - 1, `one hit is enough: ${JSON.stringify(k.plot)}`); is(k.plot!.now === 'gloat' && k.phase === 'hang', 'he does not show it off');
+  for (let i = 0; i < 5; i++) { smack(w, k); ev.push(...run(w, 0.05)); } is(!k.bun && ev.some((e) => e.t === 'saved') && w.plate === had, 'the bun is not back');
+  const b = swing(0); let eaten = false; for (let t = 0; t < 9 && !eaten; t += STEP) eaten = run(b.w, STEP).some((e) => e.t === 'stolen'); is(eaten && !b.k.bun && b.w.plate === b.had - 1, 'nobody hits him, and he does not eat it');
+  // On his way down it is not too late.
+  const c = swing(4), P = (): string => c.k.phase; for (let t = 0; t < 6 && P() !== 'swoop'; t += STEP) c.w.update(STEP); same([P(), c.k.plot!.need], ['swoop', 1], 'after four hits'); smack(c.w, c.k); run(c.w, 2); is(!c.k.bun && c.w.plate === c.had, 'hit on the way down he takes one all the same'); is(Math.abs(c.k.x) < 2.2 && P() === 'hang', 'he does not come up again');
+});
+it('when he has had enough he jumps down and goes for the buns; when he falls the act is over', () => {
+  const { w, k } = king('vanlig', 7); const ev = run(w, 2.6); is(k.plot!.now === 'stomp' && ev.some((e) => e.t === 'land' && e.id === k.id), `still up there: ${k.phase} ${k.plot!.now}`); const t0 = run(w, 12); is(t0.some((e) => e.t === 'stolen'), 'he does not eat');
+  const b = king('vanlig', 1); (b.w as unknown as Inside).enter('lodden', 1.5); b.w.act.cues.push({ kind: 'lodden', gap: 9, x: 0, n: 1, row: 0, peek: false }); smack(b.w, b.k); is(b.k.ko && b.w.actors.every((a) => a.ko), 'the others stay on'); is(run(b.w, 6).some((e) => e.t === 'clear'), 'the act goes on without him'); same(b.w.tally.kings, 1, 'bosses counted');
+});
+it('Lett: the king is the one he always was, and only burps', () => {
+  for (let s = 1; s <= 6; s++) { const { w, k } = king('lett'); for (let i = 0; i < s; i++) w.dice.f(); const ev = run(w, 16); is(!ev.some((e) => e.t === 'huff' || e.t === 'sweep' || e.t === 'grab'), 'he comes for a bun'); is(ev.filter((e) => e.t === 'inhale').length >= 1 && !k.ko, 'he does not burp'); }
 });
 it('Lett: whoever is tapped gets hit, also on the move', () => {
   // The rest is taken by somebody, or something, that stands in the way.

@@ -158,6 +158,8 @@ export class Bits {
   /** The flash of a blow, and dashes that shoot out of it. */
   burst(p: THREE.Vector3, size: number, c: string, life = 0.24): void { this.add(K.burst, p.x, p.y, p.z + 0.25, 0, 0, 0, size, life, c, { grow: 0.45, turn: fx.f(TAU) }); }
   dashes(p: THREE.Vector3, n: number, c: string, from = 0.5, speed = 9, size = 0.055): void { const o = fx.f(TAU); for (let i = 0; i < n; i++) { const a = o + ((i + fx.f(-0.25, 0.25)) / n) * TAU, x = Math.cos(a), y = Math.sin(a), s = speed * fx.f(0.7, 1.2); this.add(K.dash, p.x + x * from, p.y + y * from, p.z + 0.22, x * s, y * s, 0, size * fx.f(0.7, 1.3), fx.f(0.16, 0.26), c, { drag: 7 }); } }
+  /** Lines in the air after somebody who rushes past. */
+  wake(p: THREE.Vector3, vx: number, vy: number, c = '#fff4d0'): void { if (Math.hypot(vx, vy) > 2 && fx.chance(0.5)) this.add(K.dash, p.x, p.y, p.z, vx * 0.12, vy * 0.12, 0, fx.f(0.035, 0.065), fx.f(0.16, 0.28), c, { alpha: 0.8 }); }
   steam(p: THREE.Vector3): void { this.add(K.steam, p.x, p.y, p.z, 0, 0.42, 0, fx.f(0.15, 0.21), 1.5, '#fff6e8', { alpha: 0.55 }); }
   flame(p: THREE.Vector3, n: number, size = 0.22): void { for (let i = this.many(n); i > 0; i--) this.add(K.flame, p.x + fx.f(-0.15, 0.15), p.y + fx.f(-0.15, 0.15), p.z, fx.f(-0.5, 0.5), fx.f(0.6, 1.8), 0, size * fx.f(0.7, 1.4), fx.f(0.25, 0.5), '#ffffff', { grow: 0.4, spin: fx.f(-3, 3) }); }
   zed(p: THREE.Vector3): void { this.add(K.note, p.x, p.y, p.z, 0.35, 0.75, 0, 0.10, 1.5, '#dfe8ff', { grow: 2.0, turn: fx.f(-0.25, 0.25), spin: fx.f(-0.2, 0.2) }); }

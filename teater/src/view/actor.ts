@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAST } from '../actors/cast';
 import { model } from '../actors/models';
 import { FaceName, FACES, Puppet } from '../actors/puppet';
-import { clamp, damp, ease, hump, lerp, smooth, TAU } from '../core/math';
+import { clamp, damp, ease, fx, hump, lerp, smooth, TAU } from '../core/math';
 import type { Bits } from '../gfx/bits';
 import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
 import { disc, marks, rect, star, stroke } from '../gfx/shapes';
@@ -74,7 +74,7 @@ export class ActorView {
   /** Hair on end: lightning is on its way. Struck: black with soot, and only the eyes are left. */
   bristle(): void { this.p.stir = 1; }
   zapped(): void { this.p.stir = 1.6; this.soot = 2.2; this.p.shine(1, 0.10); this.p.hitBy(v1.set(0.4, 0, 0), 1.5); }
-  private soot = 0;
+  private soot = 0; /** In which hand a boss holds what it has taken. */ private loot = 0;
   losePan(): void { if (this.pan) { this.pan.removeFromParent(); (this.pan.material as THREE.Material).dispose(); this.pan = null; this.p.hatUp.kick(3); } }
   bounceUmbrella(col: string): void { this.brollyKick = 1; const c = this.canopy; if (c) { c.uSplat.value[0]!.set(0.1, 0.46, 0.25, 0.44); c.uSplatCol.value[0]!.set(col); c.uFlash.value = 0.28; } }
   /** The top of its head, on the stage. */
@@ -109,7 +109,10 @@ export class ActorView {
         else if (gg === 'tease') { hands = 1; const w = Math.sin(t * 22); goal(F, side(F) * (R * 0.98 + 0.08 * w), top * 0.80, 0.22, 0.9 * w * side(F)); ht = 0.24 * Math.sin(t * 7); nod = 0.12; p.wag = 0.8; f = wary ? 'smug' : 'tease'; }
         else if (gg === 'butt') { hands = 1; back = true; yaw = -0.2 * side(F); lean = 0.24 * Math.sin(t * 15); p.wag = 1.1; nod = 0.25; goal(F, side(F) * 0.40, -0.28 + 0.14 * Math.abs(Math.sin(t * 15)), -R * 0.9); hturn = -1.0 * side(F); }
         else if (gg === 'laugh') { hands = 1; const w = Math.sin(t * 24); goal(F, side(F) * 0.24, -0.12, R * 1.02); nod = -0.16 + 0.05 * w; p.squash.to = 1; if (dt > 0) p.squash.kick(w * 28 * dt); p.dangle = 2.6; ht = 0.10 * w; if (a.boss) hands = 2; }
+        else if (gg === 'swing' && a.boss) { const q = a.rope?.om ?? 0; lean = clamp(-q * 0.24, -0.32, 0.32); yaw = clamp(q * 0.5, -0.5, 0.5); p.dangle = 5; nod = 0.10; f = a.hurt < 0.45 ? 'ouch' : Math.abs(a.x) > 0.8 ? 'laugh' : 'scream'; }
         else if (gg === 'swing') { nod = a.rope ? clamp(a.rope.om * 0.5, -0.6, 0.6) : 0; p.dangle = 2.2; f = 'laugh'; }
+        else if (gg === 'giddy') { ht = Math.sin(t * 5) * 0.26; hn = Math.cos(t * 5) * 0.14; lean = Math.sin(t * 3.3) * 0.12; p.dangle = 0.8; f = a.hurt < 0.3 ? 'ouch' : 'dizzy'; }
+        else if (gg === 'gloat') { hands = 1; const w = Math.sin(t * 8), T = a.plot, late = T ? smooth(T.T - 0.55, T.T - 0.1, T.t) : 0; goal(F, side(F) * lerp(1.42, 0.42, late), lerp(1.05 + 0.10 * w, 0.30, late), lerp(0.55, 1.45, late)); ht = -0.14 * side(F) + 0.05 * w; yaw = 0.22 * side(F) * (1 - late); f = a.hurt < 0.35 ? 'ouch' : late > 0.1 ? 'scream' : 'tease'; p.wag = 0.8; }
         else if (gg === 'nap') { hn = 0.42 + 0.05 * Math.sin(t * 2.4); lean = 0.05; if (dt > 0) p.squash.kick(Math.sin(t * 2.4) * 5 * dt); f = wary ? 'wow' : 'sleepy'; if ((this.zed -= dt) < 0) { this.zed = 0.55; s.bits.zed(v1.set(a.x + 0.35 * k, a.y + top * k + 0.25, a.z + 0.3)); } }
         else if (gg === 'hold') { hands = 1; const w = a.gagT, wind = smooth(0.95, 0.4, w), out = smooth(0.16, 0.0, w); goal(F, side(F) * lerp(0.62, 0.35, out), lerp(0.25, 0.75, wind) - out * 0.4, lerp(0.35, -0.45, wind) + out * 1.7); yaw += side(F) * -0.4 * wind + out * 0.6 * side(F); f = 'smug'; }
         else if (gg === 'puff') { p.tremble = 1.4; f = 'shut'; hands = 2; }
@@ -117,8 +120,13 @@ export class ActorView {
         else if (gg === 'burp') { nod = 0.34; hn = 0.1; p.tremble = 2.5; f = 'scream'; }
         else if (gg === 'cough') { nod = 0.14 + 0.16 * Math.max(0, Math.sin(t * 16)); f = 'ouch'; }
         if (wary) { p.tremble = Math.max(p.tremble, a.aimed > 0.5 ? 1 : 0.4); lean += clamp((a.x - s.aimX) * 0.4, -0.22, 0.22); }
-        if (a.boss && gg !== 'laugh') p.dangle = 1.6;
+        if (a.boss && (!gg || gg === 'inhale' || gg === 'burp' || gg === 'cough')) p.dangle = 1.6; this.halo(gg === 'giddy');
         break;
+      }
+      case 'swoop': {
+        // Flat out along the arc, one hand on the rope and the other after the buns.
+        const T = a.plot!, q = clamp(T.t / T.T), near = hump(clamp((q - 0.22) / 0.52)), g = a.side > 0 ? 0 : 1; hands = 1; rot = clamp((a.rope?.th ?? 0) * 0.8 - a.vx * 0.035 * hump(q), -0.6, 0.6); lean = -0.10 * a.side * hump(q); yaw = clamp(a.vx * 0.10, -0.6, 0.6); p.dangle = 6; nod = 0.30 * near;
+        for (const i of [0, 1]) if (i === g) goal(i, a.bun ? side(i) * 1.42 : lerp(side(i) * 1.5, (s.plate.x - a.x) / k, near), a.bun ? 0.85 : lerp(0.5, clamp((s.plate.y + 0.1 - a.y) / k, -1.5, 0.4), near), a.bun ? 0.55 : lerp(0.3, 0.9, near)); f = a.hurt < 0.35 ? 'ouch' : T.over && !a.bun ? 'wow' : 'scream'; s.bits.wake(v1.set(a.x - Math.sign(a.vx) * a.rx * fx.f(0.5, 1), a.y + fx.f(-a.ry, a.ry) * 0.9, a.z - 0.2), a.vx, a.vy); break;
       }
       case 'leap': { rot = a.angle; const q = clamp(a.t / a.b); goal(0, a.side * 0.75, 0.55 + 0.3 * q, 0.1); goal(1, a.side * 0.55, 0.75, 0.0); lean = -a.side * 0.5 * hump(q); p.dangle = 3; f = 'laugh'; yaw = a.side * 0.5; if (!arms.length) hands = 0; break; }
       case 'peek': {
@@ -159,7 +167,7 @@ export class ActorView {
     // ---- arms on the rope
     const h2 = p.hold; if (a.kind === 'blekk') { p.salute = damp(p.salute, a.gag === 'wave' ? 1 : 0, 9, dt); p.saluteSide = F ? -1 : 1; if (a.phase === 'hang' || a.gape > 0) p.hold = (h2 ?? V()).copy(p.toBody(v3.set(0, grip(a) + 0.2, 0))); else p.hold = null; if (a.phase === 'fall') p.flapAmp = 1.2; else if (a.phase !== 'hang') p.flapAmp = 0.35; }
     if (hands > 0 && !a.boss) { const w = Math.sin(t * 1.3) * 0.02; goal(L, side(L) * 0.035, up.y + 0.13 + w, up.z); if (hands > 1) goal(F, side(F) * 0.035, up.y - 0.03 + w, up.z); }
-    if (a.boss && a.phase === 'hang') for (const i of [0, 1]) { if (hands < 2 && i === F) continue; goal(i, side(i) * 1.46, 0.42, 0.20); }
+    if (a.boss && (a.phase === 'hang' || a.phase === 'swoop')) { const free = a.phase === 'swoop' ? (a.side > 0 ? 0 : 1) : F; for (const i of [0, 1]) { if (hands < 2 && i === free) continue; goal(i, side(i) * 1.46, 0.42, 0.20); } if (a.bun) this.loot = free; }
     this.dress(dt, s, goal); this.trail(dt, rot);
     // ---- the whole of it
     if (a.kind === 'blekk') { const w = a.gag === 'puff' ? 0.34 * ease.out(1 - a.gagT / 1.25) : 0; this.swell = damp(this.swell, w, a.gag === 'puff' ? 10 : 22, dt); scale *= 1 + this.swell; }
@@ -174,7 +182,7 @@ export class ActorView {
     // ---- cold and hot
     if (this.soot > 0 || p.look.uSoot.value > 0) { this.soot = Math.max(0, this.soot - dt); p.look.uSoot.value = this.soot > 0 ? clamp(this.soot * 2) : 0; } const cold = p.look.uFrost, heat = p.look.uHeat; cold.value = damp(cold.value, froz ? 1 : 0, froz ? 16 : 8, dt); heat.value = damp(heat.value, a.hot > 0 ? 1 : 0, a.hot > 0 ? 20 : 3, dt); this.freeze(froz);
     p.update(froz ? Math.min(dt, 1e-5) + 1e-6 : dt, s.real ?? dt);
-    if (this.seat) { const on = a.phase === 'hang'; this.seat.visible = on; if (on) { this.seat.position.set(a.x + Math.sin(rot) * 1.28 * k, a.y - Math.cos(rot) * 1.28 * k, a.z + 0.05); this.seat.rotation.z = rot; } }
+    if (this.seat) { const on = a.phase === 'hang' || a.phase === 'swoop'; this.seat.visible = on; if (on) { this.seat.position.set(a.x + Math.sin(rot) * 1.28 * k, a.y - Math.cos(rot) * 1.28 * k, a.z + 0.05); this.seat.rotation.z = rot; } }
   }
 
   /** The end of the rope: stiff with fright at first, then it flutters after. */
@@ -216,7 +224,8 @@ export class ActorView {
       }
     }
     if (a.bun && !this.bun) { this.bun = propMesh('bolle', true, p.look); this.p.group.add(this.bun); p.squash.kick(5); } else if (!a.bun && this.bun) { this.bun.removeFromParent(); this.bun = null; }
-    if (this.bun) { const top = p.ex.top ?? 0.6; this.bun.position.set(0, top + 0.30 + 0.03 * Math.sin(this.t * 15), 0.06); this.bun.rotation.set(0.42, 0, 0.14 * Math.sin(this.t * 9)); this.bun.scale.setScalar(0.95 / a.size); if (a.kind === 'flaks') this.bun.position.set(0, (p.ex.foot ?? -0.5) - 0.22, 0.1); }
+    if (this.bun && a.boss) { const m = p.arms[this.loot]!; this.bun.position.copy(m.now).add(p.restOf('body')).add(v1.set(m.s * 0.10, 0.20, 0.22)); this.bun.rotation.set(0.42, 0, 0.16 * Math.sin(this.t * 7)); this.bun.scale.setScalar(1.15 / a.size); }
+    else if (this.bun) { const top = p.ex.top ?? 0.6; this.bun.position.set(0, top + 0.30 + 0.03 * Math.sin(this.t * 15), 0.06); this.bun.rotation.set(0.42, 0, 0.14 * Math.sin(this.t * 9)); this.bun.scale.setScalar(0.95 / a.size); if (a.kind === 'flaks') this.bun.position.set(0, (p.ex.foot ?? -0.5) - 0.22, 0.1); }
     if (a.held && !this.held) { this.held = foodMesh(a.held, p.look); this.held.scale.multiplyScalar(1 / a.size); this.p.group.add(this.held); } else if (!a.held && this.held) { this.held.removeFromParent(); this.held = null; }
     if (this.held) { const m = p.arms[1 - this.hand]; if (m) this.held.position.copy(m.now).add(v1.set(m.s * 0.06, 0.10, 0.05)); this.held.rotation.z = Math.sin(this.t * 7) * 0.25; }
   }

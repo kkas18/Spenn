@@ -1,16 +1,14 @@
 import { clamp, Dice, lerp } from '../core/math';
 import { CAST, wardrobe } from '../actors/cast';
 import type { Creature } from '../actors/models';
+import { boss, cast, lower, play, strength, struck, sweep, WORTH } from './bosses';
 import { HELP_LEVEL, kit, LEAD_LEVEL } from './day';
 import { Act, LANES, ROWS, setOf, twists, write } from './director';
 import { noPerks, PERK_IDS, PERKS } from './perks';
+import { BACK, EDGE, EYE, HILL, PLATE, RUSH, SIDE, SLING, STEP, TOP, wide, WING } from './place';
 import type { Actor, Ev, Food, Gag, Label, Mode, PerkId, Rope, Scenery, Shot, Thing } from './types';
 
-export const STEP = 1 / 120;
-export const TOP = 11.4, WING = 4.1, EDGE = 2.75, SIDE = 3.1;
-export const PLATE = { x: 0, y: 0.62, z: 1.3 }, SLING = { x: 0, y: 1.55, z: 7.35 }, EYE = { y: 6, z: 16 };
-/** The painted sky, and the hill that hides the floor behind it. */
-export const BACK = -7.5, HILL = -2.95;
+export { BACK, EYE, HILL, PLATE, SLING, STEP, TOP };
 const G = 21, SWING = 17, SHOT_G = 20, BEHIND = HILL + 0.4;
 /** How near one that was knocked off must pass to be led into somebody, and how hard a push it takes to lose the grip. */
 const HELP = 0.4, LOSE = 3.6;
@@ -18,14 +16,10 @@ const HELP = 0.4, LOSE = 3.6;
 const DARK_AT = 1.1, FULL = 6; export const BEAM = 1.7;
 /** How far the wind takes the sight (metres, at its hardest), how hard it bends the way of the food, and how it pulls at the ropes. */
 const DRIFT = 1.8, BEND = 5, PULL = 4.6;
-/** How fast one that is in a hurry comes down, until it is in the picture. */
-const RUSH = 8;
 /** How long food is in the air on its way to something this far off. */
 export const flight = (d: number): number => 0.30 + d * 0.0175;
 /** Where one can hide behind the hill and still be seen from the seats (the gong stands to the right). */
 const HIDES = [-2.35, -1.25, -0.15, 0.9];
-/** Things look smaller further in: how much wider the stage is there than at z 0. */
-const wide = (z: number): number => (EYE.z - z) / EYE.z;
 
 /** Half width, half height, feet below the middle. */
 const BODY: Record<Creature, [number, number, number]> = {
@@ -134,7 +128,8 @@ export class World {
   get wait(): number { return this.show > 0 ? 0.13 : (this.mode === 'lett' ? 0.34 : 0.40) * 0.84 ** this.perks.quick; }
   /** How slowly the world goes while somebody takes aim. */
   get calm(): number { return this.aim.on && this.show <= 0 ? [1, 0.68, 0.46][this.perks.calm]! : 1; }
-  private ev(e: Ev): void { this.events.push(e); }
+  /** (For the bosses too, as are the others below that are not private.) */
+  ev(e: Ev): void { this.events.push(e); }
   drain(): Ev[] { const e = this.events; this.events = []; return e; }
   find(id: number): Actor | undefined { return this.actors.find((a) => a.id === id); }
 
@@ -298,7 +293,7 @@ export class World {
     const act = this.act, on = this.actors.filter((a) => a.phase !== 'down' && a.phase !== 'exit' && !a.ko && !a.small).length;
     if (this.actTime > this.pinataAt && this.show <= 0) { this.pinataAt = Infinity; const t = this.thing('pinata', this.dice.sign() * 1.35, 10.6, 0.1, 0.44); t.state = 'in'; t.hp = 3; this.things.push(t); }
     if (!act.cues.length) return;
-    const c = act.cues[0]!, show = this.show > 0; if ((on >= act.cap || (show && this.show < 0.8)) && c.kind !== 'kong') return;
+    const c = act.cues[0]!, show = this.show > 0; if ((on >= act.cap || (show && this.show < 0.8)) && !boss(c.kind)) return;
     // An empty stage is filled at once, and in showtime everybody wants to be on.
     this.cueT -= h * (show ? 9 : on === 0 ? 6 : on === 1 && !act.boss ? 1.7 : 1);
     if (this.cueT > 0) return;
@@ -309,11 +304,11 @@ export class World {
   /** Behind the hill, waiting to pop up. */
   private hide(kind: Creature, x: number): void { const a = this.make(kind, HIDES.reduce((b, l) => (Math.abs(l - x) < Math.abs(b - x) ? l : b)), 2); a.z = HILL - 0.22; a.phase = 'peek'; a.pan = false; a.y = -a.ry - 0.6; a.b = this.dice.f(0.5, 0.9); a.a = this.mode === 'lett' ? 3 : 2; this.actors.push(a); const first = !this.met.has(kind); this.met.add(kind); this.ev({ t: 'enter', id: a.id, first }); }
   private enter(kind: Creature, x: number, n = 1, row = 0): void {
-    const rope: Rope | null = kind === 'flaks' || kind === 'dusk' ? null : { ax: x, len: 1.0, th: this.dice.f(-0.05, 0.05), om: 0, drive: kind === 'slenga' ? 0.30 : kind === 'kong' ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.act.n, 8) * 0.012), tick: 0 };
+    const rope: Rope | null = kind === 'flaks' || kind === 'dusk' ? null : { ax: x, len: 1.0, th: this.dice.f(-0.05, 0.05), om: 0, drive: kind === 'slenga' ? 0.30 : boss(kind) ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.act.n, 8) * 0.012), tick: 0 };
     const low = this.show > 0 ? this.dice.f(4.4, 7.2) : 0;
     for (let i = 0; i < n; i++) {
       const a = this.make(kind, x, row, false); if (i) a.z = this.actors[this.actors.length - 1]!.z; a.rope = rope; a.off = i * 0.98; a.nextGag = this.dice.f(1.6, 3.6);
-      if (kind !== 'kong') a.rush = this.show > 0 ? low : 8.3;
+      if (!a.boss) a.rush = this.show > 0 ? low : 8.3;
       if (rope) { rope.len = Math.max(rope.len, 0.9); this.hangAt(a); } else { a.phase = kind === 'flaks' ? 'fly' : 'float'; a.y = 9.9; a.a = this.dice.f(6.28); a.b = kind === 'flaks' ? (this.show > 0 ? Math.max(low, 5.4) : 8.6 - this.dice.f(1.4)) : x; }
       if (kind === 'flaks') a.x = a.vx = 0;
       this.actors.push(a); const first = !this.met.has(kind); this.met.add(kind); this.ev({ t: 'enter', id: a.id, first: first && i === 0 });
@@ -321,29 +316,29 @@ export class World {
     }
   }
   private make(kind: Creature, x: number, row = 0, small = false): Actor {
-    const c = CAST[kind], b = BODY[kind], k = c.size * (small ? 0.62 : 1), d = this.dice, boss = kind === 'kong', wear = wardrobe(kind, setOf(this.act.n));
-    const hp = boss ? Math.round((this.mode === 'lett' ? 9 : 13) + Math.max(0, this.act.n / 5 - 1) * 5) : c.hp + (this.act.n > 9 && c.hp > 1 ? 1 : 0) + (this.act.n > 14 ? 1 : 0);
-    const a: Actor = { id: this.ids++, kind, suit: wear[d.i(wear.length)] ?? 0, size: k, rx: b[0] * k, ry: b[1] * k, foot: b[2] * k, x, y: 10.4, z: boss ? -0.7 : ROWS[row]!.z + d.f(-0.2, 0.2), vx: 0, vy: 0, vz: 0, phase: 'hang', t: 0, hp, max: hp, pan: kind === 'klump' || ((kind === 'lodden' || kind === 'slenga') && this.act.n > 5 && d.chance(Math.min(0.6, (this.act.n - 5) * 0.09) * (this.mode === 'lett' ? 0.5 : 1))), umbrella: kind === 'dusk', bun: false, ko: false, small, boss, rope: null, off: 0, face: d.pick(c.moods), gag: null, gagT: 0, nextGag: 3, angle: 0, spin: 0, yaw: 0, frozen: 0, hot: 0, chain: 0, took: 0, air: 0, hurt: 9, aimed: 0, lit: 0, a: boss ? 4.5 : d.f(2.5, 5), b: 0, held: null, exit: d.pick(['trap', 'trap', 'hook', 'poof'] as const), side: d.sign(), rush: 0, gape: 0, to: 0, eta: 0 };
-    return a;
+    const c = CAST[kind], b = BODY[kind], k = c.size * (small ? 0.62 : 1), d = this.dice, chief = boss(kind), wear = wardrobe(kind, setOf(this.act.n));
+    const hp = chief ? Math.round(strength(this.act.n, this.mode)) : c.hp + (this.act.n > 9 && c.hp > 1 ? 1 : 0) + (this.act.n > 14 ? 1 : 0);
+    const a: Actor = { id: this.ids++, kind, suit: wear[d.i(wear.length)] ?? 0, size: k, rx: b[0] * k, ry: b[1] * k, foot: b[2] * k, x, y: 10.4, z: chief ? -0.7 : ROWS[row]!.z + d.f(-0.2, 0.2), vx: 0, vy: 0, vz: 0, phase: 'hang', t: 0, hp, max: hp, pan: kind === 'klump' || ((kind === 'lodden' || kind === 'slenga') && this.act.n > 5 && d.chance(Math.min(0.6, (this.act.n - 5) * 0.09) * (this.mode === 'lett' ? 0.5 : 1))), umbrella: kind === 'dusk', bun: false, ko: false, small, boss: chief, rope: null, off: 0, face: d.pick(c.moods), gag: null, gagT: 0, nextGag: 3, angle: 0, spin: 0, yaw: 0, frozen: 0, hot: 0, chain: 0, took: 0, air: 0, hurt: 9, aimed: 0, lit: 0, a: chief ? 4.5 : d.f(2.5, 5), b: 0, held: null, exit: d.pick(['trap', 'trap', 'hook', 'poof'] as const), side: d.sign(), rush: 0, gape: 0, to: 0, eta: 0 };
+    if (chief) cast(this, a); return a;
   }
   private thing(kind: Thing['kind'], x: number, y: number, z: number, r: number): Thing { return { id: this.ids++, kind, x, y, z, vx: 0, vy: 0, vz: 0, r, hp: 1, state: 'rest', t: 0, spin: 0, angle: 0 }; }
 
   // ------------------------------------------------------------ how they move
 
-  private grip(a: Actor): number { return a.ry + (a.boss ? 0.55 : a.kind === 'gele' ? 0.05 : 0.42) * a.size; }
+  grip(a: Actor): number { return a.ry + (a.boss ? 0.55 : a.kind === 'gele' ? 0.05 : 0.42) * a.size; }
   private hangAt(a: Actor): void { const R = a.rope!, L = R.len - a.off + this.grip(a), x = R.ax + Math.sin(R.th) * L, y = TOP - Math.cos(R.th) * L; a.vx = (x - a.x) / STEP; a.vy = (y - a.y) / STEP; a.x = x; a.y = y; }
   /** How fast they come on. It never stops rising: every run ends some time. */
   private pace(a: Actor): number { const n = this.act.n, late = (k: number): number => Math.max(0, n - k); return CAST[a.kind].pace * 1.34 * (1 + 0.10 * (n - 1) + 0.11 * late(5) + 0.05 * late(9) + 0.10 * late(18)) * (this.mode === 'lett' ? 0.62 : 1); }
   /** Who gets the lamp in its eyes has to grope its way. */
   private dazed(a: Actor): number { return a.lit > 0.12 ? 0.42 : 1; }
-  private setGag(a: Actor, g: Gag, s: number): void { a.gag = g; a.gagT = s; this.ev({ t: 'gag', id: a.id, gag: g }); }
+  setGag(a: Actor, g: Gag, s: number): void { a.gag = g; a.gagT = s; this.ev({ t: 'gag', id: a.id, gag: g }); }
   private still(a: Actor): boolean { return a.frozen > 0 || this.show > 0 || this.hush > 0; }
 
   private think(a: Actor, h: number): void {
     a.aimed = this.aimId === a.id ? a.aimed + h : Math.max(0, a.aimed - h * 3);
     if (a.gag && (a.gagT -= h) <= 0) { const g = a.gag; a.gag = null; a.face = this.dice.pick(CAST[a.kind].moods); this.after_(a, g); }
     if (this.still(a) || this.state !== 'play') return;
-    if (a.boss) { this.king(a, h); return; }
+    if (a.boss) { play(this, a, h); return; }
     if (a.kind === 'blekk' && a.y < 8.4 && a.y > 1.6 && !a.gag && (a.a -= h) < 0) { a.a = this.dice.f(6, 8.5); this.setGag(a, 'puff', 1.25); a.face = 'angry'; return; }
     if (a.kind === 'abra' && a.aimed > 0.55 && a.hp > 0 && (a.a -= h) < 0 && !a.gag) { a.a = this.dice.f(4, 6); if (this.dice.chance(0.6)) { this.vanish(a); return; } }
     if (a.gag || (a.nextGag -= h) > 0 || a.y > 8.7 || a.y - a.foot < 1.4) return;
@@ -359,13 +354,6 @@ export class World {
     if (g === 'hold' && a.held) { this.ev({ t: 'throw', id: a.id, food: a.held }); a.held = null; a.a = this.dice.f(4.5, 6.5); this.setGag(a, 'laugh', 1.5); a.face = 'laugh'; this.ev({ t: 'laugh', id: a.id }); }
     if (g === 'inhale') { this.setGag(a, 'burp', 0.8); a.face = 'scream'; this.belch(a); }
   }
-  private king(a: Actor, h: number): void {
-    // He greets the house as only he can, and nobody can stop him the first time (b: 0 not yet, 1 now, 2 done).
-    if (a.b === 0) { if (a.y < 7.7 && !a.gag) { a.b = 1; this.setGag(a, 'inhale', 1.25); a.face = 'scream'; this.ev({ t: 'inhale', id: a.id }); } return; }
-    if (a.b === 1) { if (a.gag !== 'inhale' && a.gag !== 'burp') a.b = 2; else return; }
-    if (a.gag || (a.a -= h) > 0 || a.y > 8.6) return;
-    a.a = this.dice.f(5, 7) * (a.hp < a.max / 2 ? 0.75 : 1); this.setGag(a, 'inhale', this.mode === 'lett' ? 2.3 : 1.7); a.face = 'scream'; this.ev({ t: 'inhale', id: a.id });
-  }
   private belch(a: Actor): void {
     this.ev({ t: 'burp', id: a.id });
     for (const s of this.shots) if (s.z > a.z) { s.vz = Math.abs(s.vz) * 0.4 + 2; s.vy = 3; s.vx += this.dice.f(-4, 4); s.prey = 0; }
@@ -379,11 +367,12 @@ export class World {
         this.think(a, h); if (a.phase !== 'hang') return;
         const R = a.rope!, slow = a.gag === 'nap' ? 0.35 : a.gag === 'swing' || a.gag === 'shield' ? 0.9 : a.gag === 'hold' ? 0.5 : a.gag ? 0.12 : 1;
         if (R.tick !== this.tick) {
-          R.tick = this.tick; if (a.rush && a.y > a.rush && a.frozen <= 0) R.len += RUSH * h; else { a.rush = 0; if (!this.still(a)) R.len += this.pace(a) * slow * this.dazed(a) * h; }
-          const L = Math.max(1.2, R.len), w = Math.sqrt(SWING / L), amp = Math.hypot(R.th, R.om / w), goal = this.still(a) ? 0.02 : R.drive;
+          R.tick = this.tick; if (a.rush && a.y > a.rush && a.frozen <= 0) R.len += RUSH * h; else { a.rush = 0; if (!this.still(a)) R.len += ((a.boss ? lower(a) : null) ?? this.pace(a) * slow * this.dazed(a)) * h; }
+          // (The king pumps his swing to get up speed.)
+          const L = Math.max(1.2, R.len), S0 = a.boss && a.gag === 'swing' ? SWING * 2.2 : SWING, w = Math.sqrt(S0 / L), amp = Math.hypot(R.th, R.om / w), goal = this.still(a) ? 0.02 : R.drive;
           // The wind takes them along, but dies down towards the curtain.
           if (this.wind && a.frozen <= 0) R.om += (this.wind * PULL * clamp((SIDE * wide(a.z) - 0.35 - (R.ax + Math.sin(R.th) * (L + this.grip(a))) * Math.sign(this.wind)) / 1.2) * Math.cos(R.th)) / L / Math.min(2, this.load(R)) ** 0.5 * h;
-          R.om += (-(SWING / L) * Math.sin(R.th) - 0.10 * R.om + (goal - amp) * 1.1 * w * Math.sign(R.om || 1) * (amp > goal ? 0.7 : 1)) * h; R.th = clamp(R.th + R.om * h, -0.9, 0.9);
+          R.om += (-(S0 / L) * Math.sin(R.th) - 0.10 * R.om + (goal - amp) * 1.1 * w * Math.sign(R.om || 1) * (amp > goal ? 0.7 : 1)) * h; R.th = clamp(R.th + R.om * h, -0.9, 0.9);
           // Nobody swings further than into the folds of the curtain, which give a little and throw them back.
           const S = SIDE * wide(a.z), B = L + this.grip(a), x = R.ax + Math.sin(R.th) * B; if (Math.abs(x) > S) { R.th = Math.asin(clamp((S * Math.sign(x) - R.ax) / B, -0.78, 0.78)); if (x * R.om > 0) { const v = Math.abs(R.om) * B; R.om *= -0.45; if (v > 1.2 && a.z > -0.9) this.ev({ t: 'brush', x: SIDE * Math.sign(x), y: TOP - Math.cos(R.th) * B, k: Math.min(1, v / 5) }); } }
         }
@@ -435,6 +424,7 @@ export class World {
         if (k >= 1 || (a.vy < 0 && a.y <= a.foot)) { a.vz = 0; a.y = a.foot; a.phase = a.small || a.kind === 'prikk' || a.kind === 'gele' ? 'hop' : 'land'; a.t = 0; a.b = 0; a.vx = a.vy = 0; a.face = 'smug'; this.ev({ t: 'land', id: a.id, hard: 4 }); }
         return;
       }
+      case 'swoop': sweep(this, a, h); return;
       case 'fall': return this.tumble(a, h);
       case 'down': if (a.t > (a.boss ? 1.7 : a.z < BEHIND ? 0.3 : 0.95)) { if (a.z < BEHIND) a.exit = 'poof'; a.phase = 'exit'; a.t = 0; this.ev({ t: 'exit', id: a.id }); } return;
       case 'exit': if (a.t > 0.8) { this.ev({ t: 'gone', id: a.id }); a.id = -a.id; } return;
@@ -470,7 +460,11 @@ export class World {
   /** Down on its own feet: now it is after the buns. */
   private touch(a: Actor): void { a.y = a.foot; a.rope = null; a.angle = 0; a.vx = a.vy = 0; a.t = 0; a.gag = null; a.face = 'smug'; if (a.z < BEHIND) { a.phase = 'over'; a.umbrella = false; a.b = this.dice.f(0.35, 0.8); return; } a.phase = a.small ? 'hop' : 'land'; this.ev({ t: 'land', id: a.id, hard: a.boss ? 9 : 2 }); }
   private grab(a: Actor): void { a.phase = 'grab'; a.t = 0; a.vx = a.vy = a.vz = 0; a.face = 'wow'; }
-  private away(a: Actor): void { if (a.bun) { this.stolen++; a.bun = false; this.streak = 0; this.ev({ t: 'stolen', id: a.id }); } this.ev({ t: 'gone', id: a.id }); a.id = -a.id; }
+  /** The bun it had is gone for good. */
+  eaten(a: Actor): void { this.stolen++; a.bun = false; this.streak = 0; this.ev({ t: 'stolen', id: a.id }); }
+  /** It has to let go of the bun it had, which comes home. */
+  free(a: Actor): void { a.bun = false; this.plate++; this.tally.saved++; const b = this.earn(25 * this.mult); this.please(0.08); this.ev({ t: 'saved', id: a.id, x: a.x, y: a.y + a.ry, z: a.z }); this.ev({ t: 'score', x: a.x, y: a.y + 1.2, z: a.z, n: b, label: 'saved' }); }
+  private away(a: Actor): void { if (a.bun) this.eaten(a); this.ev({ t: 'gone', id: a.id }); a.id = -a.id; }
   private hop(a: Actor, h: number): void {
     if (this.still(a)) return;
     a.vy -= G * h; a.x += a.vx * h; a.y += a.vy * h; if (a.z > BEHIND) a.z += (0.9 - a.z) * h * 0.9;
@@ -595,7 +589,7 @@ export class World {
     if (a.pan) { a.pan = false; const p = this.thing('panne', a.x, a.y + a.ry, a.z + 0.2, 0.42); p.state = 'fall'; p.vx = dir * 2; p.vy = 6; p.spin = 8; this.things.push(p); this.ev({ t: 'block', id: a.id, food, x, y, z, by: 'pan' }); }
     if (mouth) this.tally.mouth++; a.hp -= dmg; a.hurt = 0; if (a.held) { a.held = null; a.gag = null; } const ko = a.hp <= 0;
     this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: -hy * 0.5, ko, power: (ko ? 1.2 : 1) * clamp((kg / mass(a)) ** 0.3, 0.7, 1.3) }); this.hitOk(mouth ? 0.045 : 0.024);
-    if (a.boss) { this.ev({ t: 'score', x, y: y + 0.6, z, n: this.earn(20 * this.mult * dmg), ...(mouth && !ko ? { label: 'mouth' as Label } : {}) }); if (a.gag === 'inhale' && a.b !== 1) { this.tally.gulps++; this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = 4; } if (!ko) { this.push(a, dir, 0.45 * kg); return; } }
+    if (a.boss) { this.ev({ t: 'score', x, y: y + 0.6, z, n: this.earn(WORTH[this.mode] * this.mult * dmg), ...(mouth && !ko ? { label: 'mouth' as Label } : {}) }); struck(this, a, dmg, mouth); if (!ko) { this.push(a, dir, 0.45 * kg); return; } }
     if (!ko) {
       this.points(a, mouth ? 'mouth' : undefined, 0.5); this.push(a, dir, 0.85 * kg);
       if (a.kind === 'blekk' && a.gag === 'puff') { this.setGag(a, 'cough', 1.0); a.face = 'ouch'; a.a = this.dice.f(5, 7); return; }
@@ -611,11 +605,11 @@ export class World {
   /** Points: twice as many in an act that was asked for harder. Says how many it came to. */
   earn(n: number): number { const p = n * (this.act.dared ? 2 : 1); this.score += p; return p; }
   /** Whoever hangs further in is worth more. */
-  private points(a: Actor, label: Label | undefined, k: number, n?: number): void {
+  points(a: Actor, label: Label | undefined, k: number, n?: number): void {
     const p = this.earn(Math.round(CAST[a.kind].points * k * this.mult * (a.small ? 0.5 : 1) * (a.z < -3 ? 1.5 : a.z < -1.2 ? 1.2 : 1))); if (p || label) this.ev({ t: 'score', x: a.x, y: a.y + a.ry + 0.25, z: a.z, n: p, ...(label ? { label } : {}), ...(n ? { k: n } : {}) });
   }
   private hitOk(clap: number): void { const m = this.mult; this.streak++; this.hits++; this.bestStreak = Math.max(this.bestStreak, this.streak); if (this.mult > m) this.ev({ t: 'streak', mult: this.mult }); this.please(clap); }
-  private please(k: number): void {
+  please(k: number): void {
     if (this.show > 0 || this.state !== 'play') return; this.applause = Math.min(1, this.applause + k * (this.shows ? 1 : 1.7) * (1 + 0.28 * this.perks.fans) * (this.mode === 'lett' ? 1.15 : 1) / ((1 + 0.09 * (this.act.n - 1)) * (1 + 0.8 * this.showsNow)));
     // All the lamps are lit: showtime, if there are enough left to make a show of. If not, it waits for the next act.
     if (this.applause >= 1 && this.more >= 4) { this.show = 6.5; this.cueT = Math.min(this.cueT, 0.3); this.shows++; this.showsNow++; this.tally.shows++; this.ev({ t: 'show', on: true }); for (const a of this.actors) a.gag = null; }
@@ -626,8 +620,9 @@ export class World {
     const wasHang = a.phase === 'hang' || a.phase === 'float' || a.phase === 'fly' || a.phase === 'leap'; a.phase = 'fall'; a.t = 0; a.ko = true; a.chain = Math.max(a.chain, chain); a.gag = null; a.held = null; this.kos++; this.felled.add(a.kind); if (a.boss) this.tally.kings++;
     a.vx = clamp(a.vx * 0.35, -2, 2) + dir * (wasHang ? 0.8 : 1.6); a.vy = a.boss ? 1.2 : wasHang ? 3.0 : 5.4; a.rope = null; const turn = this.dice.f(3, 6.5) * (a.boss ? 0.25 : 1); a.to = 0; if (f) { a.vx = f.vx; a.vy = f.vy; a.vz = f.vz; a.to = f.to; a.eta = f.T; } a.spin = f ? -(f.vx * 1.1 + Math.sign(f.vx || 1) * turn * 0.4) / Math.max(0.8, mass(a) ** 0.4) : -dir * turn || 4; a.face = 'scream';
     if (a.umbrella) a.umbrella = false;
-    if (a.bun) { a.bun = false; this.plate++; this.tally.saved++; const b = this.earn(25 * this.mult); this.please(0.08); this.ev({ t: 'saved', id: a.id, x: a.x, y: a.y + a.ry, z: a.z }); this.ev({ t: 'score', x: a.x, y: a.y + 1.2, z: a.z, n: b, label: 'saved' }); }
-    if (a.boss) { const c = this.thing('krone', a.x, a.y + 1.6, a.z, 0.5); c.state = 'fall'; c.vy = 7; c.vx = -dir * 1.5; c.spin = 4; this.things.push(c); for (const o of this.actors) if (o !== a && !o.ko && this.solid(o)) { o.hp = 0; this.points(o, undefined, 1); this.topple(o, Math.sign(o.x - a.x) || 1, 1); } }
+    if (a.bun) this.free(a);
+    // The end of a boss is the end of its act: nobody else comes on.
+    if (a.boss) { this.act.cues.length = 0; const c = this.thing('krone', a.x, a.y + 1.6, a.z, 0.5); c.state = 'fall'; c.vy = 7; c.vx = -dir * 1.5; c.spin = 4; this.things.push(c); for (const o of this.actors) if (o !== a && !o.ko && this.solid(o)) { o.hp = 0; this.points(o, undefined, 1); this.topple(o, Math.sign(o.x - a.x) || 1, 1); } }
   }
   private split(a: Actor, dir: number): void {
     this.ev({ t: 'split', id: a.id });
