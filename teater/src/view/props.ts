@@ -5,6 +5,7 @@ import type { Bits } from '../gfx/bits';
 import { P2, paintMaterial, saw } from '../gfx/boards';
 import { Made, madeMesh } from '../gfx/made';
 import { stick } from '../gfx/shapes';
+import { LAMP, lamps } from '../gfx/light';
 import { shared } from '../gfx/skin';
 import { PLATE } from '../sim/world';
 import type { Thing } from '../sim/types';
@@ -96,14 +97,15 @@ export class Hatches {
   constructor(scene: THREE.Object3D) {
     const g = new THREE.PlaneGeometry(2.4, 2.4).rotateX(-Math.PI / 2);
     for (let i = 0; i < 5; i++) {
-      const u = { uOpen: { value: 0 }, uDim: shared.uDim }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
+      const u = { uOpen: { value: 0 }, uDim: shared.uDim, ...lamps }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
         vertexShader: 'varying vec2 vQ; void main() { vQ = vec2(position.x, -position.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: /* glsl */ `varying vec2 vQ; uniform float uOpen, uDim; float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
+        fragmentShader: /* glsl */ `${LAMP}
+          varying vec2 vQ; uniform float uOpen, uDim; float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
           void main() { float r = length(vQ), e = 1.0 - cos(min(uOpen, 1.0) * 1.45), ax = abs(vQ.x); if (r > 1.14) discard; vec3 ink = vec3(0.030, 0.006, 0.030);
             vec3 c = mix(vec3(0.010, 0.002, 0.014), vec3(0.16, 0.045, 0.030), crisp(length(vQ + vec2(0.0, 0.17)) - 0.97)); c = mix(c, ink, crisp(0.022 - abs(length(vQ + vec2(0.0, 0.17)) - 0.97)) * step(0.0, vQ.y));
             vec3 wood = mix(vec3(0.42, 0.14, 0.050), vec3(0.30, 0.095, 0.035), crisp(fract(ax * 2.6 / max(1.0 - e, 0.08)) - 0.5)) * (1.0 - 0.55 * e); float lid = crisp(ax - e); wood = mix(wood, ink, crisp(0.030 - abs(ax - e))); c = mix(c, wood, lid);
             c = mix(c, vec3(1.0, 0.54, 0.055), crisp(r - 0.97)); c = mix(c, vec3(1.0, 0.80, 0.30), crisp(r - 0.99) * crisp(1.03 - r)); c = mix(c, ink, max(crisp(r - 1.085), crisp(0.020 - abs(r - 0.965))));
-            gl_FragColor = vec4(c * uDim, crisp(1.12 - r));
+            gl_FragColor = vec4(lampOn(c * uDim, 0.0, 0.5), crisp(1.12 - r));
             #include <colorspace_fragment>
           }` })); m.renderOrder = 1; m.visible = false; scene.add(m); this.list.push({ m, u, t: 0, on: false, size: 1 });
     }

@@ -1,8 +1,8 @@
 import { clamp, Dice, lerp } from '../core/math';
-import { CAST } from '../actors/cast';
+import { CAST, wardrobe } from '../actors/cast';
 import type { Creature } from '../actors/models';
 import { HELP_LEVEL, kit, LEAD_LEVEL } from './day';
-import { Act, LANES, ROWS, write } from './director';
+import { Act, LANES, ROWS, setOf, write } from './director';
 import { noPerks, PERK_IDS, PERKS } from './perks';
 import type { Actor, Ev, Food, Gag, Label, Mode, PerkId, Rope, Scenery, Shot, Thing } from './types';
 
@@ -227,9 +227,9 @@ export class World {
     }
   }
   private make(kind: Creature, x: number, row = 0, small = false): Actor {
-    const c = CAST[kind], b = BODY[kind], k = c.size * (small ? 0.62 : 1), d = this.dice, boss = kind === 'kong';
+    const c = CAST[kind], b = BODY[kind], k = c.size * (small ? 0.62 : 1), d = this.dice, boss = kind === 'kong', wear = wardrobe(kind, setOf(this.act.n));
     const hp = boss ? Math.round((this.mode === 'lett' ? 9 : 13) + Math.max(0, this.act.n / 5 - 1) * 5) : c.hp + (this.act.n > 9 && c.hp > 1 ? 1 : 0) + (this.act.n > 14 ? 1 : 0);
-    const a: Actor = { id: this.ids++, kind, suit: d.i(c.suits.length), size: k, rx: b[0] * k, ry: b[1] * k, foot: b[2] * k, x, y: 10.4, z: boss ? -0.7 : ROWS[row]!.z + d.f(-0.2, 0.2), vx: 0, vy: 0, vz: 0, phase: 'hang', t: 0, hp, max: hp, pan: kind === 'klump' || ((kind === 'lodden' || kind === 'slenga') && this.act.n > 5 && d.chance(Math.min(0.6, (this.act.n - 5) * 0.09) * (this.mode === 'lett' ? 0.5 : 1))), umbrella: kind === 'dusk', bun: false, ko: false, small, boss, rope: null, off: 0, face: d.pick(c.moods), gag: null, gagT: 0, nextGag: 3, angle: 0, spin: 0, yaw: 0, frozen: 0, hot: 0, chain: 0, took: 0, air: 0, hurt: 9, aimed: 0, a: boss ? 4.5 : d.f(2.5, 5), b: 0, held: null, exit: d.pick(['trap', 'trap', 'hook', 'poof'] as const), side: d.sign(), rush: 0 };
+    const a: Actor = { id: this.ids++, kind, suit: wear[d.i(wear.length)] ?? 0, size: k, rx: b[0] * k, ry: b[1] * k, foot: b[2] * k, x, y: 10.4, z: boss ? -0.7 : ROWS[row]!.z + d.f(-0.2, 0.2), vx: 0, vy: 0, vz: 0, phase: 'hang', t: 0, hp, max: hp, pan: kind === 'klump' || ((kind === 'lodden' || kind === 'slenga') && this.act.n > 5 && d.chance(Math.min(0.6, (this.act.n - 5) * 0.09) * (this.mode === 'lett' ? 0.5 : 1))), umbrella: kind === 'dusk', bun: false, ko: false, small, boss, rope: null, off: 0, face: d.pick(c.moods), gag: null, gagT: 0, nextGag: 3, angle: 0, spin: 0, yaw: 0, frozen: 0, hot: 0, chain: 0, took: 0, air: 0, hurt: 9, aimed: 0, a: boss ? 4.5 : d.f(2.5, 5), b: 0, held: null, exit: d.pick(['trap', 'trap', 'hook', 'poof'] as const), side: d.sign(), rush: 0 };
     return a;
   }
   private thing(kind: Thing['kind'], x: number, y: number, z: number, r: number): Thing { return { id: this.ids++, kind, x, y, z, vx: 0, vy: 0, vz: 0, r, hp: 1, state: 'rest', t: 0, spin: 0, angle: 0 }; }

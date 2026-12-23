@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Spring } from '../core/math';
+import { LAMP, lamps } from './light';
 import { rng } from './textures';
 import { SHADOWS, shared } from './skin';
 
@@ -13,7 +14,7 @@ export type P2 = [number, number];
 const VERT = /* glsl */ `
 #include <common>
 #include <shadowmap_pars_vertex>
-attribute vec4 paint; varying vec4 vPaint; varying vec2 vAt; varying float vFar;
+attribute vec4 paint; varying vec4 vPaint; varying vec2 vAt; varying float vFar, vZ;
 void main() {
   vPaint = paint; vAt = position.xy + modelMatrix[3].xy * 0.37; vec3 transformed = position;
 #ifdef USE_INSTANCING_COLOR
@@ -22,23 +23,24 @@ void main() {
   #include <project_vertex>
   #include <worldpos_vertex>
   #include <shadowmap_vertex>
-  vFar = smoothstep(-1.5, -7.0, (modelMatrix * vec4(position, 1.0)).z);
+  vZ = mvPosition.z + cameraPosition.z; vFar = smoothstep(-1.5, -7.0, vZ);     // the picture is only ever moved sideways, so this is where it stands
 }`;
 const FRAG = /* glsl */ `
 ${SHADOWS}
-varying vec4 vPaint; varying vec2 vAt; varying float vFar; uniform sampler2D tNoise; uniform vec3 uHaze, uShadow; uniform float uDim;
+${LAMP}
+varying vec4 vPaint; varying vec2 vAt; varying float vFar, vZ; uniform sampler2D tNoise; uniform vec3 uHaze, uShadow; uniform float uDim;
 void main() {
   // vPaint.a: 1 paint, 0.5 a line, 0 lit from within.
   vec3 c = vPaint.rgb; float own = step(0.25, vPaint.a);
   if (vPaint.a > 0.75) { vec4 b = texture2D(tNoise, vAt * vec2(0.34, 0.10)), d = texture2D(tNoise, vAt * vec2(0.13, 0.62) + 0.4); c *= 1.0 + 0.10 * (smoothstep(0.46, 0.54, b.z) - 0.5) + 0.07 * (smoothstep(0.44, 0.56, d.w) - 0.5); }
   float sh = smoothstep(0.30, 0.70, getShadowMask()); c = mix(c, c * mix(uShadow, vec3(1.0), 0.30 + 0.38 * vFar), (1.0 - sh) * own);
-  c = mix(c, uHaze, vFar * 0.30 * own); gl_FragColor = vec4(c * mix(1.0, uDim, own), 1.0);
+  c = mix(c, uHaze, vFar * 0.30 * own) * mix(1.0, uDim, own); vec3 l = lamp(c, vZ); gl_FragColor = vec4(own > 0.5 || vZ > 1.24 ? l : mix(c, l, 0.45), 1.0);
   #include <colorspace_fragment>
 }`;
 let paint: THREE.ShaderMaterial | null = null;
 /** One paint for all of it. */
 export function paintMaterial(): THREE.ShaderMaterial {
-  return (paint ??= new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, lights: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), tNoise: shared.tNoise, uHaze: shared.uHaze, uShadow: shared.uShadow, uDim: shared.uDim } }));
+  return (paint ??= new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, lights: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), tNoise: shared.tNoise, uHaze: shared.uHaze, uShadow: shared.uShadow, uDim: shared.uDim, ...lamps } }));
 }
 
 /** A closed line drawn softly through the points. */
@@ -73,6 +75,8 @@ export function heap(c: [number, number, number][], n = 96, flat = -Infinity): T
 export interface Cut { shape: THREE.Shape | THREE.Shape[]; top: string; low?: string; z?: number; x?: number; y?: number; glow?: boolean; line?: number; ink?: string; lit?: number }
 const INK = new THREE.Color('#1f0b2b'), TO = new THREE.Vector2(-0.48, 0.88), WHITE = new THREE.Color('#fff4d8');
 
+/** Which side the light comes from on what is cut out from now on (-1 the left). */
+export function lightFrom(side: number): void { TO.x = side > 0 ? 0.48 : -0.48; }
 /** Cuts a sheet out and paints it from `top` down to `low`. */
 export function saw(c: Cut): THREE.BufferGeometry {
   if (Array.isArray(c.shape)) return mergeGeometries(c.shape.map((shape) => saw({ ...c, shape })));

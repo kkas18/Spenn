@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { fx, TAU } from '../core/math';
+import { LAMP, lamps } from './light';
 import { shared } from './skin';
 
 /** Food where it landed, on its way down if the sheet is upright, and
@@ -7,16 +8,17 @@ import { shared } from './skin';
 const MAX = 44;
 const VERT = /* glsl */ `
 attribute vec4 iAt, iRot, iCol, iB;                       // place + size, turn (cos, sin) + lying flat + cell, colour + alpha, age, run, seed
-varying vec2 vQ; varying vec4 vCol; varying vec3 vB; varying float vCell, vFlat; varying vec2 vR;
+varying vec2 vQ; varying vec4 vCol; varying vec3 vB; varying float vCell, vFlat, vZ; varying vec2 vR;
 void main() {
-  vQ = position.xy; vCol = iCol; vB = iB.xyz; vCell = iRot.w; vFlat = iRot.z; vR = iRot.xy;
+  vZ = iAt.z; vQ = position.xy; vCol = iCol; vB = iB.xyz; vCell = iRot.w; vFlat = iRot.z; vR = iRot.xy;
   float pop = 1.0 - exp(-iB.x * 30.0); pop *= 1.0 + 0.16 * exp(-iB.x * 9.0) * cos(iB.x * 40.0);
   vQ.y -= max(-position.y, 0.0) * iB.y * 1.4; vec2 q = vQ * iAt.w * pop;                 // room below for what runs
   vec3 p = iRot.z > 0.5 ? iAt.xyz + vec3(q.x, 0.0, -q.y) : iAt.xyz + vec3(q, 0.0);
   vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vec4 b = projectionMatrix * (mv + vec4(0.0, 0.0, iRot.z > 0.5 ? 0.06 : 0.16, 0.0)); gl_Position.z = b.z / b.w * gl_Position.w;  // clear of what is painted on the sheet
 }`;
 const FRAG = /* glsl */ `
-varying vec2 vQ; varying vec4 vCol; varying vec3 vB; varying float vCell, vFlat; varying vec2 vR;
+${LAMP}
+varying vec2 vQ; varying vec4 vCol; varying vec3 vB; varying float vCell, vFlat, vZ; varying vec2 vR;
 uniform sampler2D tSplat, tNoise; uniform vec3 uShadow; uniform float uDim;
 float thick(vec2 q) {
   // Three or four drops of it run down, each at its own speed.
@@ -33,7 +35,7 @@ void main() {
   if (base.g < 0.2) { vec2 q = vQ * 4.2 + vB.z * 7.0, id = floor(q); vec4 r = texture2D(tNoise, (id + 0.5) * 0.173); q = fract(q) - 0.5 + (r.xy - 0.5) * 0.8; float w = r.z * 6.2831853; q = vec2(cos(w) * q.x - sin(w) * q.y, sin(w) * q.x + cos(w) * q.y); base = mix(base, base.b > 0.05 ? vec3(0.03, 0.01, 0.02) : vec3(1.0, 0.70, 0.26), crisp(0.16 - length(q * vec2(1.0, 1.75))) * crisp(h - 0.34)); }
   // Flat, with a shade along the lower right and a shine along the upper left, and a dark edge.
   c = mix(base, base * uShadow, crisp(g.y * 0.9 - g.x * 0.55 - 0.10)); c = mix(c, vec3(1.0), crisp(g.x * 0.6 - g.y - 0.26) * crisp(h - 0.24) * crisp(0.62 - h) * (1.0 - dry)); c = mix(mix(vCol.rgb * 0.18, vec3(0.045, 0.010, 0.040), 0.35), c, crisp(h - 0.185));
-  gl_FragColor = vec4(c * uDim, crisp(h - 0.10) * vCol.a);
+  gl_FragColor = vec4(lamp(c * uDim, vZ), crisp(h - 0.10) * vCol.a);
   #include <colorspace_fragment>
 }`;
 
@@ -49,7 +51,7 @@ export class Splats {
     const mk = () => { const x = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); x.setUsage(THREE.DynamicDrawUsage); return x; };
     this.a = mk(); this.r = mk(); this.c = mk(); this.b = mk(); g.setAttribute('iAt', this.a); g.setAttribute('iRot', this.r); g.setAttribute('iCol', this.c); g.setAttribute('iB', this.b); g.instanceCount = MAX;
     sheet.colorSpace = THREE.NoColorSpace; sheet.minFilter = THREE.LinearMipmapLinearFilter; sheet.anisotropy = 4;
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { tSplat: { value: sheet }, tNoise: shared.tNoise, uShadow: shared.uShadow, uDim: shared.uDim }, transparent: true, depthWrite: false }));
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { tSplat: { value: sheet }, tNoise: shared.tNoise, uShadow: shared.uShadow, uDim: shared.uDim, ...lamps }, transparent: true, depthWrite: false }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.list = Array.from({ length: MAX }, () => ({ age: 0, life: 0, run: 0, on: false, by: null, at: new THREE.Vector3() }));
   }
   /** `flat` on the floor, else upright facing the seats; `by` is the sheet it sticks to. */

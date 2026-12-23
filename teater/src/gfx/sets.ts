@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { damp, Spring, TAU } from '../core/math';
 import { body, shadowOnly } from '../actors/models';
-import { Cut, Flat, hard, heap, P2, rng, soft } from './boards';
+import { Cut, Flat, hard, heap, lightFrom, P2, rng, soft } from './boards';
+import { grade } from './grade';
 import { inkShape } from './ink';
+import { LAMP, lamps, LIGHT } from './light';
 import { bush, cane, cloud, disc, garland, hills, house, lolly, marks, mix, mushroom, peaks, pine, rect, rise, scoop, ship, star, stroke, tower, tree, wave } from './shapes';
 import { eyeMaterial, EyeWays, Look, makeLook, shared, skinMaterial } from './skin';
 
@@ -28,7 +30,7 @@ export class Lamp {
   private bob = new Spring(0, 40, 2.2); private spin = new Spring(0, 36, 2.0); private ouch = 0; private t = 0; private lid = 0.4; private rays: Flat | null = null;
   readonly watch = V(0, 0, 5);
   constructor(readonly at: THREE.Vector3, readonly r: number, a: string, b: string, iris: string, private sleepy: number, rays?: [string, string]) {
-    const m = body('maane'); this.look = makeLook(a, b, b, 0.05); this.look.uInk.value.set(mix(b, '#3a0f3a', 0.72));
+    const m = body('maane'); this.look = makeLook(a, b, b, 0.05); this.look.uOwn.value = 1; this.look.uInk.value.set(mix(b, '#3a0f3a', 0.72));
     m.mesh.material = skinMaterial(this.look); m.mesh.frustumCulled = false; shadowOnly(m.mesh); this.group.add(m.root);
     for (const [x, y, z, rad] of m.model.ex.eyes!) {
       const u: EyeWays = { uGaze: { value: V(0, 0, 1) }, uPupil: { value: 0.5 }, uIris: { value: new THREE.Color(iris) }, uDizzy: { value: 0 }, uLid: { value: V(0.6, -1, 0) }, uPop: { value: rad * r * 0.62 } };
@@ -46,6 +48,8 @@ export class Lamp {
     const p = V((x - this.at.x) / this.r, (y - this.at.y) / this.r, 0.8), L = this.look; const k = L.uSplat.value.findIndex((s) => s.w <= 0), i = k < 0 ? 0 : k;
     L.uSplat.value[i]!.set(p.x, p.y, 0.8, 0.42); L.uSplatCol.value[i]!.set(col);
   }
+  /** It is a lamp like the others: when they go it goes too. */
+  shine(k: number): void { this.look.uOwn.value = k; }
   update(dt: number): void {
     this.t += dt; this.ouch = Math.max(0, this.ouch - dt);
     const hurt = this.ouch > 1.15, dizzy = this.ouch > 0 && !hurt, blink = (this.t * 0.31) % 1 < 0.035 ? 0 : 1;
@@ -68,9 +72,10 @@ export class Lamp {
  *  lamp, and stars or rays. */
 function sky(cols: [string, string, string, string], glow: string, lamp: [number, number], stars: number, rays = 0): THREE.Mesh {
   const m = new THREE.ShaderMaterial({
-    uniforms: { uS: { value: cols.map((c) => new THREE.Color(c)) }, uGlow: { value: new THREE.Color(glow) }, uLamp: { value: new THREE.Vector2(...lamp) }, uStars: { value: stars }, uRays: { value: rays }, uTime: shared.uTime, tNoise: shared.tNoise, uDim: shared.uDim },
+    uniforms: { uS: { value: cols.map((c) => new THREE.Color(c)) }, uGlow: { value: new THREE.Color(glow) }, uLamp: { value: new THREE.Vector2(...lamp) }, uStars: { value: stars }, uRays: { value: rays }, uTime: shared.uTime, tNoise: shared.tNoise, uDim: shared.uDim, ...lamps },
     vertexShader: 'varying vec2 vP; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xy; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: /* glsl */ `
+      ${LAMP}
       varying vec2 vP; uniform vec3 uS[4], uGlow; uniform vec2 uLamp; uniform float uStars, uRays, uTime, uDim; uniform sampler2D tNoise;
       vec3 wash(float t) { t = clamp(t, 0.0, 1.0) * 3.0; return t < 1.0 ? mix(uS[3], uS[2], t) : t < 2.0 ? mix(uS[2], uS[1], t - 1.0) : mix(uS[1], uS[0], t - 2.0); }
       float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
@@ -89,7 +94,7 @@ function sky(cols: [string, string, string, string], glow: string, lamp: [number
           float tw = 0.72 + 0.28 * sin(floor(uTime * 5.0) * (0.35 + 0.5 * fract(r * 17.0)) + r * 40.0), z = (big > 0.5 ? 0.21 : 0.055) * tw, l = big > 0.5 ? sqrt(abs(s.x)) + sqrt(abs(s.y)) - sqrt(z) : length(s) - z;
           c = mix(c, vec3(1.0, 0.95, 0.76), (1.0 - crisp(l)) * step(0.50, r) * uStars * step(3.4, vP.y + r) * crisp(d - 1.72));
         }
-        gl_FragColor = vec4(c * uDim, 1.0);
+        gl_FragColor = vec4(lamp(c * uDim, 0.0), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -108,9 +113,10 @@ class Drift {
     this.p = Array.from({ length: n }, (_, i) => { c.set(cols[Math.floor(r() * cols.length)]!).toArray(col, i * 3); const near = r(); return [(r() - 0.5) * 8.6, r() * 10.2, near < 0.5 ? -5.2 + r() * 1.4 : near < 0.85 ? -2.6 + r() * 0.5 : 0.8 + r() * 0.2, r() * 9, 0.6 + r() * 0.8, size * (0.75 + r() * 0.5)]; });
     g.setAttribute('iAt', this.at3); g.setAttribute('iEx', this.p3); g.setAttribute('iCol', new THREE.InstancedBufferAttribute(col, 3));
     const K = { fly: 0, leaf: 1, stick: 2, ember: 3, bubble: 4 }[kind];
-    this.mesh = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, defines: { K }, uniforms: { uDim: shared.uDim },
+    this.mesh = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, defines: { K }, uniforms: { uDim: shared.uDim, ...lamps },
       vertexShader: 'attribute vec3 iAt, iCol; attribute vec4 iEx; varying vec2 vQ; varying vec3 vC; varying float vL; void main() { vQ = position.xy; vC = iCol; vL = iEx.w; vec2 q = position.xy * vec2(iEx.y, 1.0) * iEx.z; float c = cos(iEx.x), s = sin(iEx.x); gl_Position = projectionMatrix * viewMatrix * vec4(iAt + vec3(q.x * c - q.y * s, q.x * s + q.y * c, 0.0), 1.0); }',
-      fragmentShader: /* glsl */ `varying vec2 vQ; varying vec3 vC; varying float vL; uniform float uDim; float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
+      fragmentShader: /* glsl */ `${LAMP}
+        varying vec2 vQ; varying vec3 vC; varying float vL; uniform float uDim; float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
         void main() { vec3 c = vC; float a = 1.0, r = length(vQ);
           #if K == 0
           a = (1.0 - crisp(r - 0.95)) * 0.26 * vL; float k = 1.0 - crisp(r - 0.34 - 0.10 * vL); a = max(a, k); c = mix(c, vec3(1.0, 1.0, 0.86), k * vL); c = mix(c * 0.55, c, 0.35 + 0.65 * vL);
@@ -123,7 +129,11 @@ class Drift {
           #else
           a = (1.0 - crisp(r - 0.94)) * (0.22 + 0.78 * crisp(r - 0.76)); a = max(a, 1.0 - crisp(length(vQ - vec2(-0.34, 0.36)) - 0.17));
           #endif
-          if (a < 0.01) discard; gl_FragColor = vec4(c * mix(uDim, 1.0, 0.5), a);
+          if (a < 0.01) discard; c *= mix(uDim, 1.0, 0.5);
+          #if K != 0 && K != 3
+          c = lampOn(c, 0.0, 0.0);                     // fireflies and embers have a light of their own
+          #endif
+          gl_FragColor = vec4(c, a);
           #include <colorspace_fragment>
         }` }), n);
     const one = new THREE.Matrix4(); for (let i = 0; i < n; i++) this.mesh.setMatrixAt(i, one); this.mesh.frustumCulled = false;
@@ -150,8 +160,8 @@ export class StageSet {
   mood!: Mood;
 
   constructor(readonly name: SetName, bits = 1, readonly easy = false) {
-    ({ natt: () => this.natt(bits), skog: () => this.skog(bits), slott: () => this.slott(bits), hav: () => this.hav(bits), godteri: () => this.godteri(bits) })[name]();
-    this.flats.sort((a, b) => b.at.z - a.at.z);
+    lightFrom(LIGHT[name].sun[0]); ({ natt: () => this.natt(bits), skog: () => this.skog(bits), slott: () => this.slott(bits), hav: () => this.hav(bits), godteri: () => this.godteri(bits) })[name]();
+    lightFrom(-1); this.flats.sort((a, b) => b.at.z - a.at.z); grade(this.group, name);
   }
 
   private put(c: Cut[], x: number, y: number, z: number, hang = 0): Flat {
@@ -221,8 +231,8 @@ export class StageSet {
   }
 
   private slott(bits: number): void {
-    this.mood = { key: '#ffe4c0', a: '#ff8fc4', b: '#8b9bff', shadow: [0.62, 0.44, 0.78], haze: '#c98af0', wood: ['#b07f86', '#9b6c78', '#542a4c'], back: '#5a3088', shade: '#2a0a4a' };
-    this.group.add(sky(['#2a1056', '#642084', '#b83e90', '#ff9484'], '#ffd0c8', [1.62, 7.4], 0.9));
+    this.mood = { key: '#ffe4c0', a: '#ff8fc4', b: '#8b9bff', shadow: [0.62, 0.44, 0.78], haze: '#9cc4d8', wood: ['#a98a86', '#957876', '#4a3348'], back: '#34607a', shade: '#2a0a4a' };
+    this.group.add(sky(['#152a56', '#2b5a80', '#6a93a0', '#ffc9a0'], '#ffe6c8', [1.62, 7.4], 0.9));
     this.lamp = new Lamp(V(1.62, 7.4, LAYER.lamp), 0.98, '#ffdcc0', '#ff94a0', '#7a3fc0', 0.75); this.group.add(this.lamp.group);
     this.put(hills(12, 2.3, 0.45, 33, '#8a4ab4', '#5f3290', { band: '#7a42a6' }), 0, 0, LAYER.far);
     this.clouds([[-1.9, 8.2, 1.8, 51], [3.7, 5.4, 1.7, 52], [-3.6, 5.8, 1.4, 53]], LAYER.air, '#8a4ab8', '#c07ad8', '#f0b8ec', true);

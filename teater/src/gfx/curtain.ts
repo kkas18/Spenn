@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, Spring } from '../core/math';
 import { inkShape } from './ink';
+import { LAMP, lamps } from './light';
 import { inkMaterial, makeLook, SHADOWS, shared } from './skin';
 
 /** The eight curtains of the house: the cloth, its shadow, its streak of light
@@ -26,6 +27,7 @@ const N = 8, colours = (k: number): THREE.Color[] => Array.from({ length: N }, (
  *  the one that hangs there, and the one it takes the place of. */
 const VELVET = /* glsl */ `
 ${SHADOWS}
+${LAMP}
 varying vec3 vCloth; varying vec2 vAt; uniform sampler2D tNoise; uniform vec3 uShadow, uPal[${2 * N}]; uniform float uHem, uSide, uDim, uSweep, uTime; uniform int uPrint, uWas;
 float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
 vec2 rnd(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
@@ -100,12 +102,12 @@ void main() {
   #endif
   if (uSweep < 1.0) { c = mix(c, vec3(1.0, 0.93, 0.62), crisp(0.10 - abs(edge))); c = mix(c, pen, crisp(0.035 - abs(edge + 0.13))); }
   c *= 1.0 + 0.05 * (smoothstep(0.44, 0.56, texture2D(tNoise, vCloth.xy * vec2(0.31, 0.9)).w) - 0.5);
-  c = mix(c * uShadow, c, smoothstep(0.30, 0.70, getShadowMask())); gl_FragColor = vec4(c * mix(1.0, uDim, 0.6), 1.0);
+  c = mix(c * uShadow, c, smoothstep(0.30, 0.70, getShadowMask())); gl_FragColor = vec4(lamp(c * mix(1.0, uDim, 0.6), 1.5), 1.0);
   #include <colorspace_fragment>
 }`;
 /** All of it hangs together: both halves and the pelmet are of the same cloth. */
 const velvet = { uPal: { value: [...colours(0), ...colours(0)] }, uPrint: { value: 0 }, uWas: { value: 0 }, uSweep: { value: 1 } };
-const common = () => ({ ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), tNoise: shared.tNoise, uShadow: shared.uShadow, uDim: shared.uDim, uTime: shared.uTime, ...velvet });
+const common = () => ({ ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), tNoise: shared.tNoise, uShadow: shared.uShadow, uDim: shared.uDim, uTime: shared.uTime, ...lamps, ...velvet });
 
 const CLOTH = /* glsl */ `
 #include <common>

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, fx, TAU } from '../core/math';
+import { LAMP, lamps } from './light';
 import { shared } from './skin';
 
 /** Everything small that flies, drawn as in a cartoon: juice, crumbs, paper,
@@ -32,6 +33,7 @@ void main() {
 }`;
 
 const FRAG = /* glsl */ `
+${LAMP}
 varying vec2 vQ; varying vec4 vCol; varying float vKind, vLife, vSeed, vTurn, vSize;
 uniform sampler2D tNoise; uniform vec3 uShadow; uniform float uTime;
 float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
@@ -81,6 +83,8 @@ void main() {
   } else {                                              // a dash that shoots away from where something hit
     d = (0.5 + 0.5 * q.x) * smoothstep(1.0, 0.82, q.x) * 0.9 * smoothstep(0.0, 0.7, vLife) - abs(q.y); if (d < 0.0) discard; c = mix(ink, c, crisp(d - 0.22)); a = vCol.a;
   }
+  // Sparks, flames, stars and the flash of a blow shine by themselves; the rest must have a lamp to be seen by.
+  if (kind < 2.5 || kind == 5.0 || (kind > 6.5 && kind < 9.5) || kind == 13.0) c = lampOn(c, 0.0, 0.25);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
   gl_FragColor = vec4(gl_FragColor.rgb * a, a);
@@ -106,7 +110,7 @@ export class Bits {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const at = (n: number) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); b.setUsage(THREE.DynamicDrawUsage); return b; };
     this.ip = at(3); this.iv = at(3); this.ic = at(4); this.ia = at(4); g.setAttribute('iPos', this.ip); g.setAttribute('iVel', this.iv); g.setAttribute('iCol', this.ic); g.setAttribute('iA', this.ia); g.instanceCount = 0;
-    const mat = (defines: Record<string, string>): THREE.ShaderMaterial => new THREE.ShaderMaterial({ defines, vertexShader: VERT, fragmentShader: FRAG, uniforms: { tNoise: shared.tNoise, uShadow: shared.uShadow, uTime: shared.uTime }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true, side: THREE.DoubleSide });
+    const mat = (defines: Record<string, string>): THREE.ShaderMaterial => new THREE.ShaderMaterial({ defines, vertexShader: VERT, fragmentShader: FRAG, uniforms: { tNoise: shared.tNoise, uShadow: shared.uShadow, uTime: shared.uTime, ...lamps }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(g, mat({})); this.lines = new THREE.Mesh(g, mat({ LINES: '1' })); this.mesh.add(this.lines); this.mesh.frustumCulled = this.lines.frustumCulled = false; this.mesh.renderOrder = 6; this.lines.renderOrder = 5.9;
   }
   get alive(): number { return this.n; }

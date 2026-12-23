@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Spring } from '../core/math';
+import { LAMP, lamps } from '../gfx/light';
 import { shared } from '../gfx/skin';
 
 /** A drawn line with some body to it: from one point to another, bent by a
@@ -10,25 +11,26 @@ const N = 26, geo = ((): THREE.BufferGeometry => {
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;
 })();
 const VERT = /* glsl */ `
-uniform vec3 uA, uB, uC; uniform float uThick, uEnd, uLong, uLine, uTwist; varying vec2 vS;
+uniform vec3 uA, uB, uC; uniform float uThick, uEnd, uLong, uLine, uTwist; varying vec2 vS; varying float vZ;
 void main() {
   float t = position.y, s = 1.0 - t; vec3 p = s * s * uA + 2.0 * s * t * uB + t * t * uC; vec2 d = 2.0 * s * (uB.xy - uA.xy) + 2.0 * t * (uC.xy - uB.xy); d /= max(length(d), 1e-4);
   float r = mix(uThick, uEnd, t) * (1.0 + uTwist * 0.8 * smoothstep(0.962, 0.985, t)), w = r + uLine;
-  p.xy += vec2(d.y, -d.x) * position.x * w; vS = vec2(position.x * w / r, t * uLong); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  p.xy += vec2(d.y, -d.x) * position.x * w; vS = vec2(position.x * w / r, t * uLong); vZ = p.z; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 const FRAG = /* glsl */ `
-uniform vec3 uCol, uShadow, uHaze; uniform float uTwist, uDim, uFar; varying vec2 vS;
+${LAMP}
+uniform vec3 uCol, uShadow, uHaze; uniform float uTwist, uDim, uFar; varying vec2 vS; varying float vZ;
 float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
 void main() {
   float x = vS.x; vec3 ink = mix(uCol * 0.16, vec3(0.05, 0.012, 0.055), 0.5), c = uCol;
   if (uTwist > 0.5) { float b = fract(vS.y * 5.4 + x * 0.34); c = mix(uCol * uShadow, uCol, crisp(0.62 - b)); c = mix(c, min(uCol * 1.25 + 0.06, vec3(1.0)), crisp(0.24 - b) * crisp(-x - 0.05)); c = mix(ink, c, crisp(b - 0.10)); }
   else { c = mix(uCol * uShadow, uCol, crisp(0.35 - x)); c = mix(c, vec3(1.0, 0.86, 0.80), crisp(0.16 - abs(x + 0.42)) * 0.75); }
-  c = mix(ink, c, crisp(1.0 - abs(x))); gl_FragColor = vec4(mix(c * uDim, uHaze, uFar), 1.0);
+  c = mix(ink, c, crisp(1.0 - abs(x))); gl_FragColor = vec4(lampOn(mix(c * uDim, uHaze, uFar), vZ, 0.0), 1.0);
   #include <colorspace_fragment>
 }`;
 export class Strand {
   readonly mesh: THREE.Mesh;
-  readonly u = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uThick: { value: 0.05 }, uEnd: { value: 0.05 }, uLong: { value: 8 }, uLine: { value: 0.022 }, uTwist: { value: 1 }, uFar: { value: 0 }, uCol: { value: new THREE.Color() }, uShadow: shared.uShadow, uHaze: shared.uHaze, uDim: shared.uDim };
+  readonly u = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uThick: { value: 0.05 }, uEnd: { value: 0.05 }, uLong: { value: 8 }, uLine: { value: 0.022 }, uTwist: { value: 1 }, uFar: { value: 0 }, uCol: { value: new THREE.Color() }, uShadow: shared.uShadow, uHaze: shared.uHaze, uDim: shared.uDim, ...lamps };
   constructor(col: string, thick: number, twist = true) { this.u.uCol.value.set(col); this.u.uThick.value = this.u.uEnd.value = thick; this.u.uTwist.value = twist ? 1 : 0; this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u, side: THREE.DoubleSide })); this.mesh.frustumCulled = false; }
   dispose(): void { this.mesh.removeFromParent(); (this.mesh.material as THREE.Material).dispose(); }
 }

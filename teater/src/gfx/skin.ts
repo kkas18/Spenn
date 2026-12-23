@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { LAMP, lamps } from './light';
 import { noiseTexture } from './textures';
 
 /** Ink and paint. Everything on the stage is coloured as on a drawing: a flat
  *  tone, a shadow with a clean edge, a light patch, and a dark line round it
  *  (the line's shape is made in ink.ts). Colours are what they are on the
- *  palette: no lamp, mirror or haze changes them on the way. */
+ *  palette; how much of them one sees is up to the lamps (light.ts). */
 export const shared = {
   tNoise: { value: null as THREE.Texture | null },
   uTime: { value: 0 },
@@ -34,6 +35,7 @@ export interface Look {
   uPattern: { value: THREE.Vector4 };
   /** How far in the card it is drawn on stands, how thick its line is, and in what ink. */
   uCard: { value: number }; uLine: { value: number }; uInk: { value: THREE.Color }; /** How much of the air lies between it and us. */ uFar: { value: number };
+  /** How much it shines by itself: 1 for what gives light, or must be seen whatever the lamps do. */ uOwn: { value: number };
 }
 const PLUM = new THREE.Color('#2b0f2c');
 export function makeLook(a: string, b: string, c: string, line = LINE): Look {
@@ -41,7 +43,7 @@ export function makeLook(a: string, b: string, c: string, line = LINE): Look {
     uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) }, uC: { value: new THREE.Color(c) },
     uSway: { value: new THREE.Vector3() }, uFlash: { value: 0 }, uFrost: { value: 0 }, uHeat: { value: 0 },
     uSplat: { value: Array.from({ length: MAX_SPLATS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uSplatCol: { value: Array.from({ length: MAX_SPLATS }, () => new THREE.Color('#d8261c')) },
-    uPattern: { value: new THREE.Vector4(0, 0, 0, 0) }, uCard: { value: LOOSE }, uLine: { value: line }, uInk: { value: new THREE.Color(a).multiplyScalar(0.10).lerp(PLUM, 0.62) }, uFar: { value: 0 },
+    uPattern: { value: new THREE.Vector4(0, 0, 0, 0) }, uCard: { value: LOOSE }, uLine: { value: line }, uInk: { value: new THREE.Color(a).multiplyScalar(0.10).lerp(PLUM, 0.62) }, uFar: { value: 0 }, uOwn: { value: 0 },
   };
 }
 
@@ -65,7 +67,7 @@ attribute vec4 _tint, _mask, _ink, _lock;
 attribute vec3 color; varying vec3 vPaint;
 #endif
 uniform float uLine, uTime, uPop; uniform vec3 uSway;
-varying vec4 vTint, vMask, vLock; varying vec3 vRest, vN; varying float vInk;
+varying vec4 vTint, vMask, vLock; varying vec3 vRest, vN; varying vec2 vIn; varying float vInk;   // vIn: how far in it stands, and how much of the footlights reaches it
 ${CARD}
 void main() {
   vTint = _tint; vMask = _mask; vLock = _lock; vRest = position; vInk = _ink.w;
@@ -89,6 +91,8 @@ void main() {
   #ifdef USE_INSTANCING
   at = (modelMatrix * instanceMatrix[3]).xyz; sw = mat3(instanceMatrix) * sw;
   #endif
+  vIn.x = at.y < 1.8 && at.z < 2.2 ? min(at.z, 1.0) : at.z;                 // what stands on the front edge of the stage still belongs to it
+  vIn.y = smoothstep(-1.3, 1.0, vIn.x) * step(vIn.x, 1.24) * smoothstep(3.5, 0.3, mvPosition.y + cameraPosition.y);
   float back = -uPop;
   if (_ink.w < 0.5) {
     // Thicker underneath and to the right, as a pen would have it, and never quite still.
@@ -100,9 +104,10 @@ void main() {
 }`;
 
 const COLOUR = /* glsl */ `
-uniform sampler2D tNoise; uniform float uTime, uFlash, uFrost, uHeat, uFar; uniform vec3 uA, uB, uC, uInk, uRimA, uRimB, uShadow, uHaze;
+${LAMP}
+uniform sampler2D tNoise; uniform float uTime, uFlash, uFrost, uHeat, uFar, uOwn; uniform vec3 uA, uB, uC, uInk, uRimA, uRimB, uShadow, uHaze;
 uniform vec4 uSplat[${MAX_SPLATS}]; uniform vec3 uSplatCol[${MAX_SPLATS}]; uniform vec4 uPattern;
-varying vec4 vTint, vMask, vLock; varying vec3 vRest, vN; varying float vInk;
+varying vec4 vTint, vMask, vLock; varying vec3 vRest, vN; varying vec2 vIn; varying float vInk;
 float gWet = 0.0, gThroat = 0.0;
 float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
 vec3 creatureColour() {
@@ -134,17 +139,20 @@ vec3 creatureColour() {
   }
   return c;
 }
-const vec3 SUN = vec3(-0.394, 0.563, 0.727);
-/** The drawing's light: high on the left, always. sh: 0 in somebody's shadow. */
+/** The drawing's light: high up, where the moon or the sun of the set is. sh: 0 in somebody's shadow. */
 vec3 toon(vec3 base, vec3 n, float ao, float gloss, float metal, float sh) {
-  float d = dot(n, SUN) - (1.0 - ao) * 0.42, lit = crisp(d - 0.16) * smoothstep(0.35, 0.65, sh);
+  float d = dot(n, uSunD) - (1.0 - ao) * 0.42, lit = crisp(d - 0.16) * smoothstep(0.35, 0.65, sh);
   vec3 dark = base * uShadow, c;
   if (metal > 0.5) { float m = n.y * 0.72 - n.x * 0.42 + n.z * 0.12; c = mix(base * 0.36, base, crisp(m + 0.18)); c = mix(c, base * 1.25 + vec3(0.20, 0.17, 0.10), crisp(m - 0.34) * (1.0 - crisp(m - 0.66))); c *= mix(vec3(0.72, 0.62, 0.78), vec3(1.0), smoothstep(0.35, 0.65, sh)); }
   else { c = mix(dark, base, lit); c = mix(c, min(base * 1.16 + 0.045, vec3(1.0)), crisp(d - 0.86) * lit); }
-  // The wings: a band of coloured light just inside the line on the dark side.
-  c = mix(c, min(base * 1.05 + uRimA * 0.12, vec3(1.0)), crisp(0.34 - n.z) * crisp(n.x * 0.85 - n.y * 0.25 - 0.42) * 0.55 * ao);
+  float own = (1.0 - uOwn) * step(vIn.x, 6.4), side = -sign(uSunD.x); c = mix(c, c * uKeyC, mix(0.35, 1.0, lit) * own);
+  // The wings: a band of coloured light just inside the line on the dark side; and the moon or the sun itself, a clean edge on the side that faces it.
+  c = mix(c, min(base * 1.05 + uRimA * 0.12, vec3(1.0)), crisp(0.34 - n.z) * crisp(side * n.x * 0.85 - n.y * 0.25 - 0.42) * 0.55 * ao);
+  c = mix(c, min(base * 0.70 + uKeyC * 0.42, vec3(1.0)), 0.9 * own * crisp(0.50 - n.z) * crisp(dot(normalize(n.xy + 1e-4), normalize(uSunD.xy)) - 0.42));
+  // From below: whoever comes near the footlights has their glow under the chin.
+  c = mix(c, min(base * 1.04 + vec3(0.20, 0.10, 0.015), vec3(1.0)), vIn.y * (0.55 + 0.35 * (1.0 - uOutM.r)) * own * crisp(-n.y - 0.34) * ao);
   // A clean light on what is shiny, left out where it would only be a speck.
-  if (gloss > 0.2) { vec3 h = normalize(vec3(-0.40, 0.55, 1.05)); c = mix(c, vec3(1.0, 0.99, 0.96), crisp(dot(n, h) - mix(0.993, 0.962, gloss)) * smoothstep(0.26, 0.10, length(fwidth(n))) * smoothstep(0.70, 0.85, ao) * mix(0.30, 0.92, smoothstep(0.42, 0.55, gloss))); }
+  if (gloss > 0.2) { vec3 h = normalize(vec3(-side * 0.40, 0.55, 1.05)); c = mix(c, vec3(1.0, 0.99, 0.96), crisp(dot(n, h) - mix(0.993, 0.962, gloss)) * smoothstep(0.26, 0.10, length(fwidth(n))) * smoothstep(0.70, 0.85, ao) * mix(0.30, 0.92, smoothstep(0.42, 0.55, gloss))); }
   return c;
 }
 vec3 weather(vec3 c) {
@@ -152,6 +160,8 @@ vec3 weather(vec3 c) {
 }
 // Struck: for a moment only the white paper is left, and the line round it.
 vec3 struck(vec3 c, float where) { return mix(c, vec3(1.0, 0.97, 0.90), uFlash * where); }
+/** And in the light there is where it stands. */
+vec3 seen(vec3 c) { return mix(lampOn(c, vIn.x, vIn.y), c, uOwn); }
 `;
 export const SHADOWS = /* glsl */ `
 #include <common>
@@ -172,7 +182,7 @@ uniform float uGloss, uAlpha;
 varying vec3 vPaint;
 #endif
 void main() {
-  if (vInk < 0.5) { gl_FragColor = vec4(weather(uInk), 1.0);
+  if (vInk < 0.5) { gl_FragColor = vec4(seen(weather(uInk)), 1.0);
     #include <colorspace_fragment>
     return; }
   float ao = vTint.a, gloss = vMask.a;
@@ -196,7 +206,7 @@ void main() {
     c = mix(j, c, max(solid, gWet)); a = mix(0.90, 1.0, max(max(solid, gWet), max(uFrost, crisp(rim - 0.52))));
   }
   #endif
-  gl_FragColor = vec4(struck(weather(c), 1.0 - gThroat), a * uAlpha);
+  gl_FragColor = vec4(seen(struck(weather(c), 1.0 - gThroat)), a * uAlpha);
   #include <colorspace_fragment>
 }`;
 
@@ -205,7 +215,7 @@ export interface Ways { paint?: Paint; jelly?: boolean; gloss?: number; alpha?: 
 export function inkMaterial(look: Look, o: Ways = {}): THREE.ShaderMaterial {
   const defines: Record<string, string> = {}; if (o.paint === 'plain') defines.PLAIN_PAINT = ''; if (o.paint === 'points') defines.VERTEX_PAINT = ''; if (o.jelly) defines.JELLY = '';
   return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines, lights: true, transparent: !!o.jelly || (o.alpha ?? 1) < 1, side: o.side ?? THREE.FrontSide,
-    uniforms: { ...LIGHTS(), ...look, ...shared, uGloss: { value: o.gloss ?? 0 }, uAlpha: { value: o.alpha ?? 1 }, uPop: { value: o.pop ?? 0 } } });
+    uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, uGloss: { value: o.gloss ?? 0 }, uAlpha: { value: o.alpha ?? 1 }, uPop: { value: o.pop ?? 0 } } });
 }
 export const skinMaterial = (look: Look): THREE.ShaderMaterial => inkMaterial(look);
 /** Jelly: one sees a little of what is behind it, and there are bubbles in it. */
@@ -221,7 +231,7 @@ ${SHADOWS}
 ${COLOUR}
 varying vec3 vEye; uniform vec3 uGaze, uIris, uLid; uniform float uPupil, uDizzy;
 void main() {
-  if (vInk < 0.5) { gl_FragColor = vec4(weather(uInk), 1.0);
+  if (vInk < 0.5) { gl_FragColor = vec4(seen(weather(uInk)), 1.0);
     #include <colorspace_fragment>
     return; }
   vec3 q = normalize(vEye), g = normalize(uGaze), side = normalize(cross(vec3(0.0, 1.0, 0.0), g)), top = cross(g, side), c;
@@ -236,8 +246,8 @@ void main() {
     c = mix(c, vec3(1.0), crisp(dot(q, h1) - 0.981) * (1.0 - uDizzy)); c = mix(c, vec3(1.0), crisp(dot(q, h2) - 0.9955) * (1.0 - uDizzy));
     c *= mix(vec3(0.78, 0.72, 0.88), vec3(1.0), smoothstep(0.35, 0.65, sh));
   }
-  gl_FragColor = vec4(weather(c), 1.0);
+  c = weather(c); gl_FragColor = vec4(k > 0.0 ? seen(c) : max(seen(c), c * 0.80), 1.0);                       // open eyes are seen in the dark
   #include <colorspace_fragment>
 }`,
-    uniforms: { ...LIGHTS(), ...look, ...shared, ...u } });
+    uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, ...u } });
 }

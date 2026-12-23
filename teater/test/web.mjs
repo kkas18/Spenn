@@ -1,5 +1,5 @@
-// node test/web.mjs <run|lett|goals|screens> : the real page in a real browser, with
-// a finger on the glass. Needs a built dist/ (npm run build). The four parts
+// node test/web.mjs <run|lett|goals|screens|colours> : the real page in a real browser, with
+// a finger on the glass. Needs a built dist/ (npm run build). The five parts
 // have nothing to do with each other and can go at the same time.
 import { lab } from '../tools/lab.mjs';
 const part = process.argv[2] ?? 'run', t0 = Date.now(); let bad = 0, n = 0;
@@ -14,6 +14,7 @@ const tap = async (g, x, y) => { await g.p.mouse.move(x, y); await g.p.mouse.dow
 // Two quick ones, as one thing: a slow machine must not come between them.
 const twice = (g, x, y) => g.run(([x, y]) => { const c = document.getElementById('stage'); for (const d of [0, 2]) for (const t of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: t === 'pointerdown' ? 1 : 0, clientX: x + d, clientY: y + d, bubbles: true, cancelable: true })); }, [x, y]);
 
+if (part === 'colours') await import('./colours.mjs');
 if (part === 'run') {
   const g = await lab({ q: 'low' }); await g.pass(1.5); let s = await see(g);
   is(s.state === 'menu', 'starts in the menu', s); is((await words(g, '.menu .prompt'))[0] === 'Dra og slipp for å starte', 'says what to do'); is((await words(g, '.menu .go .main')).length === 0, 'nothing to go on with the first time');

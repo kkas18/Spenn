@@ -5,6 +5,7 @@ import { Cut, Flat, paintMaterial } from './boards';
 import { Boxes, BOXES, face, WALL } from './boxes';
 import { Curtain, pelmet } from './curtain';
 import { raised, SEATED, seated } from './guests';
+import { LAMP, lamps, Lights, LIGHT } from './light';
 import type { Quality } from './quality';
 import { Mood, SetName, StageSet } from './sets';
 import { disc, marks, rect, stroke } from './shapes';
@@ -19,6 +20,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const FLOOR_VERT = 'varying vec3 vP;\n#include <common>\n#include <shadowmap_pars_vertex>\nvoid main() { vec3 transformed = position;\n#include <project_vertex>\n#include <worldpos_vertex>\n#include <shadowmap_vertex>\nvP = (modelMatrix * vec4(position, 1.0)).xyz; }';
 const FLOOR_FRAG = /* glsl */ `
 ${SHADOWS}
+${LAMP}
 varying vec3 vP; uniform vec3 uW[3], uBack, uShadow, uPool; uniform float uDim; uniform sampler2D tNoise;
 float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
 float hash(float p) { return fract(sin(p * 41.3 + 7.1) * 43758.5); }
@@ -31,7 +33,7 @@ void main() {
   line = max(line, 1.0 - smoothstep(0.020, 0.020 + wy, length(vec2(abs(u - 0.5) * W - W * 0.30, (ey - 0.13) * 0.8))));
   c = mix(c, c * 1.18 + 0.03, crisp(1.0 - length(vec2(p.x / 2.75, (p.y - 0.35) / 1.55))) * uPool.x); c = mix(c, uW[2], line * 0.85);
   c = mix(c, uBack, crisp(-2.96 - p.y)); c = mix(c, uW[2], crisp(p.y - 2.40) * 0.55);
-  float sh = smoothstep(0.30, 0.70, getShadowMask()); c = mix(c * uShadow, c, sh); gl_FragColor = vec4(c * uDim, 1.0);
+  float sh = smoothstep(0.30, 0.70, getShadowMask()); c = mix(c * uShadow, c, sh); c = lamp(c * uDim, min(p.y, 1.2)) + c * vec3(1.0, 0.76, 0.50) * (1.0 - uOutM.r) * (0.20 * crisp(p.y - 0.35 - 0.12 * cos(p.x * 1.4)) + 0.26 * crisp(p.y - 1.45 - 0.08 * cos(p.x * 1.4))); gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -40,11 +42,12 @@ interface Guest { group: THREE.Group; hop: Spring; phase: number; base: THREE.Ve
 /** The house: everything that stays put while the sets come and go. */
 export class Stage {
   readonly group = new THREE.Group(); readonly curtain = new Curtain(); set: StageSet | null = null;
-  /** The one lamp that throws shadows, from the left above the audience. */ readonly key: THREE.DirectionalLight;
+  /** The follow spot, the bangs and how dark it is. */ readonly lights = new Lights();
+  /** The one lamp that throws shadows, above the audience on the side of the moon or the sun. */ readonly key: THREE.DirectionalLight;
   private wood = { uW: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] }, uBack: { value: new THREE.Color() }, uPool: { value: V(0.6, 0, 0) } };
   private bulbs: THREE.InstancedMesh; private glow: THREE.InstancedBufferAttribute; private lit: number[] = Array(BULBS).fill(0) as number[];
   private arms!: THREE.InstancedMesh; applause = 0; private guests: Guest[] = []; cheer = 0;
-  readonly beams: { m: THREE.Mesh; u: { uCol: { value: THREE.Color }; uGain: { value: number }; uFrom: { value: THREE.Vector2 }; uTo: { value: THREE.Vector2 } }; to: THREE.Vector3; gain: number }[] = [];
+  readonly beams: { m: THREE.Mesh; u: { uCol: { value: THREE.Color }; uGain: { value: number }; uWide: { value: number }; uFrom: { value: THREE.Vector2 }; uTo: { value: THREE.Vector2 } }; to: THREE.Vector3; gain: number }[] = [];
   party = 0; private t = 0; private mood: Mood | null = null; private bits = 1;
   /** What only a wide screen sees. */ private sides = new THREE.Group(); private boxed: THREE.Group[] = [];
   readonly spot: THREE.Mesh; private spotAt = V(0, 0.02, 0); private spotGain = 0;
@@ -52,7 +55,7 @@ export class Stage {
   constructor(scene: THREE.Scene, q: Quality) {
     this.bits = q.bits; const g = this.group; scene.add(g);
     // ---- the boards
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(32, 10.1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ vertexShader: FLOOR_VERT, fragmentShader: FLOOR_FRAG, lights: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...this.wood, uShadow: shared.uShadow, uDim: shared.uDim, tNoise: shared.tNoise } }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(32, 10.1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ vertexShader: FLOOR_VERT, fragmentShader: FLOOR_FRAG, lights: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...this.wood, uShadow: shared.uShadow, uDim: shared.uDim, tNoise: shared.tNoise, ...lamps } }));
     floor.geometry.deleteAttribute('normal'); floor.position.set(0, 0, -2.55); floor.receiveShadow = true; g.add(floor);
     // ---- the front of the stage: painted board, gold mouldings
     const gold = '#ffbe3e', low = '#d97f22', ring = (x: number): THREE.Shape => { const s = new THREE.Shape(), h = new THREE.Path(); s.absellipse(x, -0.98, 0.70, 0.46, 0, TAU, false, 0); h.absellipse(x, -0.98, 0.60, 0.36, 0, TAU, true, 0); s.holes.push(h); return s; }, xs = Array.from({ length: 19 }, (_, i) => (i - 9) * 1.66);
@@ -79,9 +82,9 @@ export class Stage {
     this.key = new THREE.DirectionalLight('#ffffff', 1); this.key.position.set(-4.4, 14.5, 18); this.key.target.position.set(0, 4.6, -2); const c = this.key.shadow; this.key.castShadow = true; c.mapSize.set(q.shadow, q.shadow); Object.assign(c.camera, { left: -5.6, right: 5.6, top: 7.4, bottom: -6.2, near: 4, far: 34 }); c.bias = -0.0008; c.normalBias = 0.03; c.radius = 1.2; scene.add(this.key, this.key.target);
     // ---- shafts of light, each two flat wedges
     for (const [x, tx] of [[-2.6, 0.8], [2.6, -0.8], [-0.9, 0], [1.2, 0.3]] as const) {
-      const u = { uCol: { value: new THREE.Color('#fff1d0') }, uGain: { value: 0 }, uFrom: { value: new THREE.Vector2(x, 10.6) }, uTo: { value: new THREE.Vector2(tx, 0) } };
+      const u = { uCol: { value: new THREE.Color('#fff1d0') }, uGain: { value: 0 }, uWide: { value: 2.5 }, uFrom: { value: new THREE.Vector2(x, 10.6) }, uTo: { value: new THREE.Vector2(tx, 0) } };
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false,
-        vertexShader: 'varying vec2 vQ; uniform vec2 uFrom, uTo; void main() { vQ = vec2(position.x * 2.0, position.y); vec2 a = uTo - uFrom, n = normalize(vec2(-a.y, a.x)); vec2 p = uFrom + a * position.y + n * position.x * mix(0.26, 2.5, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0); }',
+        vertexShader: 'varying vec2 vQ; uniform vec2 uFrom, uTo; uniform float uWide; void main() { vQ = vec2(position.x * 2.0, position.y); vec2 a = uTo - uFrom, n = normalize(vec2(-a.y, a.x)); vec2 p = uFrom + a * position.y + n * position.x * mix(0.26, uWide, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0); }',
         fragmentShader: 'varying vec2 vQ; uniform vec3 uCol; uniform float uGain; void main() { float w = max(fwidth(vQ.x), 1e-4), a = 0.55 + 0.45 * smoothstep(0.64 + w, 0.64 - w, abs(vQ.x)); a *= smoothstep(1.0, 1.0 - 2.0 * w, abs(vQ.x)) * (1.0 - 0.45 * step(0.55, vQ.y) - 0.35 * step(0.82, vQ.y)); gl_FragColor = vec4(uCol, a * uGain);\n#include <colorspace_fragment>\n}' }));
       m.frustumCulled = false; m.renderOrder = 5; m.position.z = -0.45; m.visible = q.beams; g.add(m); this.beams.push({ m, u, to: V(tx, 0, 0), gain: 0 });
     }
@@ -115,7 +118,7 @@ export class Stage {
   /** Half the width that is seen where the walls are: nobody draws what is out of sight. */
   fit(half: number): void { this.sides.visible = half > 5.2; for (const g of this.boxed) g.visible = Math.abs(g.position.x) - 1 < half; }
 
-  mount(name: SetName, easy = false): void { this.set?.dispose(); this.set = new StageSet(name, this.bits, easy); this.group.add(this.set.group); this.mood = this.set.mood; this.light(1); }
+  mount(name: SetName, easy = false): void { this.set?.dispose(); this.set = new StageSet(name, this.bits, easy); this.group.add(this.set.group); this.mood = this.set.mood; this.light(1); this.lights.mount(name); this.key.position.x = LIGHT[name].sun[0] > 0 ? 4.4 : -4.4; }
   /** The set's own colours: in the light from the wings, the shadows, the air and the wood. */
   private light(k: number): void {
     const m = this.mood; if (!m) return; const c = (o: THREE.Color, h: string) => o.lerp(tmp.set(h), k);
@@ -127,17 +130,19 @@ export class Stage {
   danger(at: THREE.Vector3 | null, k: number): void { if (at) this.spotAt.set(at.x, 0.025, at.z); this.spotGain = k; }
 
   update(dt: number): void {
-    this.t += dt; const t = this.t, m = this.mood, on = clamp(this.curtain.open.x), p = this.party; this.curtain.update(dt); this.set?.update(dt);
+    this.t += dt; const t = this.t, m = this.mood, on = clamp(this.curtain.open.x), p = this.party; this.curtain.update(dt); this.set?.update(dt); this.set?.lamp?.shine(1 - 0.88 * this.lights.dark);
     // Showtime: the house goes dark, the lamps change colour.
     shared.uDim.value = damp(shared.uDim.value, 1 - 0.34 * p, 6, dt); this.wood.uPool.value.x = damp(this.wood.uPool.value.x, 0.6 + 0.6 * p, 5, dt);
     if (p > 0.01) { const h = (o: number) => tmp.setHSL((t * 0.45 + o) % 1, 0.95, 0.66); shared.uRimA.value.copy(h(0.1)); shared.uRimB.value.copy(h(0.6)); } else this.light(1 - Math.exp(-5 * dt));
     // Footlights: lit up to the applause; all of them chase round when it is showtime.
     const lead = this.applause * BULBS, L = this.glow.array as Float32Array;
     for (let i = 0; i < BULBS; i++) { const goal = p > 0.05 ? 0.55 + 0.65 * Math.max(0, Math.sin(t * 13 - i * 1.15)) : clamp(lead - i), v = (this.lit[i] = damp(this.lit[i]!, goal, goal > this.lit[i]! ? 18 : 5, dt)); (p > 0.05 ? tmp.setHSL((t * 0.4 + i / BULBS) % 1, 0.95, 0.66) : tmp.set('#ffd257')).toArray(L, i * 4); L[i * 4 + 3] = v; } this.glow.needsUpdate = true;
-    // Shafts.
+    // Shafts. The first one is the follow spot's own.
+    const F = this.lights.spot, held = clamp(F.r / 0.6);
     this.beams.forEach((b, i) => {
+      if (i === 0 && p <= 0.05 && held > 0) { b.to.set(F.x, F.y, 0); b.u.uWide.value = damp(b.u.uWide.value, 2 * F.r, 9, dt); } else b.u.uWide.value = damp(b.u.uWide.value, 2.5, 9, dt);
       if (p > 0.05) { b.to.set(Math.sin(t * (1.7 + i * 0.3) + i * 1.9) * 3.0, 0.2, 0); b.u.uCol.value.copy(tmp.setHSL((t * 0.4 + i * 0.25) % 1, 1, 0.70)); } else b.u.uCol.value.lerp(tmp.set(m?.key ?? '#fff'), 1 - Math.exp(-4 * dt));
-      const base = i < 2 ? 0.10 : 0; b.gain = damp(b.gain, (base + p * 0.34) * on, 4, dt); b.u.uGain.value = b.gain; b.u.uTo.value.set(b.to.x, b.to.y);
+      const base = i === 0 ? (0.20 + 0.16 * this.lights.dark) * held : 0; b.gain = damp(b.gain, (base + p * 0.34) * on, 4, dt); b.u.uGain.value = b.gain; b.u.uTo.value.set(b.to.x, b.to.y);
     });
     const su = (this.spot.material as THREE.ShaderMaterial).uniforms; su.uGain!.value = damp(su.uGain!.value as number, this.spotGain * (0.75 + 0.25 * Math.sin(t * 9)), 9, dt); this.spot.position.lerp(this.spotAt, 1 - Math.exp(-14 * dt)); this.spot.visible = (su.uGain!.value as number) > 0.01;
     // The guests.
