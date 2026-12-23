@@ -218,6 +218,7 @@ public class MainActivity extends Activity {
         /** The screen stays lit during an act, but not in a pause that has been forgotten. */
         @JavascriptInterface
         public void awake(boolean on) {
+            Log.i(TAG, on ? "stays lit" : "may go dark"); // test/phone.sh reads this: an act is on, or it is not
             c.runOnUiThread(() -> {
                 if (on) c.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else c.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

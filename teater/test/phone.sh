@@ -21,6 +21,7 @@ snap() { a exec-out screencap -p > "$OUT/$1.png" || there || gone "at picture $1
 front() { a shell dumpsys activity activities | grep -E "ResumedActivity" | grep -c "$APP"; }
 page() { grep "/Spenn " "$OUT/logcat.txt"; }
 ready() { [ "$(page | grep -c " ready")" -ge 1 ]; }
+playing() { page | grep -E "stays lit|may go dark" | tail -1 | grep -q "stays lit"; }  # the screen stays lit during an act, and only then
 
 T=120 a wait-for-device || gone "before we began"
 a logcat -c; adb logcat -v brief > "$OUT/logcat.txt" 2>/dev/null & LIVE=$!
@@ -32,11 +33,17 @@ for i in $(seq 1 100); do ready && break; [ $((i % 10)) = 0 ] && { there || gone
 ready && say ok "the page is ready after about $((i * 2)) s" || say FAIL "the page never got ready"
 machine; sleep 6; snap 1_menu
 read -r W H < <(a shell wm size | tail -1 | sed 's/.*: //; s/x/ /'); [ -n "${H:-}" ] || gone "when asked for its size"
-a shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 80 / 100)) 700; sleep 12; snap 2_act
-for i in 1 2 3; do a shell input swipe $((W / 2)) $((H * 60 / 100)) $((W * (40 + i * 5) / 100)) $((H * 84 / 100)) 500; sleep 2; done; snap 3_play
+playing && say FAIL "it started by itself"
+a shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 80 / 100)) 700
+for i in $(seq 1 20); do playing && break; sleep 2; done
+playing && say ok "a pull and a let go starts the game" || say FAIL "a pull and a let go did not start the game"
+# A simulated phone draws few pictures a second, and the game waits for each of them.
+sleep 24; snap 2_act
+for i in 1 2 3; do a shell input swipe $((W / 2)) $((H * 60 / 100)) $((W * (40 + i * 5) / 100)) $((H * 84 / 100)) 500; sleep 4; done; snap 3_play
 there || gone "while playing"
 [ "$(front)" -ge 1 ] && say ok "still in front" || say FAIL "not in front any more"
-a shell input keyevent 4; sleep 4; snap 4_pause; [ "$(front)" -ge 1 ] && say ok "back pauses, and does not close" || say FAIL "back closed the app in the middle of an act"
+a shell input keyevent 4; sleep 6; snap 4_pause; [ "$(front)" -ge 1 ] && say ok "back does not close the app" || say FAIL "back closed the app in the middle of an act"
+playing && say FAIL "back did not pause" || say ok "back pauses"
 a shell input keyevent 3; sleep 3; a shell am start -n "$APP/.MainActivity" > /dev/null; sleep 5; snap 5_again; [ "$(front)" -ge 1 ] && say ok "comes back after the home button" || say FAIL "did not come back"
 there || gone "at the end"
 a shell dumpsys meminfo "$APP" | grep -m1 "TOTAL PSS"

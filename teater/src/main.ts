@@ -122,25 +122,33 @@ class Game {
     this.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, up: false, told: false }; this.wiping = false; if (this.th.lens.on) { this.th.wipe(e.clientX, e.clientY, true); this.wiping = true; }
   }
   private move(e: PointerEvent): void {
-    const p = this.ptr; if (!p || e.pointerId !== p.id) return; if (e.pointerType === 'mouse' && e.buttons === 0) { this.up(e); return; } if (this.th.lens.on) { this.th.wipe(e.clientX, e.clientY, !this.wiping); this.wiping = true; } const dx = e.clientX - p.x, dy = e.clientY - p.y, d = Math.hypot(dx, dy); p.far = Math.max(p.far, d);
+    const p = this.ptr; if (!p || e.pointerId !== p.id) return; if (e.pointerType === 'mouse' && e.buttons === 0) { this.up(e, true); return; } if (this.th.lens.on) { this.th.wipe(e.clientX, e.clientY, !this.wiping); this.wiping = true; } this.draw(e, p);
+  }
+  /** So far a finger may slip, and it is still a tap. Where taps throw, small fingers get more. */
+  private get slip(): number { return this.saved.mode === 'lett' || this.state === 'menu' || this.state === 'choose' ? 34 : 12; }
+  /** The finger is here now, and the slingshot is drawn that far. */
+  private draw(e: PointerEvent, p: NonNullable<typeof this.ptr>): void {
+    const dx = e.clientX - p.x, dy = e.clientY - p.y, d = Math.hypot(dx, dy); p.far = Math.max(p.far, d);
     // Upwards, towards what is to be hit: no slingshot is drawn that way, but children try. It aims where the finger is, or it rests and says how.
-    if (-dy > Math.max(this.aim.on && !p.up ? 36 : 12, Math.abs(dx))) {
-      const on = !this.wiping && (this.saved.mode === 'lett' || this.state === 'menu' || this.state === 'choose'), a = on ? this.there(e) : this.aim; p.up = true; this.aim = { on, pull: on ? 0.5 : 0, x: a.x, y: a.y }; this.wd.aim = { on, x: a.x, y: a.y };
+    if (-dy > Math.max(this.aim.on && !p.up ? 36 : this.slip, Math.abs(dx))) {
+      const on = !this.wiping && (this.saved.mode === 'lett' || this.state === 'menu' || this.state === 'choose'), a = on ? this.there(e.clientX, e.clientY) : this.aim; p.up = true; this.aim = { on, pull: on ? 0.5 : 0, x: a.x, y: a.y }; this.wd.aim = { on, x: a.x, y: a.y };
       if (this.state === 'act' && !on && !this.wiping && !p.told) { p.told = true; this.how(); } return;
     }
     p.up = false;
-    const H = this.th.H, W = this.th.W, len = [0.74, 1, 1.32][this.saved.set.pull]! * clamp(H / 800, 0.78, 1.3), room = H - 10 - p.y; const fy = Math.max(105, Math.min(230 * len, room)), fx2 = Math.min(118 * len, W * 0.36); if (d < 12 && !this.aim.on) return;
+    const H = this.th.H, W = this.th.W, len = [0.74, 1, 1.32][this.saved.set.pull]! * clamp(H / 800, 0.78, 1.3), room = H - 10 - p.y; const fy = Math.max(105, Math.min(230 * len, room)), fx2 = Math.min(118 * len, W * 0.36); if (d < this.slip && !this.aim.on) return;
     const reach = Math.min(3.35, (16 * this.th.eye.tan * W) / H + 0.15), x = clamp(-dx / fx2, -1.05, 1.05) * reach, y = 0.9 + clamp(dy / fy, -0.12, 1.04) * 8.3; if (!this.aim.on) this.snd.play('twang', { gain: 0.35, rate: 0.8, gap: 200 }); this.aim = { on: true, pull: clamp(Math.hypot(dx / fx2 * 0.5, dy / fy), 0.08, 1), x, y }; this.wd.aim = { on: true, x, y };
   }
-  private up(e: PointerEvent): void {
-    this.fingers.delete(e.pointerId); if (this.twoAt && this.fingers.size === 0) { const q = this.when(e) - this.twoAt; this.twoAt = 0; if (q < 350) this.pause(!this.paused); return; } const p = this.ptr; if (!p || e.pointerId !== p.id) return; this.ptr = null; this.th.lens.lift();
+  private up(e: PointerEvent, late = false): void {
+    this.fingers.delete(e.pointerId); if (this.twoAt && this.fingers.size === 0) { const q = this.when(e) - this.twoAt; this.twoAt = 0; if (q < 350) this.pause(!this.paused); return; } const p = this.ptr; if (!p || e.pointerId !== p.id) return;
+    // A busy phone may tell where the finger came down and where it left, and nothing of the way between. A mouse let go of outside the window is somewhere else by now.
+    if (!late) this.draw(e, p); this.ptr = null; this.th.lens.lift();
     if (this.aim.on) { const dy = e.clientY - p.y, dx = e.clientX - p.x; if (Math.hypot(dx, dy) > 14) { this.wd.release(); this.thrown(); } this.aim.on = false; this.aim.pull = 0; this.wd.aim.on = false; return; }
-    if (this.paused || p.far > 12) return; const easy = this.saved.mode === 'lett', now = this.when(e); const g = this.state === 'choose' ? this.signs.find((s) => { const q = this.th.onStage(e.clientX, e.clientY, 2.2); return s.has(q.x, q.y); }) : undefined;
-    if (easy || g || this.state === 'menu') { this.wd.aim = { on: false, ...this.there(e) }; if (this.wd.release()) this.thrown(); return; }
+    if (this.paused || p.far > this.slip) return; const easy = this.saved.mode === 'lett', now = this.when(e); const g = this.state === 'choose' ? this.signs.find((s) => { const q = this.th.onStage(p.x, p.y, 2.2); return s.has(q.x, q.y); }) : undefined;
+    if (easy || g || this.state === 'menu') { this.wd.aim = { on: false, ...this.there(p.x, p.y) }; if (this.wd.release()) this.thrown(); return; }
     if (now - this.lastTap < 340) { this.lastTap = 0; this.pause(true); } else { this.lastTap = now; if (this.state === 'act' && this.helped < 2) { this.helped++; this.how(); } }
   }
   /** The place on the stage that a finger points at. */
-  private there(e: PointerEvent): { x: number; y: number } { const l = this.wd.lobby, q = this.th.onStage(e.clientX, e.clientY, l ? 1.7 : 0), z = l ? 16 / (16 - 1.7) : 1; return { x: q.x * z, y: 6 + (q.y - 6) * z }; }
+  private there(x: number, y: number): { x: number; y: number } { const l = this.wd.lobby, q = this.th.onStage(x, y, l ? 1.7 : 0), z = l ? 16 / (16 - 1.7) : 1; return { x: q.x * z, y: 6 + (q.y - 6) * z }; }
   private how(): void { this.ui.hint(t('hintPull'), 'pull', 'low'); this.later(2.6, () => this.ui.hint(null)); }
   private thrown(): void { if (this.state === 'act' && !this.saved.seen.includes(this.wd.mode)) { this.saved.seen.push(this.wd.mode); this.ui.hint(null); } }
   /** Lets go without throwing. */

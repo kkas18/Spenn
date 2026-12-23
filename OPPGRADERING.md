@@ -1175,7 +1175,7 @@ aldri kom, fordi applausen ble nullstilt mellom aktene.
 
 ### Tester
 
-21 regeltester, 4 for tekst og lagring, 70 lyder og 116 sjekker i nettleser, der hele turen
+21 regeltester, 4 for tekst og lagring, 70 lyder og 118 sjekker i nettleser, der hele turen
 også er kjørt på en maskin som er gjort seks ganger tregere. Fem av regeltestene gjelder
 dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test:
 
@@ -1200,6 +1200,12 @@ dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test
 - **Drar et barn oppover, mot monsteret**, ble strikken strukket ned og maten landet på
   bollefatet. Nå går skuddet i «Lett» dit fingeren er. I «Vanlig» skytes ingenting, og spillet
   viser «Dra ned og slipp».
+- **Sklir fingeren litt under et trykk**, trodde spillet at spretterten ble dratt, og maten
+  landet på bollefatet. I «Lett», i menyen og på skiltene kan fingeren nå skli 34 piksler og
+  fortsatt gjelde som et trykk der den først kom ned.
+- **En travel telefon** kan melde fra om hvor fingeren kom ned og hvor den slapp, men ikke om
+  veien imellom. Da ble draget for kort. Også dette viste seg på bildene fra den simulerte
+  telefonen. Nå teller stedet der fingeren slapp, og testen der krever at et drag starter spillet.
 
 ### Gjenstår
 
