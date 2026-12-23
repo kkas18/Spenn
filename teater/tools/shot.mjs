@@ -12,7 +12,8 @@ export async function serve(root = DIST) {
   });
   await new Promise(k => s.listen(0, k)); return { url: `http://localhost:${s.address().port}/`, close: () => s.close() };
 }
-export const launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+/** CHROME: another browser than the one that belongs to Playwright. */
+export const launch = () => chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 if (process.argv[1].endsWith('shot.mjs')) {
   const [, , path, out, w = 900, h = 900] = process.argv;
   const s = await serve(), b = await launch(), p = await b.newPage({ viewport: { width: +w, height: +h } });

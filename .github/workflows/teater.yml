@@ -45,11 +45,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: teater/package-lock.json }
       - run: npm ci
-      # Fetching the browser hangs now and then: give up after three minutes and ask again.
-      - name: Fetch the browser
-        run: for i in 1 2 3; do timeout 180 npx playwright-core install --with-deps chromium && exit 0; echo "once more"; done; exit 1
+      # The machine has Chrome already. Fetching another one means waiting for a
+      # package server that hangs now and then, so that is only for want of it.
+      - run: command -v google-chrome || npx playwright-core install chromium
       - run: npm run build
-      - run: node test/web.mjs ${{ matrix.part }}
+      - run: CHROME=$(command -v google-chrome || true) node test/web.mjs ${{ matrix.part }}
 
   app:
     name: The app
