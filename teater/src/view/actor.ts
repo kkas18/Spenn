@@ -59,7 +59,7 @@ export class ActorView {
   }
   /** Something hit it at this place on the stage. */
   hit(x: number, y: number, dir: number, power: number, col: string, r: number): void {
-    const { a, p } = this; p.hitBy(v1.set(dir, 0, 0), power); p.look.uFlash.value = a.boss ? 0.32 : 0.62;
+    const { a, p } = this; p.hitBy(v1.set(dir, 0, 0), power); p.shine(a.boss ? 0.64 : 0.86);
     if (a.kind === 'gele' && a.small) r *= 1.2; if (a.boss) r *= 1.45;
     const c = Math.cos(-p.group.rotation.z), s = Math.sin(-p.group.rotation.z), dx = x - a.x, dy = y - a.y; let lx = clamp((c * dx - s * dy) / a.rx, -0.92, 0.92), ly = clamp((s * dx + c * dy) / a.ry, -0.92, 0.92); if (Math.abs(lx) < 0.52 && ly < 0.42) { lx = 0.60 * Math.sign(lx || dir || 1); ly = Math.max(ly, -0.35) * 0.7 + 0.10; }   // on the cheek: round a nose and a mouth it does not look like food
     const l = Math.hypot(lx, ly); if (l > 0.92) { lx *= 0.92 / l; ly *= 0.92 / l; }

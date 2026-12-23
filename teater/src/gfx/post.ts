@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Lens } from './lens';
 
 /** What lies between the drawing and the eye: ink and food on the glass,
- *  lines that shoot in from the edges when something big happens, a flash,
+ *  lines that shoot in from the edge when something big happens, a flash,
  *  darker corners. One thin sheet on top of the finished picture. */
 const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const FRAG = /* glsl */ `
@@ -15,9 +15,11 @@ void main() {
   vec2 m = vUv - 0.5; float r2 = dot(m, m);
   over(uShade, uVig * smoothstep(0.16, 0.52, r2));
   if (uKick > 0.02) {
-    // A ring of thin wedges, new ones every other picture.
-    vec2 q = (vUv - uAt) * vec2(uWide, 1.0); float n = 46.0, a = (atan(q.y, q.x) / 6.2831853 + 0.5) * n, i = floor(a), k = floor(uTime * 24.0), h = hash(i + k * 3.7), d = length(q), from = mix(0.62, 0.30, min(uKick, 1.0)) + 0.34 * h;
-    over(vec3(1.0, 0.98, 0.92), crisp((d - from) * 0.42 * (0.35 + h) - abs(a - i - 0.5)) * step(0.45, hash(i * 1.9 + k)) * smoothstep(0.02, 0.30, uKick) * 0.75);
+    // Wedges that shoot in from the edge of the picture, all the way round, towards what happened. New ones every other picture.
+    vec2 q = (vUv - uAt) * vec2(uWide, 1.0); float d = length(q); vec2 u = q / max(d, 1e-3); u += (1.0 - step(1e-4, abs(u))) * 1e-4;
+    float n = 60.0, a = (atan(q.y, q.x) / 6.2831853 + 0.5) * n, i = floor(a), k = floor(uTime * 24.0), h = hash(i + k * 3.7), g = hash(i * 1.9 + k);
+    vec2 e = (step(vec2(0.0), u) - uAt) * vec2(uWide, 1.0) / u; float edge = min(e.x, e.y), in_ = edge * min(uKick, 1.0) * (0.14 + 0.34 * h);
+    over(vec3(1.0, 0.98, 0.92), crisp((d - edge + in_) / max(in_, 1e-3) * (0.16 + 0.28 * g) - abs(a - i - 0.5)) * step(0.22, g) * 0.92);
   }
   if (uLens > 0.0) {
     vec4 l = texture2D(tLens, vUv); vec3 paint = l.rgb / max(l.a, 0.02); float k = l.a - 0.26;

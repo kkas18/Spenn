@@ -148,8 +148,10 @@ vec3 toon(vec3 base, vec3 n, float ao, float gloss, float metal, float sh) {
   return c;
 }
 vec3 weather(vec3 c) {
-  c = mix(c, vec3(0.34, 0.70, 0.95) * (0.75 + 0.45 * dot(c, vec3(0.3, 0.6, 0.1))), uFrost * 0.72); c = mix(c, vec3(1.0, 0.14, 0.03), uHeat * 0.72); c = mix(c, uHaze, uFar); return mix(c, vec3(1.0, 0.97, 0.90), uFlash);
+  c = mix(c, vec3(0.34, 0.70, 0.95) * (0.75 + 0.45 * dot(c, vec3(0.3, 0.6, 0.1))), uFrost * 0.72); c = mix(c, vec3(1.0, 0.14, 0.03), uHeat * 0.72); return mix(c, uHaze, uFar);
 }
+// Struck: for a moment only the white paper is left, and the line round it.
+vec3 struck(vec3 c, float where) { return mix(c, vec3(1.0, 0.97, 0.90), uFlash * where); }
 `;
 export const SHADOWS = /* glsl */ `
 #include <common>
@@ -194,7 +196,7 @@ void main() {
     c = mix(j, c, max(solid, gWet)); a = mix(0.90, 1.0, max(max(solid, gWet), max(uFrost, crisp(rim - 0.52))));
   }
   #endif
-  gl_FragColor = vec4(weather(c), a * uAlpha);
+  gl_FragColor = vec4(struck(weather(c), 1.0 - gThroat), a * uAlpha);
   #include <colorspace_fragment>
 }`;
 
@@ -224,7 +226,7 @@ void main() {
     return; }
   vec3 q = normalize(vEye), g = normalize(uGaze), side = normalize(cross(vec3(0.0, 1.0, 0.0), g)), top = cross(g, side), c;
   float ty = q.y + q.x * uLid.z, th = atan(ty, q.z), k = max(th - uLid.x, uLid.y - th), sh = mix(0.35, 1.0, getShadowMask());
-  if (k > 0.0) { c = toon(uA, normalize(vN), 0.86, 0.0, 0.0, sh); c = mix(uInk, c, crisp(k - 0.11)); }
+  if (k > 0.0) { c = struck(toon(uA, normalize(vN), 0.86, 0.0, 0.0, sh), 1.0); c = mix(uInk, c, crisp(k - 0.11)); }
   else {
     float a = acos(clamp(dot(q, g), -1.0, 1.0)), an = atan(dot(q, top), dot(q, side)), ir = 0.66, pu = 0.27 + 0.27 * uPupil;
     c = mix(vec3(0.70, 0.62, 0.80), vec3(1.0, 0.985, 0.95), crisp(uLid.x - th - 0.26)); if (uDizzy < 0.98) {

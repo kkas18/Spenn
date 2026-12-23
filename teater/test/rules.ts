@@ -3,7 +3,7 @@ import type { Creature } from '../src/actors/models';
 import { Dice } from '../src/core/math';
 import { isBoss, LANES, ROWS, setOf, write } from '../src/sim/director';
 import { PERK_IDS, PERKS } from '../src/sim/perks';
-import type { Actor, Ev, Mode } from '../src/sim/types';
+import type { Actor, Ev, Mode, Shot } from '../src/sim/types';
 import { BACK, HILL, STEP, World } from '../src/sim/world';
 import { HANDS, play } from './bot';
 import { done, is, it, same } from './check';
@@ -119,5 +119,18 @@ it('whoever comes down behind the hill has to jump it before the buns are in rea
 it('knocked off its rope, one falls into another now and then, also in another row', () => {
   let hit = 0; for (let i = 1; i <= 40; i++) { const { w, a } = stage([['lodden', -0.6, 5.4, 0], ['lodden', 0.9, 4.6, 1]]); for (let k = 0; k < i; k++) w.dice.f(); const [x, y] = seen(w, a[0]!); w.aim = { on: true, x, y }; w.release(); if (run(w, 1.6).some((e) => e.t === 'knock')) hit++; }
   is(hit >= 12 && hit <= 38, `${hit} of 40`);
+});
+it('Lett: whoever is tapped gets hit, also on the move', () => {
+  // The rest is taken by somebody, or something, that stands in the way.
+  let hit = 0, all = 0; for (const n of [3, 6, 9, 12]) for (let seed = 1; seed <= 3; seed++) {
+    const w = new World(seed * 31 + n, 'lett'), d = new Dice(seed); w.begin(n); let wait = 1, o: { s: Shot; id: number } | null = null, stopped = false;
+    for (let t = 0; t < 40 && w.state === 'play'; t += STEP) {
+      w.plate = 5; wait -= STEP; const l = w.actors.filter((a) => !a.ko && !a.boss && w.solid(a) && a.y < 9);
+      if (!o && wait <= 0 && w.reload <= 0 && w.show <= 0 && l.length) { const a = d.pick(l), [x, y] = seen(w, a), k = w.shots.length; w.aim = { on: false, x, y }; if (w.release()) { o = { s: w.shots[k]!, id: a.id }; stopped = false; wait = 0.8; } }
+      w.update(STEP); for (const e of w.drain()) if (e.t === 'thing' && e.what === 'hit') stopped = true;
+      if (o && !w.shots.includes(o.s)) { all++; if (stopped || o.s.hit.some((q) => q > 0)) hit++; o = null; }
+    }
+  } is(all > 150 && hit / all > 0.93, `${hit} of ${all}`);
+  for (let seed = 1; seed <= 40; seed++) { const w = new World(seed, 'lett'); w.begin(1 + (seed % 9)); is(!w.offer().includes('nose'), 'nothing is offered that Lett has already'); }
 });
 done();

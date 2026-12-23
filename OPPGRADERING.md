@@ -1113,7 +1113,9 @@ telefonen enn flate bilder ville gjort.
   på sin egen dybde, så den ser ut som en utklippet tegning uansett hvor den henger.
 - **Kulisser, teppe, publikum, skilt og ikoner** er flate tegninger skrevet som kurver.
 - **Effektene** er tegninger som skifter form. Skyer som berører hverandre, får én samlet
-  strek i stedet for én hver.
+  strek i stedet for én hver. Den som blir truffet, er et øyeblikk hvit med streken i behold,
+  og store øyeblikk (gongen, rapet, showtime, en konge som faller) får tegneseriestreker fra
+  kanten av bildet.
 - **Lerretet** har et svakt papirpreg, og farger lenger bak går mot luften i kulissen.
 
 ### Dybden
@@ -1152,7 +1154,7 @@ går ned et trinn hvis bildene kommer for sent.
 | Vanlig, barn | 2 | 4 | 5 |
 | Vanlig, vanlig spiller | 7 | 13 | 23 |
 | Vanlig, ivrig | 22 | 25 | 25 |
-| Lett, barn | 10 | 16 | 19 |
+| Lett, barn | 13 | 18 | 23 |
 | Lett, vanlig spiller | 25 | 25 | 25 |
 
 Målingen stopper ved akt 25. Farten på monstrene slutter aldri å stige, så også den beste
@@ -1173,7 +1175,7 @@ aldri kom, fordi applausen ble nullstilt mellom aktene.
 
 ### Tester
 
-20 regeltester, 4 for tekst og lagring, 70 lyder og 113 sjekker i nettleser, der hele turen
+21 regeltester, 4 for tekst og lagring, 70 lyder og 116 sjekker i nettleser, der hele turen
 også er kjørt på en maskin som er gjort seks ganger tregere. Fem av regeltestene gjelder
 dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test:
 
@@ -1185,10 +1187,18 @@ dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test
   er etterpå prøvd i samme nettleserversjon (113) på utviklingsmaskinen.
 - **Ordene i lufta** («Domino ×3», «Klonk!») gikk ut over kanten av skjermen og la seg oppå
   hverandre når mye skjedde. I det verste kaoset gjaldt det 53 av 226 ordpar, nå 1 av 135.
+  «Showtime!» har nå plassen for seg selv.
 - **Fikk siden aldri vite at en finger slapp**, tok ikke spretterten imot flere skudd. Nå
   glemmer spillet fingre som er borte.
 - **De tre skiltene falt gjennom hverandre** på vei ned, så to tekster ble blandet et
   øyeblikk. Nå kommer det nederste først, og skiltene dytter borti hverandre.
+- **Trykk i «Lett» bommet på monstre i bevegelse**, også når fingeren traff midt på: 25–40 %
+  av helt presise trykk fra akt 3, og to av tre på dem som flyr. Nå svinger maten etter den du
+  trykket på, og over 95 % treffer. «Lure tomater» tilbys derfor ikke i «Lett». I «Vanlig» må du
+  fortsatt sikte foran.
+- **Drar et barn oppover, mot monsteret**, ble strikken strukket ned og maten landet på
+  bollefatet. Nå går skuddet i «Lett» dit fingeren er. I «Vanlig» skytes ingenting, og spillet
+  viser «Dra ned og slipp».
 
 ### Gjenstår
 

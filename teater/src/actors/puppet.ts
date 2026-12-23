@@ -42,8 +42,10 @@ export interface Colours { a: string; b: string; c: string; iris: string; brow?:
  *  and rubber arms that always reach what they hold. The game says where it
  *  is and what it feels; everything in between happens here. */
 export class Puppet {
+  /** Calm pictures: a blow does not shine so brightly. */
+  static calm = false;
   readonly group = new THREE.Group();
-  readonly look: Look;
+  readonly look: Look; private lit = 0;
   readonly ex: Extras;
   readonly bones: Record<string, THREE.Bone> = {};
   private rest: Record<string, THREE.Vector3> = {};
@@ -125,6 +127,9 @@ export class Puppet {
     this.squash.kick(-9 * power); this.lean.kick(-dir.x * 9 * power); this.nod.kick(-5 * power);
     this.headTilt.kick(dir.x * 14 * power); this.jig.kick(18 * power); this.hatUp.kick(3.4 * power);
   }
+
+  /** White for a moment, as when a blow lands in a cartoon. */
+  shine(amount = 0.86, s = 0.07): void { this.look.uFlash.value = amount * (Puppet.calm ? 0.35 : 1); this.lit = s; }
 
   splat(at: THREE.Vector3, r: number, col: string): void {
     const L = this.look; let k = 0;
@@ -220,7 +225,7 @@ export class Puppet {
     q1.setFromEuler(root.rotation).invert();
     t1.set(clamp(-this.vel.x * 0.22 - this.acc.x * 0.015, -1.1, 1.1), clamp(-this.vel.y * 0.12, -0.7, 1.2), clamp(-this.vel.z * 0.2, -1, 1)).applyQuaternion(q1);
     u.lerp(t1, g);
-    const L = this.look; L.uFlash.value = Math.max(0, L.uFlash.value - real * 7);
+    const L = this.look; if (this.lit > 0 && (this.lit -= real) <= 0) L.uFlash.value = 0;
     for (const s of L.uSplat.value) if (s.w > 0) s.w = Math.max(0, s.w - dt * 0.012);
   }
 

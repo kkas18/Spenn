@@ -28,7 +28,7 @@ type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'fallen'
 class Game {
   private r!: THREE.WebGLRenderer; private th!: Theatre; private snd = new Sound(); private ui!: UI; private air = new Popups(document.getElementById('air')!); private title!: Title; private peek!: Peek; private signs: Sign[] = []; private offers: PerkId[] = [];
   private wd = new World(1); private state: State = 'boot'; private paused = false; private t = 0; private last = 0; private saved: Saved = read(); private gov!: Governor; private dirty = true; private hidden = false; private lost = false; private lit = false; private total = 1; private hurt = 0; private helped = 0; private gpu = ''; private dpr = 1; private after: { t: number; f: () => void }[] = []; private mounted = ''; private acted = false;
-  private aim = { on: false, pull: 0, x: 0, y: 0 }; private ptr: { id: number; x: number; y: number; far: number } | null = null; private lastTap = 0; private fingers = new Set<number>(); private twoAt = 0; private wiping = false;
+  private aim = { on: false, pull: 0, x: 0, y: 0 }; private ptr: { id: number; x: number; y: number; far: number; up: boolean; told: boolean } | null = null; private lastTap = 0; private fingers = new Set<number>(); private twoAt = 0; private wiping = false;
 
   async boot(): Promise<void> {
     setLang(this.saved.set.lang); document.documentElement.lang = getLang(); UI.lamps(0); document.querySelector('#boot .say')!.textContent = t('loading');
@@ -119,10 +119,16 @@ class Game {
     if (e.isPrimary) { this.fingers.clear(); this.twoAt = 0; if (this.ptr) this.drop(); }
     this.snd.wake(); if (this.state === 'menu') this.snd.tune(true); this.fingers.add(e.pointerId); if (this.fingers.size === 2) { this.twoAt = this.when(e); this.drop(); return; } if (this.paused || this.ptr || this.state === 'boot' || this.state === 'over') return;
     try { this.r.domElement.setPointerCapture(e.pointerId); } catch { /* a quick tap is over already, and counts all the same */ }
-    this.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }; this.wiping = false; if (this.th.lens.on) { this.th.wipe(e.clientX, e.clientY, true); this.wiping = true; }
+    this.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, up: false, told: false }; this.wiping = false; if (this.th.lens.on) { this.th.wipe(e.clientX, e.clientY, true); this.wiping = true; }
   }
   private move(e: PointerEvent): void {
     const p = this.ptr; if (!p || e.pointerId !== p.id) return; if (e.pointerType === 'mouse' && e.buttons === 0) { this.up(e); return; } if (this.th.lens.on) { this.th.wipe(e.clientX, e.clientY, !this.wiping); this.wiping = true; } const dx = e.clientX - p.x, dy = e.clientY - p.y, d = Math.hypot(dx, dy); p.far = Math.max(p.far, d);
+    // Upwards, towards what is to be hit: no slingshot is drawn that way, but children try. It aims where the finger is, or it rests and says how.
+    if (-dy > Math.max(this.aim.on && !p.up ? 36 : 12, Math.abs(dx))) {
+      const on = !this.wiping && (this.saved.mode === 'lett' || this.state === 'menu' || this.state === 'choose'), a = on ? this.there(e) : this.aim; p.up = true; this.aim = { on, pull: on ? 0.5 : 0, x: a.x, y: a.y }; this.wd.aim = { on, x: a.x, y: a.y };
+      if (this.state === 'act' && !on && !this.wiping && !p.told) { p.told = true; this.how(); } return;
+    }
+    p.up = false;
     const H = this.th.H, W = this.th.W, len = [0.74, 1, 1.32][this.saved.set.pull]! * clamp(H / 800, 0.78, 1.3), room = H - 10 - p.y; const fy = Math.max(105, Math.min(230 * len, room)), fx2 = Math.min(118 * len, W * 0.36); if (d < 12 && !this.aim.on) return;
     const reach = Math.min(3.35, (16 * this.th.eye.tan * W) / H + 0.15), x = clamp(-dx / fx2, -1.05, 1.05) * reach, y = 0.9 + clamp(dy / fy, -0.12, 1.04) * 8.3; if (!this.aim.on) this.snd.play('twang', { gain: 0.35, rate: 0.8, gap: 200 }); this.aim = { on: true, pull: clamp(Math.hypot(dx / fx2 * 0.5, dy / fy), 0.08, 1), x, y }; this.wd.aim = { on: true, x, y };
   }
@@ -130,9 +136,12 @@ class Game {
     this.fingers.delete(e.pointerId); if (this.twoAt && this.fingers.size === 0) { const q = this.when(e) - this.twoAt; this.twoAt = 0; if (q < 350) this.pause(!this.paused); return; } const p = this.ptr; if (!p || e.pointerId !== p.id) return; this.ptr = null; this.th.lens.lift();
     if (this.aim.on) { const dy = e.clientY - p.y, dx = e.clientX - p.x; if (Math.hypot(dx, dy) > 14) { this.wd.release(); this.thrown(); } this.aim.on = false; this.aim.pull = 0; this.wd.aim.on = false; return; }
     if (this.paused || p.far > 12) return; const easy = this.saved.mode === 'lett', now = this.when(e); const g = this.state === 'choose' ? this.signs.find((s) => { const q = this.th.onStage(e.clientX, e.clientY, 2.2); return s.has(q.x, q.y); }) : undefined;
-    if (easy || g || this.state === 'menu') { const q = this.th.onStage(e.clientX, e.clientY, this.wd.lobby ? 1.7 : 0), z = this.wd.lobby ? 16 / (16 - 1.7) : 1; this.wd.aim = { on: false, x: q.x * z, y: 6 + (q.y - 6) * z }; if (this.wd.release()) this.thrown(); return; }
-    if (now - this.lastTap < 340) { this.lastTap = 0; this.pause(true); } else { this.lastTap = now; if (this.state === 'act' && this.helped < 2) { this.helped++; this.ui.hint(t('hintPull'), 'pull', 'low'); this.later(2.6, () => this.ui.hint(null)); } }
+    if (easy || g || this.state === 'menu') { this.wd.aim = { on: false, ...this.there(e) }; if (this.wd.release()) this.thrown(); return; }
+    if (now - this.lastTap < 340) { this.lastTap = 0; this.pause(true); } else { this.lastTap = now; if (this.state === 'act' && this.helped < 2) { this.helped++; this.how(); } }
   }
+  /** The place on the stage that a finger points at. */
+  private there(e: PointerEvent): { x: number; y: number } { const l = this.wd.lobby, q = this.th.onStage(e.clientX, e.clientY, l ? 1.7 : 0), z = l ? 16 / (16 - 1.7) : 1; return { x: q.x * z, y: 6 + (q.y - 6) * z }; }
+  private how(): void { this.ui.hint(t('hintPull'), 'pull', 'low'); this.later(2.6, () => this.ui.hint(null)); }
   private thrown(): void { if (this.state === 'act' && !this.saved.seen.includes(this.wd.mode)) { this.saved.seen.push(this.wd.mode); this.ui.hint(null); } }
   /** Lets go without throwing. */
   private drop(): void { this.ptr = null; this.aim.on = false; this.aim.pull = 0; this.wd.aim.on = false; }
@@ -159,7 +168,7 @@ class Game {
       case 'over': this.fell(); break;
       case 'enter': { const a = this.wd.find(e.id); if (!a || !e.first) break; const k = `m:${a.kind}`; if (!this.saved.seen.includes(k)) { this.saved.seen.push(k); if (this.wd.act.n > 1 && !a.boss) this.ui.fresh(getLang() === 'no' ? CAST[a.kind].no : CAST[a.kind].en); } break; }
       case 'land': { const a = this.wd.find(e.id); if (a && !a.ko && !a.boss && !this.saved.seen.includes('bun')) { this.saved.seen.push('bun'); this.ui.hint(t('hintBun')); this.later(3.2, () => this.ui.hint(null)); } break; }
-      case 'show': if (e.on) this.ui.card(t('show'), '', 1250, 'gold show'); break;
+      case 'show': if (e.on) this.air.make(this.ui.card(t('show'), '', 1250, 'gold show'), 1.2); break;
       default: break;
     }
   }

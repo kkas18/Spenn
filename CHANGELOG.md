@@ -50,8 +50,8 @@ en forklaring ligger i [teater/](teater/README.md).
   femte akt.
 - **Lite venting:** neste akt er i gang noen sekunder etter det siste treffet.
 - **Skyt ned skiltet** med oppgraderingen du vil ha. Tolv å velge i.
-- **Lett**, for de minste: trykk på monsteret, så flyr maten. Fem boller og roligere
-  tempo.
+- **Lett**, for de minste: trykk på monsteret, eller dra fingeren bort til det, så flyr maten
+  dit. Den svinger etter monsteret hvis det flytter seg. Fem boller og roligere tempo.
 
 ### Beholdt fra v8
 

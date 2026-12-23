@@ -72,7 +72,7 @@ export class World {
 
   /** Three to choose from (never one that is full). */
   offer(): PerkId[] {
-    const d = new Dice(this.seed * 31 + this.act.n * 977), pool = PERK_IDS.filter((k) => this.perks[k] < PERKS[k].max && !(k === 'bun' && this.plate >= (this.mode === 'lett' ? 6 : 5))), out: PerkId[] = [];
+    const d = new Dice(this.seed * 31 + this.act.n * 977), pool = PERK_IDS.filter((k) => this.perks[k] < PERKS[k].max && !(k === 'bun' && this.plate >= (this.mode === 'lett' ? 6 : 5)) && !(k === 'nose' && this.mode === 'lett')), out: PerkId[] = [];   // in Lett the food finds its way as it is
     while (out.length < 3 && pool.length) { let r = d.f(pool.reduce((s, k) => s + this.want(k), 0)), i = 0; while (i < pool.length - 1 && (r -= this.want(pool[i]!)) > 0) i++; out.push(...pool.splice(i, 1)); }
     return out;
   }
@@ -134,7 +134,7 @@ export class World {
   }
   private launch(food: Food, x: number, y: number, z: number, tx: number, ty: number, tz: number, prey: number, lead: boolean, aimed: boolean): Shot {
     const T = flight(Math.hypot(tx - x, ty - y, tz - z)) * (food === 'melon' ? 1.12 : 1), f = FOOD[food], p = this.perks;
-    const s: Shot = { id: this.ids++, food, x, y, z, vx: (tx - x) / T, vy: (ty - y) / T + SHOT_G * T / 2, vz: (tz - z) / T, t: 0, r: f.r, dmg: f.dmg, pierce: food === 'melon' ? 99 : 0, bounce: food === 'melon' || food === 'rakett' ? 0 : p.bounce, home: food === 'rakett' ? 1 : [0, 0.5, 0.8, 1][p.nose]!, prey, hit: [], lead, over: aimed ? tz + 0.9 : 99, to: aimed ? tz - 0.4 : tz + 0.05 };
+    const s: Shot = { id: this.ids++, food, x, y, z, vx: (tx - x) / T, vy: (ty - y) / T + SHOT_G * T / 2, vz: (tz - z) / T, t: 0, r: f.r, dmg: f.dmg, pierce: food === 'melon' ? 99 : 0, bounce: food === 'melon' || food === 'rakett' ? 0 : p.bounce, home: food === 'rakett' ? 1 : Math.max(this.mode === 'lett' ? 0.6 : 0, [0, 0.5, 0.8, 1][p.nose]!), prey, hit: [], lead, over: aimed ? tz + 0.9 : 99, to: aimed ? tz - 0.4 : tz + 0.05 };
     this.shots.push(s); this.ev({ t: 'shoot', id: s.id, food, tx, ty, tz }); return s;
   }
   /** The next in the crate: a special one if its turn has come. */
