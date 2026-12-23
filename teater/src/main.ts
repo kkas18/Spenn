@@ -102,7 +102,7 @@ class Game {
   private pause(on: boolean): void { if (on === this.paused) return; if (on && (this.state === 'menu' || this.state === 'over' || this.state === 'boot' || this.state === 'fallen')) return; this.paused = on; this.dirty = true; this.drop(); if (on) { this.snd.play('pause', { gain: 0.7 }); this.snd.clap(0); this.ui.pause(this.wd.act.n, this.wd.score); } else { this.snd.play('resume', { gain: 0.7 }); this.ui.shut(); this.last = performance.now(); } }
   /** The back button. Says whether there was anything to go back from. */
   back(): boolean { if (this.ui.open) { if (this.state === 'over') { this.toMenu(); return true; } this.ui.back(); if (!this.ui.open && this.paused) this.pause(false); return true; } if (this.state === 'menu') return false; if (this.state === 'fallen') return true; this.pause(true); return true; }
-  private away(h: boolean): void { this.hidden = h; if (h) { this.pause(true); this.snd.sleep(); write(this.saved); } else { if (this.lost) { location.reload(); return; } this.snd.rouse(); this.last = performance.now(); this.dirty = true; } }
+  private away(h: boolean): void { this.hidden = h; if (h) { this.fingers.clear(); this.twoAt = 0; this.drop(); this.pause(true); this.snd.sleep(); write(this.saved); } else { if (this.lost) { location.reload(); return; } this.snd.rouse(); this.last = performance.now(); this.dirty = true; } }
 
   // ------------------------------------------------------------ fingers
 
@@ -115,12 +115,14 @@ class Game {
   /** When the finger did it, not when a busy phone got round to hearing of it. */
   private when(e: PointerEvent): number { const n = performance.now(); return e.timeStamp > 0 && e.timeStamp <= n && n - e.timeStamp < 5000 ? e.timeStamp : n; }
   private down(e: PointerEvent): void {
+    // The first finger on the glass: whatever was there before is gone, also if nobody told us so.
+    if (e.isPrimary) { this.fingers.clear(); this.twoAt = 0; if (this.ptr) this.drop(); }
     this.snd.wake(); if (this.state === 'menu') this.snd.tune(true); this.fingers.add(e.pointerId); if (this.fingers.size === 2) { this.twoAt = this.when(e); this.drop(); return; } if (this.paused || this.ptr || this.state === 'boot' || this.state === 'over') return;
     try { this.r.domElement.setPointerCapture(e.pointerId); } catch { /* a quick tap is over already, and counts all the same */ }
     this.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }; this.wiping = false; if (this.th.lens.on) { this.th.wipe(e.clientX, e.clientY, true); this.wiping = true; }
   }
   private move(e: PointerEvent): void {
-    const p = this.ptr; if (!p || e.pointerId !== p.id) return; if (this.th.lens.on) { this.th.wipe(e.clientX, e.clientY, !this.wiping); this.wiping = true; } const dx = e.clientX - p.x, dy = e.clientY - p.y, d = Math.hypot(dx, dy); p.far = Math.max(p.far, d);
+    const p = this.ptr; if (!p || e.pointerId !== p.id) return; if (e.pointerType === 'mouse' && e.buttons === 0) { this.up(e); return; } if (this.th.lens.on) { this.th.wipe(e.clientX, e.clientY, !this.wiping); this.wiping = true; } const dx = e.clientX - p.x, dy = e.clientY - p.y, d = Math.hypot(dx, dy); p.far = Math.max(p.far, d);
     const H = this.th.H, W = this.th.W, len = [0.74, 1, 1.32][this.saved.set.pull]! * clamp(H / 800, 0.78, 1.3), room = H - 10 - p.y; const fy = Math.max(105, Math.min(230 * len, room)), fx2 = Math.min(118 * len, W * 0.36); if (d < 12 && !this.aim.on) return;
     const reach = Math.min(3.35, (16 * this.th.eye.tan * W) / H + 0.15), x = clamp(-dx / fx2, -1.05, 1.05) * reach, y = 0.9 + clamp(dy / fy, -0.12, 1.04) * 8.3; if (!this.aim.on) this.snd.play('twang', { gain: 0.35, rate: 0.8, gap: 200 }); this.aim = { on: true, pull: clamp(Math.hypot(dx / fx2 * 0.5, dy / fy), 0.08, 1), x, y }; this.wd.aim = { on: true, x, y };
   }

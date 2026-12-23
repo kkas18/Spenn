@@ -20,6 +20,10 @@ if (part === 'run') {
   await pull(g, 206, 600, 206, 720); await g.pass(0.6); is(await until(g, 'act', 6), 'the first throw lifts the curtain'); is((await see(g)).act === 1, 'act 1');
   await g.pass(0.6); const b4 = (await see(g)).shots; await pull(g, 206, 560, 190, 740); await g.pass(0.5); is((await see(g)).shots === b4 + 1, 'pull and let go: one shot', await see(g)); await tap(g, 100, 500); await g.pass(0.5); is((await see(g)).shots === b4 + 1, 'a single tap neither shoots nor pauses');
   is((await words(g, '.hint'))[0] === 'Dra ned og slipp', 'but it brings a hint', await words(g, '.hint'));
+  // A finger or a mouse button can be let go without anybody telling the page.
+  const hand = (l) => g.run((l) => { for (const [t, id, kind, y, held] of l) document.getElementById('stage').dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: kind, isPrimary: true, button: 0, buttons: held, clientX: 200, clientY: y, bubbles: true, cancelable: true })); }, l), n1 = (await see(g)).shots;
+  await hand([['pointerdown', 5, 'touch', 560, 1], ['pointerdown', 6, 'touch', 560, 1], ['pointermove', 6, 'touch', 640, 1], ['pointermove', 6, 'touch', 730, 1], ['pointerup', 6, 'touch', 730, 0]]); await g.pass(0.7); is((await see(g)).shots === n1 + 1 && !(await see(g)).paused, 'a finger nobody saw leave is not in the way of the next', await see(g));
+  await hand([['pointerdown', 1, 'mouse', 560, 1], ['pointermove', 1, 'mouse', 730, 1], ['pointermove', 1, 'mouse', 735, 0]]); await g.pass(0.7); is((await see(g)).shots === n1 + 2, 'a mouse button let go outside the page throws all the same', await see(g));
   // Chrome before 2024 draws a text stroke on top of the letters. Many phones still have that.
   const ink = await g.run(() => { const all = [...document.querySelectorAll('#ui *, #air *')].map((e) => [e.className, getComputedStyle(e)]); return { stroked: all.filter(([, c]) => parseFloat(c.webkitTextStrokeWidth) > 0).map(([n]) => n), edge: getComputedStyle(document.querySelector('.hint')).textShadow.split('rgb').length - 1 }; });
   is(!ink.stroked.length && ink.edge >= 12, 'the edge of the letters lies behind them, also in older browsers', ink);

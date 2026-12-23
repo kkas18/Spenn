@@ -1173,7 +1173,7 @@ aldri kom, fordi applausen ble nullstilt mellom aktene.
 
 ### Tester
 
-20 regeltester, 4 for tekst og lagring, 70 lyder og 109 sjekker i nettleser, der hele turen
+20 regeltester, 4 for tekst og lagring, 70 lyder og 112 sjekker i nettleser, der hele turen
 også er kjørt på en maskin som er gjort seks ganger tregere. Fem av regeltestene gjelder
 dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test:
 
@@ -1183,6 +1183,10 @@ dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test
 - **Tekst med kant var uleselig på Android med eldre nettleserdel** (før 2024), fordi streken
   ble tegnet oppå bokstavene. Det viste seg først på bildene fra den simulerte telefonen, og
   er etterpå prøvd i samme nettleserversjon (113) på utviklingsmaskinen.
+- **Ordene i lufta** («Domino ×3», «Klonk!») gikk ut over kanten av skjermen og la seg oppå
+  hverandre når mye skjedde. I det verste kaoset gjaldt det 53 av 226 ordpar, nå 1 av 135.
+- **Fikk siden aldri vite at en finger slapp**, tok ikke spretterten imot flere skudd. Nå
+  glemmer spillet fingre som er borte.
 
 ### Gjenstår
 
