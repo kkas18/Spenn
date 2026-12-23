@@ -240,7 +240,7 @@ export class World {
           const L = Math.max(1.2, R.len), w = Math.sqrt(SWING / L), amp = Math.hypot(R.th, R.om / w), goal = this.still(a) ? 0.02 : R.drive;
           R.om += (-(SWING / L) * Math.sin(R.th) - 0.10 * R.om + (goal - amp) * 1.1 * w * Math.sign(R.om || 1) * (amp > goal ? 0.7 : 1)) * h; R.th = clamp(R.th + R.om * h, -0.9, 0.9);
           // Nobody swings further than into the folds of the curtain, which give a little and throw them back.
-          const x = R.ax + Math.sin(R.th) * L; if (Math.abs(x) > SIDE && x * R.om > 0) { const v = Math.abs(R.om) * L; R.th = Math.asin(clamp((SIDE * Math.sign(x) - R.ax) / L, -0.78, 0.78)); R.om *= -0.45; if (v > 1.2) this.ev({ t: 'brush', x: SIDE * Math.sign(x), y: TOP - Math.cos(R.th) * L, k: Math.min(1, v / 5) }); }
+          const B = L + this.grip(a), x = R.ax + Math.sin(R.th) * B; if (Math.abs(x) > SIDE && x * R.om > 0) { const v = Math.abs(R.om) * B; R.th = Math.asin(clamp((SIDE * Math.sign(x) - R.ax) / B, -0.78, 0.78)); R.om *= -0.45; if (v > 1.2) this.ev({ t: 'brush', x: SIDE * Math.sign(x), y: TOP - Math.cos(R.th) * B, k: Math.min(1, v / 5) }); }
         }
         this.hangAt(a);
         if (a.kind === 'slenga' && !this.still(a) && !a.gag && a.y < 8 && a.t > 3.6 && Math.abs(R.th) > 0.2 && Math.abs(R.om) < 0.12 && a.y > 2.6) this.leap(a);

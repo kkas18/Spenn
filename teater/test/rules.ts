@@ -28,7 +28,7 @@ it('sixty runs: nobody gets lost or stuck, and the numbers stay where they belon
   let most = 0; for (let s = 1; s <= 30; s++) for (const m of MODES) {
     const r = play(s, s % 3 ? HANDS.casual : HANDS.keen, m, 13, (w) => {
       most = Math.max(most, w.actors.length); is(w.plate >= 0 && w.plate <= 7, `plate ${w.plate}`); is(w.applause >= 0 && w.applause <= 1.001, `applause ${w.applause}`); is(w.mult >= 1 && w.mult <= 5, `times ${w.mult}`); is(Number.isFinite(w.score) && w.score >= 0, `score ${w.score}`); is(w.shots.length < 80, `${w.shots.length} shots`);
-      for (const a of w.actors) if (a.phase === 'hang') is(Math.abs(a.x) < 3.5, `${a.kind} swings out to ${a.x.toFixed(1)}`);
+      for (const a of w.actors) if (a.phase === 'hang') is(Math.abs(a.x) < 3.3, `${a.kind} swings out to ${a.x.toFixed(1)}`);
       for (const a of w.actors) is(Math.abs(a.x) < 9 && a.y > -6 && a.y < 16 && Math.abs(a.z) < 9, `${a.kind} (${a.phase}) at ${a.x.toFixed(1)} ${a.y.toFixed(1)} ${a.z.toFixed(1)}`);
     }); is(!r.stuck, `seed ${s} ${m}: ${r.stuck}`);
   } is(most <= 40, `${most} on stage at once`);
