@@ -43,6 +43,11 @@ if (part === 'lett') {
   // Every special event there is, one after the other: nothing may break.
   for (const n of [4, 5, 8, 10]) { await g.run((n) => window.game.jump(n, { cherry: 1, pie: 2, ice: 1, melon: 1, chili: 1, bounce: 1, twice: 1, nose: 1 }, 'vanlig', n * 3), n); await g.play(11, { think: 0.12, rest: 0.1 }); await g.run(() => window.game.show()); }
   await g.run(() => { const w = window.game.probe.wd; w.applause = 1; }); await g.play(6, { think: 0.05, rest: 0.05 }); s = await see(g); is(s.score > 0, 'four busy acts', s);
+  // In the wildest rush the words in the air stay on the screen, and off each other.
+  await g.run(() => window.game.jump(8, { chili: 1, pie: 1, cherry: 1 }, 'vanlig', 9)); await g.play(4.4); await g.run(() => { window.game.probe.wd.applause = 0.97; }); const rush = { words: 0, off: 0, heaped: 0 };
+  for (let i = 0; i < 60; i++) { await g.play(0.1, { miss: 0.05, think: 0.14, rest: 0.1 }); const l = await g.run(() => [...document.querySelectorAll('.pop')].filter((e) => +getComputedStyle(e).opacity > 0.6).map((e) => { const b = (e.querySelector('span') ?? e).getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; }));
+    const area = (b) => Math.max(0, b[1] - b[0]) * Math.max(0, b[3] - b[2]); l.forEach((a, x) => { rush.words++; if (a[0] < -16 || a[1] > g.w + 16) rush.off++; for (const b of l.slice(x + 1)) if (area([Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.min(a[3], b[3])]) > 0.3 * Math.min(area(a), area(b))) rush.heaped++; }); }
+  is(rush.words > 60 && !rush.off && rush.heaped < rush.words * 0.04, 'in a rush the words stay on the screen and off each other', rush);
   await g.run(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); is((await see(g)).paused || (await see(g)).state !== 'act', 'the phone is put away: pause', await see(g)); is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors); await g.close();
 }
 if (part === 'screens') {

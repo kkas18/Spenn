@@ -56,7 +56,7 @@ h1, h2, h3, p { margin: 0; }
 /* ---- words in the air */
 .pop { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; text-align: center; will-change: transform, opacity; }
 .score { font-size: calc(1.55rem * var(--s, 1)); color: hsl(var(--h, 46) 100% 72%); animation: rise 1.15s cubic-bezier(.2, .8, .3, 1) both; line-height: 1; }
-.score i { font-style: normal; } .score b { display: block; color: #fff; font-size: .86em; margin-bottom: .05em; }
+.score i { font-style: normal; } .score b { display: block; color: #fff; font-size: min(.86em, 1.7rem); margin-bottom: .05em; }
 .bubble { transform: none; animation: speak 1s both; } .bubble span { display: block; background: #fff; color: var(--ink); text-shadow: none; padding: .24rem .72rem .3rem; border-radius: 1.1rem; font-size: 1.15rem; box-shadow: 0 .16rem 0 #4a0d1c66; position: relative; }
 .bubble span::after { content: ""; position: absolute; bottom: -.42rem; width: .9rem; height: .8rem; background: #fff; clip-path: polygon(0 0, 100% 0, 20% 100%); left: .9rem; } .bubble.r span::after { left: auto; right: .9rem; transform: scaleX(-1); }
 .bam { font-size: 2.1rem; color: hsl(var(--h, 8) 96% 66%); animation: bam .7s both; }
