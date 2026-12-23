@@ -1,12 +1,12 @@
 /** How much the phone is asked to draw. Starts from a guess and is adjusted
  *  while playing, so an old phone gets a calm picture and a new one all of
  *  it. The player can pin a step in the settings. */
-export interface Quality { name: 'low' | 'mid' | 'high'; shadow: number; maxDpr: number; beams: boolean; bits: number; /** Fewer triangles, and shadows drawn every other picture. */ light: boolean }
+export interface Quality { name: 'low' | 'mid' | 'high'; shadow: number; maxDpr: number; beams: boolean; bits: number; /** The figures with fewer triangles (no difference to be seen on a phone). */ light: boolean; /** Shadows drawn every other picture. */ half: boolean }
 
 export const TIERS: Record<Quality['name'], Quality> = {
-  low: { name: 'low', shadow: 1024, maxDpr: 1.25, beams: false, bits: 0.4, light: true },
-  mid: { name: 'mid', shadow: 1536, maxDpr: 1.75, beams: true, bits: 0.75, light: false },
-  high: { name: 'high', shadow: 2048, maxDpr: 2.5, beams: true, bits: 1, light: false },
+  low: { name: 'low', shadow: 1024, maxDpr: 1.25, beams: false, bits: 0.4, light: true, half: true },
+  mid: { name: 'mid', shadow: 1536, maxDpr: 1.75, beams: true, bits: 0.75, light: true, half: false },
+  high: { name: 'high', shadow: 2048, maxDpr: 2.5, beams: true, bits: 1, light: false, half: false },
 };
 
 export function guess(gpu: string, cores: number, mem: number): Quality['name'] {

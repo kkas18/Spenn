@@ -34,7 +34,7 @@ interface Limb { a: THREE.Bone; b: THREE.Bone; c: THREE.Bone; s: number; at: THR
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const t1 = V(), t2 = V(), t3 = V(), bx = V(), by = V(), bz = V(), mat = new THREE.Matrix4(), q1 = new THREE.Quaternion();
-const eyeGeo = inkShape(new THREE.SphereGeometry(1, 28, 20)), browGeo = inkShape(new THREE.CapsuleGeometry(1, 3.4, 5, 10).rotateZ(Math.PI / 2));
+const eyeGeo = inkShape(new THREE.SphereGeometry(1, 20, 14)), browGeo = inkShape(new THREE.CapsuleGeometry(1, 3.4, 3, 8).rotateZ(Math.PI / 2));
 
 export interface Colours { a: string; b: string; c: string; iris: string; brow?: string; print?: [number, number, number, number] }
 

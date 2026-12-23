@@ -112,16 +112,43 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      # Simulated phones sometimes die of themselves. Then, and only then, the
+      # app gets one more, drawn in another way. An app that fails has failed.
+      - name: Start, play, pause and come back
+        id: first
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           profile: pixel_4
+          cores: 3
+          ram-size: 4096M
           disable-animations: false
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -camera-back none -gpu swiftshader_indirect
           working-directory: teater
           script: bash test/phone.sh out/spenn-teater.apk out/phone
+      - name: The app itself failed
+        if: steps.first.outcome == 'failure' && hashFiles('teater/out/phone/gone') == ''
+        run: exit 1
+      - name: Put the dead phone away
+        if: steps.first.outcome == 'failure' && hashFiles('teater/out/phone/gone') != ''
+        run: pkill -9 -f qemu-system || true
+      - name: The phone died - once more on another
+        if: steps.first.outcome == 'failure' && hashFiles('teater/out/phone/gone') != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          cores: 3
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -camera-back none -gpu swangle_indirect
+          working-directory: teater
+          script: bash test/phone.sh out/spenn-teater.apk out/phone/again
       - uses: actions/upload-artifact@v4
         if: always()
         with:

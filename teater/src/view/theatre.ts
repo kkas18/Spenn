@@ -187,5 +187,5 @@ export class Theatre {
   wipe(px: number, py: number, first: boolean): void { if (this.lens.wipe(px / this.W, py / this.H, first) && !first && this.wiped <= 0) { this.wiped = 0.16; this.snd.make('squeak', { gain: 0.4, rate: fx.f(0.85, 1.2) }); } }
   ready(): Promise<unknown> { return this.post.ready(this.scene, this.eye.cam); }
   /** On a weak phone the shadows are drawn anew every other time. */
-  draw(): void { this.r.info.reset(); const s = this.r.shadowMap; s.autoUpdate = !this.q.light; if (this.q.light) s.needsUpdate = (this.drawn++ & 1) === 0; this.post.render(this.scene, this.eye.cam); }
+  draw(): void { this.r.info.reset(); const s = this.r.shadowMap; s.autoUpdate = !this.q.half; if (this.q.half) s.needsUpdate = (this.drawn++ & 1) === 0; this.post.render(this.scene, this.eye.cam); }
 }
