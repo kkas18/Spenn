@@ -18,9 +18,9 @@ export const DISH: Record<Food, Dish> = {
 };
 const paint = new Map<string, THREE.ShaderMaterial>();
 /** Everything that is not alive wears the same paint; what belongs to a figure is given its card. */
-function coat(p: Prop | null, of: Look | null, line: number): THREE.ShaderMaterial {
-  const make = (): THREE.ShaderMaterial => { const l = looksWith(of, line); if (p === 'melon') { l.uA.value.set('#7cc653'); l.uB.value.set('#7cc653'); l.uC.value.set('#1f6b34'); l.uPattern.value.set(4, 1, 9, 0); } return skinMaterial(l); };
-  if (of) return make(); const k = `${p === 'melon'}${line}`; let m = paint.get(k); if (!m) paint.set(k, (m = make())); return m;
+function coat(p: Prop | null, of: Look | null, line: number, own = 0): THREE.ShaderMaterial {
+  const make = (): THREE.ShaderMaterial => { const l = looksWith(of, line); l.uOwn.value = own; if (p === 'melon') { l.uA.value.set('#7cc653'); l.uB.value.set('#7cc653'); l.uC.value.set('#1f6b34'); l.uPattern.value.set(4, 1, 9, 0); } return skinMaterial(l); };
+  if (of) return make(); const k = `${p === 'melon'}${line}${own}`; let m = paint.get(k); if (!m) paint.set(k, (m = make())); return m;
 }
 /** Turned first and tipped after, so `rotation.z` always spins it in the picture. */
 export function propMesh(p: Prop, shadow = true, of: Look | null = null, line = LINE * 0.85): THREE.Mesh { const m = new THREE.Mesh(model(p).geo, coat(p, of, line)); m.castShadow = shadow; m.rotation.order = 'ZXY'; return m; }
@@ -34,3 +34,5 @@ function rocketGeo(): THREE.BufferGeometry {
 }
 export const rocketMesh = (of: Look | null = null): THREE.Mesh => madeMesh(rocketGeo(), { of, line: LINE * 0.85, gloss: 0.4 });
 export function foodMesh(f: Food, of: Look | null = null): THREE.Mesh { const D = DISH[f], m = f === 'rakett' ? rocketMesh(of) : propMesh(D.prop, true, of); m.scale.setScalar(D.size); m.rotation.set(D.pose[0], D.pose[1], 0, 'ZXY'); return m; }
+/** The same in the air: seen as clearly in the dark over the front seats as on the stage. */
+export function flyMesh(f: Food): THREE.Mesh { const m = foodMesh(f); if (f === 'rakett') (m.material as THREE.ShaderMaterial).uniforms.uOwn!.value = 1; else m.material = coat(DISH[f].prop, null, LINE * 0.85, 1); return m; }

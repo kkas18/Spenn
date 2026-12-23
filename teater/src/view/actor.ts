@@ -11,6 +11,7 @@ import { Look, makeLook, skinMaterial } from '../gfx/skin';
 import type { Actor } from '../sim/types';
 import { DISH, foodMesh, propMesh } from './food';
 import { iceBlock } from './ice';
+import { Strand } from './rope';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const v1 = V(), v2 = V(), v3 = V(), ez = V(0, 0, 1);
@@ -30,7 +31,7 @@ const seatShape = (): THREE.BufferGeometry => sheet([
 export const air = (z: number): number => clamp((-z - 0.9) * 0.040, 0, 0.15);
 
 /** What there is of the world outside itself that a creature can see. */
-export interface Sight { bits: Bits; interest: THREE.Vector3; heed: number; shot: THREE.Vector3 | null; aimX: number; aimY: number; party: number; time: number; plate: THREE.Vector3; calm: boolean; real?: number }
+export interface Sight { bits: Bits; interest: THREE.Vector3; heed: number; shot: THREE.Vector3 | null; aimX: number; aimY: number; party: number; time: number; plate: THREE.Vector3; calm: boolean; real?: number; /** Into whom the one that is aimed at would fly. */ prey?: number }
 
 /** One creature: turns what the rules say about it into a performance. */
 export class ActorView {
@@ -38,6 +39,7 @@ export class ActorView {
   private hand = Math.random() < 0.5 ? 0 : 1; private steps = 0; private tilt = 0; private zed = 0; private lift = 0; private swell = 0; private gone = 0;
   private pan: THREE.Mesh | null = null; private umbrella: THREE.Group | null = null; private canopy: Look | null = null; private bun: THREE.Mesh | null = null; private ice: THREE.Mesh | null = null; /** How far it has been turned over (half a turn: its back). */ private over = 0; private held: THREE.Mesh | null = null; private stars: THREE.Group | null = null;
   readonly seat: THREE.Mesh | null = null; private brolly = 0; private brollyKick = 0; private off = Math.random() * 9;
+  /** What is left of its rope when it has been shot off; bumped into by somebody, and from which side. */ private stub: Strand | null = null; private limp = 0; private left_ = 0; private sore = 0; private from = 1;
   readonly at = V();
 
   constructor(readonly a: Actor, scene: THREE.Object3D) {
@@ -65,6 +67,10 @@ export class ActorView {
     const l = Math.hypot(lx, ly); if (l > 0.92) { lx *= 0.92 / l; ly *= 0.92 / l; }
     const R = a.rx / a.size, Ry = a.ry / a.size; p.splat(v2.set(lx * R, ly * Ry, Math.sqrt(Math.max(0, 1 - lx * lx - ly * ly)) * R * 0.96), r / a.size, col);
   }
+  /** Its rope is gone, but for this much of it in its hands. */
+  cut(len: number, col: THREE.Color): void { if (this.stub) return; const s = (this.stub = new Strand('#fff', 0.05)); s.u.uCol.value.copy(col); s.u.uFar.value = air(this.a.z); s.u.uLong.value = this.left_ = len; this.limp = 0; this.p.group.parent!.add(s.mesh); this.p.squash.kick(4); }
+  /** Somebody has swung into it, pushing this way. */
+  bumped(dir: number, k: number): void { this.p.hitBy(v1.set(dir, 0, 0), 0.3 + 0.6 * k); this.sore = 0.4 + 0.9 * k; this.from = -dir; }
   losePan(): void { if (this.pan) { this.pan.removeFromParent(); (this.pan.material as THREE.Material).dispose(); this.pan = null; this.p.hatUp.kick(3); } }
   bounceUmbrella(col: string): void { this.brollyKick = 1; const c = this.canopy; if (c) { c.uSplat.value[0]!.set(0.1, 0.46, 0.25, 0.44); c.uSplatCol.value[0]!.set(col); c.uFlash.value = 0.28; } }
   /** The top of its head, on the stage. */
@@ -80,9 +86,10 @@ export class ActorView {
     // ---- what it feels
     this.mood -= dt; let f: FaceName = a.face; const wary = a.aimed > 0.12 && !a.gag && !a.boss && !froz && a.phase !== 'fall' && a.phase !== 'down';
     if (a.phase === 'hang' || a.phase === 'float' || a.phase === 'fly') { if (a.hurt < 0.45) f = 'ouch'; else if (a.hurt < 1.4 && a.hp < a.max) f = 'angry'; else if (wary) f = a.aimed > 0.5 ? 'scared' : 'wow'; else if (s.heed > 0 && v1.copy(s.interest).sub(this.at).length() < 3.2 && !a.gag) f = 'wow'; }
+    if (this.sore > 0) { this.sore -= dt; if (a.phase === 'hang' && !a.gag) f = this.sore > 0.45 ? 'ouch' : 'angry'; } if (s.prey === a.id && !a.gag && !wary) f = 'wow';
     if (dance) f = 'laugh'; if (froz) f = 'shut';
     // ---- where it looks
-    const look = p.gaze; if (a.aimed > 0.12 || a.phase === 'fall') look.set(-a.x * 0.07, 1.5 - a.y > -9 ? (2 - a.y) * 0.05 : 0, 1); else if (s.shot && Math.abs(s.shot.x - a.x) < 3) look.set((s.shot.x - a.x) * 0.25, (s.shot.y - a.y) * 0.25, 1); else if (s.heed > 0) look.set(clamp((s.interest.x - a.x) * 0.4, -1, 1), clamp((s.interest.y - a.y) * 0.4, -1, 1), 0.8); else look.set(Math.sin(t * 0.5) * 0.35, Math.sin(t * 0.37 + 2) * 0.16 - 0.12, 1);
+    const look = p.gaze; if (a.aimed > 0.12 || a.phase === 'fall') look.set(-a.x * 0.07, 1.5 - a.y > -9 ? (2 - a.y) * 0.05 : 0, 1); else if (s.shot && Math.abs(s.shot.x - a.x) < 3) look.set((s.shot.x - a.x) * 0.25, (s.shot.y - a.y) * 0.25, 1); else if (this.sore > 0) look.set(this.from * 0.9, 0, 0.7); else if (s.heed > 0) look.set(clamp((s.interest.x - a.x) * 0.4, -1, 1), clamp((s.interest.y - a.y) * 0.4, -1, 1), 0.8); else look.set(Math.sin(t * 0.5) * 0.35, Math.sin(t * 0.37 + 2) * 0.16 - 0.12, 1);
     const up = V(0, grip(a), 0.04), arms = p.arms; let hands = 0;                             // hands: 2 both on the rope, 1 one of them, 0 free
     const R = p.ex.radius ?? 0.6, top = p.ex.top ?? 0.6, L = this.hand, F = 1 - L;
     const goal = (i: number, gx: number, gy: number, gz: number, tw = 0): void => { const m = arms[i]; if (m) { m.goal.copy(p.toBody(v3.set(gx, gy, gz))); m.twist = tw; } };
@@ -120,6 +127,8 @@ export class ActorView {
       case 'dive': { const w = a.t < 0.75; p.flapAmp = w ? 1.1 : 0.12; p.flap += dt * (w ? 34 : 6); if (w) { p.tremble = 1.6; yaw = 0; f = a.t < 0.4 ? 'angry' : 'scream'; nod = -0.35; } else { rot = Math.atan2(-a.vx, Math.abs(a.vy)) * -0.5; nod = 1.05; f = 'scream'; s.bits.puff(v1.copy(this.at), 0.3, '#ffffff', 0.12, 0.2, { life: 0.35, alpha: 0.35 }); } break; }
       case 'float': { rot = a.angle; hands = 0; yaw *= 0.6; if (dance) lean = Math.sin(s.time * 9) * 0.3; break; }
       case 'fall': {
+        // The rope is gone: a look at what is left of it, a look at us, and then down.
+        if (a.gape > 0) { const q = a.gape > 0.20; hands = 2; rot = a.angle; look.set(0, q ? 1.6 : 0.05, q ? 0.45 : 1.2); hn = q ? -0.20 : 0.08; f = q ? 'wow' : 'scared'; p.dangle = 0.3; yaw = 0; break; }
         rot = a.angle; const w = t * 21; goal(0, side(0) * (R + 0.35 + 0.18 * Math.cos(w)), 0.35 + 0.42 * Math.sin(w), 0.22); goal(1, side(1) * (R + 0.35 + 0.18 * Math.cos(w + 2)), 0.35 + 0.42 * Math.sin(w + 2), 0.22); p.dangle = 4; yaw = 0; f = 'scream'; p.flapAmp = 0.9; p.flap += dt * 30;
         if (a.hot > 0) { s.bits.flame(v1.set(a.x + Math.sin(a.angle) * a.ry, a.y - Math.cos(a.angle) * a.ry, a.z), 1.4, 0.24); p.tremble = 2; } break;
       }
@@ -142,10 +151,10 @@ export class ActorView {
     }
     if (a.gag === 'ears') { hands = 0; for (const i of [0, 1]) goal(i, side(i) * R * 0.94, top * 0.55, 0.14); p.tremble = 1; f = 'ouch'; ht = Math.sin(t * 30) * 0.06; }
     // ---- arms on the rope
-    const h2 = p.hold; if (a.kind === 'blekk') { p.salute = damp(p.salute, a.gag === 'wave' ? 1 : 0, 9, dt); p.saluteSide = F ? -1 : 1; if (a.phase === 'hang') p.hold = (h2 ?? V()).copy(p.toBody(v3.set(0, grip(a) + 0.2, 0))); else p.hold = null; if (a.phase === 'fall') p.flapAmp = 1.2; else if (a.phase !== 'hang') p.flapAmp = 0.35; }
+    const h2 = p.hold; if (a.kind === 'blekk') { p.salute = damp(p.salute, a.gag === 'wave' ? 1 : 0, 9, dt); p.saluteSide = F ? -1 : 1; if (a.phase === 'hang' || a.gape > 0) p.hold = (h2 ?? V()).copy(p.toBody(v3.set(0, grip(a) + 0.2, 0))); else p.hold = null; if (a.phase === 'fall') p.flapAmp = 1.2; else if (a.phase !== 'hang') p.flapAmp = 0.35; }
     if (hands > 0 && !a.boss) { const w = Math.sin(t * 1.3) * 0.02; goal(L, side(L) * 0.035, up.y + 0.13 + w, up.z); if (hands > 1) goal(F, side(F) * 0.035, up.y - 0.03 + w, up.z); }
     if (a.boss && a.phase === 'hang') for (const i of [0, 1]) { if (hands < 2 && i === F) continue; goal(i, side(i) * 1.46, 0.42, 0.20); }
-    this.dress(dt, s, goal);
+    this.dress(dt, s, goal); this.trail(dt, rot);
     // ---- the whole of it
     if (a.kind === 'blekk') { const w = a.gag === 'puff' ? 0.34 * ease.out(1 - a.gagT / 1.25) : 0; this.swell = damp(this.swell, w, a.gag === 'puff' ? 10 : 22, dt); scale *= 1 + this.swell; }
     if (a.kind === 'kong' && a.gag === 'inhale') scale *= 1 + 0.05 * Math.sin(t * 20) * 0.3 + 0.05;
@@ -160,6 +169,12 @@ export class ActorView {
     const cold = p.look.uFrost, heat = p.look.uHeat; cold.value = damp(cold.value, froz ? 1 : 0, froz ? 16 : 8, dt); heat.value = damp(heat.value, a.hot > 0 ? 1 : 0, a.hot > 0 ? 20 : 3, dt); this.freeze(froz);
     p.update(froz ? Math.min(dt, 1e-5) + 1e-6 : dt, s.real ?? dt);
     if (this.seat) { const on = a.phase === 'hang'; this.seat.visible = on; if (on) { this.seat.position.set(a.x + Math.sin(rot) * 1.28 * k, a.y - Math.cos(rot) * 1.28 * k, a.z + 0.05); this.seat.rotation.z = rot; } }
+  }
+
+  /** The end of the rope: stiff with fright at first, then it flutters after. */
+  private trail(dt: number, rot: number): void {
+    const s = this.stub, a = this.a; if (!s) return; if (a.phase !== 'fall' || a.air > 0 || (a.gape <= 0 && a.t > 0.9)) { s.dispose(); this.stub = null; return; }
+    this.limp = damp(this.limp, a.gape > 0 ? 0 : 1, 7, dt); const u = s.u, h = grip(a) * a.size + 0.05, x = a.x - Math.sin(rot) * h, y = a.y + Math.cos(rot) * h, w = this.limp * Math.sin(this.t * 17); u.uC.value.set(x, y, a.z + 0.03); u.uA.value.set(x + w * 0.16, y + this.left_ * (1 - 0.2 * this.limp), a.z + 0.03); u.uB.value.set(x - w * 0.22, y + this.left_ * 0.5, a.z + 0.03);
   }
 
   /** A new phase begins. */
@@ -211,5 +226,5 @@ export class ActorView {
   /** The colour of what it is made of (for tufts and drops). */
   get colour(): string { const r = CAST[this.a.kind].suits; return r[this.a.suit % r.length]!.a; }
   juice(): string { return this.a.held ? DISH[this.a.held].juice : this.colour; }
-  dispose(): void { this.halo(false); this.seat?.removeFromParent(); this.p.dispose(); if (this.umbrella) this.umbrella.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.dispose?.()); }
+  dispose(): void { this.halo(false); this.stub?.dispose(); this.stub = null; this.seat?.removeFromParent(); this.p.dispose(); if (this.umbrella) this.umbrella.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.dispose?.()); }
 }

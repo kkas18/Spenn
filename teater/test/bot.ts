@@ -1,18 +1,20 @@
 import { Dice } from '../src/core/math';
 import type { Actor, Ev } from '../src/sim/types';
-import { EYE, World } from '../src/sim/world';
+import { EYE, FOOD, TOP, World } from '../src/sim/world';
 
 /** A stand-in for somebody at the slingshot. `think` is the time it takes to
- *  find a target and drag, `miss` how far off the sight tends to be (metres). */
-export interface Hand { think: number; miss: number; lead: number }
+ *  find a target and drag, `miss` how far off the sight tends to be (metres),
+ *  `wise` how often it thinks of where the one it hits will fly, or goes for
+ *  the rope of those that are tough. */
+export interface Hand { think: number; miss: number; lead: number; wise: number }
 export const HANDS = {
-  child: { think: 1.55, miss: 1.25, lead: 0 },
-  casual: { think: 0.92, miss: 0.85, lead: 0.4 },
-  keen: { think: 0.62, miss: 0.50, lead: 0.8 },
+  child: { think: 1.55, miss: 1.25, lead: 0, wise: 0 },
+  casual: { think: 0.92, miss: 0.85, lead: 0.4, wise: 0.25 },
+  keen: { think: 0.62, miss: 0.50, lead: 0.8, wise: 0.8 },
 } satisfies Record<string, Hand>;
 
 export class Bot {
-  private wait = 0.6; private aimT = 0; private goal: Actor | null = null; private off: [number, number] = [0, 0]; private d: Dice;
+  private wait = 0.6; private aimT = 0; private goal: Actor | null = null; private off: [number, number] = [0, 0]; private plan: [number, number] = [0, 0]; private cut = false; private d: Dice;
   constructor(private hand: Hand, seed: number) { this.d = new Dice(seed + 5); }
   /** Who matters most: those nearest the buns. */
   private worst(w: World): Actor | null {
@@ -24,14 +26,22 @@ export class Bot {
     }
     return b;
   }
+  /** At which side of it, so that it flies into somebody; or at the rope above it. */
+  private scheme(w: World, g: Actor): void {
+    this.plan = [0, 0]; this.cut = false; if (this.hand.wise <= 0 || !this.d.chance(this.hand.wise) || w.show > 0 || g.ko) return; const kg = FOOD[w.next].kg, on = g.rope ? w.actors.filter((o) => o.rope === g.rope).length : 0;
+    if (g.rope && !g.boss && g.phase === 'hang' && g.y < 8 && (on > 1 || g.hp > 1) && this.d.chance(0.5)) { this.cut = true; return; }
+    if (g.hp > 1 || g.pan || g.boss) return; for (const [x, y] of [[0, 0], [-0.6, 0], [0.6, 0], [-0.5, -0.5], [0.5, -0.5]] as const) if (w.course(g, x, y, kg).to) { this.plan = [x * g.rx, y * g.ry]; return; }
+  }
   step(w: World, dt: number): void {
     if (w.state !== 'play') return;
     this.wait -= dt * (w.show > 0 ? 3 : 1);
     if (this.goal && (this.goal.id < 0 || !w.solid(this.goal))) this.goal = null;
-    if (!this.goal) { this.goal = this.worst(w); this.aimT = 0; const a = this.d.f(6.28), r = this.hand.miss * Math.sqrt(this.d.f()); this.off = [Math.cos(a) * r, Math.sin(a) * r]; }
+    if (!this.goal) { this.goal = this.worst(w); this.aimT = 0; const a = this.d.f(6.28), r = this.hand.miss * Math.sqrt(this.d.f()); this.off = [Math.cos(a) * r, Math.sin(a) * r]; if (this.goal) this.scheme(w, this.goal); }
     const g = this.goal; w.aim.on = !!g; if (!g) return;
     this.aimT += dt; const t = 0.42 * this.hand.lead, s = EYE.z / (EYE.z - g.z);
-    w.aim.x = (g.x + g.vx * t) * s + this.off[0]; w.aim.y = EYE.y + (g.y + Math.max(-3, g.vy * t) - EYE.y) * s + this.off[1];
+    let x = g.x + g.vx * t + this.plan[0] * 1.5, y = g.y + Math.max(-3, g.vy * t) + this.plan[1] * 1.5;
+    if (this.cut && g.rope) { const R = g.rope, th = R.th + R.om * t, above = w.actors.reduce((m, o) => (o.rope === R ? Math.max(m, o.off) : m), 0); y = TOP - Math.cos(th) * (R.len - above) + 0.8; x = R.ax + Math.tan(th) * (TOP - y); }
+    w.aim.x = x * s + this.off[0] * (this.cut ? 0.5 : 1); w.aim.y = EYE.y + (y - EYE.y) * s + this.off[1] * (this.cut ? 0.5 : 1);
     if (this.wait <= 0 && this.aimT > 0.12) { w.release(); this.wait = this.hand.think * this.d.f(0.8, 1.25); this.goal = null; }
   }
 }

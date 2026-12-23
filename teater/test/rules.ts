@@ -3,8 +3,8 @@ import type { Creature } from '../src/actors/models';
 import { Dice } from '../src/core/math';
 import { isBoss, LANES, ROWS, setOf, write } from '../src/sim/director';
 import { PERK_IDS, PERKS } from '../src/sim/perks';
-import type { Actor, Ev, Mode, Shot } from '../src/sim/types';
-import { BACK, HILL, STEP, World } from '../src/sim/world';
+import type { Actor, Ev, Food, Mode, Shot } from '../src/sim/types';
+import { BACK, HILL, MASS, STEP, TOP, World } from '../src/sim/world';
 import { HANDS, play } from './bot';
 import { done, is, it, same } from './check';
 /** The rules of the play, without a picture. */
@@ -59,11 +59,11 @@ it('Lett is kinder: more buns, larger sight, slower', () => {
 });
 // ---- the stage in depth: three rows, scenery between them, a hill to hide behind
 /** What a test may touch that a game may not. */
-interface Inside { enter(kind: Creature, x: number, n?: number, row?: number): void; hide(kind: Creature, x: number): void; pace(a: Actor): number }
+interface Inside { enter(kind: Creature, x: number, n?: number, row?: number): void; hide(kind: Creature, x: number): void; pace(a: Actor): number; grip(a: Actor): number; hangAt(a: Actor): void }
 /** An empty stage with these on it, hanging still at the height given: kind, x, y, row. */
 function stage(list: [Creature, number, number, number][], mode: Mode = 'vanlig'): { w: World; a: Actor[] } {
   const w = new World(7, mode); w.begin(1); w.act.cues.length = 0; w.act.cues.push({ kind: 'lodden', gap: 999, x: 0, n: 1, row: 0, peek: false }); (w as unknown as { cueT: number }).cueT = 999; w.things.length = 0;
-  for (const [kind, x, y, row] of list) { (w as unknown as Inside).enter(kind, x, 1, row); const a = w.actors[w.actors.length - 1]!; a.nextGag = 999; a.pan = false; if (a.rope) { a.rope.len = 0; for (let i = 0; i < 40 && a.y > y; i++) { a.rope.len += 0.25; a.y -= 0.25; } a.rope.th = a.rope.om = 0; a.x = a.rope.ax; } }
+  for (const [kind, x, y, row] of list) { (w as unknown as Inside).enter(kind, x, 1, row); const a = w.actors[w.actors.length - 1]!; a.nextGag = 999; a.pan = false; const I = w as unknown as Inside; if (a.rope) { a.rush = 0; a.rope.th = a.rope.om = 0; a.rope.len = TOP - y - I.grip(a); I.hangAt(a); I.hangAt(a); } }
   return { w, a: [...w.actors] };
 }
 const seen = (w: World, a: Actor): [number, number] => { const e = w.eye, s = e.z / (e.z - a.z); return [e.x + (a.x - e.x) * s, e.y + (a.y - e.y) * s]; };
@@ -100,7 +100,7 @@ it('three rows: further in is smaller to hit, worth more, and nobody in front is
     w.aim = { on: true, x, y }; w.release(); w.eye.x = 0; is(run(w, 1.2).some((e) => e.t === 'hit' && e.ko), `row ${row}, leaning ${side}, at ${at}: hit`);
   }
   // Two in the same place on the screen but for a head: the food flies over the one in front.
-  const { w, a } = stage([['klump', 0, 4.2, 0], ['prikk', 0, 6.9, 2]]); const [x, y] = seen(w, a[1]!); same(w.pick(x, y)?.id, a[1]!.id, 'aims at the far one'); w.aim = { on: true, x, y }; w.release(); run(w, 1.2); is(a[1]!.ko || a[1]!.id < 0, 'the far one is hit'); is(!a[0]!.ko && a[0]!.hp === a[0]!.max, 'the near one is not');
+  const { w, a } = stage([['klump', 0, 4.2, 0], ['prikk', 0, 6.9, 2]]); const [x, y] = seen(w, a[1]!); same(w.pick(x, y)?.id, a[1]!.id, 'aims at the far one'); w.aim = { on: true, x, y }; w.release(); const hits = run(w, 1.2).filter((e) => e.t === 'hit'); is(hits.some((e) => e.t === 'hit' && e.id === a[1]!.id && e.ko), 'the far one is hit'); is(!hits.some((e) => e.t === 'hit' && e.id === a[0]!.id), 'the near one is not');
 });
 it('food that hits nobody ends on the first sheet behind the sight', () => {
   const { w } = stage([]); w.scenery = { depth: () => -3.25, stops: (_x, _y, z0, z1) => (z0 >= -3.25 && z1 < -3.25 ? -3.25 : null) }; w.aim = { on: true, x: 0.4, y: 6 }; w.release();
@@ -116,9 +116,40 @@ it('those behind the hill pop up, can be hit while up and not while down, and th
 it('whoever comes down behind the hill has to jump it before the buns are in reach', () => {
   for (const kind of ['lodden', 'prikk', 'gele', 'klump'] as const) { const { w, a } = stage([[kind, -1, 2.2, 2]]), l = a[0]!; let jumped = false; for (let t = 0; t < 20 && l.id > 0 && !l.bun; t += STEP) { w.update(STEP); w.drain(); if (l.phase === 'over') jumped = true; if (l.phase === 'run' || l.phase === 'grab' || l.phase === 'hop') is(jumped && l.z > HILL, `${kind} runs at z ${l.z.toFixed(2)}`); } is(jumped, `${kind} jumps`); is(l.bun || l.id < 0, `${kind} gets there`); }
 });
-it('knocked off its rope, one falls into another now and then, also in another row', () => {
-  let hit = 0; for (let i = 1; i <= 40; i++) { const { w, a } = stage([['lodden', -0.6, 5.4, 0], ['lodden', 0.9, 4.6, 1]]); for (let k = 0; k < i; k++) w.dice.f(); const [x, y] = seen(w, a[0]!); w.aim = { on: true, x, y }; w.release(); if (run(w, 1.6).some((e) => e.t === 'knock')) hit++; }
-  is(hit >= 12 && hit <= 38, `${hit} of 40`);
+// ---- weight, direction, ropes: what one can plan with
+/** Shoots at a place on somebody (in half widths and heights from its middle). */
+const at = (w: World, a: Actor, hx = 0, hy = 0): void => { const e = w.eye, s = e.z / (e.z - a.z); w.aim = { on: true, x: e.x + (a.x + hx * a.rx - e.x) * s, y: e.y + (a.y + hy * a.ry - e.y) * s }; };
+/** How it sets off when it is hit there. */
+const off = (kind: Creature, hx: number, hy = 0, food: Food = 'tomat', mode: Mode = 'vanlig'): Actor => { const { w, a } = stage([[kind, 0, 5, 0]], mode), l = a[0]!; l.hp = 1; if (l.rope) l.rope.drive = 0; w.next = food; at(w, l, hx, hy); w.release(); for (let t = 0; t < 1.5 && !l.ko; t += STEP) w.update(STEP); is(l.ko, `${kind} is not hit at ${hx} ${hy}`); return l; };
+it('hit on one side it flies to the other, from below it goes up, and the light ones go further', () => {
+  for (const kind of ['lodden', 'prikk', 'klump', 'blekk', 'slenga'] as const) { const l = off(kind, -0.7), r = off(kind, 0.7), m = off(kind, 0); is(l.vx > 0.8 && r.vx < -0.8, `${kind}: ${l.vx.toFixed(1)} and ${r.vx.toFixed(1)}`); is(Math.abs(m.vx) < Math.min(l.vx, -r.vx) * 0.6, `${kind}: in the middle ${m.vx.toFixed(1)}`); is(off(kind, 0, -0.6).vy > off(kind, 0, 0.6).vy + 1, `${kind}: from below and from above`); }
+  const go = (k: Creature, f: Food = 'tomat'): number => off(k, -0.7, 0, f).vx; is(go('prikk') > go('lodden') + 0.5 && go('lodden') > go('klump') + 0.5, `prikk ${go('prikk').toFixed(1)}, lodden ${go('lodden').toFixed(1)}, klump ${go('klump').toFixed(1)}`); is(go('klump', 'melon') > go('klump') + 1.5, 'a melon pushes harder');
+  is(off('lodden', -0.7, 0, 'tomat', 'lett').vx > 0.8, 'also in Lett, where the food goes for the middle');
+  for (const k of Object.keys(CAST) as Creature[]) is(MASS[k] > 0, `${k} weighs nothing`);
+});
+it('what the sight shows is what happens', () => {
+  // Two that hang still: exactly the one that is shown.
+  let shown = 0; for (const [x, y, row] of [[1.5, 4.4, 0], [1.2, 3.4, 1], [-1.5, 4.6, 0], [-1.2, 3.8, 2], [0.9, 6.1, 1]] as const) { const { w, a } = stage([['lodden', 0, 5, 0], ['lodden', x, y, row]]); at(w, a[0]!, -0.6 * Math.sign(x), 0); const o = w.omen(); is(!!o && o.who === a[0], 'nothing is shown'); if (!o?.f.to) continue; shown++; same(o.f.to, a[1]!.id, 'into whom'); w.release(); is(run(w, 1.8).some((e) => e.t === 'knock' && e.id === a[1]!.id && e.by === a[0]!.id), `at ${x} ${y}, row ${row}: it did not get there`); } is(shown >= 3, `shown ${shown} times of 5`);
+  // In the thick of it, with everybody on the move: nearly always, and also when a rope is to be shot off.
+  let fall = 0, fell = 0, into = 0, met = 0, ropes = 0, cut = 0; for (let s = 1; s <= 24; s++) for (const n of [4, 7, 9]) {
+    const w = new World(s * 17), d = new Dice(s * 3 + n), l: { who: number; to: number; t: number; ko: boolean; ok: boolean; rope: boolean }[] = []; w.begin(n); let wait = 1; for (let t = 0; t < 20 && w.state === 'play'; t += 1 / 60) {
+      if ((wait -= 1 / 60) <= 0) { const c = w.actors.filter((a) => !a.ko && !a.boss && w.solid(a) && a.y < 9), g = c.length ? d.pick(c) : null; if (g) { const R = d.chance(0.3) ? g.rope : null, h = R ? TOP - Math.cos(R.th) * (R.len - g.off) + 0.7 : 0, k = 16 / (16 - g.z); if (R) w.aim = { on: true, x: (R.ax + Math.tan(R.th) * (TOP - h)) * k, y: 6 + (h - 6) * k }; else at(w, g, d.f(-0.8, 0.8) + g.vx * 0.45 / g.rx, d.f(-0.6, 0.6) + g.vy * 0.45 / g.ry); const o = w.omen(), id = w.target(w.aim.x, w.aim.y)[4]; if ((o || id) && w.release()) { wait = 1.4; w.aim.on = false; l.push({ who: o?.who.id ?? id, to: o?.f.to ?? 0, t, ko: false, ok: false, rope: !o }); } } }
+      w.update(1 / 60); for (const e of w.drain()) for (const q of l) if (t - q.t < 2.2) { if (e.t === 'hit' && e.id === q.who && e.ko) q.ko = true; if (e.t === 'cut' && e.ids.includes(q.who)) q.ok ||= q.rope; if (e.t === 'knock' && e.id === q.to && e.by === q.who) q.ok = true; }
+    } for (const q of l) if (q.rope) { ropes++; if (q.ok) cut++; } else { fall++; if (q.ko) { fell++; if (q.to) { into++; if (q.ok) met++; } } }
+  } const pc = (a: number, b: number): number => Math.round((100 * a) / b); console.log(`      kept: falls ${pc(fell, fall)} % of ${fall}, into that one ${pc(met, into)} % of ${into}, ropes ${pc(cut, ropes)} % of ${ropes}`); is(fall > 150 && pc(fell, fall) >= 80, 'falls'); is(into > 25 && pc(met, into) >= 75, 'into that one'); is(ropes > 50 && pc(cut, ropes) >= 88, 'ropes');
+});
+it('a rope shot off: everybody on it comes down, however tough, after having hung in the air for a moment', () => {
+  const { w } = stage([]); (w as unknown as Inside).enter('prikk', 0.5, 3, 0); for (let t = 0; t < 1.6; t += STEP) w.update(STEP); w.drain(); const l = [...w.actors]; same(l.length, 3, 'on the rope'); const R = l[0]!.rope!, y = TOP - (R.len - Math.max(...l.map((a) => a.off))) + 0.6; w.aim = { on: true, x: (R.ax + Math.tan(R.th) * (TOP - y)) * 16 / (16 - l[0]!.z), y: 6 + (y - 6) * 16 / (16 - l[0]!.z) };
+  is(w.target(w.aim.x, w.aim.y)[4] > 0, 'the sight does not rest on the rope'); w.release(); const ev = run(w, 0.75), c = ev.find((e) => e.t === 'cut'); is(!!c && c.t === 'cut' && c.ids.length === 3, 'all three'); is(l.every((a) => a.ko && a.rope === null), 'not all of them let go'); is(l.some((a) => a.gape > 0), 'they fall at once'); same(w.tally.rope, 1, 'ropes counted'); is(run(w, 2.5).filter((e) => e.t === 'land').length >= 3, 'they never land');
+  const t = stage([['klump', 0, 4.6, 1]]), k = t.a[0]!; k.pan = true; const z = 16 / (16 - k.z), h = TOP - k.rope!.len + 0.6; t.w.aim = { on: true, x: 0, y: 6 + (h - 6) * z }; t.w.release(); run(t.w, 1); is(k.ko, 'a saucepan and a thick hide do not help');
+  // The king's trapeze is not held by a rope one can shoot off.
+  const b = stage([['kong', 0, 5.6, 0]]); for (let y = 5; y < 9; y += 0.1) for (let x = -2; x <= 2; x += 0.2) same(b.w.target(x, y)[4], 0, `the king's rope at ${x} ${y}`);
+});
+it('side by side in a row they swing into each other; the heavy one hardly notices, and it calms down again', () => {
+  const { w, a } = stage([['prikk', -0.75, 5, 0], ['klump', 0.35, 5, 0]]), [p, k] = [a[0]!, a[1]!]; p.z = k.z = 0.3; p.rope!.om = 1.1; let far = 0, bumps = 0; for (let t = 0; t < 8; t += STEP) { w.update(STEP); far = Math.max(far, Math.abs(k.rope?.th ?? 0)); for (const e of w.drain()) if (e.t === 'dunk') bumps++; for (const o of a) is(Number.isFinite(o.x) && Math.abs(o.rope?.th ?? 0) < 0.6, `${o.kind} swings ${o.rope?.th}`); }
+  is(bumps >= 1 && bumps < 25, `${bumps} bumps`); is(far < 0.14, `the heavy one swings ${far.toFixed(2)}`); is(Math.abs(p.rope?.om ?? 0) < 0.7, 'it does not calm down');
+  // In different rows they pass each other.
+  const c = stage([['lodden', -0.5, 5, 0], ['lodden', 0.5, 5, 1]]); c.a[0]!.rope!.om = 1.2; is(!run(c.w, 4).some((e) => e.t === 'dunk'), 'they bump into somebody in another row');
 });
 it('Lett: whoever is tapped gets hit, also on the move', () => {
   // The rest is taken by somebody, or something, that stands in the way.

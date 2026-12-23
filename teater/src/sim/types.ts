@@ -45,9 +45,13 @@ export interface Actor {
   a: number; b: number; held: Food | null; exit: 'trap' | 'hook' | 'poof'; side: 1 | -1;
   /** In a hurry to get on: how far down it comes before it takes its time (0: no hurry). */
   rush: number;
+  /** Its rope is gone, and it has not quite understood yet: so long it hangs in the air. */
+  gape: number;
+  /** Knocked off: into whom it flies, and how long until it is there (0: nobody). */
+  to: number; eta: number;
 }
 
-export interface Shot { id: number; food: Food; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number; dmg: number; pierce: number; bounce: number; home: number; prey: number; hit: number[]; lead: boolean; /** Nobody nearer than `over` is hit, and no sheet nearer than `to`: it flies over their heads. */ over: number; to: number }
+export interface Shot { id: number; food: Food; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number; dmg: number; pierce: number; bounce: number; home: number; prey: number; hit: number[]; lead: boolean; /** Where on the one aimed at the sight was (from its middle, in half widths and heights), when that is what counts and not where the food happens to land. */ lean?: [number, number]; /** What the sight showed when it was let go: who would fall, and into whom. */ vow?: [number, number]; /** The one whose rope the sight was locked on. */ cut?: number; /** Nobody nearer than `over` is hit, and no sheet nearer than `to`: it flies over their heads. */ over: number; to: number }
 
 export interface Thing { id: number; kind: 'sekk' | 'panne' | 'pinata' | 'gong' | 'bolle' | 'krone'; x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; hp: number; state: 'rest' | 'fall' | 'gone' | 'in'; t: number; spin: number; angle: number }
 
@@ -59,7 +63,7 @@ export interface Scenery {
 
 export type PerkId = 'cherry' | 'pie' | 'ice' | 'melon' | 'chili' | 'bounce' | 'quick' | 'calm' | 'bun' | 'fans' | 'nose' | 'twice';
 
-export type Label = 'far' | 'mouth' | 'chain' | 'air' | 'saved' | 'pan' | 'bag' | 'shatter' | 'crash' | 'crown' | 'streak' | 'umbrella' | 'caught';
+export type Label = 'far' | 'mouth' | 'chain' | 'air' | 'saved' | 'pan' | 'bag' | 'shatter' | 'crash' | 'crown' | 'streak' | 'umbrella' | 'caught' | 'rope';
 
 export type Ev =
   | { t: 'act'; n: number } | { t: 'enter'; id: number; first: boolean }
@@ -68,6 +72,8 @@ export type Ev =
   | { t: 'block'; id: number; food: Food; x: number; y: number; z: number; by: 'pan' | 'umbrella' }
   | { t: 'splat'; food: Food; x: number; y: number; z: number; on: 'back' | 'floor' | 'curtain' }
   | { t: 'boom'; food: Food; x: number; y: number; z: number; r: number }
+  | { t: 'cut'; ids: number[]; food: Food; x: number; y: number; z: number }                   // a rope torn off above somebody's hands
+  | { t: 'dunk'; id: number; by: number; x: number; y: number; z: number; k: number }  // two on their ropes have swung into each other
   | { t: 'knock'; id: number; by: number; chain: number } | { t: 'land'; id: number; hard: number } | { t: 'exit'; id: number } | { t: 'gone'; id: number }
   | { t: 'score'; x: number; y: number; z: number; n: number; label?: Label; k?: number }
   | { t: 'miss' } | { t: 'streak'; mult: number }

@@ -60,36 +60,61 @@ export class Sling {
 const FRONT = V(0, 0, 1), SITS: Record<Food, number> = { tomat: 0.20, cherry: 0.12, pai: 0.19, iskrem: 0.33, melon: 0.30, chili: 0.24, rakett: 0.3 };
 const foodSize = (f: Food): number => DISH[f].size * (f === 'melon' ? 0.72 : 1);
 
-/** The dotted way through the air, and the mark on what will be hit. */
-const DOTS = 15;
+/** The dotted way through the air, and the mark on what will be hit; and, if
+ *  that one will fall, arrows the way it will fly, and a mark on whoever it
+ *  will take with it. */
+const DOTS = 15, HEADS = 6, ALL = DOTS + 4 + HEADS;
 export class Sight3 {
   readonly mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private on = 0; private t = 0; private size = new Spring(0.4, 240, 16); private at = V(); private lock = 0;
+  /** Into whom the one that is aimed at will fly (0: nobody). */ to = 0; private way = 0; private meet = 0; private who = 0; private go = V(); private T = 0; private snip = 0; private vict = V(); private vr = 0.6;
   constructor(scene: THREE.Object3D) {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.a = new THREE.InstancedBufferAttribute(new Float32Array((DOTS + 2) * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array((DOTS + 2) * 4), 4); g.setAttribute('iAt', this.a); g.setAttribute('iB', this.b); g.instanceCount = DOTS + 2;
+    this.a = new THREE.InstancedBufferAttribute(new Float32Array(ALL * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(ALL * 4), 4); g.setAttribute('iAt', this.a); g.setAttribute('iB', this.b); g.instanceCount = ALL;
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false,
       vertexShader: 'attribute vec4 iAt, iB; varying vec2 vQ; varying vec4 vB; void main() { vQ = position.xy; vB = iB; vec4 m = viewMatrix * vec4(iAt.xyz, 1.0); float c = cos(iB.w), s = sin(iB.w); m.xy += vec2(c * position.x - s * position.y, s * position.x + c * position.y) * iAt.w; gl_Position = projectionMatrix * m; }',
       fragmentShader: /* glsl */ `varying vec2 vQ; varying vec4 vB;            // kind, how lit, how locked, turn
         void main() { float r = length(vQ), e = fwidth(r) * 1.4; vec3 hot = mix(vec3(1.0, 0.95, 0.83), vec3(1.0, 0.55, 0.035), vB.z), ink = vec3(0.024, 0.004, 0.026); vec3 c; float a;
           if (vB.x < 0.5) { a = smoothstep(1.0, 1.0 - e, r); c = mix(ink, hot, smoothstep(0.74, 0.74 - e, r)); }
           else if (vB.x < 1.5) { float d = abs(r - 0.80), ang = atan(vQ.y, vQ.x); float gap = mix(1.0, smoothstep(0.16, 0.18, abs(fract(ang / 1.5707963) - 0.5)), vB.z); float w = mix(0.055, 0.085, vB.z); float dk = smoothstep(w + 0.05 + e, w + 0.05, d) * gap, li = smoothstep(w + e, w, d) * gap; float dot2 = smoothstep(0.13 + e, 0.13, r); float dotd = smoothstep(0.19 + e, 0.19, r); a = max(dk, dotd); c = mix(ink, hot, max(li, dot2)); }
-          else { float d = abs(r - 0.93); a = smoothstep(0.035 + e, 0.035, d) * 0.55 + step(r, 0.93) * 0.10; c = hot; }
+          else if (vB.x < 2.5) { float d = abs(r - 0.93); a = smoothstep(0.035 + e, 0.035, d) * 0.55 + step(r, 0.93) * 0.10; c = hot; }
+          else if (vB.x < 3.5) { float d = abs(r - 0.84), n = abs(fract(atan(vQ.y, vQ.x) / 0.7853982) - 0.5), g = smoothstep(0.30, 0.27, n); a = smoothstep(0.10 + e, 0.10, d) * g; c = mix(ink, hot, smoothstep(0.055 + e, 0.055, d) * smoothstep(0.26, 0.23, n)); }
+          else { vec2 q = vec2(abs(vQ.x), vQ.y); float d;                       // an arrowhead; two that cross in a ring: cut here
+            if (vB.x < 4.5) d = max(abs(q.y + q.x * 0.95 - 0.42) * 0.725, (q.x - 0.62) * 0.9) - 0.13; else d = min(abs(r - 0.70) - 0.085, max(min(abs(vQ.x + vQ.y), abs(vQ.x - vQ.y)) * 0.7071 - 0.085, r - 0.42));
+            a = smoothstep(0.13 + e, 0.13, d); c = mix(ink, hot, smoothstep(e, 0.0, d)); }
           gl_FragColor = vec4(c, a * vB.y);
           #include <colorspace_fragment>
         }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; scene.add(this.mesh);
   }
   update(dt: number, wd: World, from: THREE.Vector3, show: boolean, food: Food): void {
-    this.t += dt; this.on = damp(this.on, show ? 1 : 0, show ? 22 : 30, dt); this.mesh.visible = this.on > 0.02; if (!this.mesh.visible) return;
-    const [tx, ty, tz, id] = wd.target(wd.aim.x, wd.aim.y), a = id ? wd.find(id) : undefined, d = Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z), T = flight(d), vy = (ty - SLING.y) / T + SHOT_G * T / 2;
-    this.lock = damp(this.lock, a ? 1 : 0, 16, dt); if (show) this.at.set(tx, ty, tz); const r = this.size.step(dt, a ? Math.max(a.rx, a.ry) * 1.12 + 0.10 : 0.34 * (EYE.z - tz) / EYE.z);
+    this.t += dt; this.on = damp(this.on, show ? 1 : 0, show ? 22 : 30, dt); this.mesh.visible = this.on > 0.02; if (!this.mesh.visible) { this.to = this.way = this.meet = 0; return; }
+    const [tx, ty, tz, id, cut] = wd.target(wd.aim.x, wd.aim.y), a = id ? wd.find(id) : undefined, d = Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z), T = flight(d), vy = (ty - SLING.y) / T + SHOT_G * T / 2;
+    this.lock = damp(this.lock, a || cut ? 1 : 0, 16, dt); if (show) this.at.set(tx, ty, tz); const r = this.size.step(dt, a ? Math.max(a.rx, a.ry) * 1.12 + 0.10 : 0.34 * (EYE.z - tz) / EYE.z);
     for (let i = 0; i < DOTS; i++) {
       const u = (i + (this.t * 2.2) % 1) / DOTS, t = u * T, fade = clamp(u * 7) * clamp((1 - u) * 5), k = ease.out(u * 1.5);
       const x = lerp(from.x, SLING.x, k) + (tx - SLING.x) * u, y = lerp(from.y, SLING.y, k) + vy * t - SHOT_G * t * t / 2, z = lerp(from.z, SLING.z, k) + (tz - SLING.z) * u;
       this.a.setXYZW(i, x, y, z, lerp(0.075, 0.066, u)); this.b.setXYZW(i, 0, this.on * fade, this.lock, 0);
     }
-    const c = a ? v.set(a.x, a.y, a.z) : this.at; this.a.setXYZW(DOTS, a ? lerp(tx, c.x, 0.7) : c.x, a ? lerp(ty, c.y, 0.7) : c.y, c.z, r); this.b.setXYZW(DOTS, 1, this.on, this.lock, this.t * 0.9);
+    this.snip = damp(this.snip, cut ? 1 : 0, 18, dt); const c = a ? v.set(a.x, a.y, a.z) : this.at; this.a.setXYZW(DOTS, a ? lerp(tx, c.x, 0.7) : c.x, a ? lerp(ty, c.y, 0.7) : c.y, c.z, r); this.b.setXYZW(DOTS, 1, this.on * (1 - this.snip), this.lock, this.t * 0.9);
     const wide = food === 'pai' ? [0, 1.25, 1.6, 2.0][wd.perks.pie]! : food === 'iskrem' ? [0, 1.2, 1.6, 2.1][wd.perks.ice]! : 0; this.a.setXYZW(DOTS + 1, this.at.x, this.at.y, this.at.z, Math.max(wide, 0.001)); this.b.setXYZW(DOTS + 1, 2, wide ? this.on : 0, 0, 0);
-    this.a.needsUpdate = this.b.needsUpdate = true;
+    this.a.setXYZW(DOTS + 2, this.at.x, this.at.y, this.at.z, 0.30 + 0.02 * Math.sin(this.t * 9)); this.b.setXYZW(DOTS + 2, 5, this.on * this.snip, 1, 0);
+    this.fate(dt, wd, show); this.a.needsUpdate = this.b.needsUpdate = true;
+  }
+  /** Which way it will fly, and into whom. */
+  private fate(dt: number, wd: World, show: boolean): void {
+    const o = show ? wd.omen() : null, into = o?.f.to ? wd.find(o.f.to) : undefined; this.to = into?.id ?? 0; this.way = damp(this.way, o ? 1 : 0, o ? 14 : 22, dt); this.meet = damp(this.meet, into ? 1 : 0, into ? 14 : 22, dt);
+    if (o) { const f = o.f, T = into ? f.T : 0.30, same = this.who === o.who.id && this.way > 0.1, k = same ? 1 - Math.exp(-20 * dt) : 1; this.who = o.who.id; this.go.lerp(w.set(f.vx, f.vy, f.vz), k); this.T = lerp(this.T, T, k); }
+    if (into) { this.vict.set(into.x, into.y, into.z); this.vr = Math.max(into.rx, into.ry) * 1.10 + 0.06; } this.a.setXYZW(DOTS + 3, this.vict.x, this.vict.y, this.vict.z, this.vr * (1.25 - 0.25 * this.meet)); this.b.setXYZW(DOTS + 3, 3, this.on * this.meet, 1, -this.t * 1.1);
+    // As many as there is room for between the two; if nobody is in the way, two or three that only say where to.
+    const a = wd.find(this.who), g = this.go, far = this.meet > 0.5, own = a ? Math.max(a.rx, a.ry) * 0.75 : 0, at = (t: number, out = V()): THREE.Vector3 => out.set(g.x * t, g.y * t - FALL * t * t / 2, g.z * t); let t0 = 0.04, t1 = this.T;
+    if (a && far) { while (t0 < t1 * 0.45 && at(t0, w).length() < own) t0 += 0.015; at(this.T, FROM); while (t1 > t0 + 0.08 && at(t1, w).distanceTo(FROM) < this.vr * 0.72) t1 -= 0.015; }
+    const long = at(t0, w).distanceTo(at(t1, v)), m = far ? Math.round(clamp(long / 0.44, 2, HEADS)) : 3; for (let i = 0; i < HEADS; i++) {
+      const n = DOTS + 4 + i; if (!a || i >= m) { this.b.setXYZW(n, 4, 0, 0, 0); continue; }
+      const u = (i + (this.t * 1.7) % 1) / m, t = lerp(t0, t1, u), vy = g.y - FALL * t, fade = clamp(u * 5) * clamp((1 - u) * 5), s = Math.hypot(g.x, vy) || 1, out = far ? 0 : own * 1.15; at(t, w);
+      this.a.setXYZW(n, a.x + w.x + g.x / s * out, a.y + w.y + vy / s * out, a.z + w.z, lerp(0.19, 0.23, u)); this.b.setXYZW(n, 4, this.on * this.way * fade, far ? 1 : 0.35, Math.atan2(-g.x, vy));
+    }
   }
 }
+const FROM = V();
+/** How fast they fall (as in the rules). */
+const FALL = 21;
