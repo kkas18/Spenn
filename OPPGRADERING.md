@@ -1192,10 +1192,11 @@ dybden og fire tempoet. Feil som ble funnet på veien og har fått hver sin test
   glemmer spillet fingre som er borte.
 - **De tre skiltene falt gjennom hverandre** på vei ned, så to tekster ble blandet et
   øyeblikk. Nå kommer det nederste først, og skiltene dytter borti hverandre.
-- **Trykk i «Lett» bommet på monstre i bevegelse**, også når fingeren traff midt på: 25–40 %
+- **Trykk i «Lett» bommet på monstre i bevegelse**, også når fingeren traff midt på: 23–41 %
   av helt presise trykk fra akt 3, og to av tre på dem som flyr. Nå svinger maten etter den du
-  trykket på, og over 95 % treffer. «Lure tomater» tilbys derfor ikke i «Lett». I «Vanlig» må du
-  fortsatt sikte foran.
+  trykket på. Da treffer 96 % av trykkene på dem som henger, og 98 % på dem som flyr. Løpere har
+  oftere gongen eller et annet monster foran seg. «Lure tomater» tilbys derfor ikke i «Lett».
+  I «Vanlig» må du fortsatt sikte foran.
 - **Drar et barn oppover, mot monsteret**, ble strikken strukket ned og maten landet på
   bollefatet. Nå går skuddet i «Lett» dit fingeren er. I «Vanlig» skytes ingenting, og spillet
   viser «Dra ned og slipp».
