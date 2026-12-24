@@ -4,6 +4,16 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v10.1 – Skarpt bilde
+
+- **Spillet tegnes med skjermens egne piksler.** Før ble bildet tegnet i 450–900 piksler og blåst opp. Nå
+  klatrer det til full oppløsning på alle telefoner som klarer det, og går ned igjen om det begynner å hakke.
+- **Rene kanter mellom fargene** på alle figurer, spretterten, maten, sekken og gongen, og strek rundt
+  hansker, sko og klær.
+- **Søl, skilt, malingsstrøk og kulissene bakerst** er tegnet skarpere, og figurene har roligere lys.
+- **Rettet (Android):** siden lastes ikke lenger på nytt når telefonen får kontakt med mobilnettet, eller når
+  du bytter språk eller skrifttykkelse mens spillet er åpent.
+
 ## v10.0.1 – Lettere for telefonen
 
 - **Kulissene, publikum og alt som er malt på flak, tegnes samlet** i stedet for flak for flak. Bildet er

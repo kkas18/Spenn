@@ -183,6 +183,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        // Nothing the phone changes on the way (AndroidManifest.xml: configChanges) is to cost anybody the act. test/phone.sh reads this.
+        if (isChangingConfigurations()) Log.w(TAG, "the window is made anew, 0x" + Integer.toHexString(getChangingConfigurations()));
         if (web != null) web.destroy();
         super.onDestroy();
     }

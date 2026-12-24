@@ -32,7 +32,7 @@ snap() { a exec-out screencap -p > "$OUT/$1.png" || there || gone "at picture $1
 front() { a shell dumpsys activity activities | grep -E "ResumedActivity" | grep -c "$APP"; }
 page() { grep "/Spenn " "$OUT/logcat.txt"; }
 opened() { page | grep -c " opens the page"; }
-ready() { local n; n=$(page | grep -c " ready"); [ "$n" -ge 1 ] && [ "$n" -ge "$(opened)" ]; }  # every page that was opened has got ready
+ready() { page | awk '/ opens the page/ { n++; r = 0 } / ready/ { r = n } END { exit !r }'; }  # the page that was opened last has got ready
 await() { for i in $(seq 1 100); do ready && break; [ $((i % 10)) = 0 ] && { there || gone "while the page was loading"; }; sleep 2; done; ready; }
 playing() { page | grep -E "stays lit|may go dark" | tail -1 | grep -q "stays lit"; }  # the screen stays lit during an act, and only then
 
@@ -50,6 +50,8 @@ if await; then say ok "the page is ready after about $((i * 2)) s"; else
   mute && gone "when its browser engine was to start (200 s without a line from it)"
   say FAIL "the page never got ready"; why
 fi
+# (The phone finds its network and its language while the page is loading: that is no reason to fetch it once more.)
+[ "$(opened)" -le 1 ] || { say FAIL "the page was opened $(opened) times by itself"; page | grep -E "made anew|closed by the phone"; }
 machine; sleep 26; snap 1_menu  # the title is let down first, and there is about one picture a second
 read -r W H < <(a shell wm size | tail -1 | sed 's/.*: //; s/x/ /'); [ -n "${H:-}" ] || gone "when asked for its size"
 playing && say FAIL "it started by itself"
