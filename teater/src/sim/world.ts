@@ -2649,7 +2649,8 @@ export class World {
       a.vx = clamp(-hx * 0.6 * gift(a, kg), -5, 5);
       a.spin = clamp(a.spin * 0.3 + twirl(a, hx || 0.2, hy, kg), -11, 11);
       this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: 1, ko: false, power: 0.8 });
-      this.points(a, 'air', this.show > 0 ? 1 : 1 + a.air, a.air + 1);
+      // (The prize for a boss is paid once. After that he is worth what the others are.)
+      this.points(a, 'air', (this.show > 0 ? 1 : 1 + a.air) * (a.boss ? 0.1 : 1), a.air + 1);
       this.hitOk(0.024, food);
       return;
     }

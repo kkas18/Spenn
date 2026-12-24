@@ -1231,6 +1231,24 @@ it('when he has had enough he jumps down and goes for the buns; when he falls th
   );
   same(b.w.tally.kings, 1, 'bosses counted');
 });
+it('the prize for a boss is paid once: hit again on the way down he is worth about what the others are', () => {
+  for (const [kind, prize] of [
+    ['kong', 500],
+    ['lodden', 20],
+  ] as const) {
+    const { w, a } = stage([[kind, 0, 6, 0]]),
+      hit = (): number => {
+        const was = w.score;
+        smack(w, a[0]!);
+        return w.score - was;
+      };
+    a[0]!.hp = 1;
+    const first = hit(),
+      again = [hit(), hit(), hit()];
+    is(a[0]!.ko && first >= prize, `${kind} is off: ${first}`);
+    is(again[0]! >= 40 && again[2]! > again[0]! && again[2]! <= 200, `${kind} again: ${again}`);
+  }
+});
 it('Lett: the king is the one he always was, and only burps', () => {
   for (let s = 1; s <= 6; s++) {
     const { w, k } = king('lett');

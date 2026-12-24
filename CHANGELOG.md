@@ -16,6 +16,8 @@ og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 st
 - **Laget for Android 16.** Tilbake-bevegelsen følger det telefonen selv gjør: i menyen ser du hvor du
   kommer før du slipper.
 - Bygget lager nå også pakken Google Play vil ha, og prøver den på en simulert telefon med Android 16.
+- **Rettet:** premien for en sjef betales én gang. Før ga hvert treff på vei ned hele premien på nytt, så
+  én heldig rekke raketter kunne avgjøre rekorden.
 
 ## v9.8 – For barn og voksne: «Vrien»
 

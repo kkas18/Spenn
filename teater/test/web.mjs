@@ -1645,7 +1645,10 @@ async function trouble() {
   is(!/https?:|127\.0\.0/.test(told), 'but not where the page lies', told);
   await g.p.click('.page button:has-text("Copy")');
   await g.p.waitForSelector('.page button:has-text("Copied!")', { timeout: 5000 });
-  is((await g.run(() => navigator.clipboard.readText())) === told, 'one tap copies it');
+  is(
+    await g.run(async () => (await navigator.clipboard.readText()) === document.querySelector('.page pre').textContent),
+    'one tap copies it',
+  );
   await g.p.click('.page summary:has-text("Privacy")');
   is((await words(g, '.page')).join().includes('collects nothing about you'), 'what is kept about whom');
   await g.p.click('.page summary:has-text("Credits")');

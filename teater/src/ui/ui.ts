@@ -644,10 +644,11 @@ export class UI {
           () => void this.acts.copy(what.textContent).then((ok) => (copy.textContent = t(ok ? 'copied' : 'copyNot'))),
         ),
         wrong = h('details', '', h('summary', '', t('wrong')), h('div', 'fine', h('p', '', t('wrongWhy')), what, copy));
-      wrong.ontoggle = () => {
+      // (Written when the page is made, too: "toggle" comes a little after the page has opened.)
+      (wrong.ontoggle = () => {
         what.textContent = this.acts.report();
         copy.textContent = t('copy');
-      };
+      })();
       return sheet(
         '',
         [
