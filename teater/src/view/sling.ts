@@ -15,8 +15,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
 /** The sheet the slingshot is drawn on, and where the leather hangs when nobody pulls. */
 const Z = 7,
   REST = V(0, 1.3, Z + 0.12),
-  TIP = V(0.54, 0.86, 0.02),
-  SHOT_G = 20;
+  TIP = V(0.54, 0.86, 0.02);
 /** The middle of the fork as it looks on the play's own plane. */
 const FORK = EYE.y + ((1.41 - EYE.y) * EYE.z) / (EYE.z - Z);
 
@@ -377,7 +376,7 @@ export class Sight3 {
       a = id ? wd.find(id) : undefined,
       d = Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z),
       T = wd.flight(d),
-      vy = (ty - SLING.y) / T + (SHOT_G * T) / 2;
+      vy = (ty - SLING.y) / T + (wd.pull * T) / 2;
     this.lock = damp(this.lock, a || cut ? 1 : 0, 16, dt);
     if (show) this.at.set(tx, ty, tz);
     const r = this.size.step(dt, a ? Math.max(a.rx, a.ry) * 1.12 + 0.1 : (0.34 * (EYE.z - tz)) / EYE.z);
@@ -387,7 +386,7 @@ export class Sight3 {
         fade = clamp(u * 7) * clamp((1 - u) * 5),
         k = ease.out(u * 1.5);
       const x = lerp(from.x, SLING.x, k) + (tx - SLING.x) * u - (ax * t * (T - t)) / 2,
-        y = lerp(from.y, SLING.y, k) + vy * t - (SHOT_G * t * t) / 2,
+        y = lerp(from.y, SLING.y, k) + vy * t - (wd.pull * t * t) / 2,
         z = lerp(from.z, SLING.z, k) + (tz - SLING.z) * u;
       this.a.setXYZW(i, x, y, z, lerp(0.075, 0.066, u));
       this.b.setXYZW(i, 0, this.on * fade, this.lock, 0);

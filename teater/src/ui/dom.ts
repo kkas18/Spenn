@@ -1,3 +1,4 @@
+import { Member, TROUPE } from '../actors/cast';
 import { kit } from '../sim/day';
 import { CLOTHS, FEATS, FeatId, QuestId } from '../sim/goals';
 import { PERK_IDS } from '../sim/perks';
@@ -98,6 +99,15 @@ function medal(name: string, colour: string, cls = ''): HTMLElement {
 export const featPic = (id: FeatId, cls = ''): HTMLElement => medal(id, BEHIND[id], cls);
 export const questPic = (id: QuestId, cls = ''): HTMLElement => medal(SHOWS[id], BEHIND[SHOWS[id]], cls);
 export const perkPic = (id: PerkId, colour: string, cls = ''): HTMLElement => medal(`p-${id}`, colour, cls);
+/** The ensemble is in rows of four on public/img/trupp.webp, in the order of TROUPE. */
+export const ROW = 4;
+export function portrait(m: Member): HTMLElement {
+  const i = TROUPE.indexOf(m),
+    e = h('i', 'portrait');
+  e.style.setProperty('--x', `${((i % ROW) / (ROW - 1)) * 100}%`);
+  e.style.setProperty('--y', `${(Math.floor(i / ROW) / (Math.ceil(TROUPE.length / ROW) - 1)) * 100}%`);
+  return e;
+}
 /** A sample of a curtain, from public/img/tepper.webp. */
 export function sample(i: number): HTMLElement {
   const e = h('i', 'sample');

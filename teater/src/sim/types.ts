@@ -6,8 +6,8 @@ import type { Creature } from '../actors/models';
  *  down in three rows further in, with painted scenery between them. */
 export type Food = 'tomat' | 'cherry' | 'pai' | 'iskrem' | 'melon' | 'chili' | 'rakett' | 'gull';
 export type Mode = 'vanlig' | 'lett';
-/** What can go wrong with an act: the lamps go out, or there is a storm. */
-export type Twist = 'dark' | 'storm';
+/** What can go wrong with an act: the lamps go out, there is a storm, or nothing weighs anything. */
+export type Twist = 'dark' | 'storm' | 'moon';
 
 export type Phase =
   | 'hang' // on a rope, on its way down
@@ -31,7 +31,9 @@ export type Phase =
   | 'dangle' // and under it, upside down in his own threads
   | 'tiptoe' // Lusken on his way in, as small as he is
   | 'shade' // when he has put the lamps out: nothing but a shadow, and food goes through it
-  | 'bare'; // the light has burst it, and there he hangs, paddling with his ears
+  | 'bare' // the light has burst it, and there he hangs, paddling with his ears
+  | 'stroll' // over the floor from the wings, with a stop here and there (floor.ts)
+  | 'shoulders'; // on top of somebody who does
 
 export type Gag =
   | 'wave'
@@ -52,7 +54,12 @@ export type Gag =
   | 'giddy' // shows off what it has got hold of; does not know up from down
   | 'bow'
   | 'duck'
-  | 'blow'; // takes the applause; gets out of the way of something; blows the lamps out
+  | 'blow' // takes the applause; gets out of the way of something; blows the lamps out
+  | 'swell' // fills himself with air, and is very proud of it
+  | 'crank'
+  | 'boo' // the box is about to open; here he is
+  | 'breath'
+  | 'sing'; // and the diva takes a deep breath, and lets go
 
 /** What a boss is up to (bosses.ts): which part of its number, how long it has been at it and is to be, how many hits it
  *  still takes to stop it, which number it is in the row, where it set off, and whether the moment that counts is over. */
@@ -121,6 +128,19 @@ export interface Doll {
   held: number;
 }
 
+/** Somebody on the way over the floor: walking, gathering itself, in the middle of its number, or getting over a blow;
+ *  how long it has been at it and is to be; which stop it is on its way to, and where that is. */
+export interface Stroll {
+  now: 'walk' | 'wind' | 'on' | 'rest';
+  t: number;
+  T: number;
+  leg: number;
+  x: number;
+  z: number;
+  /** How long the number is that comes when it has gathered itself. */ on: number;
+  /** How far out of his box Eskil is (0 .. 1). */ out: number;
+}
+
 export interface Actor {
   id: number;
   kind: Creature;
@@ -182,6 +202,9 @@ export interface Actor {
   /** Knocked off: into whom it flies, and how long until it is there (0: nobody). */
   to: number;
   eta: number;
+  /** Only those who come over the floor; and of the acrobats, whose tower it is in, and on whose shoulders. */ stroll?: Stroll;
+  tower?: number;
+  under?: number;
   /** Bosses only. */ plot?: Plot;
   /** Dolls only: of wood, so only their threads can be hit to any purpose. */ doll?: Doll;
 }
@@ -251,6 +274,9 @@ export interface Scenery {
 
 export type PerkId =
   'cherry' | 'pie' | 'ice' | 'melon' | 'chili' | 'bounce' | 'quick' | 'calm' | 'bun' | 'fans' | 'nose' | 'twice';
+/** For the next act only: what there is to choose from when one has nearly everything. */
+export type TreatId = 'gilt' | 'clap' | 'purse';
+export type Offer = PerkId | TreatId;
 
 export type Label =
   | 'far'
@@ -269,7 +295,10 @@ export type Label =
   | 'zap'
   | 'brake'
   | 'tangle'
-  | 'lit';
+  | 'lit'
+  | 'tower'
+  | 'note'
+  | 'knock';
 
 export type Ev =
   | { t: 'act'; n: number }
@@ -287,7 +316,7 @@ export type Ev =
       ko: boolean;
       power: number;
     }
-  | { t: 'block'; id: number; food: Food; x: number; y: number; z: number; by: 'pan' | 'umbrella' }
+  | { t: 'block'; id: number; food: Food; x: number; y: number; z: number; by: 'pan' | 'umbrella' | 'box' }
   | { t: 'splat'; food: Food; x: number; y: number; z: number; on: 'back' | 'floor' | 'curtain' }
   | { t: 'boom'; food: Food; x: number; y: number; z: number; r: number }
   | { t: 'cut'; ids: number[]; food: Food; x: number; y: number; z: number } // a rope torn off above somebody's hands
@@ -312,6 +341,8 @@ export type Ev =
   | { t: 'shatter'; id: number }
   | { t: 'heat'; id: number }
   | { t: 'split'; id: number }
+  | { t: 'pop'; id: number } // the stopper is out, and off he goes
+  | { t: 'spice' | 'scorch'; id: number } // a chilli before he breathes in; and there goes a bun, burnt to a crisp
   | { t: 'thing'; id: number; what: 'hit' | 'land' | 'break'; x: number; y: number; z: number }
   | { t: 'brush'; x: number; y: number; k: number } // swung into the curtain at the side
   | { t: 'dark'; on: boolean } // the lamps go out, or come back

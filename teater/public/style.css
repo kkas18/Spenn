@@ -301,11 +301,21 @@ p {
   animation: letter 0.5s cubic-bezier(0.2, 1.9, 0.4, 1) both;
   animation-delay: calc(var(--i) * 34ms);
 }
+/* Somebody new: the name on a ribbon, and on a slip of paper under it what to do about it. */
 .fresh {
   position: absolute;
   left: 50%;
   top: calc(var(--top) + 23%);
+  width: max-content;
+  max-width: 94vw;
+  display: grid;
+  justify-items: center;
   transform: translateX(-50%);
+  animation: ribbon var(--ms) both;
+}
+.fresh div {
+  position: relative;
+  z-index: 1;
   background: var(--red);
   color: var(--paper);
   padding: 0.36rem 1.4rem 0.42rem;
@@ -315,8 +325,29 @@ p {
   line-height: 1.05;
   text-align: center;
   white-space: nowrap;
-  animation: ribbon 2.6s both;
+  transform: rotate(-3deg);
   clip-path: polygon(0 0, 100% 0, calc(100% - 0.7rem) 50%, 100% 100%, 0 100%, 0.7rem 50%);
+}
+.fresh p {
+  max-width: 19rem;
+  margin-top: -0.45rem;
+  padding: 0.75rem 1rem 0.6rem;
+  background: linear-gradient(#fff6e4, #fbe4bf);
+  color: var(--ink);
+  border-radius: 0.4rem;
+  box-shadow: 0 0.2rem 0 #2a0610;
+  font-weight: 800;
+  font-size: 1rem;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+}
+/* (Whoever is aiming wants to see what is behind it.) */
+.fresh > * {
+  transition: opacity 0.16s;
+}
+.aiming .fresh > * {
+  opacity: 0.22;
 }
 .fresh small {
   display: block;
@@ -530,7 +561,7 @@ p {
   font-size: 1rem;
   line-height: 1;
 }
-.still i {
+.menu .still i {
   width: 2.5rem;
   height: 1.45rem;
   padding: 0.18rem;
@@ -538,7 +569,7 @@ p {
   background: #7c4348;
   transition: background 0.15s;
 }
-.still i::before {
+.menu .still i::before {
   content: '';
   display: block;
   width: 1.09rem;
@@ -547,10 +578,10 @@ p {
   background: #fff1d8;
   transition: transform 0.15s;
 }
-.still[aria-checked='true'] i {
+.menu .still[aria-checked='true'] i {
   background: var(--gold-low);
 }
-.still[aria-checked='true'] i::before {
+.menu .still[aria-checked='true'] i::before {
   transform: translateX(1.05rem);
 }
 .round {
@@ -1237,6 +1268,198 @@ p {
 .feat:not(.won) p {
   opacity: 0.78;
 }
+/* ---- the ensemble (img/trupp.webp) */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tabs {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin: 0.1rem auto 0.55rem;
+  background: #4a0d1c1c;
+}
+.tabs button {
+  position: relative;
+  padding: 0.66rem min(0.95rem, 3.6vw) 0.74rem;
+  font-size: min(1.12rem, 4.5vw);
+  white-space: nowrap;
+  color: var(--ink);
+}
+.tabs .dot {
+  top: 0.1rem;
+  right: 0.25rem;
+  min-width: 0.95rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  padding: 0;
+}
+.portrait {
+  display: block;
+  background: url(img/trupp.webp) var(--x) var(--y) / 400% 400%;
+}
+.not .portrait {
+  filter: brightness(0) opacity(0.42);
+}
+.stars {
+  display: inline-flex;
+  gap: 0.08em;
+  line-height: 1;
+}
+.stars i {
+  font-style: normal;
+  color: var(--gold);
+  text-shadow: 0 0.05em 0 #0006;
+}
+.stars .none {
+  color: #fff3;
+  text-shadow: none;
+}
+/* A little stage of its own, with the lamp on whoever it is about. It stays while the wall slides past. */
+.spot {
+  position: sticky;
+  z-index: 2;
+  top: 0.15rem;
+  display: grid;
+  margin-bottom: 0.8rem;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  color: var(--paper);
+  background:
+    radial-gradient(ellipse 5rem 0.9rem at 4.5rem calc(100% - 1.5rem), #ffe9b8 0 55%, #ffe9b800 100%),
+    linear-gradient(90deg, #0000 7rem, #2a0610d9 11.5rem),
+    linear-gradient(#0000 calc(100% - 2.6rem), #3c1410 calc(100% - 2.6rem), #7c3f26 calc(100% - 2.45rem), #54271a),
+    radial-gradient(ellipse 6.4rem 11rem at 4.5rem 62%, #ffd98a 0, #ff9f5a66 48%, #0000 100%),
+    repeating-linear-gradient(90deg, #7d0f2c 0, #b3203f 0.9rem, #8e1534 1.5rem, #5f0a22 2.1rem);
+  box-shadow:
+    0 0 0 0.14rem var(--ink),
+    0 0.3rem 0 0.14rem #4a0d1c40;
+}
+/* (All of them lie on top of each other, so that the stage is as high as the one that needs most.) */
+.who {
+  --w: min(8.2rem, 32vw);
+  /* What is left for the words: the page, less its edges, the picture and the gaps. (`--n`: letters in the longest word.) */
+  --c: calc(min(25rem, 100vw - 1.6rem) - var(--w) - 4.65rem);
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: var(--w) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: end;
+  padding: 0.7rem 0.8rem 0.75rem 0.4rem;
+  visibility: hidden;
+}
+.who.on {
+  visibility: visible;
+}
+.who .portrait {
+  width: var(--w);
+  height: var(--w);
+  margin-bottom: 0.35rem;
+  transform-origin: 50% 100%;
+}
+.who.on .portrait {
+  animation: enter 0.5s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+.still .who.on .portrait {
+  animation: none;
+}
+@keyframes enter {
+  0% {
+    transform: translateY(12%) scale(1.12, 0.7);
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+.who > div {
+  align-self: center;
+}
+.who h3 {
+  margin: 0;
+  text-align: left;
+  font-size: min(1.4rem, calc(var(--c) / var(--n) / 0.69));
+  color: var(--gold);
+}
+.who .stars {
+  margin: 0.18rem 0 0.3rem;
+  font-size: 1.05rem;
+}
+.who p {
+  font-weight: 800;
+  font-size: 0.98rem;
+  line-height: 1.2;
+}
+.who .more {
+  margin-top: 0.35rem;
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: #ffe3c4;
+}
+.who .more + small {
+  margin-top: 0.4rem;
+}
+.who small {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--gold);
+}
+.wall {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.wall button {
+  position: relative;
+  padding: 0.22rem 0.22rem 0.32rem;
+  border-radius: 0.5rem;
+  background: radial-gradient(ellipse at 50% 60%, #fffaf0, #f3d6a6);
+  box-shadow: 0 0 0 0.09rem #4a0d1c40;
+  transition: transform 0.09s;
+}
+.wall button:active {
+  transform: translateY(0.12rem);
+}
+.wall button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 0.16rem var(--gold),
+    0 0 0 0.28rem var(--ink);
+}
+.wall .portrait {
+  aspect-ratio: 1;
+}
+.wall .stars {
+  display: flex;
+  justify-content: center;
+  height: 0.9rem;
+  font-size: 0.86rem;
+}
+.wall .stars i {
+  color: #e58a1c;
+  text-shadow: none;
+}
+.wall .stars .none {
+  color: #4a0d1c2e;
+}
+.wall .not {
+  background: #e9cfa5;
+}
+.wall .dot {
+  top: -0.3rem;
+  left: -0.25rem;
+  right: auto;
+  min-width: 0.95rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  padding: 0;
+}
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -1456,17 +1679,18 @@ input[type='range']::-moz-range-thumb {
 }
 @keyframes ribbon {
   0% {
-    transform: translateX(-160%) rotate(-3deg);
+    transform: translateX(-160%);
   }
-  14% {
-    transform: translateX(-46%) rotate(-3deg);
+  8% {
+    transform: translateX(-46%);
   }
-  20%,
-  82% {
-    transform: translateX(-50%) rotate(-3deg);
+  12%,
+  91% {
+    transform: translateX(-50%);
+    opacity: 1;
   }
   100% {
-    transform: translateX(90%) rotate(-3deg);
+    transform: translateX(90%);
     opacity: 0;
   }
 }

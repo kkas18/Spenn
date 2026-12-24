@@ -58,6 +58,9 @@ Gluten (Etcetera Type Co.) and Nunito (Vernon Adams et al.), from google/fonts, 
 
 - The same music, sounds and fonts as above, re-encoded as MP3 and WOFF2
   (`teater/public/`). The credits are shown in the game, under Settings.
+- More takes of the thuds, splats and whooshes (`teater/public/sfx/thud_5`–`9`, `splat_3`–`5`, `whoosh_3`–`4`), made by
+  `teater/tools/takes.py` of the same recordings: Kenney's Impact Sounds, and the CC0 recordings 593984, 794272, 447929 and
+  445118 from freesound.org. The whooshes are noise through a filter.
 - Engine: three.js (threejs.org), MIT licence. Bundled with esbuild (MIT).
 - Figures, scenery, icon and the monsters' voices are made for this game: figures
   written as shapes in `teater/art/` and built in Blender, scenery and the way

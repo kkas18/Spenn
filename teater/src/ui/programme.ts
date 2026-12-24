@@ -1,13 +1,30 @@
+import { Member, TROUPE } from '../actors/cast';
 import { HELP_LEVEL, kit, LEAD_LEVEL } from '../sim/day';
-import { CLOTHS, cloths, counts, FeatId, FEATS, missions, part, QUESTS, Slot } from '../sim/goals';
+import { debut } from '../sim/director';
+import { CLOTHS, cloths, counts, FeatId, FEATS, missions, part, QUESTS, Slot, STARS, stars } from '../sim/goals';
+import { boss } from '../sim/plot';
 import type { World } from '../sim/world';
-import { Saved, waits } from '../store';
+import { face, met, Saved, waits } from '../store';
 import { PERK_COLOUR } from '../view/icons';
-import { bar, featPic, h, Kid, perkPic, poster, questPic, sample, tick } from './dom';
-import { clothName, dayName, featHow, featName, Key, num, perkName, perkText, questText, t } from './text';
+import { bar, featPic, h, Kid, perkPic, portrait, poster, questPic, sample, tick } from './dom';
+import {
+  clothName,
+  dayName,
+  featHow,
+  featName,
+  Key,
+  num,
+  perkName,
+  perkText,
+  questText,
+  t,
+  whoMore,
+  whoName,
+  whoTip,
+} from './text';
 
 /** The pages about what there is to go for: the challenge of the day, the
- *  missions with the curtains they bring, and the medals. */
+ *  missions with the curtains they bring, the medals, and the ensemble. */
 
 /** Buttons, made by the interface that shows the page. */
 export interface Press {
@@ -82,15 +99,16 @@ export function missionsPage(s: Saved, b: Press, hang: (i: number) => void, clos
   );
 }
 
-export function featsPage(s: Saved, b: Press, close: () => void): HTMLElement {
+export function featsPage(s: Saved, b: Press, tabs: HTMLElement, close: () => void): HTMLElement {
   const won = FEATS.filter((id) => s.won[id]).length,
-    life = { cast: s.cast, days: s.day.days },
+    life = { off: s.off, days: s.day.days },
     isNew = (id: FeatId): boolean => s.news.includes(id),
     all = [...FEATS.filter(isNew), ...FEATS.filter((id) => !isNew(id))]; // what is new comes first
   return sheet(
     'goals',
     [
-      h('h2', '', t('feats')),
+      h('h2', 'sr', t('feats')),
+      tabs,
       h('p', 'lead', t('ofGoal', { n: won, m: FEATS.length })),
       h(
         'div',
@@ -117,6 +135,94 @@ export function featsPage(s: Saved, b: Press, close: () => void): HTMLElement {
           );
         }),
       ),
+    ],
+    [b.ticket('close', close, true)],
+  );
+}
+
+/** So many of the three stars. */
+const three = (n: number): HTMLElement => {
+  const e = h('span', 'stars', ...[1, 2, 3].map((i) => h('i', i > n ? 'none' : '', '★')));
+  e.setAttribute('role', 'img');
+  e.setAttribute('aria-label', t('troupeStars', { n, m: 3 }));
+  return e;
+};
+/** Everybody in the ensemble: small ones on the wall, and one of them on a stage of its own, with what there is to know
+ *  about it. Whoever one has not met is only a shadow. `at`: who stands there; `pick`: it is somebody else's turn. */
+export function castPage(
+  s: Saved,
+  b: Press,
+  tabs: HTMLElement,
+  at: Member,
+  pick: (m: Member) => void,
+  close: () => void,
+): HTMLElement {
+  const known = TROUPE.filter((m) => met(s, m)),
+    all = known.reduce((n, m) => n + stars(m, s.off), 0),
+    on = new Map<Member, HTMLElement>(),
+    small = new Map<Member, HTMLElement>(),
+    show = (m: Member): void => {
+      for (const [k, e] of on) e.classList.toggle('on', k === m);
+      for (const [k, e] of small) e.setAttribute('aria-pressed', String(k === m));
+      pick(m);
+    };
+  const name = (s: string): HTMLElement => {
+    const e = h('h3', '', s);
+    e.style.setProperty('--n', String(Math.max(...s.split(' ').map((w) => w.length))));
+    return e;
+  };
+  for (const m of TROUPE) {
+    const yes = known.includes(m),
+      n = s.off[m] ?? 0,
+      next = STARS[m].find((k) => k > n);
+    on.set(
+      m,
+      yes
+        ? h(
+            'div',
+            'who',
+            portrait(m),
+            h(
+              'div',
+              '',
+              name(whoName(m)),
+              three(stars(m, s.off)),
+              h('p', '', whoTip(m)),
+              h('p', 'more', whoMore(m)),
+              h(
+                'small',
+                '',
+                n ? t(m === 'tower' ? 'offTower' : boss(m) ? 'offBoss' : 'offN', { n: num(n) }) : t('off0'),
+              ),
+              next ? h('small', '', t('starAt', { n: num(next) })) : null,
+            ),
+          )
+        : h('div', 'who not', portrait(m), h('div', '', name(t('who')), h('p', '', t('whoFrom', { n: debut(m) })))),
+    );
+    const e = h(
+      'button',
+      yes ? '' : 'not',
+      portrait(m),
+      yes ? three(stars(m, s.off)) : null,
+      s.news.includes(face(m)) ? h('b', 'dot') : null,
+    );
+    e.setAttribute('aria-label', yes ? whoName(m) : t('who'));
+    b.tap(e, () => show(m));
+    small.set(m, e);
+  }
+  show(at);
+  return sheet(
+    'goals troupe',
+    [
+      h('h2', 'sr', t('troupe')),
+      tabs,
+      h(
+        'p',
+        'lead',
+        `${t('troupeMet', { n: known.length, m: TROUPE.length })} · ${t('troupeStars', { n: all, m: TROUPE.length * 3 })}`,
+      ),
+      h('div', 'spot', ...on.values()),
+      h('div', 'wall', ...small.values()),
     ],
     [b.ticket('close', close, true)],
   );

@@ -1,6 +1,7 @@
 import { Dice } from '../src/core/math';
 import { canDare } from '../src/sim/director';
 import type { Actor, Ev } from '../src/sim/types';
+import { shut } from '../src/sim/floor';
 import { tie } from '../src/sim/place';
 import { EYE, FOOD, World } from '../src/sim/world';
 
@@ -68,7 +69,9 @@ export class Bot {
         (a.bun ? 30 : 0) +
         (a.phase === 'run' || a.phase === 'grab' || a.phase === 'hop' ? 20 : 0) +
         (a.phase === 'dive' ? 24 : 0) -
-        a.y +
+        // (Over the floor: how far they have come. In a tower it is the lowest one that counts.)
+        (a.stroll ? 7 - a.stroll.leg * 2.2 : a.phase === 'shoulders' ? 9 : a.y) +
+        (shut(a) ? -2 : a.gag === 'boo' ? 8 : a.gag === 'sing' ? 12 : a.gag === 'breath' ? 6 : 0) +
         (a.gag === 'shield' ? -8 : 0) +
         (a.gag === 'puff' || a.gag === 'hold' ? 10 : a.gag === 'inhale' ? 14 : 0) +
         (a.plot && a.plot.need > 0 && (a.plot.now === 'swing' || a.plot.now === 'sweep') ? 22 : 0) +

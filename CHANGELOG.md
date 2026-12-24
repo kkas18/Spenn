@@ -4,6 +4,53 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v9.5 – Mer å oppdage, og siktet som lønner seg
+
+Trinn 1–4 etter den fullstendige revisjonen av v9.2: feilene er rettet, bildet flyter jevnt,
+et godt skudd er verdt mer, og det kommer nye ansikter helt til akt 30.
+
+### Nye på scenen
+
+- **Pysen** (akt 7) er full av luft. Send ham i vei, så suser han rundt og velter de andre.
+- **Eskil** (akt 9) går over gulvet i en eske. Han kan bare treffes når han titter ut.
+- **Aria** (akt 11) synger. Så lenge hun synger, skynder alle de andre seg.
+- **Akrobatene** (fra akt 13) står på skuldrene til hverandre. Tar du den nederste, ramler alle tre.
+- **Vektløse akter** (akt 16, i «Lett» fra akt 8): da svever alt, også den du treffer.
+- **Sjefene kommer igjen med noe nytt** i akt 20, 25 og 30.
+- **Siden «Ensemblet»** under medaljene: portrett av alle seksten, hva man gjør med dem, og tre
+  stjerner hver. Den du ikke har møtt, er en skygge.
+- Når du har fått alle oppgraderingene, er det fortsatt noe å velge mellom på skiltene.
+
+### Sikting lønner seg
+
+- **Et treff lader spretterten med en gang.** En bom koster litt ventetid.
+- **Treff på rad gir flere poeng**, og ti på rad gir en gulltomat.
+- **Showtime er et nummer på ni sekunder** med raketter i salver og en finale.
+- **Oppgraderingene er jevnet ut**, så det ikke lenger bare er én som lønner seg.
+- Blekka, Fru Dusk og Klumpen rekker nesten alltid å vise trikset sitt.
+- **Hver runde tar slutt**, også for den som er veldig flink.
+
+### Jevnere og roligere
+
+- Ingen rykk fordi noe nytt må gjøres klart midt i spillet, og lydene ligger ferdige.
+- Spillet finner selv ut hvor mye telefonen klarer, og husker det til neste gang.
+- Færre sterke glimt, og kamerabevegelsen kan slås av for seg.
+- Musikken du selv hører på, får spille videre.
+
+### Lyd
+
+- Flere opptak av dunk, søl og sus, så de ikke høres like ut hver gang.
+- Et fall høres nå også på en liten telefonhøyttaler. Før forsvant nesten hele lyden der.
+- En svak sal i bakgrunnen, og lyden sprekker ikke lenger når det skjer mye på en gang.
+
+### Rettet
+
+- Én ventende runde per måte å spille på, og du blir spurt før den går tapt.
+- Sikting og pause med flere fingre på skjermen.
+- Chilien tok for mye fra sjefene.
+- Feil tips i den vektløse akten.
+- Portretter og tegninger på noen sider ble tegnet som en bryter.
+
 ## v9.2 – Lys, vekt og tre sjefer i Spenn Teater
 
 Sjefene er farligere, aktene mer varierte, og du kan velge å våge mer. Lyset, fargene og

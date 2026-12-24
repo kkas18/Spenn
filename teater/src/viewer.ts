@@ -1,6 +1,7 @@
 /** Development only: looks at the cast with the real animation code.
  *  ?n=lodden,klump  who   ?f=laugh  what they feel   ?t=1  after how long
- *  ?grid=4x2&dt=.1  a strip of moments   ?do=hang|walk|wave|fly|fall */
+ *  ?grid=4x2&dt=.1  a strip of moments   ?do=hang|walk|wave|fly|fall
+ *  ?out=1&lid=1&bend=.3&crank=1  whoever is in a box   ?neck=1  a high note */
 import * as THREE from 'three';
 import { initShared, shared, skinMaterial, makeLook } from './gfx/skin';
 import { CREATURES, loadModels, model, PROPS, setDetail, Creature } from './actors/models';
@@ -91,6 +92,11 @@ initShared();
         p.flapAmp = 0.8;
       }
       const rad = p.ex.radius ?? 0.6;
+      p.out.to = num('out', 1);
+      p.lid.to = num('lid', 1);
+      p.bend.to = num('bend', 0);
+      p.crank = num('crank', 0) * t;
+      p.neck.to = num('neck', 0);
       p.arms.forEach((a, i) => {
         const full = a.l1 + a.l2;
         if (act === 'hang') {

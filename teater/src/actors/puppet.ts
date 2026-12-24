@@ -49,6 +49,9 @@ const JAW: Record<Creature, number> = {
   snorre: 0.36,
   dukke: 0.3,
   lusken: 0.36,
+  pysen: 0.32,
+  eskil: 0.34,
+  aria: 0.34,
 };
 
 interface Limb {
@@ -130,6 +133,13 @@ export class Puppet {
   dangle = 1;
   tremble = 0;
   wag = 0.25;
+  /** Whoever lives in a box: how far out of it (0 .. 1), how the spring bends (radians), how far the lid is open (0 .. 1)
+   *  and how the crank stands (radians). */
+  readonly out = new Spring(1, 210, 7);
+  readonly bend = new Spring(0, 60, 4);
+  readonly lid = new Spring(1, 170, 11);
+  crank = 0;
+  /** Whoever has a long neck: how far it is stretched (0 .. 1). */ readonly neck = new Spring(0, 90, 9);
   /** Where a foot is held, if something holds it (as the arms' goals, from the middle of the body). */ readonly footing: (THREE.Vector3 | null)[] =
     [null, null];
   time = fx.f(20);
@@ -185,7 +195,9 @@ export class Puppet {
       }
     for (const s of [1, -1]) {
       const S = s > 0 ? 'L' : 'R';
-      if (B['legA' + S]) this.legs.push(this.limb(B['legA' + S]!, B['legB' + S]!, B['foot' + S]!, s, 'y', bodyAt));
+      // (A box walks by itself, whoever may be in it.)
+      if (B['legA' + S])
+        this.legs.push(this.limb(B['legA' + S]!, B['legB' + S]!, B['foot' + S]!, s, 'y', R.box ?? bodyAt));
     }
     const head = B.head!,
       h0 = R.head!,
@@ -238,6 +250,8 @@ export class Puppet {
     this.want = typeof f === 'string' ? FACES[f] : f;
   }
 
+  /** Nothing weighs anything (0 .. 1): legs drift, and hats and hair would rather be somewhere else. */
+  static light = 0;
   /** The wind on the stage (-1 .. 1), felt by all of them; and hair that stands on end (1: just now). */ static wind = 0;
   stir = 0;
   hitBy(dir: THREE.Vector3, power: number): void {
@@ -343,7 +357,7 @@ export class Puppet {
       const l = B[s > 0 ? 'lipL' : 'lipR'];
       if (l) {
         const r = R[l.name]!,
-          o = R.body!,
+          o = (R.skull ?? R.body)!,
           u = this.ex.radius ?? 0.6;
         l.position.set(
           r.x - o.x + s * f.smile * 0.035 * u,
@@ -366,8 +380,11 @@ export class Puppet {
       B.tongueB!.rotation.set(k * 0.35, wob * 0.3, 0);
       B.tongueC!.rotation.set(k * 0.95, wob * 0.5, 0);
     }
+    if (B.box) this.boxed(dt, wide, sq);
+    if (B.skull) this.necked(dt, t);
     // ---- loose ends lag behind
-    const j = this.jig.step(dt, clamp(-this.acc.y * 0.012, -0.5, 0.5));
+    const L = Puppet.light;
+    const j = this.jig.step(dt, clamp(-this.acc.y * 0.012, -0.5, 0.5) + L * (0.42 + 0.12 * Math.sin(t * 1.3)));
     const side = clamp(-this.acc.x * 0.02 - this.vel.x * 0.03, -0.6, 0.6);
     for (const s of [1, -1]) {
       const e = B[s > 0 ? 'earL' : 'earR'];
@@ -390,10 +407,11 @@ export class Puppet {
     if (B.hat) {
       const r = R.hat!,
         h = R.head!;
-      const up = Math.max(0, this.hatUp.step(dt));
+      const up = Math.max(0, this.hatUp.step(dt)) + L * (0.3 + 0.12 * Math.sin(t * 1.5));
       B.hat.position.set(r.x - h.x, r.y - h.y + up * 0.5, r.z - h.z);
       B.hat.rotation.z = side * 0.3 + Math.sin(t * 9) * Math.min(up, 0.5) * 0.6;
     }
+    if (B.gown) B.gown.rotation.set(clamp(this.vel.z * 0.05, -0.2, 0.2), 0, side * 0.32 + 0.025 * Math.sin(t * 2.2));
     if (B.drip) B.drip.scale.set(1, 1 + 0.16 * Math.sin(t * 2.7) + j * 0.5, 1);
     if (B.capeA) {
       const W = Puppet.wind,
@@ -443,6 +461,11 @@ export class Puppet {
           clamp(-this.acc.y * 0.006, -0.25, 0.35),
           kick + 0.12,
         ).multiplyScalar(len);
+        if (L > 0) {
+          t2.y += L * len * (0.34 + 0.16 * Math.sin(t * 1.2 + i * 2.2));
+          t2.x += L * len * l.s * 0.3;
+          t2.z += L * len * 0.35;
+        }
         l.goal.set(l.at.x + l.s * 0.03, l.at.y - len * 0.97, l.at.z).add(t2);
         this.reach(l, dt, 110, 8);
       }
@@ -453,7 +476,7 @@ export class Puppet {
     q1.setFromEuler(root.rotation).invert();
     t1.set(
       clamp(-this.vel.x * 0.22 - this.acc.x * 0.015 + Puppet.wind * 0.9, -1.2, 1.2),
-      clamp(-this.vel.y * 0.12, -0.7, 1.2),
+      clamp(-this.vel.y * 0.12, -0.7, 1.2) + L * (0.55 + 0.2 * Math.sin(t * 1.7)),
       clamp(-this.vel.z * 0.2, -1, 1),
     ).applyQuaternion(q1);
     if (this.stir > 0) {
@@ -462,9 +485,62 @@ export class Puppet {
       t1.x += Math.sin(this.time * 70) * 0.35 * this.stir;
     }
     u.lerp(t1, g);
-    const L = this.look;
-    if (this.lit > 0 && (this.lit -= real) <= 0) L.uFlash.value = 0;
-    dry(L, dt * 0.012);
+    if (this.lit > 0 && (this.lit -= real) <= 0) this.look.uFlash.value = 0;
+    dry(this.look, dt * 0.012);
+  }
+
+  /** In a box: he sits on a spring, and the lid stays shut until he wants it open. */
+  private boxed(dt: number, wide: number, sq: number): void {
+    const B = this.bones,
+      R = this.rest,
+      k = Math.max(0, this.out.step(dt)),
+      th = this.bend.step(dt),
+      e = lerp(0.13, 1, k),
+      a0 = R.coilA!,
+      long = R.coilB!.y - a0.y,
+      up = R.body!.y - R.coilB!.y,
+      s = lerp(0.34, 1, clamp(k / 0.45));
+    B.box!.scale.set(wide, sq, wide);
+    const lid = this.lid.step(dt);
+    if (lid < 0) {
+      // It falls shut, and bounces.
+      this.lid.x = 0;
+      this.lid.v *= -0.35;
+    }
+    B.lid!.rotation.x = -1.95 * Math.max(0, lid);
+    B.crank!.rotation.x = this.crank;
+    // The spring bends more the further out one goes.
+    const one = th * 0.35,
+      two = th * 0.8,
+      thin = lerp(1.25, 1, clamp(k));
+    B.coilA!.scale.set(thin, e, thin);
+    B.coilA!.rotation.z = one;
+    B.coilB!.position.set(a0.x - Math.sin(one) * long * e, a0.y + Math.cos(one) * long * e, a0.z);
+    B.coilB!.scale.set(thin, e, thin);
+    B.coilB!.rotation.z = two;
+    const c = B.coilB!.position,
+      n = up * e;
+    B.body!.position.set(c.x - Math.sin(two) * n, c.y + Math.cos(two) * n, a0.z);
+    B.body!.rotation.z = th;
+    B.body!.scale.set(s * wide, s * sq, s * wide);
+    B.body!.visible = k > 0.02;
+  }
+
+  /** A neck like a swan's: always on the move, and it grows when there is a high note. */
+  private necked(dt: number, t: number): void {
+    const B = this.bones,
+      R = this.rest,
+      up = this.neck.step(dt),
+      sway = 0.16 - 0.08 * clamp(up),
+      a = sway * Math.sin(t * 1.7),
+      b = sway * 1.3 * Math.sin(t * 1.7 - 1.1);
+    const long = 1 + 0.34 * up;
+    B.neckA!.rotation.set(-0.1 + 0.05 * Math.sin(t * 1.1) + 0.12 * up, 0, a);
+    B.neckB!.position.set(0, (R.neckB!.y - R.neckA!.y) * long, (R.neckB!.z - R.neckA!.z) * (1 - 0.8 * clamp(up)));
+    B.neckB!.rotation.set(0.12 - 0.12 * clamp(up), 0, b - a);
+    B.skull!.position.set(0, (R.skull!.y - R.neckB!.y) * long, (R.skull!.z - R.neckB!.z) * (1 - 0.8 * clamp(up)));
+    // Her face stays upright whatever the neck does.
+    B.skull!.rotation.set(-0.02 - 0.16 * clamp(up), 0, -b * 0.8);
   }
 
   private tail(t: number, side: number, j: number): void {

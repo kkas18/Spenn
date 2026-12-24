@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CREATURES } from '../actors/models';
 import { drop } from '../gfx/keep';
 import { motes } from '../gfx/sets';
-import type { PerkId } from '../sim/types';
+import type { Offer } from '../sim/types';
 import { World } from '../sim/world';
 import { ActorView } from './actor';
 import { foodMesh, propMesh } from './food';
@@ -54,8 +54,8 @@ export async function warm(th: Theatre): Promise<void> {
         g,
       ),
   );
-  for (const k of Object.keys(PERK_COLOUR) as PerkId[]) later.push(perkIcon(k));
-  later.push(twistIcon(['dark', 'storm']));
+  for (const k of Object.keys(PERK_COLOUR) as Offer[]) later.push(perkIcon(k));
+  later.push(twistIcon(['dark', 'storm']), twistIcon(['moon', 'dark']));
   for (const o of later) {
     o.position.set(0, 3, 0);
     o.visible = true;

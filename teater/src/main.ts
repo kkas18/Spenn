@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CREATURES, HOUSE, loadModels, PROPS, setDetail } from './actors/models';
-import { CAST } from './actors/cast';
+import type { Member } from './actors/cast';
 import { Sound } from './audio/sound';
 import { clamp } from './core/math';
 import { Beat, Governor, guess, Quality, TIERS } from './gfx/quality';
@@ -10,9 +10,10 @@ import { today } from './sim/day';
 import { canDare, isBoss, setOf, twists } from './sim/director';
 import { bossOf } from './sim/plot';
 import { cloths, Done, earned, FeatId, mark, missions, nearest, owed, reach } from './sim/goals';
-import type { Ev, Mode, PerkId, Shot } from './sim/types';
+import { isTreat } from './sim/perks';
+import type { Ev, Mode, Offer, PerkId, Shot } from './sim/types';
 import { Snapshot, World } from './sim/world';
-import { Best, read, Runs, Saved, turn, waits, write } from './store';
+import { Best, face, met, read, Runs, Saved, turn, waits, write } from './store';
 import {
   bossHint,
   clothName,
@@ -26,6 +27,8 @@ import {
   setName,
   t,
   twistName,
+  whoName,
+  whoTip,
 } from './ui/text';
 import { Popups } from './ui/popups';
 import { UI } from './ui/ui';
@@ -63,7 +66,7 @@ class Game {
   private title!: Title;
   private peek!: Peek;
   private signs: Sign[] = [];
-  private offers: PerkId[] = [];
+  private offers: Offer[] = [];
   private wd = new World(1);
   private state: State = 'boot';
   private paused = false;
@@ -148,8 +151,7 @@ class Game {
     this.th.onInk = () => {
       if (!this.saved.seen.includes('wipe')) {
         this.saved.seen.push('wipe');
-        this.ui.hint(t('wipe'), null, 'high');
-        this.later(2.4, () => this.ui.hint(null));
+        this.say(t('wipe'), 2.4, 'high');
       }
     };
     this.ui = new UI(
@@ -412,8 +414,7 @@ class Game {
         this.saved.seen.push(k);
         this.later(1.9, () => {
           if (this.state === 'act') {
-            this.ui.hint(t(k === 'dark' ? 'hintDark' : 'hintStorm'), null, 'low');
-            this.later(4.2, () => this.ui.hint(null));
+            this.say(t(({ dark: 'hintDark', storm: 'hintStorm', moon: 'hintMoon' } as const)[k]), 4.2, 'low');
           }
         });
         break;
@@ -460,17 +461,13 @@ class Game {
     const n = wd.act.n;
     wd.idle();
     wd.act.n = n;
-    if (!list.length) {
-      this.open(n + 1);
-      return;
-    }
     this.state = 'choose';
     this.ui.between(true);
     wd.meets = (s) => this.met(s);
     this.offers = list;
     const Y = more ? [7.1, 5.47, 3.84] : [6.95, 5.2, 3.45];
     this.signs = list.map((k, i) => {
-      const l = wd.perks[k] + 1;
+      const l = isTreat(k) ? 1 : wd.perks[k] + 1;
       return new Sign(
         this.th.scene,
         {
@@ -646,13 +643,13 @@ class Game {
     const s = this.saved,
       w = this.wd,
       got = reach(s.quests[w.mode], w);
-    for (const k of w.felled) if (!s.cast.includes(k)) s.cast.push(k);
+    for (const [m, n] of w.felled) s.off[m] = (s.off[m] ?? 0) + n;
     w.felled.clear();
     for (const d of got) {
       this.won.done.push(d);
       this.ui.done(d);
     }
-    for (const id of earned(s.won, w, { cast: s.cast, days: s.day.days }, end)) this.award(id);
+    for (const id of earned(s.won, w, { off: s.off, days: s.day.days }, end)) this.award(id);
     if (!got.length) return;
     const n = missions(Object.values(s.quests)),
       had = cloths(n - got.length),
@@ -775,6 +772,7 @@ class Game {
     if (on) {
       this.snd.play('pause', { gain: 0.7 });
       this.snd.clap(0);
+      this.snd.house(0);
       this.ui.pause(this.wd);
     } else {
       this.snd.play('resume', { gain: 0.7 });
@@ -1099,6 +1097,7 @@ class Game {
     th.update(dt, wdt, this.wd, this.aim);
     this.title.update(dt);
     this.ui.hangs(this.title.still);
+    this.ui.aims(this.aim.on);
     this.peek.update(dt, this.wd.aim.x, this.wd.aim.y, this.aim.on);
     for (const [i, s] of this.signs.entries()) {
       s.hover(this.state === 'choose' && this.aim.on && s.has(this.wd.aim.x * 0.89, 6 + (this.wd.aim.y - 6) * 0.89));
@@ -1131,6 +1130,26 @@ class Game {
     }
     this.ui.update(dt);
   }
+  /** Tells the player something for a while. (What is said after it is left alone when the time is up.) */
+  private say(text: string, secs: number, where: '' | 'low' | 'high' | 'rail' = ''): void {
+    const n = ++this.said;
+    this.ui.hint(text, null, where);
+    this.later(secs, () => n === this.said && this.ui.hint(null));
+  }
+  private said = 0;
+  /** Somebody one has not met before is new on the page of the ensemble. */
+  private meets(m: Member): void {
+    const s = this.saved;
+    if (met(s, m)) return;
+    s.seen.push(face(m));
+    s.news.push(face(m));
+  }
+  /** Once, when one of those at the back has been hit: they are small because they are far away, and that pays. */
+  private deep(): void {
+    if (this.ui.talks || this.saved.seen.includes('deep')) return;
+    this.saved.seen.push('deep');
+    this.later(0.5, () => this.state === 'act' && this.say(t('hintDeep'), 3.8, 'low'));
+  }
   private event(e: Ev): void {
     this.th.handle(e, this.wd);
     switch (e.t) {
@@ -1145,20 +1164,34 @@ class Game {
         break;
       case 'enter': {
         const a = this.wd.find(e.id);
-        if (!a || !e.first) break;
-        const k = `m:${a.kind}`;
-        if (!this.saved.seen.includes(k)) {
-          this.saved.seen.push(k);
-          if (this.wd.act.n > 1 && !a.boss) this.ui.fresh(getLang() === 'no' ? CAST[a.kind].no : CAST[a.kind].en);
+        if (!a) break;
+        if (!e.first || a.boss) {
+          if (e.first) this.meets(a.kind as Member);
+          break;
         }
+        // (A doll is not one of the ensemble.)
+        if (a.kind === 'dukke') {
+          if (!this.saved.seen.includes('m:dukke')) {
+            this.saved.seen.push('m:dukke');
+            this.ui.fresh(whoName('dukke'));
+          }
+          break;
+        }
+        const m = a.tower ? 'tower' : a.kind;
+        this.meets(m);
+        // What to do about it is said until it has been done. (In showtime, and when there is a boss, that is what it is about.)
+        if (this.wd.act.n > 1 && this.wd.show <= 0 && !this.wd.actors.some((o) => o.boss) && !this.saved.off[m])
+          this.ui.fresh(whoName(m), whoTip(m));
         break;
       }
+      case 'score':
+        if (e.label === 'far') this.deep();
+        break;
       case 'land': {
         const a = this.wd.find(e.id);
         if (a && !a.ko && !a.boss && !this.saved.seen.includes('bun')) {
           this.saved.seen.push('bun');
-          this.ui.hint(t('hintBun'));
-          this.later(3.2, () => this.ui.hint(null));
+          this.say(t('hintBun'), 3.2);
         }
         break;
       }
@@ -1168,8 +1201,7 @@ class Game {
         const k = bossOf(this.wd.act.n);
         if (!this.saved.seen.includes(k)) {
           this.saved.seen.push(k);
-          this.ui.hint(bossHint(k), null, 'low');
-          this.later(4.0, () => this.ui.hint(null));
+          this.say(bossHint(k), 4.0, 'low');
         }
         break;
       }
@@ -1186,8 +1218,7 @@ class Game {
         // (The word for the golden one goes up first, in the same place.)
         this.later(k === 'dry' ? 0 : 0.85, () => {
           if (this.state !== 'act') return;
-          this.ui.hint(t(k === 'dry' ? 'hintWait' : 'hintGold'), null, 'rail');
-          this.later(3, () => this.ui.hint(null));
+          this.say(t(k === 'dry' ? 'hintWait' : 'hintGold'), 3, 'rail');
         });
         break;
       }

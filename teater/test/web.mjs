@@ -773,6 +773,49 @@ if (part === 'goals') {
     'fifteen medals, those that are won among them',
     await words(g, '.feat.won b'),
   );
+  // On the back of the medals is the ensemble: those one has met, and the shadows of the others.
+  const faces = (await S()).news;
+  is(
+    faces.length && faces.every((k) => k.startsWith('m:')) && (await words(g, '.tabs .dot')).length === 1,
+    'the medals have been seen, the new faces not yet',
+    faces,
+  );
+  await click('.tabs button:nth-child(2)', 0.4);
+  const wall = () =>
+    g.run(() => ({
+      all: document.querySelectorAll('.wall button').length,
+      not: document.querySelectorAll('.wall .not').length,
+      dots: document.querySelectorAll('.wall .dot').length,
+      on: [...document.querySelectorAll('.who')]
+        .filter((e) => getComputedStyle(e).visibility === 'visible')
+        .map((e) => [...e.querySelectorAll('h3, p')].map((x) => x.textContent)),
+      high: document.querySelector('.spot').offsetHeight,
+      wide: document.querySelector('.scroll').scrollWidth - document.querySelector('.scroll').clientWidth,
+      at: document.querySelector('.wall [aria-pressed=true]').ariaLabel,
+      who: [...document.querySelectorAll('.wall button:not(.not)')].map((e) => e.ariaLabel),
+    }));
+  let w = await wall();
+  const first = w;
+  s = await S();
+  is(
+    w.all === 16 && 16 - w.not === s.seen.filter((k) => k.startsWith('m:')).length && w.dots === faces.length,
+    'everybody hangs on the wall, those one has not met as shadows',
+    [w, s.seen],
+  );
+  is(w.on.length === 1 && w.on[0].length === 3 && w.on[0][0] === w.at && !w.wide, 'one of them is on the stage', w);
+  is(!s.news.length, 'and they are no longer new', s.news);
+  await click('.wall button:last-child', 0.3);
+  w = await wall();
+  is(
+    w.on.length === 1 && w.on[0].join() === 'Hvem er det?,Kommer på scenen fra akt 15' && w.high === first.high,
+    'whoever one has not met is a question, on the same stage',
+    w,
+  );
+  await click('.wall button:first-child', 0.3);
+  w = await wall();
+  is(w.on[0][0] === 'Lodden' && w.at === 'Lodden' && /naboen/i.test(w.on[0].join()), 'one can look at each of them', w);
+  await click('.tabs button:nth-child(1)', 0.3);
+  is((await words(g, '.feat')).length === 15 && !(await words(g, '.who')).length, 'and turn the page back');
   await g.run(() => window.spennBack());
   await g.pass(0.1);
   is(!(await words(g, '.menu .dot')).length && !(await S()).news.length, 'what has been looked at is no longer new');
@@ -812,8 +855,8 @@ if (part === 'goals') {
   await g.pass(0.5);
   s = await S();
   is(
-    JSON.stringify([s.won, s.quests, s.day, s.cast, s.cloth]) ===
-      JSON.stringify([kept.won, kept.quests, kept.day, kept.cast, kept.cloth]) && (await show()).cloth === kept.cloth,
+    JSON.stringify([s.won, s.quests, s.day, s.off, s.cloth]) ===
+      JSON.stringify([kept.won, kept.quests, kept.day, kept.off, kept.cloth]) && (await show()).cloth === kept.cloth,
     'all of it is there after the page was closed',
     [s, kept],
   );
@@ -1224,7 +1267,12 @@ if (part === 'bosses') {
   await g.close();
 }
 if (part === 'screens') {
+  const PUFF = 'Full av luft. Ett treff, så suser han rundt og velter de andre!',
+    PUFF_EN = 'Full of air. One hit and he whizzes about, bowling the others over!';
   // Nothing may stick out, whatever the screen, language and size of text.
+  const ALL = 'lodden prikk klump gele flaks dusk blekk slenga abra pysen eskil aria tower kong snorre lusken'.split(
+    ' ',
+  );
   for (const [w, h, lang, big] of [
     [320, 568, 'en', true],
     [360, 640, 'no', true],
@@ -1252,6 +1300,7 @@ if (part === 'screens') {
           },
         },
         won: { king: 20261220 },
+        off: Object.fromEntries(ALL.map((k, i) => [k, i % 3 ? 88 * i : 0])),
         news: ['c3', 'king'],
         cloth: 3,
         run: {
@@ -1268,7 +1317,7 @@ if (part === 'screens') {
           bestStreak: 77,
           time: 2000,
         },
-        seen: ['vanlig', 'bun'],
+        seen: ['vanlig', 'bun', ...ALL.filter((k) => k !== 'pysen').map((k) => `m:${k}`)],
         plays: 9,
       },
     });
@@ -1276,7 +1325,9 @@ if (part === 'screens') {
     const out = () =>
       g.run(() => {
         const bad = [];
-        for (const e of document.querySelectorAll('.menu *, .hud *, .page, .page *, .hint, .card, .toast, .toast *')) {
+        for (const e of document.querySelectorAll(
+          '.menu *, .hud *, .page, .page *, .hint, .card, .toast, .toast *, .fresh, .fresh *',
+        )) {
           const r = e.getBoundingClientRect();
           if (
             !r.width ||
@@ -1289,7 +1340,11 @@ if (part === 'screens') {
             bad.push(
               `${e.className || e.tagName} ${Math.round(r.left)}–${Math.round(r.right)} «${e.textContent.slice(0, 24)}»`,
             );
-          if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === 'hidden' && e.className !== 'way')
+          if (
+            e.scrollWidth > e.clientWidth + 2 &&
+            getComputedStyle(e).overflowX === 'hidden' &&
+            !/^(way|sr)$/.test(e.className)
+          )
             bad.push(`${e.className} cuts «${e.textContent.slice(0, 24)}»`);
         }
         return bad.slice(0, 4);
@@ -1324,6 +1379,29 @@ if (part === 'screens') {
       await g.p.click(q);
       await g.pass(0.5);
       await page(what);
+      if (q !== '.nook.right') {
+        await g.run(() => window.spennBack());
+        continue;
+      }
+      await g.p.click('.tabs button:nth-child(2)');
+      await g.pass(0.3);
+      await page('the ensemble');
+      const cut = await g.run(async () => {
+        const bad = [],
+          s = document.querySelector('.spot');
+        for (const b of document.querySelectorAll('.wall button')) {
+          b.click();
+          const on = s.querySelector('.who.on'),
+            box = s.getBoundingClientRect();
+          for (const e of on.querySelectorAll('h3, p, small, .stars')) {
+            const r = e.getBoundingClientRect();
+            if (e.scrollWidth > e.clientWidth + 2 || r.right > box.right || r.top < box.top || r.bottom > box.bottom)
+              bad.push(`${b.ariaLabel}: ${e.textContent}`);
+          }
+        }
+        return bad;
+      });
+      is(!cut.length, `${name}: there is room for what is said about each of them`, cut);
       await g.run(() => window.spennBack());
     }
     await g.p.click('.gear');
@@ -1371,6 +1449,25 @@ if (part === 'screens') {
     await until(g, 'over', 8);
     await g.pass(0.4);
     await page('the result');
+    // Somebody new comes on: the slip of paper is on the screen, and not in front of the one it is about.
+    await g.run(() => window.game.jump(7, {}, 'vanlig', 11));
+    is(await until(g, 'act', 7), `${name}: act 7`);
+    let slip = null;
+    for (let i = 0; i < 30 && !slip; i++) {
+      await g.pass(0.2);
+      slip = (await words(g, '.fresh p'))[0] ?? null;
+    }
+    await g.pass(1.2);
+    is(slip === (lang === 'no' ? PUFF : PUFF_EN), `${name}: somebody new comes on, and one is told about him`, slip);
+    await page('that');
+    const over = await g.run(() => {
+      const G = window.game,
+        a = G.probe.wd.actors.find((q) => q.kind === 'pysen'),
+        [, y] = G.th.onScreen(new G.title.group.position.constructor(a.x, a.y, a.z)),
+        r = document.querySelector('.fresh').getBoundingClientRect();
+      return [y, r.top, r.bottom].map(Math.round);
+    });
+    is(over[0] < over[1] || over[0] > over[2], `${name}: which does not hide his face`, over);
     is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, `${name}: no errors`, g.errors);
     await g.close();
   }
@@ -1396,31 +1493,37 @@ if (part === 'house') {
     return S.bufs.size;
   }, made + files);
   is(had === made + files, `${made} made sounds and ${files} recorded ones`, had);
-  const wrong = await g.run((index) => {
-    const S = window.game.snd,
-      out = [];
-    for (const f of Object.values(index))
-      for (const [k, [, , loud]] of Object.entries(f)) {
-        const c = S.bufs.get(k),
-          d = c.b.getChannelData(0),
-          R = c.b.sampleRate,
-          rms = (a, b) => {
-            let s = 0;
-            const i0 = Math.max(0, Math.round(a * R)),
-              i1 = Math.min(d.length, Math.round(b * R));
-            for (let i = i0; i < i1; i++) s += d[i] * d[i];
-            return Math.sqrt(s / Math.max(1, i1 - i0)) / loud;
-          },
-          round = k === 'applause' || k === 'wind',
-          l = [
-            rms(c.at, c.at + c.len),
-            round ? 0 : rms(c.at - 0.04, c.at - 0.006),
-            round ? 0 : rms(c.at + c.len + 0.02, c.at + c.len + 0.06),
-          ];
-        if (Math.abs(l[0] - 1) > 0.12 || l[1] > 0.04 || l[2] > 0.06) out.push([k, ...l.map((x) => +x.toFixed(3))]);
-      }
-    return out;
-  }, index);
+  const loops = [.../LOOPS = \[(.*?)\]/.exec(readFileSync('src/audio/made.ts', 'utf8'))[1].matchAll(/'(.*?)'/g)].map(
+    (m) => m[1],
+  );
+  const wrong = await g.run(
+    ([index, loops]) => {
+      const S = window.game.snd,
+        out = [];
+      for (const f of Object.values(index))
+        for (const [k, [, , loud]] of Object.entries(f)) {
+          const c = S.bufs.get(k),
+            d = c.b.getChannelData(0),
+            R = c.b.sampleRate,
+            rms = (a, b) => {
+              let s = 0;
+              const i0 = Math.max(0, Math.round(a * R)),
+                i1 = Math.min(d.length, Math.round(b * R));
+              for (let i = i0; i < i1; i++) s += d[i] * d[i];
+              return Math.sqrt(s / Math.max(1, i1 - i0)) / loud;
+            },
+            round = loops.includes(k),
+            l = [
+              rms(c.at, c.at + c.len),
+              round ? 0 : rms(c.at - 0.04, c.at - 0.006),
+              round ? 0 : rms(c.at + c.len + 0.02, c.at + c.len + 0.06),
+            ];
+          if (Math.abs(l[0] - 1) > 0.12 || l[1] > 0.04 || l[2] > 0.06) out.push([k, ...l.map((x) => +x.toFixed(3))]);
+        }
+      return out;
+    },
+    [index, loops],
+  );
   is(!wrong.length, 'each is as loud as it was made, with silence before and after', wrong.slice(0, 6));
   // ---- the scenery is changed where nobody sees it
   await g.run(() => {

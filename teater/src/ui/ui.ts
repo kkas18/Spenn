@@ -5,7 +5,8 @@ import type { World } from '../sim/world';
 import { Best, Saved, Settings, waits } from '../store';
 import { PERK_COLOUR } from '../view/icons';
 import { CROSS, CROWN, featPic, FINGER, GEAR, h, perkPic, poster, questPic, sample, SHADOW, svg } from './dom';
-import { featsPage, got, missionsPage, posterPage, Press, sheet, task } from './programme';
+import type { Member } from '../actors/cast';
+import { castPage, featsPage, got, missionsPage, posterPage, Press, sheet, task } from './programme';
 import { clothName, dayName, featName, Key, num, questText, t } from './text';
 
 export interface Result {
@@ -40,6 +41,12 @@ export interface Acts {
   /** Good news comes up on the screen: a mission, or a medal. */ told(medal: boolean): void;
 }
 
+/** What there may be that is new, by how it is noted. */
+const News = {
+  cloth: (k: string): boolean => /^c\d$/.test(k),
+  face: (k: string): boolean => k.startsWith('m:'),
+  feat: (k: string): boolean => !News.cloth(k) && !News.face(k),
+};
 /** Everything on the screen that is print rather than play. */
 export class UI {
   private who = 'kong';
@@ -87,7 +94,7 @@ export class UI {
   /** The house opens. The pictures of the pages come now, so that they are there when a page is opened. */
   static bootDone(): void {
     document.getElementById('boot')!.classList.add('done');
-    for (const f of ['tegn', 'tepper', poster(today())]) new Image().src = `img/${f}.webp`;
+    for (const f of ['tegn', 'tepper', 'trupp', poster(today())]) new Image().src = `img/${f}.webp`;
   }
   static bootFail(k: Key, retry: boolean): void {
     const b = document.getElementById('boot')!;
@@ -197,11 +204,21 @@ export class UI {
     setTimeout(() => e.remove(), ms);
     return e;
   }
-  fresh(name: string): void {
+  /** Somebody new comes on, and what to do about it. */
+  fresh(name: string, tip = ''): void {
     this.root.querySelectorAll('.fresh').forEach((e) => e.remove());
-    const e = h('div', 'fresh', h('small', '', t('fresh')), name);
+    const e = h('div', 'fresh', h('div', '', h('small', '', t('fresh')), name), tip && h('p', '', tip)),
+      ms = tip ? 5000 : 2600;
+    e.style.setProperty('--ms', `${ms}ms`);
     this.root.append(e);
-    setTimeout(() => e.remove(), 2600);
+    setTimeout(() => e.remove(), ms);
+  }
+  /** Somebody is being introduced, or something is being explained. */
+  get talks(): boolean {
+    return !!this.hintEl || !!this.root.querySelector('.fresh');
+  }
+  aims(on: boolean): void {
+    this.root.classList.toggle('aiming', on);
   }
   hint(
     text: string | null,
@@ -314,9 +331,9 @@ export class UI {
         this.tap(b, f);
         M.append(b);
       },
-      cloth = s.news.filter((k) => /^c\d$/.test(k)).length;
-    nook('left', featPic('sharp'), 'quests', cloth, () => this.missions());
-    nook('right', featPic('first'), 'feats', s.news.length - cloth, () => this.feats());
+      count = (k: (typeof News)[keyof typeof News]): number => s.news.filter(k).length;
+    nook('left', featPic('sharp'), 'quests', count(News.cloth), () => this.missions());
+    nook('right', featPic('first'), 'feats', count(News.feat), () => this.feats());
     M.append(
       h(
         'div',
@@ -430,12 +447,42 @@ export class UI {
         this.close,
       ),
     );
-    this.seen((k) => /^c\d$/.test(k));
+    this.seen(News.cloth);
   }
-  feats(): void {
-    this.page(() => featsPage(this.saved, this.press, this.close));
-    this.seen((k) => !/^c\d$/.test(k));
+  /** The achievements, and on the back of them everybody in the ensemble. */
+  feats(tab: 'feats' | 'cast' = 'feats'): void {
+    const s = this.saved,
+      // Whoever is new stands in the spotlight first.
+      fresh = s.news.find(News.face)?.slice(2) as Member | undefined,
+      turn = (to: typeof tab): void => {
+        tab = to;
+        if (fresh) this.star = fresh;
+        this.veil?.querySelector('.scroll')?.scrollTo(0, 0);
+        this.draw();
+        this.seen(to === 'feats' ? News.feat : News.face);
+      },
+      tabs = (): HTMLElement => {
+        const g = this.seg(
+          [
+            ['feats', t('feats')],
+            ['cast', t('troupe')],
+          ],
+          tab,
+          turn,
+          t('feats'),
+        );
+        g.classList.add('tabs');
+        if (tab === 'feats' && s.news.some(News.face)) g.lastElementChild!.append(h('b', 'dot'));
+        return g;
+      };
+    this.page(() =>
+      tab === 'feats'
+        ? featsPage(s, this.press, tabs(), this.close)
+        : castPage(s, this.press, tabs(), this.star, (m) => (this.star = m), this.close),
+    );
+    this.seen(tab === 'feats' ? News.feat : News.face);
   }
+  /** Who stands in the spotlight there. */ private star: Member = 'lodden';
   pause(w: World): void {
     this.page(() =>
       sheet(
@@ -527,8 +574,8 @@ export class UI {
         h(
           'ul',
           'fine',
-          ...(['how1', 'how10', 'how8', 'how2', 'how3', 'how4', 'how9', 'how5', 'how6', 'how7'] as const).map((k) =>
-            h('li', '', t(k)),
+          ...(['how1', 'how10', 'how8', 'how2', 'how11', 'how3', 'how4', 'how9', 'how5', 'how6', 'how7'] as const).map(
+            (k) => h('li', '', t(k)),
           ),
         ),
       );

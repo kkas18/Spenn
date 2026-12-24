@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { Sound } from '../audio/sound';
+import { CAST } from '../actors/cast';
 import { Puppet } from '../actors/puppet';
 import { clamp, damp, ease, fx, lerp } from '../core/math';
-import { keepFor } from '../gfx/keep';
-import { Bits, PARTY } from '../gfx/bits';
+import { drop, keepFor } from '../gfx/keep';
+import { Bits, K, PARTY } from '../gfx/bits';
 import { Eye, VIEW } from '../gfx/camera';
 import { Lens } from '../gfx/lens';
 import { Post } from '../gfx/post';
@@ -19,9 +20,10 @@ import { SHOW } from '../sim/revue';
 import { BACK, PLATE, TOP, World } from '../sim/world';
 import type { Popups } from '../ui/popups';
 import { beaten, label, shout, t as T } from '../ui/text';
-import { ActorView, air, Sight } from './actor';
+import { ActorView, air, knot, Sight } from './actor';
 import { BridgeView } from './bridge';
-import { DISH, flyMesh } from './food';
+import { DISH, flyMesh, foodMesh } from './food';
+import { stopper } from './newcomers';
 import { Hatches, Hooks, Plate, ThingView } from './props';
 import { RopeView } from './rope';
 import { Shades } from './shades';
@@ -101,11 +103,14 @@ export class Theatre {
   /** Which way the king's swing is going. */ private sway = 0;
   /** Snorre's bridge, when he is here. */ private bridge: BridgeView | null = null;
   /** Lusken's shadow, when he is here. */ private umbra: UmbraView | null = null;
+  /** Those who have somebody on their shoulders. */ private under = new Set<number>();
   /** Who the follow spot is on, and how many pixels there are. */ private star = 0;
   private px = new THREE.Vector2();
   /** The bad weather; who is about to be struck by lightning, and for how long still. */ readonly storm: Storm;
   private charged = { id: 0, t: 0 };
   private leaves = 0;
+  /** What drifts by when nothing weighs anything; a chilli on its way into the king. */ private floats = 0;
+  private bites: { m: THREE.Mesh; a: Actor; t: number }[] = [];
   onInk: (() => void) | null = null;
   buzz: (ms: number) => void = () => {};
 
@@ -208,8 +213,12 @@ export class Theatre {
     this.umbra = null;
     this.stage.lights.gutter = 0;
     this.stage.danger(null, 0);
+    for (const b of this.bites) b.m.removeFromParent();
+    this.bites = [];
     this.charged.t = 0;
-    this.stage.lights.dark = this.stage.lights.storm = 0;
+    this.stage.lights.dark = this.stage.lights.storm = this.stage.lights.moon = 0;
+    this.s.light = 0;
+    this.snd.sing(0);
   }
 
   hold(s: number): void {
@@ -274,12 +283,14 @@ export class Theatre {
         const a = at(e.id);
         if (!a) return;
         if (a.doll) {
-          snd.play('wood', { x: a.x, gain: 0.45, rate: 1.25, gap: 60 });
+          if (a.kind === 'dukke') snd.play('wood', { x: a.x, gain: 0.45, rate: 1.25, gap: 60 });
+          else snd.say(a.kind, 'wow', a.x, 0.6, a.small);
           return;
         }
+        if (a.under) return; // (whoever carries it speaks for them all)
         if (!a.small) {
           if (a.kind === 'flaks') snd.play('whoosh', { x: a.x, gain: 0.5 });
-          else if (a.kind !== 'abra') snd.play('creak', { x: a.x, gain: 0.35, gap: 400 });
+          else if (a.kind !== 'abra' && !a.stroll) snd.play('creak', { x: a.x, gain: 0.35, gap: 400 });
           if (fx.chance(0.4)) snd.say(a.kind, fx.chance(0.5) ? 'yay' : 'laugh', a.x, 0.45);
         } else snd.say(a.kind, 'wow', a.x, 0.6, true);
         if (a.kind === 'lusken') snd.play('creak', { x: a.x, gain: 0.6, rate: 1.3, delay: 0.35, gap: 0 });
@@ -370,6 +381,14 @@ export class Theatre {
           vw?.hit(e.x, e.y, 0.2, 0.9, D.juice, 0.2);
           this.hold(0.05);
           eye.bang(0.25);
+        } else if (e.by === 'box') {
+          // Knock, knock.
+          snd.make('clonk', { x: e.x, gain: 0.9, rate: fx.f(0.94, 1.06), gap: 40 });
+          snd.play('squish', { x: e.x, gain: 0.35 });
+          bits.burst(p.setZ(p.z + 0.1), 0.5, '#fff0c8', 0.16);
+          bits.dashes(p, 6, '#fff4d0', 0.35, 7);
+          vw?.hit(e.x, e.y, Math.sign((a?.x ?? 0) - e.x) || 1, 0.6, D.juice, 0.24);
+          eye.bang(0.1);
         } else {
           snd.make('boing', { x: e.x, gain: 0.7 });
           vw?.bounceUmbrella(D.juice);
@@ -541,7 +560,7 @@ export class Theatre {
       case 'land': {
         const a = at(e.id);
         if (!a) return;
-        if (a.doll) {
+        if (a.doll && a.kind === 'dukke') {
           snd.play('wood', { x: a.x, gain: 0.9, gap: 30 });
           snd.play('knock', { x: a.x, gain: 0.5, rate: 1.3, delay: 0.06 });
           snd.play('wood', { x: a.x, gain: 0.5, rate: 1.3, delay: 0.13, gap: 0 });
@@ -586,6 +605,55 @@ export class Theatre {
           snd.play('whoosh', { x: a.x, gain: 0.6 });
           snd.make('up', { x: a.x, gain: 0.3, delay: 0.32, gap: 250 });
         } else snd.make('poof', { x: a.x, gain: 0.6, delay: 0.14 });
+        break;
+      }
+      case 'pop': {
+        // Off he goes, and his stopper stays where he hung.
+        const a = at(e.id),
+          vw = this.actors.get(e.id);
+        if (!a || !vw) return;
+        const p = V(a.x, a.y + 0.7 * a.size, a.z + 0.1),
+          col = CAST.pysen.suits[a.suit % CAST.pysen.suits.length]!.c;
+        vw.unplug();
+        let rv: RopeView | undefined;
+        for (const q of this.ropes.values()) if ((q.mesh.userData.by as number) === a.id) rv = q;
+        if (rv) rv.tie(stopper(col));
+        else bits.add(K.crumb, p.x, p.y, p.z, fx.f(-1.5, 1.5), 7, 0.6, 0.13, 1.3, col, { fall: 14, spin: 9 });
+        bits.burst(p, 0.6, '#ffffff', 0.18);
+        bits.puff(p, 5, '#ffffff', 0.2, 2.6, { life: 0.35 });
+        snd.make('plop', { x: a.x, gain: 1, gap: 30 });
+        snd.make('pfff', { x: a.x, gain: 0.75, rate: fx.f(0.92, 1.12), delay: 0.03, gap: 60 });
+        if (fx.chance(0.6)) this.beside(a, a.vx, shout('pop'), 200);
+        stage.please(0.1);
+        break;
+      }
+      case 'spice': {
+        // A chilli goes the same way as all that air is about to.
+        const a = at(e.id);
+        if (!a) return;
+        const m = foodMesh('chili');
+        m.scale.multiplyScalar(1.7);
+        this.scene.add(m);
+        this.bites.push({ m, a, t: 0 });
+        snd.play('whoosh', { x: a.x, gain: 0.5, rate: 1.3 });
+        snd.say(a.kind, 'laugh', a.x, 0.8);
+        snd.make('ooh', { gain: 0.4, delay: 0.2, gap: 900 });
+        this.look(v.set(a.x, a.y, a.z), 1.4);
+        break;
+      }
+      case 'scorch': {
+        // And there goes one of the buns, burnt to a crisp.
+        const p = V(PLATE.x, PLATE.y + 0.35, PLATE.z + 0.2);
+        this.plate.jolt(7);
+        stage.lights.flare(p, 2.6, '#ff8a3a', 1, 0.7);
+        bits.flame(p, 14, 0.34);
+        bits.crumbs(p, 14, ['#1d1216', '#3a2420', '#5a3322'], 1.1, 0.07);
+        bits.puff(p, 9, '#4a3a44', 0.32, 1.6, { up: 1.3, life: 1.1 });
+        this.word(v.set(PLATE.x, 1.7, 1), shout('burnt'), 14);
+        snd.make('sizzle', { gain: 0.9, gap: 0 });
+        snd.make('aww', { gain: 0.6, delay: 0.25, gap: 600 });
+        snd.play('lose', { gain: 0.35, gap: 1500 });
+        this.buzz(60);
         break;
       }
       case 'gone': {
@@ -983,13 +1051,38 @@ export class Theatre {
       case 'burp': {
         const a = at(e.id);
         if (!a) return;
-        snd.make('burp', { gain: 1.1 });
+        const hot = a.plot?.now === 'breathe' && a.plot.over;
+        snd.make('burp', { gain: 1.1, rate: hot ? 0.86 : 1 });
         snd.play('breach', { gain: 0.4, rate: 0.6 });
+        if (hot) snd.make('bang', { gain: 0.6, rate: 0.6, gap: 0 });
         eye.bang(1);
         this.lines(1.6, v.set(a.x, a.y, a.z));
         this.shakeSet(1.2);
         this.buzz(120);
         const m = V(a.x, a.y - 0.15, a.z + a.rx);
+        if (hot) {
+          // Straight at the plate.
+          stage.lights.flare(m, 4, '#ff9a4a', 1, 0.8);
+          for (let i = 0; i < 60; i++) {
+            const T = fx.f(0.34, 0.5);
+            bits.add(
+              K.flame,
+              m.x + fx.f(-0.25, 0.25),
+              m.y + fx.f(-0.15, 0.15),
+              m.z,
+              (PLATE.x + fx.f(-0.5, 0.5) - m.x) / T,
+              (PLATE.y + fx.f(0, 0.6) - m.y) / T,
+              (PLATE.z - m.z) / T,
+              fx.f(0.26, 0.5),
+              T + 0.06,
+              '#ffffff',
+              { grow: 1.3, spin: fx.f(-3, 3), delay: fx.f(0.45) },
+            );
+          }
+          snd.make('sizzle', { gain: 1, delay: 0.1, gap: 0 });
+          this.word(v.set(a.x, a.y + 1.9, a.z), 'BØØØRP!', 14);
+          break;
+        }
         for (let i = 0; i < 5; i++)
           bits.add(6, m.x, m.y, m.z + i * 0.5, 0, -0.6, 7, 0.8 + i * 0.45, 0.65, '#c8ff8a', {
             alpha: 0.75,
@@ -1029,6 +1122,19 @@ export class Theatre {
           if (fx.chance(0.6)) this.talk(a, 'tease');
         } else if (e.gag === 'wave' && fx.chance(0.5)) snd.say(a.kind, 'yay', a.x, 0.4, a.small);
         else if (e.gag === 'puff') snd.make('gulp', { x: a.x, gain: 0.55, rate: 1.4 });
+        else if (e.gag === 'swell') snd.make('inflate', { x: a.x, gain: 0.4, rate: fx.f(0.95, 1.1) });
+        else if (e.gag === 'crank') {
+          // (The tune is as long as the crank goes round; to see who knocked there is no time for one.)
+          if (a.gagT > 0.35) snd.make('crank', { x: a.x, gain: 0.6, rate: 0.6 / a.gagT });
+        } else if (e.gag === 'boo') {
+          snd.make('boing', { x: a.x, gain: 0.8, rate: 1.1, gap: 0 });
+          snd.say(a.kind, 'boo', a.x, 0.9);
+          bits.stars(v.set(a.x, a.y + a.ry * 2, a.z + 0.3), 6, 4.5, 0.13, PARTY);
+          bits.dashes(v, 8, '#fff4d0', 0.5, 7);
+          this.beside(a, -a.x, shout('boo'), 300);
+          if (a.stroll) snd.make('crowdlaugh', { gain: 0.25, delay: 0.3, gap: 4000 });
+        } else if (e.gag === 'breath') snd.make('gasp', { x: a.x, gain: 0.7, rate: 0.75 / a.gagT });
+        else if (e.gag === 'sing') this.look(v.set(a.x, a.y + 1, a.z), 1.2);
         else if (e.gag === 'blow') {
           snd.make('gulp', { x: a.x, gain: 0.7, rate: 1.5 });
           snd.play('whoosh', { x: a.x, gain: 1, rate: 0.85, delay: 0.3, gap: 0 });
@@ -1133,7 +1239,7 @@ export class Theatre {
       D = DISH[e.food],
       vw = this.actors.get(a.id);
     this.bridge?.snap(a.id, e.y, Math.sign(e.x) || 1);
-    vw?.cut(clamp(e.y - a.y - 0.85 * a.size, 0.12, 0.8), new THREE.Color('#fff1d6'), 0.022);
+    vw?.cut(clamp(e.y - a.y - knot(a), 0.12, 0.8), new THREE.Color('#fff1d6'), 0.022);
     bits.splash(p, d.set(0, 0.3, 0.8), 9, D.juice, 0.9);
     bits.burst(p, 0.66, '#ffe98a', 0.2);
     bits.dashes(p, 8, '#fff4d0', 0.5, 8);
@@ -1254,7 +1360,7 @@ export class Theatre {
   update(dt: number, wdt: number, wd: World, aim: { pull: number; on: boolean; x: number; y: number }): void {
     this.time += dt;
     shared.uTime.value = this.time;
-    const { s, stage, bits } = this;
+    const { s, stage, bits, snd } = this;
     const eye = this.eye.cam.position;
     wd.eye.x = eye.x;
     wd.eye.y = eye.y;
@@ -1264,6 +1370,9 @@ export class Theatre {
     stage.applause = wd.show > 0 ? clamp(wd.show / SHOW) : wd.applause;
     s.party = party;
     s.prey = this.sight.to;
+    this.under.clear();
+    for (const a of wd.actors) if (a.under) this.under.add(a.under);
+    s.under = this.under;
     s.time = this.time;
     s.real = dt;
     s.heed = Math.max(0, s.heed - dt);
@@ -1281,9 +1390,11 @@ export class Theatre {
         this.actors.set(a.id, vw);
       }
       vw.update(wdt, s);
+      if (vw.tap && a.kind === 'eskil') snd.play('wood', { x: a.x, gain: 0.13, rate: 1.5, gap: 90 });
+      else if (vw.tap) snd.play('thud', { x: a.x, gain: 0.16, rate: 1.3, gap: 90 });
       if (a.rope && !a.doll && (a.phase === 'hang' || a.phase === 'swoop')) {
         const R = a.rope,
-          up = a.boss ? 0 : (a.kind === 'gele' ? 0.05 : 0.42) * a.size + a.ry;
+          up = a.boss ? 0 : (a.kind === 'gele' ? 0.05 : a.kind === 'pysen' ? 0.6 : 0.42) * a.size + a.ry;
         let rv = this.ropes.get(R);
         if (!seen.has(R)) {
           seen.add(R);
@@ -1450,6 +1561,39 @@ export class Theatre {
       }
     }
     this.flings = this.flings.filter((f) => f.t < 1);
+    // ---- what somebody throws into his own mouth
+    for (const b of this.bites) {
+      b.t += wdt / 0.55;
+      const k = clamp(b.t),
+        side = Math.sign(-b.a.x) || 1;
+      b.m.position.set(
+        lerp(b.a.x + side * b.a.rx * 1.35, b.a.x, k),
+        lerp(b.a.y + 0.2, b.a.y - 0.12, k) + 2.1 * k * (1 - k) * 1.6,
+        b.a.z + b.a.rx + 0.15,
+      );
+      b.m.rotation.z += wdt * 11;
+      if (k >= 1) {
+        b.m.removeFromParent();
+        drop(b.m.material as THREE.Material);
+        if (!b.a.ko) {
+          snd.make('munch', { x: b.a.x, gain: 0.8, gap: 0 });
+          snd.make('sizzle', { x: b.a.x, gain: 0.7, delay: 0.12, gap: 0 });
+          bits.flame(b.m.position, 12, 0.3);
+          stage.lights.flare(b.m.position, 2.4, '#ff9a4a', 0.8, 0.6);
+        }
+      }
+    }
+    this.bites = this.bites.filter((b) => b.t < 1);
+    // It has to get out somewhere.
+    for (const a of wd.actors)
+      if (a.plot?.now === 'breathe' && a.plot.over && !a.ko && fx.chance(wdt * 26)) {
+        const side = fx.chance(0.5) ? 1 : -1;
+        bits.puff(v.set(a.x + side * a.rx * 0.95, a.y + a.ry * 0.5, a.z + 0.2), 1, '#8a7480', 0.2, 0.6, {
+          up: 2.2,
+          life: 0.6,
+        });
+        if (fx.chance(0.4)) bits.flame(v, 1, 0.2);
+      }
     // ---- things
     for (const q of wd.things) {
       let tv = this.things.get(q.id);
@@ -1472,6 +1616,8 @@ export class Theatre {
       )
         near = Math.max(near, 1 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 3.5) + 0.3);
       else if (a.phase === 'swoop' && !a.plot?.over) near = 1;
+      else if (a.phase === 'stroll' && !a.ko && a.stroll!.leg > 1)
+        near = Math.max(near, 1 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 3));
       else if (a.boss && a.gag === 'swing' && !a.ko) near = Math.max(near, clamp(Math.abs(a.rope?.th ?? 0) * 2.2));
       else if (a.doll && !a.ko && (a.doll.job === 'down' || a.doll.job === 'take'))
         near = Math.max(near, clamp(1.6 - a.y * 0.4));
@@ -1484,6 +1630,7 @@ export class Theatre {
       ease.io(1 - clamp((stage.curtain.open.x - 0.22) / 0.4)),
       stage.lights.dark > 0,
       wd.wind + 0.8 * stage.lights.gutter * Math.sin(this.time * 19),
+      Puppet.light,
     );
     stage.lights.candle.copy(this.plate.flame);
     this.hatches.update(wdt);
@@ -1506,6 +1653,33 @@ export class Theatre {
             alpha: 0.6,
           });
         }
+    // ---- the diva
+    const diva = wd.actors.find((a) => a.gag === 'sing' && !a.ko && a.frozen <= 0);
+    snd.sing(diva ? 1 : 0, diva?.x ?? 0, diva ? (diva.id % 2 ? 1 : 0.84) : 1);
+    // ---- the people behind: they talk while they wait, and less when it is dark or somebody big is there
+    snd.house(wd.lobby ? 0.45 : wd.dark || wd.state === 'over' || wd.actors.some((a) => a.boss && !a.ko) ? 0.4 : 1);
+    // ---- nothing weighs anything
+    const light = (s.light = damp(s.light ?? 0, wd.moon ? 1 : 0, 2.5, dt));
+    Puppet.light = light > 0.01 ? light : 0;
+    bits.weight = 1 - 0.86 * light;
+    stage.lights.moon = light;
+    if (light > 0.3 && !this.soft && (this.floats -= wdt) < 0) {
+      this.floats = fx.f(0.2, 0.55);
+      const r = fx.f(0.05, 0.13);
+      bits.add(
+        fx.chance(0.3) ? K.star : K.ring,
+        fx.f(-3, 3),
+        fx.f(-0.2, 3.5),
+        fx.f(-3.2, 0.6),
+        fx.f(-0.12, 0.12),
+        fx.f(0.35, 0.7),
+        0,
+        r,
+        fx.f(4, 7),
+        fx.pick(['#d8e4ff', '#fff0b8', '#c9b8ff']),
+        { grow: 1, alpha: 0.75, spin: fx.f(-0.6, 0.6) },
+      );
+    }
     // ---- the weather
     const bad = !wd.lobby && wd.act.twist.includes('storm') && wd.state === 'play',
       W = wd.lobby ? 0 : wd.wind;
@@ -1623,6 +1797,7 @@ export class Theatre {
           a.phase === 'hop' ||
           a.phase === 'land' ||
           a.phase === 'eat' ||
+          (a.phase === 'stroll' && a.stroll!.leg > 1) ||
           a.doll?.job === 'down' ||
           a.doll?.job === 'take';
         const k =
@@ -1631,6 +1806,7 @@ export class Theatre {
           (after ? 30 - Math.hypot(a.x - PLATE.x, a.z - PLATE.z) : 0) +
           (a.boss && a.phase !== 'bridge' ? 20 : 0) +
           (a.gag ? 5 : 0) +
+          (a.gag === 'sing' || a.gag === 'boo' ? 14 : 0) +
           (a.id === this.star ? 4 : 0);
         if (k > top) {
           top = k;

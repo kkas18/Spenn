@@ -4,11 +4,11 @@ import { Cut, hard, paintMaterial, saw, soft } from '../gfx/boards';
 import { looksWith } from '../gfx/made';
 import { disc, marks, star, stroke } from '../gfx/shapes';
 import { Eyes } from '../gfx/eyes';
-import type { PerkId, Twist } from '../sim/types';
-import { propMesh } from './food';
+import type { Offer, Twist } from '../sim/types';
+import { foodMesh, propMesh } from './food';
 
 /** The thing on each sign, and the sign's colour. */
-export const PERK_COLOUR: Record<PerkId, string> = {
+export const PERK_COLOUR: Record<Offer, string> = {
   cherry: '#e2324a',
   pie: '#d5822c',
   ice: '#ec6aa8',
@@ -21,6 +21,9 @@ export const PERK_COLOUR: Record<PerkId, string> = {
   fans: '#e5a51e',
   nose: '#1fa49c',
   twice: '#c23e88',
+  gilt: '#d9971c',
+  clap: '#c8742e',
+  purse: '#2f8f7a',
 };
 /** Each drawing is cut out once, and shared by all the signs it ever hangs on. */
 const cut = new Map<string, THREE.BufferGeometry>();
@@ -208,7 +211,8 @@ export function twistIcon(l: readonly Twist[]): THREE.Object3D {
   ];
   const dark = l.includes('dark'),
     storm = l.includes('storm'),
-    both = dark && storm;
+    light = l.includes('moon'),
+    both = dark && (storm || light);
   if (dark) {
     const m = flat('bulb', () => bulb);
     m.scale.setScalar(both ? 0.72 : 0.92);
@@ -222,11 +226,17 @@ export function twistIcon(l: readonly Twist[]): THREE.Object3D {
     m.position.set(both ? 0.2 : 0, both ? 0.12 : 0.05, 0);
     g.add(m);
   }
+  if (light) {
+    const m = flat('calm', moon);
+    m.scale.setScalar(both ? 0.62 : 0.95);
+    m.position.set(both ? 0.24 : -0.05, both ? 0.14 : -0.05, 0);
+    g.add(m);
+  }
   const o = new THREE.Group();
   o.add(g);
   return o;
 }
-export function perkIcon(k: PerkId): THREE.Object3D {
+export function perkIcon(k: Offer): THREE.Object3D {
   const g = new THREE.Group(),
     put = (o: THREE.Object3D, s: number, x = 0, y = 0, z = 0): THREE.Object3D => {
       o.scale.setScalar(s);
@@ -310,6 +320,29 @@ export function perkIcon(k: PerkId): THREE.Object3D {
     }
     case 'fans':
       put(flat(k, lamp), 1.05, 0, 0.02);
+      break;
+    case 'gilt':
+      pose(put(foodMesh('gull'), 1.05, -0.17, 0.1, -0.05), 0.35, 0.5, 0.1);
+      pose(put(foodMesh('gull'), 1.05, 0.19, -0.13, 0.12), 0.35, -0.4, -0.15);
+      break;
+    case 'clap':
+      // (Half of the lamps are lit already.)
+      put(flat('fans', lamp), 0.72, -0.24, 0.1);
+      put(flat('fans', lamp), 0.72, 0.24, -0.1, 0.1);
+      break;
+    case 'purse':
+      put(
+        flat(k, () => {
+          const coin = (x: number, y: number, r: number, z: number): Cut[] => [
+            { shape: disc(r, x, y, 30), top: '#ffe07a', low: '#e8902a', z },
+            marks([disc(r * 0.76, x, y, 28)], '#d9801e', z + 0.008),
+            { shape: star(r * 0.52, x, y), top: '#fff3b0', low: '#ffc53a', z: z + 0.014, line: 0.012 },
+            marks([stroke(x - r * 0.4, y + r * 0.62, r * 0.5, r * 0.13, 0.6)], '#fff8d8', z + 0.02),
+          ];
+          return [...coin(0.24, 0.2, 0.24, 0), ...coin(-0.25, 0.14, 0.24, 0.04), ...coin(0.03, -0.16, 0.31, 0.08)];
+        }),
+        1,
+      );
       break;
     case 'bounce':
       put(

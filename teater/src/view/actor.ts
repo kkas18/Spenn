@@ -10,8 +10,10 @@ import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
 import { disc, marks, rect, star, stroke } from '../gfx/shapes';
 import { Look, makeLook, skinMaterial, splat } from '../gfx/skin';
 import type { Actor } from '../sim/types';
+import { AIR } from '../sim/world';
 import { DISH, foodMesh, propMesh } from './food';
 import { iceBlock } from './ice';
+import { acrobat, ball, box, diva, flight, Moment, STANDS, Stance } from './newcomers';
 import { Strand } from './rope';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -21,8 +23,12 @@ const v1 = V(),
   ez = V(0, 0, 1);
 
 /** Where the hands are on the rope, above the middle (model units). */
-const GRIP: Partial<Record<Actor['kind'], number>> = { gele: 0.63, kong: 0 };
+const GRIP: Partial<Record<Actor['kind'], number>> = { gele: 0.63, kong: 0, pysen: 0.86 };
 const grip = (a: Actor): number => GRIP[a.kind] ?? a.ry / a.size + 0.42;
+/** So far over the middle of whoever hangs there is the end of the rope, or of the threads: a doll has a ring on its cap, and
+ *  whoever is not of wood has them tied round the head. */
+export const knot = (a: Actor): number =>
+  !a.doll ? grip(a) * a.size + 0.05 : a.kind === 'dukke' ? 0.8 * a.size : a.ry + 0.08;
 
 const sheet = (cuts: Cut[]): THREE.BufferGeometry => mergeGeometries(cuts.map(saw));
 let starGeo: THREE.BufferGeometry | null = null,
@@ -61,6 +67,8 @@ const seatShape = (): THREE.BufferGeometry =>
     { shape: [disc(0.17, -1.66, 0, 22), disc(0.17, 1.66, 0, 22)], top: '#ffc53a', low: '#d97f22', z: 0.01 },
     { shape: [disc(0.075, -1.66, 0, 14), disc(0.075, 1.66, 0, 14)], top: '#ff5a6e', z: 0.02, line: 0.016 },
   ]);
+/** How far one step takes them, for those who take short ones, or none at all (metres). */
+const STRIDE: Partial<Record<Actor['kind'], number>> = { eskil: 0.72, aria: 1.5 };
 /** The air between us and somebody this far in. */
 export const air = (z: number): number => clamp((-z - 0.9) * 0.04, 0, 0.15);
 
@@ -80,6 +88,8 @@ export interface Sight {
   /** Into whom the one that is aimed at would fly. */ prey?: number;
   /** Snorre: what his four hands hold on to, and the doll he is busy with. */ hands?: readonly (THREE.Vector3 | null)[];
   busy?: Actor | null;
+  /** The acrobats who have somebody on their shoulders. */ under?: ReadonlySet<number>;
+  /** Nothing weighs anything (0..1). */ light?: number;
 }
 
 /** One creature: turns what the rules say about it into a performance. */
@@ -117,6 +127,10 @@ export class ActorView {
   private from = 1;
   readonly at = V();
   private foot = [V(), V()];
+  private moment: Moment;
+  /** Pysen: his stopper is still in him. */ private corked = true;
+  /** An acrobat on the way down from somebody's shoulders turns over once. */ private flip = 0;
+  /** A foot has just come down. */ tap = false;
 
   constructor(
     readonly a: Actor,
@@ -125,6 +139,23 @@ export class ActorView {
     const role = CAST[a.kind],
       suit = role.suits[a.suit % role.suits.length]!;
     this.p = new Puppet(a.kind, suit, a.size);
+    this.moment = {
+      a,
+      p: this.p,
+      s: null as unknown as Sight,
+      dt: 0,
+      t: 0,
+      wary: false,
+      dance: false,
+      goal: () => {},
+      foot: this.foot,
+      step: 0,
+      beat: 0,
+    };
+    if (a.kind === 'eskil') {
+      this.p.out.set(0);
+      this.p.lid.set(0);
+    }
     scene.add(this.p.group);
     this.p.group.position.set(a.x, a.y, a.z);
     if (a.pan) this.wearPan();
@@ -165,6 +196,17 @@ export class ActorView {
     }
     this.pan = m;
   }
+  /** How much higher the middle of what can be hit is than the middle of the model. */
+  private get rise(): number {
+    const s = STANDS[this.a.kind];
+    return s === undefined ? 0 : this.a.foot - s * this.a.size;
+  }
+  /** The stopper is out of him. */
+  unplug(): void {
+    this.corked = false;
+    this.p.hatUp.set(0);
+    this.p.squash.kick(12);
+  }
   /** Something hit it at this place on the stage. */
   hit(x: number, y: number, dir: number, power: number, col: string, r: number, wet = true): void {
     const { a, p } = this;
@@ -180,7 +222,7 @@ export class ActorView {
       dy = y - a.y;
     let lx = clamp((c * dx - s * dy) / a.rx, -0.92, 0.92),
       ly = clamp((s * dx + c * dy) / a.ry, -0.92, 0.92);
-    if (Math.abs(lx) < 0.52 && ly < 0.42) {
+    if (Math.abs(lx) < 0.52 && ly < 0.42 && a.kind !== 'aria') {
       lx = 0.6 * Math.sign(lx || dir || 1);
       ly = Math.max(ly, -0.35) * 0.7 + 0.1;
     } // on the cheek: round a nose and a mouth it does not look like food
@@ -191,7 +233,8 @@ export class ActorView {
     }
     const R = a.rx / a.size,
       Ry = a.ry / a.size;
-    p.splat(v2.set(lx * R, ly * Ry, Math.sqrt(Math.max(0, 1 - lx * lx - ly * ly)) * R * 0.96), r / a.size, col);
+    const up = this.rise / a.size + ly * Ry;
+    p.splat(v2.set(lx * R, up, Math.sqrt(Math.max(0, 1 - lx * lx - ly * ly)) * R * 0.96), r / a.size, col);
   }
   /** Its rope is gone, but for this much of it in its hands. */
   cut(len: number, col: THREE.Color, thick = 0.05): void {
@@ -266,7 +309,13 @@ export class ActorView {
       k = a.size,
       dance =
         s.party > 0.3 &&
-        (a.phase === 'hang' || a.phase === 'run' || a.phase === 'fly' || a.phase === 'float' || a.phase === 'hop') &&
+        (a.phase === 'hang' ||
+          a.phase === 'run' ||
+          a.phase === 'fly' ||
+          a.phase === 'float' ||
+          a.phase === 'hop' ||
+          a.phase === 'stroll' ||
+          a.phase === 'shoulders') &&
         !froz;
     // ---- place
     let y = a.y,
@@ -345,7 +394,8 @@ export class ActorView {
         if (a.doll) {
           // Every move comes from above, in jerks: one hand up and the other knee, and the other way about.
           const T = a.doll,
-            hit = a.hurt < 0.35;
+            hit = a.hurt < 0.35,
+            broad = R + 0.16; // (they were made for one of wood, and she is thin)
           this.slack = damp(this.slack, T.held > 0 ? 1 : 0, 16, dt); // nobody at the other end: it hangs there
           const pull = (i: number): number => {
               const u = (t * (T.job === 'hang' ? 1.15 : 1.9) + i * 0.5) % 1;
@@ -361,13 +411,13 @@ export class ActorView {
             const u = pull(i),
               l = p.legs[i]!,
               len = l.l1 + l.l2;
-            if (a.bun) goal(i, side(i) * 0.22, -0.06 + 0.05 * u, 0.62);
+            if (a.bun) goal(i, side(i) * 0.22, -0.06 + 0.05 * u, R + 0.32);
             else
               goal(
                 i,
-                lerp(side(i) * (0.46 + 0.14 * u), clamp((s.plate.x - a.x) / k, -0.6, 0.6) + side(i) * 0.16, near),
+                lerp(side(i) * (broad + 0.14 * u), clamp((s.plate.x - a.x) / k, -0.6, 0.6) + side(i) * 0.16, near),
                 lerp(-0.12 + 0.62 * u, -0.34, near),
-                lerp(0.2, 0.55, near),
+                lerp(0.2, R + 0.25, near),
               );
             (p.footing[1 - i] = this.foot[1 - i]!).set(
               p.legs[1 - i]!.at.x + side(1 - i) * 0.05,
@@ -379,6 +429,7 @@ export class ActorView {
           lean = (pull(0) - 0.5) * 0.16;
           nod = 0.32 * Math.max(near, this.slack);
           f = hit ? 'ouch' : a.bun ? 'laugh' : T.job === 'down' ? 'wow' : T.job === 'take' ? 'glad' : a.face;
+          if (a.kind !== 'dukke' && !hit) f = a.bun ? 'wow' : 'scared'; // (it is not they who want this)
           if (hit) {
             spin = true;
             p.dangle = 5;
@@ -818,7 +869,15 @@ export class ActorView {
         f = 'scream';
         p.flapAmp = 0.9;
         p.flap += dt * 30;
-        if (a.hot > 0) {
+        if (s.light! > 0.5) {
+          // It goes slowly here, and one has time to wonder.
+          const u = t * 7;
+          for (const i of [0, 1])
+            goal(i, side(i) * (R + 0.35 + 0.16 * Math.cos(u + i * 2)), 0.35 + 0.34 * Math.sin(u + i * 2), 0.22);
+          p.dangle = 2;
+          if (a.t > 0.5) f = 'wow';
+        }
+        if (a.hot > 0 && a.kind !== 'pysen') {
           s.bits.flame(v1.set(a.x + Math.sin(a.angle) * a.ry, a.y - Math.cos(a.angle) * a.ry, a.z), 1.4, 0.24);
           p.tremble = 2;
         }
@@ -826,7 +885,7 @@ export class ActorView {
       }
       case 'down': {
         // Sat up, seeing stars.
-        if (a.doll) {
+        if (a.doll && a.kind === 'dukke') {
           this.tilt = damp(this.tilt, 0.16 * (a.id % 2 ? 1 : -1), 9, dt);
           rot = this.tilt;
           this.lift = damp(this.lift, Math.max(0, a.ry * 0.74 - a.y), 12, dt);
@@ -860,7 +919,7 @@ export class ActorView {
         f = this.gone < 0.35 ? 'dizzy' : 'wow';
         this.halo(this.gone < 0.12);
         [x, y, z, rot, scale] = this.leave(dt, x, y + this.lift, z, s);
-        if (a.doll) {
+        if (a.doll && a.kind === 'dukke') {
           for (const i of [0, 1]) goal(i, side(i) * 0.5, -0.36, 0.25);
           nod = 0.3;
           hn = 0.4;
@@ -886,11 +945,11 @@ export class ActorView {
       case 'flee': {
         const v = Math.hypot(a.vx, 0.4),
           len = Math.abs((p.ex.foot ?? -1) + (R > 0.7 ? 0.7 : 0.45)) + 0.25;
-        this.steps = (this.steps + (dt * v) / (len * k * 1.7)) % 1;
+        this.steps = (this.steps + (dt * v) / ((STRIDE[a.kind] ?? len * 1.7) * k)) % 1;
         if (!froz) p.walk = this.steps;
         yaw = a.yaw;
         const w = Math.sin(this.steps * TAU);
-        y += Math.abs(Math.sin(this.steps * TAU)) * 0.1 * k;
+        y += Math.abs(Math.sin(this.steps * TAU)) * (a.kind === 'aria' ? 0.04 : 0.1) * k;
         lean = -Math.sin(this.steps * TAU) * 0.1;
         nod = 0.12;
         p.wag = 0.9;
@@ -928,10 +987,38 @@ export class ActorView {
       case 'hop': {
         yaw = a.yaw;
         const q = a.b > 0 ? -0.34 * hump(a.b / 0.16) : clamp(a.vy * 0.05, -0.12, 0.3);
-        p.squash.to = 1 + q;
+        p.squash.to = 1 + q * (a.kind === 'pysen' ? 1.5 : 1);
         f = a.bun ? 'laugh' : 'glad';
+        if (!a.small) {
+          // Arms up on the way up, and out on the way down.
+          const u = clamp(a.vy * 0.16 + 0.35);
+          for (const i of [0, 1])
+            if (a.bun) goal(i, side(i) * 0.27, top + 0.22, 0.12);
+            else goal(i, side(i) * lerp(R + 0.42, R + 0.16, u), lerp(-0.1, 0.62, u), 0.2);
+          p.dangle = 1.8;
+          if (wary) f = 'scared';
+        }
+        if (this.flip > 0) {
+          this.flip = Math.max(0, this.flip - dt / 0.62);
+          rot = -TAU * ease.io(1 - this.flip) * (Math.sign(a.vx) || 1);
+          f = 'laugh';
+        }
         break;
       }
+      case 'stroll': {
+        const v = Math.hypot(a.vx, a.vz),
+          was = this.steps;
+        this.steps = (this.steps + (dt * v) / ((STRIDE[a.kind] ?? 1.28) * k)) % 1;
+        this.tap = Math.floor(this.steps * 2) !== Math.floor(was * 2);
+        yaw = a.yaw;
+        p.dangle = 0;
+        p.wag = 0.6;
+        break;
+      }
+      case 'shoulders':
+        yaw = a.yaw;
+        p.dangle = 0;
+        break;
       case 'eat': {
         yaw = 0;
         const m = a.gag === 'yum',
@@ -943,9 +1030,26 @@ export class ActorView {
         break;
       }
     }
+    // ---- those who came later, each in its own way
+    const own = this.own(froz ? 0 : dt, t, s, goal, a.aimed > 0.12 && !froz && !a.ko, dance);
+    if (own) {
+      x += own.x ?? 0;
+      y += own.y ?? 0;
+      rot = own.rot ?? rot;
+      yaw = own.yaw ?? yaw;
+      lean = own.lean ?? lean;
+      nod = own.nod ?? nod;
+      hn = own.hn ?? hn;
+      ht = own.ht ?? ht;
+      scale *= own.scale ?? 1;
+      tall *= own.tall ?? 1;
+      if (own.f && !froz) f = own.f;
+      if (a.kind === 'pysen') hands = 0;
+    }
     if (a.gag === 'ears') {
       hands = 0;
-      for (const i of [0, 1]) goal(i, side(i) * R * 0.94, top * 0.55, 0.14);
+      const [ex, ey] = a.kind === 'aria' ? [0.25, 1.2] : a.kind === 'eskil' ? [0.4, 1.08] : [R * 0.94, top * 0.55];
+      for (const i of [0, 1]) goal(i, side(i) * ex, ey, 0.14);
       p.tremble = 1;
       f = 'ouch';
       ht = Math.sin(t * 30) * 0.06;
@@ -999,8 +1103,11 @@ export class ActorView {
     }
     if (a.boss && a.ko && p.bones.hat) p.bones.hat.scale.setScalar(0.001);
     if (a.kind === 'kong' && a.gag === 'inhale') scale *= 1 + 0.05 * Math.sin(t * 20) * 0.3 + 0.05;
-    g.position.set(x, y + (a.phase === 'down' ? this.lift : 0), z);
-    this.at.copy(g.position);
+    if (a.kind === 'pysen' && !this.corked) p.bones.hat!.scale.setScalar(0.001);
+    y += a.phase === 'down' ? this.lift : 0;
+    this.at.set(x, y, z);
+    const up2 = this.rise;
+    g.position.set(x + Math.sin(rot) * up2, y - Math.cos(rot) * up2, z);
     p.look.uFar.value = air(z);
     // Turned over like a paper doll: thin for a moment, and then one sees the other side.
     if (spin) this.over += dt * 9;
@@ -1031,7 +1138,9 @@ export class ActorView {
     const cold = p.look.uFrost,
       heat = p.look.uHeat;
     cold.value = damp(cold.value, froz ? 1 : 0, froz ? 16 : 8, dt);
-    heat.value = damp(heat.value, a.hot > 0 ? 1 : 0, a.hot > 0 ? 20 : 3, dt);
+    const spiced = a.plot?.now === 'breathe' && a.plot.over && !a.ko,
+      warm = (a.hot > 0 && a.kind !== 'pysen') || spiced;
+    heat.value = damp(heat.value, spiced ? 0.75 : warm ? 1 : 0, warm ? (spiced ? 1.7 : 20) : 3, dt);
     this.freeze(froz);
     p.update(froz ? Math.min(dt, 1e-5) + 1e-6 : dt, s.real ?? dt);
     if (this.seat) {
@@ -1042,6 +1151,28 @@ export class ActorView {
         this.seat.rotation.z = rot;
       }
     }
+  }
+
+  /** What those who came later do (newcomers.ts). */
+  private own(dt: number, t: number, s: Sight, goal: Moment['goal'], wary: boolean, dance: boolean): Stance | null {
+    const a = this.a,
+      m = this.moment;
+    if (a.kind !== 'eskil' && a.kind !== 'aria' && a.kind !== 'pysen' && !a.tower) return null;
+    m.s = s;
+    m.dt = dt;
+    m.t = t;
+    m.goal = goal;
+    m.wary = wary;
+    m.dance = dance;
+    m.step = this.steps;
+    if (a.kind === 'eskil') return box(m);
+    if (a.kind === 'aria') return diva(m);
+    if (a.tower) return a.phase === 'stroll' || a.phase === 'shoulders' ? acrobat(m, !s.under?.has(a.id)) : null;
+    if (a.phase === 'hang' && !a.doll && !dance && a.gag !== 'giddy') return ball(m);
+    if (this.corked) return null;
+    if (a.phase === 'fall') return flight(m, clamp(a.hot / AIR));
+    if (a.phase === 'down' || a.phase === 'exit') return { scale: 0.66, tall: 0.5, y: -0.3 * a.size };
+    return null;
   }
 
   /** The end of the rope: stiff with fright at first, then it flutters after. */
@@ -1056,7 +1187,7 @@ export class ActorView {
     }
     this.limp = damp(this.limp, a.gape > 0 ? 0 : 1, 7, dt);
     const u = s.u,
-      h = grip(a) * a.size + 0.05,
+      h = knot(a),
       x = a.x - Math.sin(rot) * h,
       y = a.y + Math.cos(rot) * h,
       w = this.limp * Math.sin(this.t * 17);
@@ -1068,6 +1199,8 @@ export class ActorView {
   /** A new phase begins. */
   private turn(ph: string): void {
     const { a, p } = this;
+    this.flip = ph === 'hop' && this.phase === 'shoulders' ? 1 : 0;
+    this.tap = false;
     if (ph === 'land') {
       p.squash.kick(-8);
       p.jig.kick(16);
@@ -1144,14 +1277,19 @@ export class ActorView {
     }
     if (a.bun && !this.bun) {
       this.bun = propMesh('bolle', true, p.look);
-      this.p.group.add(this.bun);
+      (STANDS[a.kind] === undefined ? p.group : p.bones.body!).add(this.bun);
       p.squash.kick(5);
     } else if (!a.bun && this.bun) {
       this.bun.removeFromParent();
       this.bun = null;
     }
-    if (this.bun && a.doll) {
-      this.bun.position.set(0, 0.02 + 0.02 * Math.sin(this.t * 13), 0.6);
+    if (this.bun && STANDS[a.kind] !== undefined) {
+      // In both hands, held to the chest: over their heads there is no room for it.
+      this.bun.position.set(0, (a.kind === 'aria' ? 0.36 : 0.1) + 0.02 * Math.sin(this.t * 13), 0.52);
+      this.bun.rotation.set(0.42, 0, 0.1 * Math.sin(this.t * 9));
+      this.bun.scale.setScalar(0.9 / a.size);
+    } else if (this.bun && a.doll) {
+      this.bun.position.set(0, 0.02 + 0.02 * Math.sin(this.t * 13), (p.ex.radius ?? 0.3) + 0.3);
       this.bun.rotation.set(0.42, 0, 0.1 * Math.sin(this.t * 9));
       this.bun.scale.setScalar(0.8 / a.size);
     } else if (this.bun && a.boss) {
@@ -1188,7 +1326,7 @@ export class ActorView {
       const a = this.a,
         k = a.size;
       this.ice = iceBlock((a.rx / k) * 1.22, ((a.ry + a.foot) / k) * 0.56);
-      this.ice.position.set(0, ((a.ry - a.foot) / k) * 0.5, 0.45);
+      this.ice.position.set(0, ((a.ry - a.foot) / 2 + this.rise) / k, 0.45);
       this.p.group.add(this.ice);
     }
     if (!on && this.ice) {

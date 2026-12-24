@@ -23,7 +23,9 @@ export const LIGHT: Record<SetName, SetLight> = {
 type Three = readonly [number, number, number];
 /** What is left outside the follow spot: of what is painted, of those who play, and of the house (in an ordinary act that is up to the set). */
 const PLAIN: { out: Three; on: Three } = { out: [0.86, 0.87, 0.93], on: [1, 1, 1] },
-  STORM: { out: Three; on: Three } = { out: [0.43, 0.51, 0.7], on: [0.86, 0.91, 1.0] };
+  STORM: { out: Three; on: Three } = { out: [0.43, 0.51, 0.7], on: [0.86, 0.91, 1.0] },
+  /** On the moon the light is cool, and there is a little less of it. */
+  MOON: { out: Three; on: Three } = { out: [0.5, 0.48, 0.86], on: [0.9, 0.91, 1.06] };
 const DARK: { out: Three; on: Three; house: Three } = {
   out: [0.045, 0.055, 0.12],
   on: [0.05, 0.06, 0.14],
@@ -87,6 +89,7 @@ const v = new THREE.Vector3();
 export class Lights {
   /** The lamps have gone out (0..1), and how much of a storm there is. */ dark = 0;
   storm = 0;
+  /** Nothing weighs anything tonight. */ moon = 0;
   /** Calm pictures: nothing flickers. */ calm = false;
   /** A small light that is always there when the lamps are out: the candle by the buns. */ readonly candle =
     new THREE.Vector3(0, 0.9, 1.4);
@@ -164,7 +167,9 @@ export class Lights {
       up = !this.calm && t > 0.16 && t < 0.62;
     this.off = damp(this.off, this.dark * (up ? 0.3 : 1), this.calm ? 3 : up ? 9 : 16, dt);
     const d = this.off,
-      s = this.storm * (1 - d),
+      bad = Math.max(this.storm, this.moon),
+      s = bad * (1 - d),
+      sky = this.moon >= this.storm ? MOON : STORM,
       b = this.bolt * 0.75,
       mix3 = (c: THREE.Color, a: Three, w: Three, k: Three): void => {
         c.setRGB(
@@ -173,8 +178,8 @@ export class Lights {
           lerp(lerp(a[2], w[2], s), k[2], d) + b * 1.1,
         );
       };
-    mix3(L.uOut.value, PLAIN.out, STORM.out, DARK.out);
-    mix3(L.uOutM.value, PLAIN.on, STORM.on, DARK.on);
+    mix3(L.uOut.value, PLAIN.out, sky.out, DARK.out);
+    mix3(L.uOutM.value, PLAIN.on, sky.on, DARK.on);
     const h = this.set.house,
       far: Three = [lerp(h[0], DARK.house[0], d), lerp(h[1], DARK.house[1], d), lerp(h[2], DARK.house[2], d)];
     L.uHouse.value.setRGB(lerp(1, far[0], o) + b * 0.1, lerp(1, far[1], o) + b * 0.12, lerp(1, far[2], o) + b * 0.18);

@@ -41,6 +41,9 @@ export const CREATURES = [
   'snorre',
   'dukke',
   'lusken',
+  'pysen',
+  'eskil',
+  'aria',
 ] as const;
 export const PROPS = [
   'tomat',

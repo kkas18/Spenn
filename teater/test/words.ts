@@ -1,6 +1,7 @@
 import { done, is, it, same } from './check';
 Object.assign(globalThis, { matchMedia: undefined });
-import { fresh, mend, Saved, turn, waits } from '../src/store';
+import { fresh, mend, met, Saved, turn, waits } from '../src/store';
+import { TROUPE } from '../src/actors/cast';
 import { CLOTHS, FEATS, newQuests, QUEST_IDS, QUESTS } from '../src/sim/goals';
 import { noPerks, PERK_IDS, PERKS } from '../src/sim/perks';
 import { noTally } from '../src/sim/world';
@@ -22,6 +23,9 @@ import {
   setName,
   shout,
   t,
+  whoMore,
+  whoName,
+  whoTip,
 } from '../src/ui/text';
 import { setOf } from '../src/sim/director';
 import { BOSSES } from '../src/sim/plot';
@@ -105,9 +109,9 @@ it('what is sound is kept, to the letter', () => {
     far: 9,
   };
   s.won = { first: 20261220, nose: 20261223 };
-  s.cast = ['lodden', 'gele'];
+  s.off = { lodden: 120, gele: 3, tower: 1 };
   s.cloth = 1;
-  s.news = ['nose', 'c2'];
+  s.news = ['nose', 'c2', 'm:tower'];
   const back = mend(JSON.parse(JSON.stringify(s)));
   for (const k of Object.keys(s) as (keyof Saved)[]) same(back[k], s[k], k);
   same(back, s, 'there and back');
@@ -151,7 +155,15 @@ it('what was saved by an earlier version is taken along, and the new things star
     6,
     'that of the day too',
   );
-  same([m.day, m.quests, m.won, m.cast, m.cloth, m.news], [fresh().day, fresh().quests, {}, [], 0, []], 'what is new');
+  same([m.day, m.quests, m.won, m.off, m.cloth, m.news], [fresh().day, fresh().quests, {}, {}, 0, []], 'what is new');
+  // It was known who had been sent off, but not how many.
+  const was = mend(JSON.parse(JSON.stringify({ ...old, cast: ['gele', 'gele', 'drage', 3] })));
+  same([was.off, met(was, 'gele'), met(was, 'aria')], [{ gele: 1 }, true, false], 'one of each is what is certain');
+  same(
+    mend(JSON.parse(JSON.stringify({ ...was, cast: ['gele'], off: { gele: 40 } }))).off,
+    { gele: 40 },
+    'and then the count',
+  );
 });
 it('nothing in the new parts can be made up or broken', () => {
   const bad = (x: object): Saved => mend(JSON.parse(JSON.stringify({ ...fresh(), plays: 5, ...x })));
@@ -163,7 +175,12 @@ it('nothing in the new parts can be made up or broken', () => {
     'medals',
   );
   same(bad({ won: { king: 20261223 }, news: ['king', 'first', 'c3', 'tull', 4] }).news, ['king'], 'news');
-  same(bad({ cast: ['gele', 'gele', 'drage', 3] }).cast, ['gele'], 'kinds');
+  same(
+    bad({ off: { gele: 12.7, drage: 3, klump: -1, prikk: 'x', dukke: 5, tower: 2 } }).off,
+    { gele: 12, tower: 2 },
+    'how many of each',
+  );
+  same(bad({ seen: ['m:gele'], news: ['m:gele', 'm:aria', 'm:drage'] }).news, ['m:gele'], 'faces one has not seen');
   for (const x of [
     { slots: [] },
     { slots: [{ id: 'kos', goal: 0 }, { id: 'tull', goal: 4 }, null, 3] },
@@ -305,6 +322,13 @@ it('everything is said in both languages', () => {
       );
     }
     same(new Set(FEATS.map(featName)).size, FEATS.length, 'different names');
+    for (const m of TROUPE) {
+      is(whoName(m).length >= 3 && whoName(m).length <= 18, `${l} ${m}: «${whoName(m)}»`);
+      is(whoTip(m).length > 15 && whoTip(m).length <= 72, `${l} ${m}: «${whoTip(m)}»`);
+      is(whoMore(m).length > 25 && whoMore(m).length <= 110, `${l} ${m}: «${whoMore(m)}»`);
+    }
+    for (const f of [whoName, whoTip, whoMore])
+      same(new Set(TROUPE.map(f)).size, TROUPE.length, 'everybody has words of its own');
     const c = CLOTHS.map((_, i) => clothName(i));
     is(new Set(c).size === c.length && c.every((s) => s.length <= 15), `${l}: ${c.join(', ')}`);
   }

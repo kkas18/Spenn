@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Creature } from '../actors/models';
 import { FACES, FaceName, Puppet } from '../actors/puppet';
 import { clamp, damp, ease, fx, lerp, smooth, Spring, TAU } from '../core/math';
 import { drop } from '../gfx/keep';
@@ -6,6 +7,7 @@ import type { Bits } from '../gfx/bits';
 import type { Lights } from '../gfx/light';
 import type { Shade } from '../gfx/skin';
 import type { Actor } from '../sim/types';
+import { laps } from '../sim/plot';
 import type { World } from '../sim/world';
 import type { ActorView, Sight } from './actor';
 import { propMesh } from './food';
@@ -15,6 +17,12 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   w = V();
 /** How much bigger he is than himself. */
 const BIG = 2.2;
+/** The shapes that those with nobody in them borrow from the rest of the cast, and how big they are then beside his. Not one of them has ears like his. */
+const GUISE: [Creature, number][] = [
+  ['klump', 0.72],
+  ['dusk', 0.8],
+  ['lodden', 0.92],
+];
 /** What he is made of: the dark, a glimmer along the edge (out of the light, and in it), and two lights and a grin. */
 const NIGHT = '#0c0719',
   EDGE = '#2c1f66',
@@ -36,8 +44,10 @@ class Wraith {
   constructor(
     scene: THREE.Object3D,
     readonly size: number,
+    kind: Creature = 'lusken',
+    readonly k = 1,
   ) {
-    this.p = new Puppet('lusken', { a: NIGHT, b: EDGE, c: GLOW, iris: GLOW }, size, this.u);
+    this.p = new Puppet(kind, { a: NIGHT, b: EDGE, c: GLOW, iris: GLOW }, size, this.u);
     this.p.look.uInk.value.copy(DIM);
     this.p.group.visible = false;
     scene.add(this.p.group);
@@ -123,6 +133,7 @@ let hoop: THREE.BufferGeometry | null = null;
 export class UmbraView {
   private real: Wraith;
   private twins: Wraith[] = [];
+  /** From his second visit on the others look like somebody else, and grin as he does. */ private masked: boolean;
   private ring: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private bun: THREE.Mesh | null = null;
   private t = 0;
@@ -133,7 +144,10 @@ export class UmbraView {
   /** How near the candle he is (0..1): it does not like him. */ gutter = 0;
   constructor(scene: THREE.Object3D, wd: World, size: number) {
     this.real = new Wraith(scene, size);
-    if (wd.mode === 'vanlig') for (let i = 0; i < 3; i++) this.twins.push(new Wraith(scene, size));
+    this.masked = laps(wd) > 0;
+    if (wd.mode === 'vanlig')
+      for (const [kind, k] of GUISE)
+        this.twins.push(this.masked ? new Wraith(scene, size, kind, k) : new Wraith(scene, size));
     this.ring = new THREE.Mesh(
       (hoop ??= new THREE.PlaneGeometry(2.5, 2.5)),
       new THREE.ShaderMaterial({
@@ -267,7 +281,8 @@ export class UmbraView {
       q.float(t, fast ? 0 : vx, fast ? 0 : vy);
       q.grow.to = 1;
       q.p.gaze.set(clamp((wd.beam.x - o.x) * 0.3, -0.8, 0.8), clamp((wd.beam.y - o.y) * 0.3, -0.8, 0.8), 0.9);
-      q.live(dt, o.x, o.y, -0.9, a!.size * BIG * 0.8, o.burn > 0, o.burn, o.burn > 0 ? 'blind' : 'glad', 0);
+      const f: FaceName = o.burn > 0 ? 'blind' : this.masked ? 'smug' : 'glad';
+      q.live(dt, o.x, o.y, -0.9, a!.size * BIG * 0.8 * q.k, o.burn > 0, o.burn, f, this.masked ? 1 : 0);
     }
     const k = on && a.phase === 'shade' ? a.plot!.burn : 0;
     this.full = k > this.full ? k : damp(this.full, k, 14, dt);

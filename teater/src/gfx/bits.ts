@@ -23,6 +23,7 @@ export const enum K {
   steam,
   dash,
   leaf,
+  tone,
 }
 
 const VERT = /* glsl */ `
@@ -99,6 +100,9 @@ void main() {
     d = 0.20 * (1.0 - q.y * q.y) * smoothstep(0.0, 0.5, vLife) - abs(q.x - (0.30 + 0.25 * q.y) * sin(q.y * 3.6 - uTime * 2.2 + vSeed * 6.0)); if (d < 0.0) discard; a = vCol.a * smoothstep(1.0, 0.8, vLife);
   } else if (kind == 15.0) {                            // a leaf, light on one side, with its rib
     d = 0.40 * (1.0 - q.x * q.x) * (1.0 - 0.28 * q.x) - abs(q.y); if (d < 0.0) discard; c = mix(c * uShadow, c, crisp(q.y * vTurn + 0.02)); c = mix(c, ink, crisp(0.035 - abs(q.y)) * 0.8 * step(q.x, 0.7)); c = mix(ink, c, crisp(d - w * 0.7)); a = vCol.a;
+  } else if (kind == 16.0) {                            // a note: its head, its stem and the flag on it
+    vec2 h = q - vec2(-0.24, -0.58); h = vec2(0.93 * h.x + 0.37 * h.y, -0.37 * h.x + 0.93 * h.y) / vec2(0.40, 0.30); float u = clamp((0.86 - q.y) / 0.80, 0.0, 1.0);
+    d = max((1.0 - length(h)) * 0.32, max(min(0.085 - abs(q.x - 0.075), min(q.y + 0.60, 0.88 - q.y)), min(0.17 - 0.10 * u - abs(q.x - 0.10 - 0.46 * sin(u * 2.1)), min(q.y - 0.06, 0.88 - q.y)))); if (d < 0.0) discard; c = mix(ink, c, crisp(d - w * 0.42)); a = vCol.a;
   } else {                                              // a dash that shoots away from where something hit
     d = (0.5 + 0.5 * q.x) * smoothstep(1.0, 0.82, q.x) * 0.9 * smoothstep(0.0, 0.7, vLife) - abs(q.y); if (d < 0.0) discard; c = mix(ink, c, crisp(d - 0.22)); a = vCol.a;
   }
@@ -137,6 +141,7 @@ export class Bits {
   private iv: THREE.InstancedBufferAttribute;
   private ic: THREE.InstancedBufferAttribute;
   private ia: THREE.InstancedBufferAttribute;
+  /** How much of their weight things have just now. */ weight = 1;
   /** Called when a drop lands on the floor. */
   onFloor: ((x: number, z: number, r: number, col: THREE.Color) => void) | null = null;
 
@@ -595,7 +600,7 @@ export class Bits {
       }
       const f = Math.exp(-this.drag[i]! * dt);
       v[j]! *= f;
-      v[j + 1] = v[j + 1]! * f - this.fall[i]! * dt;
+      v[j + 1] = v[j + 1]! * f - this.fall[i]! * this.weight * dt;
       v[j + 2]! *= f;
       if (kind === K.paper) {
         v[j]! += Math.sin(age * 5 + i) * dt * 2.2;
@@ -611,7 +616,7 @@ export class Bits {
       if (kind === K.puff) {
         s = s0 * (0.55 + (g - 0.55) * (1 - k * k * k)) * Math.min(1, k * 2.2) ** 0.7;
         puffs++;
-      } else if (kind === K.note) s = s0 * (1 + (g - 1) * (1 - k * k));
+      } else if (kind === K.note || kind === K.tone) s = s0 * (1 + (g - 1) * (1 - k * k));
       else if (kind === K.ring || kind === K.burst) s = s0 * (g + (1 - g) * (1 - k * k * k * k));
       else if (kind === K.flame) s = s0 * (g + (1 - g) * k);
       else s = s0 * clamp(k * 4) * clamp(0.4 + age * 14);

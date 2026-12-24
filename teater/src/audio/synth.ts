@@ -1041,3 +1041,297 @@ export function fanfare(grand = false): Float32Array {
       p.push([horn(C * k * m, d), t, g]);
   return level(mix(grand ? 2.1 : 1.15, p), 0.55);
 }
+
+// ------------------------------------------------------------------ those who came later
+
+/** A stopper comes out of something full of air. */
+export function plop(): Float32Array {
+  reseed(101);
+  const n = Math.floor(0.2 * RATE),
+    o = new Float32Array(n);
+  let ph = 0,
+    lp = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE;
+    ph += (2 * Math.PI * (170 + 620 * (1 - Math.exp(-t / 0.035)))) / RATE;
+    lp += ((rnd() * 2 - 1) * Math.exp(-t / 0.004) - lp) * 0.6;
+    o[i] = (Math.sin(ph) + 0.35 * Math.sin(2 * ph)) * Math.exp(-t / 0.045) + lp * 1.4;
+  }
+  return level(o, 0.7);
+}
+/** And off it goes: a balloon let go of, that flaps its lip until there is nothing left to flap with. */
+export function pfff(dur = 1.25): Float32Array {
+  reseed(103);
+  const n = Math.floor(dur * RATE),
+    o = new Float32Array(n);
+  let ph = 0,
+    lp = 0,
+    hp = 0,
+    b1 = 0,
+    b2 = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE,
+      u = t / dur,
+      f =
+        (330 - 170 * u) *
+        (1 + 0.3 * Math.sin(2 * Math.PI * 4.7 * t + 0.4) + 0.12 * Math.sin(2 * Math.PI * 12.3 * t)) *
+        (1 + (rnd() - 0.5) * 0.05);
+    ph += f / RATE;
+    ph -= Math.floor(ph);
+    const w = rnd() * 2 - 1,
+      flap = ph < 0.42 ? Math.sin((Math.PI * ph) / 0.42) : 0,
+      x = flap * (0.75 + 0.5 * w) - 0.24 + w * 0.14;
+    // A small hollow, and nothing of what is deep.
+    const r = 0.93,
+      c = 2 * r * Math.cos((2 * Math.PI * (980 - 260 * u)) / RATE),
+      y = x + c * b1 - r * r * b2;
+    b2 = b1;
+    b1 = y;
+    lp += (y - lp) * 0.7;
+    hp += (lp - hp) * 0.03;
+    const sputter = u > 0.72 ? (Math.sin(2 * Math.PI * (19 - 9 * u) * t) > -0.1 ? 1 : 0.12) : 1;
+    o[i] = (lp - hp) * Math.min(1, t * 60) * (1 - u) ** 0.45 * sputter;
+  }
+  return level(o, 0.55);
+}
+/** Somebody blows himself up, and it stretches. */
+export function inflate(dur = 0.95): Float32Array {
+  reseed(105);
+  const n = Math.floor(dur * RATE),
+    o = noise(dur, (t) => Math.min(1, t * 9) * (1 - t / dur) ** 0.4 * (0.55 + 0.45 * Math.sin(t * 19) ** 2));
+  band(o, (t) => 520 + 900 * (t / dur) ** 1.5, 0.5);
+  let ph = 0,
+    p = 1e-6;
+  for (const x of o) p = Math.max(p, Math.abs(x));
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE,
+      u = t / dur;
+    ph += (2 * Math.PI * (700 + 900 * u + 130 * Math.sin(t * 43))) / RATE;
+    const rub = Math.max(0, Math.sin(t * 31)) ** 3 * u * u * 0.4;
+    o[i] = o[i]! / p + (Math.sin(ph) + 0.4 * Math.sin(2 * ph)) * rub;
+  }
+  return level(o, 0.42);
+}
+/** A crank with a tune in it, that stops on the last note but one. */
+export function crank(): Float32Array {
+  reseed(107);
+  const dur = 0.62,
+    n = Math.floor(dur * RATE),
+    parts: [Float32Array, number, number][] = [];
+  const pling = (f: number): Float32Array => {
+    const m = Math.floor(0.42 * RATE),
+      a = new Float32Array(m);
+    for (let i = 0; i < m; i++) {
+      const t = i / RATE;
+      a[i] =
+        Math.sin(2 * Math.PI * f * t) * Math.exp(-t / 0.13) +
+        0.4 * Math.sin(2 * Math.PI * f * 2.76 * t) * Math.exp(-t / 0.045) +
+        0.16 * Math.sin(2 * Math.PI * f * 5.4 * t) * Math.exp(-t / 0.02);
+    }
+    return a;
+  };
+  [784, 1047, 784, 1319, 1568, 1976].forEach((f, i) => parts.push([pling(f), 0.02 + i * 0.096, 0.5]));
+  // The ratchet, quicker and quicker.
+  for (let i = 0; i < 9; i++) {
+    const m = Math.floor(0.018 * RATE),
+      a = new Float32Array(m);
+    for (let j = 0; j < m; j++) a[j] = (rnd() * 2 - 1) * Math.exp(-j / (RATE * 0.0028));
+    parts.push([a, dur * (1 - (1 - i / 9) ** 1.35) * 0.95, 0.55]);
+  }
+  const o = mix(dur, parts);
+  for (let i = 0; i < n; i++) o[i]! *= Math.min(1, (n - i) / (0.05 * RATE));
+  return level(o, 0.45);
+}
+/** Knuckles, or a tomato, on the lid of an empty box. */
+export function clonk(): Float32Array {
+  reseed(109);
+  const one = (k: number): Float32Array => {
+    const n = Math.floor(0.2 * RATE),
+      a = new Float32Array(n);
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / RATE;
+      lp += ((rnd() * 2 - 1) * Math.exp(-t / 0.003) - lp) * 0.5;
+      a[i] =
+        Math.sin(2 * Math.PI * 236 * k * t) * Math.exp(-t / 0.05) +
+        0.7 * Math.sin(2 * Math.PI * 517 * k * t + 0.6) * Math.exp(-t / 0.028) +
+        0.35 * Math.sin(2 * Math.PI * 1190 * k * t) * Math.exp(-t / 0.011) +
+        lp * 1.6;
+    }
+    return a;
+  };
+  return level(
+    mix(0.34, [
+      [one(1), 0, 1],
+      [one(1.07), 0.105, 0.6],
+    ]),
+    0.65,
+  );
+}
+/** A great breath: now it comes. */
+export function gasp(): Float32Array {
+  reseed(111);
+  return voice({
+    dur: 0.75,
+    f0: [
+      [0, 300],
+      [0.7, 520],
+    ],
+    amp: [
+      [0, 0],
+      [0.08, 0.5],
+      [0.58, 1],
+      [0.7, 0.2],
+      [0.75, 0],
+    ],
+    breath: [
+      [0, 1],
+      [0.75, 1],
+    ],
+    says: [
+      [0, 'u'],
+      [0.3, 'æ'],
+      [0.7, 'a'],
+    ],
+    head: 1.15,
+  });
+}
+/** A high note that does not end: it goes round and round. */
+export function aria(dur = 2): Float32Array {
+  reseed(113);
+  const over = 0.3,
+    f = 932,
+    a = voice({
+      dur: dur + over,
+      f0: [
+        [0, f],
+        [dur + over, f],
+      ],
+      amp: [
+        [0, 1],
+        [dur + over, 1],
+      ],
+      breath: [
+        [0, 0.05],
+        [dur + over, 0.05],
+      ],
+      says: [[0, 'a']],
+      vib: [6.5, 0.026],
+      head: 1.2,
+    }),
+    n = Math.floor(dur * RATE),
+    m = Math.floor(over * RATE) - 240,
+    o = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const k = i < m ? i / m : 1;
+    o[i] = a[i]! * Math.sqrt(k) + (i < m ? (a[n + i] ?? 0) * Math.sqrt(1 - k) : 0);
+  }
+  for (let i = 0; i < n; i++) o[i]! *= 0.8;
+  return o;
+}
+/** Something big and soft comes down on the boards. The deep end of that is in the recorded thuds, and a phone hardly plays it:
+ *  this is the rest, the hollow floor, the fur, and the arms and legs that come after. */
+export function flump(take = 0): Float32Array {
+  reseed(121 + take * 37);
+  const n = Math.floor(0.34 * RATE),
+    a = new Float32Array(n),
+    k = [1, 0.9, 1.11, 0.95, 1.06][take % 5]!,
+    boards = (
+      [
+        [212, 0.07, 1],
+        [338, 0.052, 0.85],
+        [493, 0.036, 0.6],
+        [718, 0.022, 0.35],
+      ] as const
+    ).map(([f, d, g]) => [f * k * (0.96 + rnd() * 0.08), d, g, rnd() * 6.28] as const),
+    // When what is loose on it lands: first the body, then an arm or two.
+    falls = [
+      [0, 1],
+      [0.055 + rnd() * 0.04, 0.3 + rnd() * 0.14],
+      [0.12 + rnd() * 0.05, 0.14 + rnd() * 0.1],
+    ] as const;
+  let lo = 0,
+    hi = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE,
+      w = rnd() * 2 - 1;
+    let fur = 0,
+      wood = 0;
+    for (const [t0, g] of falls) {
+      const u = t - t0;
+      if (u < 0) continue;
+      const up = Math.min(1, u / 0.004);
+      fur += g * up * Math.exp(-u / 0.038);
+      for (const [f, d, h, ph] of boards)
+        wood +=
+          g * g * h * up * Math.exp(-u / d) * Math.sin(2 * Math.PI * f * (1 + 0.22 * Math.exp(-u / 0.012)) * u + ph);
+    }
+    // The fur is a breath of noise that closes as it settles.
+    const c = 1 - Math.exp((-2 * Math.PI * (420 + 1500 * Math.exp(-t / 0.03))) / RATE);
+    lo += (w - lo) * c;
+    hi += (lo - hi) * 0.07;
+    a[i] = 0.42 * wood + 1.5 * fur * (lo - hi);
+  }
+  return loud(level(a, 1));
+}
+/** A house full of people who are waiting for the next one: talk one cannot make out, from behind. Goes round and round. */
+export function hall(dur = 7, people = 15): Float32Array {
+  const n = Math.floor(dur * RATE),
+    o = new Float32Array(n);
+  for (let k = 0; k < people; k++) {
+    reseed(900 + k * 173);
+    const kid = rnd() < 0.35,
+      b = kid ? 250 + rnd() * 90 : 105 + rnd() * 105,
+      head = kid ? 1.2 : 0.95 + rnd() * 0.12,
+      g = 0.35 + 0.65 * rnd();
+    let t = rnd() * 2;
+    while (t < dur - 0.6 + rnd()) {
+      const d = 0.5 + rnd() * 1.1,
+        steps = Math.max(3, Math.round(d * 5.2)),
+        says: [number, Vowel][] = [],
+        f0: [number, number][] = [],
+        amp: [number, number][] = [[0, 0]];
+      for (let i = 0; i < steps; i++) {
+        const u = (i / steps) * d;
+        says.push([u, (['a', 'e', 'o', 'ø', 'm', 'i', 'u'] as const)[Math.floor(rnd() * 7)]!]);
+        f0.push([u, b * (0.88 + rnd() * 0.34) * (1.08 - (0.2 * i) / steps)]);
+        amp.push([u + (0.3 * d) / steps, 0.7 + 0.3 * rnd()], [u + (0.86 * d) / steps, 0.12 + 0.2 * rnd()]);
+      }
+      amp.push([d, 0]);
+      const a = voice({ dur: d, f0, amp, breath: [[0, 0.3]], says, head }),
+        s = Math.floor(t * RATE);
+      for (let i = 0; i < a.length; i++) o[(s + i) % n]! += a[i]! * g;
+      t += d + 0.35 + rnd() * 1.9;
+    }
+  }
+  // Far off, and the walls answer: twice round, so that the end runs into the beginning.
+  const D = [0.0311, 0.0437, 0.0571, 0.0713].map((s) => new Float32Array(Math.floor(s * RATE))),
+    at = [0, 0, 0, 0];
+  let l1 = 0,
+    l2 = 0,
+    h = 0;
+  for (let i = 0; i < 2 * n; i++) {
+    const x = o[i % n]!;
+    l1 += (x - l1) * 0.2;
+    l2 += (l1 - l2) * 0.2;
+    h += (l2 - h) * 0.05;
+    const dry = l2 - h;
+    let wet = 0;
+    for (let j = 0; j < 4; j++) {
+      const q = D[j]!,
+        p = at[j]!,
+        y = q[p]!;
+      wet += y;
+      q[p] = dry + y * 0.72;
+      at[j] = (p + 1) % q.length;
+    }
+    if (i >= n) o[i - n] = dry * 0.5 + wet * 0.2; // (what it is read from again has been read already)
+  }
+  return level2(o, 0.6);
+}
+/** As loud as that at the most, with the ends left as they are: for what goes round. */
+function level2(a: Float32Array, to: number): Float32Array {
+  let p = 1e-6;
+  for (const x of a) p = Math.max(p, Math.abs(x));
+  return a.map((x) => (x * to) / p);
+}

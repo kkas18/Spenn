@@ -1,14 +1,15 @@
 import { CAST } from '../src/actors/cast';
 import type { Creature } from '../src/actors/models';
 import { Dice } from '../src/core/math';
-import { bossOf, canDare, isBoss, setOf, twistOf, twists, write } from '../src/sim/director';
+import { bossOf, canDare, Cue, isBoss, MOON, setOf, TOWER, twistOf, twists, write } from '../src/sim/director';
 import { LANES, ROWS } from '../src/sim/place';
-import { PERK_IDS, PERKS } from '../src/sim/perks';
+import { isTreat, PERK_IDS, PERKS, TREAT } from '../src/sim/perks';
 import { SHOW, SINGED } from '../src/sim/revue';
-import type { Actor, Ev, Food, Mode, Shot, Twist } from '../src/sim/types';
+import type { Actor, Ev, Food, Mode, Shot } from '../src/sim/types';
 import { BACK, HILL, MASS, STEP, TOP, World } from '../src/sim/world';
 import { HANDS, play } from './bot';
 import { done, is, it, same } from './check';
+import { at, Inside, run, seen, Sky, stage, trouble } from './stage';
 /** The rules of the play, without a picture. */
 const q = (a: number[], p: number): number =>
   [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))]!;
@@ -35,7 +36,27 @@ it('each of the first four acts brings somebody new, and nobody is left out by a
     for (let s = 1; s <= 12; s++) for (const c of write(n, new Dice(s * 7 + n), 'vanlig').cues) met.add(c.kind);
     if (n <= 5) is(met.size > was, `nobody new in act ${n}`);
   }
-  same(met.size, 10, 'monsters met');
+  same(met.size, 11, 'monsters met');
+});
+it('later on somebody new comes in every other act: on first, alone for a while, and once more at least before it is over', () => {
+  for (const m of MODES)
+    for (const [kind, n] of [
+      ['pysen', 7],
+      ['eskil', 9],
+      ['aria', 11],
+      [null, TOWER.from],
+    ] as const) {
+      same(kind ? CAST[kind].from : n, n, `${kind ?? 'the tower'} is for act`);
+      for (let s = 1; s <= 40; s++) {
+        const is_ = (c: Cue): boolean => (kind ? c.kind === kind : !!c.tower);
+        for (let e = 1; e < n; e++) is(!write(e, new Dice(s * 31 + e), m).cues.some(is_), `${kind} in act ${e}`);
+        const { cues } = write(n, new Dice(s * 31 + n), m);
+        is(is_(cues[0]!) && cues[0]!.gap === 0, `act ${n} does not begin with ${kind ?? 'the tower'}`);
+        is(cues[1]!.gap > 4, `and is alone for just ${cues[1]!.gap.toFixed(1)} s`);
+        if (kind) is(cues.filter(is_).length >= 2, `${kind} comes only once in act ${n}`);
+      }
+      for (let s = 1; s <= 40; s++) same(twistOf(n, s, m), null, `something goes wrong in act ${n} as well`);
+    }
 });
 it('the same seed gives the same evening', () => {
   const a = play(42, HANDS.casual, 'vanlig', 6),
@@ -114,7 +135,7 @@ it('what is saved can be taken up again', () => {
   same(a.act.cues, b.act.cues, 'who comes on');
   is(a.actors.length === 0 && a.state === 'play', 'the act starts afresh');
 });
-it('three different things to choose from, never one that is full', () => {
+it('three different things to choose from, never one that is full; when nearly all of them are, something for the next act instead', () => {
   for (let s = 1; s <= 40; s++) {
     const w = new World(s);
     for (let n = 1; n <= 40; n++) {
@@ -123,13 +144,25 @@ it('three different things to choose from, never one that is full', () => {
       is(new Set(o).size === o.length, 'the same twice');
       is(o.length <= 3, 'more than three');
       const room = PERK_IDS.filter((k) => w.perks[k] < PERKS[k].max && !(k === 'bun' && w.plate >= 5)).length;
-      is(o.length === Math.min(3, room), `${o.length} offered, room for ${room}`);
+      same([o.length, o.filter((k) => !isTreat(k)).length], [3, Math.min(3, room)], `offered, with room for ${room}`);
       same(w.offer(), o, 'asked twice');
-      for (const k of o) is(w.perks[k] < PERKS[k].max, `${k} is full`);
-      if (o.length) w.take(o[n % o.length]!);
+      for (const k of o) if (!isTreat(k)) is(w.perks[k] < PERKS[k].max, `${k} is full`);
+      w.take(o[n % o.length]!);
       w.plate = Math.min(w.plate, 5);
     }
   }
+  const w = new World(4);
+  for (const k of PERK_IDS) w.perks[k] = PERKS[k].max;
+  for (let n = 40; n < 44; n++) {
+    w.act.n = n;
+    same([...w.offer()].sort(), ['clap', 'gilt', 'purse'], `act ${n}`);
+  }
+  const { score } = w;
+  for (const k of ['gilt', 'clap', 'purse'] as const) w.take(k);
+  same([w.save().gold, w.applause, w.score - score], [TREAT.gilt, TREAT.clap, TREAT.purse * 43], 'what they are worth');
+  const v = World.load(JSON.parse(JSON.stringify({ ...w.save(), act: 44 })));
+  v.begin(44);
+  same([v.next, v.after, v.applause], ['gull', 'gull', TREAT.clap], 'in the next act');
 });
 it('aim pays: whoever takes the time to hit gets further than whoever throws as fast as possible', () => {
   const far = (h: keyof typeof HANDS): number =>
@@ -183,63 +216,6 @@ it('Lett is kinder: more buns, larger sight, slower', () => {
   is(write(9, new Dice(1), 'lett').cap < write(9, new Dice(1), 'vanlig').cap, 'how many at once');
 });
 // ---- the stage in depth: three rows, scenery between them, a hill to hide behind
-/** What a test may touch that a game may not. */
-interface Inside {
-  party(): void;
-  enter(kind: Creature, x: number, n?: number, row?: number): void;
-  hide(kind: Creature, x: number): void;
-  pace(a: Actor): number;
-  grip(a: Actor): number;
-  hangAt(a: Actor): void;
-  strike(
-    a: Actor,
-    food: Food,
-    dmg: number,
-    hx: number,
-    hy: number,
-    x: number,
-    y: number,
-    z: number,
-    mouth: boolean,
-  ): void;
-}
-/** An empty stage with these on it, hanging still at the height given: kind, x, y, row. */
-function stage(list: [Creature, number, number, number][], mode: Mode = 'vanlig'): { w: World; a: Actor[] } {
-  const w = new World(7, mode);
-  w.begin(1);
-  w.act.cues.length = 0;
-  w.act.cues.push({ kind: 'lodden', gap: 999, x: 0, n: 1, row: 0, peek: false });
-  (w as unknown as { cueT: number }).cueT = 999;
-  w.things.length = 0;
-  for (const [kind, x, y, row] of list) {
-    (w as unknown as Inside).enter(kind, x, 1, row);
-    const a = w.actors[w.actors.length - 1]!;
-    a.nextGag = 999;
-    a.pan = false;
-    const I = w as unknown as Inside;
-    if (a.rope) {
-      a.rush = 0;
-      a.rope.th = a.rope.om = 0;
-      a.rope.len = TOP - y - I.grip(a);
-      I.hangAt(a);
-      I.hangAt(a);
-    }
-  }
-  return { w, a: [...w.actors] };
-}
-const seen = (w: World, a: Actor): [number, number] => {
-  const e = w.eye,
-    s = e.z / (e.z - a.z);
-  return [e.x + (a.x - e.x) * s, e.y + (a.y - e.y) * s];
-};
-const run = (w: World, secs: number): Ev[] => {
-  const out: Ev[] = [];
-  for (let t = 0; t < secs; t += STEP) {
-    w.update(STEP);
-    out.push(...w.drain());
-  }
-  return out;
-};
 // ---- aim pays
 /** Throws `n` times, each as soon as the sling is ready and nothing is in the air, and says what was thrown. (Nobody swings meanwhile.) */
 const volley = (w: World, n: number, at: () => [number, number]): Food[] => {
@@ -611,12 +587,6 @@ it('whoever comes down behind the hill has to jump it before the buns are in rea
   }
 });
 // ---- weight, direction, ropes: what one can plan with
-/** Shoots at a place on somebody (in half widths and heights from its middle). */
-const at = (w: World, a: Actor, hx = 0, hy = 0): void => {
-  const e = w.eye,
-    s = e.z / (e.z - a.z);
-  w.aim = { on: true, x: e.x + (a.x + hx * a.rx - e.x) * s, y: e.y + (a.y + hy * a.ry - e.y) * s };
-};
 /** How it sets off when it is hit there. */
 const off = (kind: Creature, hx: number, hy = 0, food: Food = 'tomat', mode: Mode = 'vanlig'): Actor => {
   const { w, a } = stage([[kind, 0, 5, 0]], mode),
@@ -812,39 +782,38 @@ it('side by side in a row they swing into each other; the heavy one hardly notic
   c.a[0]!.rope!.om = 1.2;
   is(!run(c.w, 4).some((e) => e.t === 'dunk'), 'they bump into somebody in another row');
 });
-interface Sky {
-  gale: { to: number; t: number; side: number };
-  bolt: { t: number; wait: number; id: number };
-}
-/** Somebody on the stage, and something wrong with the act. The wind blows steadily, and there is no lightning unless it is asked for. */
-function trouble(twist: Twist[], list: [Creature, number, number, number][], wind = 0): { w: World; a: Actor[] } {
-  const s = stage(list);
-  s.w.act = { ...s.w.act, twist };
-  s.w.actTime = 2;
-  s.w.wind = wind;
-  Object.assign(s.w as unknown as Sky, { gale: { to: wind, t: 999, side: 1 }, bolt: { t: 999, wait: 0, id: 0 } });
-  return s;
-}
-it('from act six on it goes wrong twice between two bosses: one blackout, one storm, never in Lett, and the monsters are the same', () => {
+it('from act six on it goes wrong twice between two bosses: one blackout and one storm, later on one weightless act instead of either; in Lett only that', () => {
   let first = 0;
   for (let seed = 1; seed <= 60; seed++)
     for (let n = 1; n <= 40; n++) {
       const t = twistOf(n, seed, 'vanlig');
-      same([twistOf(n, seed, 'lett'), twists(n, seed, 'lett', true)], [null, []], `Lett, act ${n}`);
+      const l = twistOf(n, seed, 'lett');
+      is(l === null || (l === 'moon' && n >= MOON.lett), `Lett, act ${n}: ${l}`);
+      same(twists(n, seed, 'lett', true), l ? [l] : [], `Lett, act ${n}`);
       same(twists(n, seed, 'vanlig'), t ? [t] : [], 'what the act gets');
       if (n < 6 || isBoss(n)) same(t, null, `act ${n}`);
       if (n === 6 || n === 7) first += t === 'dark' ? 1 : 0;
       if (n > 5 && n % 5 === 4)
-        same(
-          [3, 2, 1, 0]
-            .map((k) => twistOf(n - k, seed, 'vanlig'))
-            .filter(Boolean)
-            .sort(),
-          ['dark', 'storm'],
-          `acts ${n - 3} to ${n}, seed ${seed}`,
-        );
+        for (const m of MODES) {
+          const l = [3, 2, 1, 0]
+              .map((k) => twistOf(n - k, seed, m))
+              .filter(Boolean)
+              .sort()
+              .join(),
+            moon = n >= MOON[m];
+          is(
+            m === 'lett'
+              ? l === (moon ? 'moon' : '')
+              : moon
+                ? l === 'dark,moon' || l === 'moon,storm'
+                : l === 'dark,storm',
+            `${m}, acts ${n - 3} to ${n}, seed ${seed}: ${l}`,
+          );
+        }
     }
   is(first > 18 && first < 42, `the dark comes first ${first} times of 60`);
+  for (let seed = 1; seed <= 20; seed++)
+    same([twistOf(16, seed, 'vanlig'), twistOf(8, seed, 'lett')], ['moon', 'moon'], 'the first time');
   for (const n of [6, 7, 8, 9]) {
     const w = new World(11);
     w.begin(n);

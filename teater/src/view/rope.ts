@@ -76,6 +76,7 @@ export class RopeView extends Strand {
   private up = 0;
   gone = false;
   private free = false;
+  /** Something that is left hanging at the end of it. */ private tag: THREE.Object3D | null = null;
   constructor(col = '#d9b27a', thick = 0.05, far = 0) {
     super(col, thick);
     this.u.uFar.value = far;
@@ -100,6 +101,17 @@ export class RopeView extends Strand {
   get loose(): boolean {
     return this.free;
   }
+  tie(o: THREE.Object3D): void {
+    this.tag = o;
+    this.mesh.parent?.add(o);
+    this.dangle();
+  }
+  private dangle(): void {
+    const c = this.u.uC.value,
+      a = this.u.uB.value;
+    this.tag!.position.set(c.x, c.y, c.z + 0.04);
+    this.tag!.rotation.z = Math.atan2(c.x - a.x, a.y - c.y) + 0.5 * Math.sin(this.up * 19);
+  }
   update(dt: number): void {
     if (!this.free) return;
     this.up += dt;
@@ -110,6 +122,15 @@ export class RopeView extends Strand {
     const b = this.bow.step(dt, 0);
     this.u.uB.value.lerpVectors(this.u.uA.value, c, 0.55);
     this.u.uB.value.x += b * 0.5;
+    if (this.tag) this.dangle();
     if (c.y > this.u.uA.value.y - 0.4) this.gone = true;
+  }
+  override dispose(): void {
+    if (this.tag) {
+      this.tag.removeFromParent();
+      drop((this.tag as THREE.Mesh).material as THREE.Material);
+      this.tag = null;
+    }
+    super.dispose();
   }
 }

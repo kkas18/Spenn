@@ -1,8 +1,9 @@
+import { CAST, Member } from '../actors/cast';
 import type { SetName } from '../gfx/sets';
 import { asDate } from '../sim/day';
 import { FEAT, FeatId, QuestId } from '../sim/goals';
 import type { Boss } from '../sim/plot';
-import type { Label, PerkId, Twist } from '../sim/types';
+import type { Label, Offer, Twist } from '../sim/types';
 
 /** Everything that is written, in Norwegian and English. */
 export type Lang = 'no' | 'en';
@@ -65,6 +66,14 @@ const W = {
   hintStorm: [
     'Vinden tar med seg maten. Siktet viser hvor den lander.',
     'The wind bends your throw. The sight shows where it lands.',
+  ],
+  hintMoon: [
+    'De faller oppover! Treff den nederste, så tar den med seg dem over.',
+    'They fall upwards! Hit the lowest one and it takes those above.',
+  ],
+  hintDeep: [
+    'De bakerste er lengst unna. Derfor gir de flest poeng.',
+    'Those at the back are furthest away. So they score the most.',
   ],
   hintPull: ['Dra ned og slipp', 'Pull down and let go'],
   hintTap: ['Trykk på monsteret', 'Tap the monster'],
@@ -137,6 +146,16 @@ const W = {
   feats: ['Prestasjoner', 'Achievements'],
   featNew: ['Ny prestasjon', 'New achievement'],
   featOn: ['Vunnet {d}', 'Won {d}'],
+  troupe: ['Ensemblet', 'The cast'],
+  troupeMet: ['Du har møtt {n} av {m}', 'You have met {n} of {m}'],
+  troupeStars: ['{n} av {m} stjerner', '{n} of {m} stars'],
+  who: ['Hvem er det?', 'Who is that?'],
+  whoFrom: ['Kommer på scenen fra akt {n}', 'On stage from act {n}'],
+  off0: ['Ikke av scenen ennå', 'Not sent off yet'],
+  offN: ['Av scenen: {n}', 'Sent off: {n}'],
+  offTower: ['Tårn veltet: {n}', 'Towers toppled: {n}'],
+  offBoss: ['Slått: {n}', 'Beaten: {n}'],
+  starAt: ['Neste stjerne ved {n}', 'Next star at {n}'],
   unseen: ['Nytt: {n}', 'New: {n}'],
   how6: [
     'Dagens utfordring er den samme for alle i dag, med egen rekord. I morgen kommer en ny.',
@@ -147,8 +166,12 @@ const W = {
     'You have three missions at a time, each for one run. They bring new curtains for the theatre.',
   ],
   how9: [
-    'Fra akt 6 kan det bli strømbrudd eller storm. Det røde skiltet mellom aktene gjør neste akt vanskeligere, med dobbel poengsum.',
-    'From act 6 there may be a blackout or a storm. The red sign between the acts makes the next one harder, for double points.',
+    'Fra akt 6 kan det bli strømbrudd eller storm, og langt ute i forestillingen blir alt vektløst. Det røde skiltet mellom aktene gjør neste akt vanskeligere, med dobbel poengsum.',
+    'From act 6 there may be a blackout or a storm, and far into the show everything turns weightless. The red sign between the acts makes the next one harder, for double points.',
+  ],
+  how11: [
+    'De bakerste monstrene er lengst unna og gir flest poeng. Hva hver figur kan, og hva du kan gjøre med det, står under Prestasjoner, på siden Ensemblet.',
+    'The monsters at the back are furthest away and score the most. What each of them can do, and what to do about it, is under Achievements, on the page The cast.',
   ],
   how8: [
     'Siktet viser hvor monsteret flyr. Treff det på siden, så tar det med seg en annen. Du kan også skyte av tauet rett over hendene.',
@@ -189,6 +212,9 @@ const LABEL: Record<Label, [string, string]> = {
   caught: ['Fanget!', 'Caught!'],
   rope: ['Klipp!', 'Snip!'],
   zap: ['Zapp!', 'Zap!'],
+  tower: ['Hele tårnet!', 'Timber!'],
+  note: ['Falsk tone!', 'Wrong note!'],
+  knock: ['Bank, bank!', 'Knock, knock!'],
 };
 export const label = (l: Label, k?: number): string => {
   const s = LABEL[l][lang === 'no' ? 0 : 1];
@@ -237,16 +263,19 @@ const SET: Record<SetName, [string, string]> = {
 };
 export const setName = (s: SetName): string => SET[s][lang === 'no' ? 0 : 1];
 /** What is wrong with an act, and what the sign says that dares one to it. */
-const TWIST: Record<Twist | 'both', { name: [string, string]; dare: [string, string] }> = {
+const TWIST: Record<Twist | 'both' | 'far', { name: [string, string]; dare: [string, string] }> = {
   dark: { name: ['Strømbrudd!', 'Blackout!'], dare: ['Våg mørket!', 'Dare the dark!'] },
   storm: { name: ['Storm!', 'Storm!'], dare: ['Våg stormen!', 'Dare the storm!'] },
+  moon: { name: ['Vektløst!', 'Weightless!'], dare: ['Våg alt!', 'Dare it all!'] },
   both: { name: ['Strømbrudd og storm!', 'Blackout and storm!'], dare: ['Våg alt!', 'Dare it all!'] },
+  far: { name: ['Vektløst i mørket!', 'Weightless in the dark!'], dare: ['Våg alt!', 'Dare it all!'] },
 };
-const twist = (l: readonly Twist[]): (typeof TWIST)[Twist | 'both'] => TWIST[l.length > 1 ? 'both' : (l[0] ?? 'dark')];
+const twist = (l: readonly Twist[]): (typeof TWIST)[keyof typeof TWIST] =>
+  TWIST[l.length > 1 ? (l.includes('moon') ? 'far' : 'both') : (l[0] ?? 'dark')];
 export const twistName = (l: readonly Twist[]): string => twist(l).name[lang === 'no' ? 0 : 1];
 export const dareName = (l: readonly Twist[]): string => twist(l).dare[lang === 'no' ? 0 : 1];
 
-const PERK: Record<PerkId, { name: [string, string]; text: (l: number) => [string, string] }> = {
+const PERK: Record<Offer, { name: [string, string]; text: (l: number) => [string, string] }> = {
   cherry: {
     name: ['Cherrytomater', 'Cherry tomatoes'],
     text: (l) =>
@@ -340,9 +369,24 @@ const PERK: Record<PerkId, { name: [string, string]; text: (l: number) => [strin
       `Every ${['fifth', 'fourth', 'third'][l - 1]} hit brings a tomato that aims by itself`,
     ],
   },
+  gilt: {
+    name: ['Gull i kassa', 'Golden crate'],
+    text: () => ['To gulltomater ligger klare i neste akt', 'Two golden tomatoes are ready for the next act'],
+  },
+  clap: {
+    name: ['Varm sal', 'Warm house'],
+    text: () => ['Halve applausen er klar når teppet går opp', 'Half the applause is there when the curtain rises'],
+  },
+  purse: {
+    name: ['Kveldens kasse', 'Box office'],
+    text: () => [
+      'Poeng med en gang, flere jo lenger du er kommet',
+      'Points at once, and more the further you have come',
+    ],
+  },
 };
-export const perkName = (p: PerkId): string => PERK[p].name[lang === 'no' ? 0 : 1];
-export const perkText = (p: PerkId, level: number): string => PERK[p].text(level)[lang === 'no' ? 0 : 1];
+export const perkName = (p: Offer): string => PERK[p].name[lang === 'no' ? 0 : 1];
+export const perkText = (p: Offer, level: number): string => PERK[p].text(level)[lang === 'no' ? 0 : 1];
 
 const two = (s: readonly [string, string]): string => s[lang === 'no' ? 0 : 1];
 const QUEST: Record<QuestId, (n: number) => [string, string]> = {
@@ -376,6 +420,11 @@ const LETTERS: Record<number, [string, string]> = {
   8: ['åtte', 'eight'],
   9: ['ni', 'nine'],
   10: ['ti', 'ten'],
+  11: ['elleve', 'eleven'],
+  12: ['tolv', 'twelve'],
+  13: ['tretten', 'thirteen'],
+  14: ['fjorten', 'fourteen'],
+  15: ['femten', 'fifteen'],
 };
 const word = (n: number, l: 0 | 1): string => LETTERS[n]?.[l] ?? String(n);
 const FEAT_SAYS: Record<FeatId, { name: [string, string]; how: [string, string] }> = {
@@ -452,6 +501,159 @@ const FEAT_SAYS: Record<FeatId, { name: [string, string]; how: [string, string] 
 export const featName = (id: FeatId): string => two(FEAT_SAYS[id].name);
 export const featHow = (id: FeatId): string => two(FEAT_SAYS[id].how);
 
+/** The ensemble: what to do about each of them (said when they come on, too), and what else is worth knowing. */
+const WHO: Record<Member, { tip: [string, string]; more: [string, string] }> = {
+  lodden: {
+    tip: ['Treff ham på siden, så flyr han inn i naboen.', 'Hit him on the side and he flies into his neighbour.'],
+    more: [
+      'Den vanligste av alle, og sjelden alene. Fra akt 6 kan han ha panne på hodet, og den må av først.',
+      'The most common of all, and seldom alone. From act 6 he may wear a pan, and that has to come off first.',
+    ],
+  },
+  prikk: {
+    tip: [
+      'De henger flere på samme tau. Skyt av tauet rett over den øverste!',
+      'Several hang on one rope. Shoot it off just above the top one!',
+    ],
+    more: ['Små og raske, men de tåler bare ett treff.', 'Small and quick, but one hit is enough for each of them.'],
+  },
+  klump: {
+    tip: ['Slå av pannen, og få ham til å falle på de andre.', 'Knock his pan off, then make him fall on the others.'],
+    more: [
+      'Ingen er tyngre. Lander han på gulvet, rister det så de som løper der, går overende.',
+      'Nobody is heavier. When he lands, the floor shakes and those who run there fall over.',
+    ],
+  },
+  gele: {
+    tip: [
+      'Deler seg i to når du treffer. Ta de små før de når bollene.',
+      'Splits in two when hit. Get the small ones before they reach the buns.',
+    ],
+    more: [
+      'De små gir halve poeng, men de stjeler hele boller.',
+      'The small ones score half, but it is whole buns they steal.',
+    ],
+  },
+  flaks: {
+    tip: ['Hun stanser i luften før hun stuper. Skyt da!', 'She stops in mid-air before she dives. Shoot then!'],
+    more: [
+      'Flyr i buer over hele scenen og går rett på bollene uten å lande.',
+      'Flies in curves all over the stage and goes straight for the buns without landing.',
+    ],
+  },
+  dusk: {
+    tip: [
+      'Paraplyen stopper maten. Vent til hun titter fram.',
+      'The umbrella stops your food. Wait until she looks out.',
+    ],
+    more: [
+      'De som faller på paraplyen, spretter av. Melon, rakett og gulltomat går rett igjennom.',
+      'Those who fall on it bounce off. Melons, rockets and golden tomatoes go right through.',
+    ],
+  },
+  blekk: {
+    tip: [
+      'Blåser hun seg opp, kommer det blekk. Treff henne før det!',
+      'When she puffs up there is ink coming. Hit her before that!',
+    ],
+    more: [
+      'Da setter hun det i halsen. Rakk du det ikke, så tørk av blekket med fingeren.',
+      'Then she chokes on it. If you were too late, wipe the ink off with your finger.',
+    ],
+  },
+  slenga: {
+    tip: [
+      'Fanger maten og kaster den tilbake. Send én til med det samme!',
+      'Catches your food and throws it back. Send another at once!',
+    ],
+    more: [
+      'Med hendene fulle kan han ikke ta imot. Får han fart, hopper han til et nytt tau.',
+      'With his hands full he cannot catch. When he gets up speed he leaps to another rope.',
+    ],
+  },
+  abra: {
+    tip: [
+      'Sikter du lenge på ham, blir han borte. Skyt med en gang!',
+      'Take long to aim and he is gone. Shoot at once!',
+    ],
+    more: [
+      'Han blir borte når han blir truffet også, og dukker opp i en annen rad.',
+      'He vanishes when he is hit as well, and turns up in another row.',
+    ],
+  },
+  pysen: {
+    tip: [
+      'Full av luft. Ett treff, så suser han rundt og velter de andre!',
+      'Full of air. One hit and he whizzes about, bowling the others over!',
+    ],
+    more: [
+      'Først flyr han dit du sender ham, og så fra den ene til den andre til luften er ute.',
+      'First he flies where you send him, and then from one to the next until the air is out.',
+    ],
+  },
+  eskil: {
+    tip: [
+      'Bank på esken, så spretter han opp. Da kan du treffe ham.',
+      'Knock on the box and up he pops. Then you can hit him.',
+    ],
+    more: [
+      'Går over gulvet inne i esken. Bare melon, rakett og gulltomat går gjennom lokket.',
+      'Walks across the floor inside his box. Only melons, rockets and golden tomatoes get through the lid.',
+    ],
+  },
+  aria: {
+    tip: [
+      'Når hun synger, skynder alle seg. Et treff stopper sangen.',
+      'While she sings, everybody hurries. A hit stops the song.',
+    ],
+    more: [
+      'Rett i munnen midt i sangen teller dobbelt. Den sitter høyt oppe.',
+      'Right in the mouth in mid-song counts double. It is a long way up.',
+    ],
+  },
+  tower: {
+    tip: ['Treff den nederste, så faller hele tårnet.', 'Hit the one at the bottom and the whole tower falls.'],
+    more: [
+      'Tre på hverandres skuldre, på vei mot bollene. Tar du den øverste først, må du ta dem én for én.',
+      'Three on each other\u2019s shoulders, off to the buns. Start at the top and you have to take them one by one.',
+    ],
+  },
+  kong: {
+    tip: [
+      'Treff ham i munnen mens han trekker pusten, så blir det ikke noe rap.',
+      'Hit him in the mouth while he breathes in, and there is no burp.',
+    ],
+    more: [
+      'Når han tar fart i husken, må du bremse ham før han suser ned til bollene.',
+      'When he gets up speed on his swing, stop him before he swoops down to the buns.',
+    ],
+  },
+  snorre: {
+    tip: [
+      'Skyt av trådene til dukkene, så mister han balansen.',
+      'Shoot off the strings of his puppets and he loses his balance.',
+    ],
+    more: [
+      'Når han henger opp ned under broen, kan du treffe ham. Midt i munnen teller dobbelt.',
+      'When he hangs upside down under the bridge you can hit him. Right in the mouth counts double.',
+    ],
+  },
+  lusken: {
+    tip: [
+      'Hold siktet på skyggen til den sprekker. Da kan du treffe ham.',
+      'Keep the sight on the shadow until it pops. Then you can hit him.',
+    ],
+    more: [
+      'Av og til er det flere skygger. Bare den ekte har både ørene hans og gliset hans.',
+      'Sometimes there are several shadows. Only the real one has both his ears and his grin.',
+    ],
+  },
+};
+export const whoName = (m: Member | 'dukke'): string =>
+  two(m === 'tower' ? ['Akrobatene', 'The Acrobats'] : [CAST[m].no, CAST[m].en]);
+export const whoTip = (m: Member): string => two(WHO[m].tip);
+export const whoMore = (m: Member): string => two(WHO[m].more);
+
 /** (A long name may be broken at the soft hyphen: there is not much room under each of them.) */
 const CLOTH: [string, string][] = [
   ['Rød fløyel', 'Red velvet'],
@@ -473,7 +675,10 @@ export const dayName = (day: number, short = false): string => {
   return s[0]!.toUpperCase() + s.slice(1);
 };
 /** What is shouted. */
-export const SHOUT: Record<'laugh' | 'tease' | 'ouch' | 'moon' | 'splash' | 'gold', [string[], string[]]> = {
+export const SHOUT: Record<
+  'laugh' | 'tease' | 'ouch' | 'moon' | 'splash' | 'gold' | 'boo' | 'burnt' | 'pop',
+  [string[], string[]]
+> = {
   laugh: [
     ['HA HA!', 'HI HI!', 'HÆ HÆ!'],
     ['HA HA!', 'HEE HEE!', 'HEH!'],
@@ -495,6 +700,15 @@ export const SHOUT: Record<'laugh' | 'tease' | 'ouch' | 'moon' | 'splash' | 'gol
     ['SPLAT!', 'SQUISH!', 'SMACK!'],
   ],
   gold: [['GULLTOMAT!'], ['GOLDEN TOMATO!']],
+  boo: [
+    ['BØ!', 'TITTEI!', 'HEI!'],
+    ['BOO!', 'TA-DA!', 'HELLO!'],
+  ],
+  burnt: [['SVIDD!'], ['BURNT!']],
+  pop: [
+    ['POFF!', 'PLOPP!'],
+    ['POP!', 'PLOP!'],
+  ],
 };
 export const shout = (k: keyof typeof SHOUT): string => {
   const l = SHOUT[k][lang === 'no' ? 0 : 1];

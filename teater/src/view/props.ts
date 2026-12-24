@@ -24,6 +24,7 @@ export class Plate {
   private n = -1;
   private wob = new Spring(0, 140, 7);
   private pops: Spring[] = [];
+  /** No two buns lie quite alike. */ private tilt = [fx.f(-0.12, 0.12), fx.f(-0.12, 0.12), fx.f(-0.12, 0.12)];
   private back: { m: THREE.Mesh; t: number; from: THREE.Vector3; done: () => void }[] = [];
   private steam = 0;
   private t = 0;
@@ -99,7 +100,7 @@ export class Plate {
     const grew = n > this.n && this.n >= 0;
     while (this.buns.length < n) {
       const m = propMesh('bolle');
-      m.rotation.set(0.42, 0, fx.f(-0.12, 0.12));
+      m.rotation.x = 0.42;
       this.group.add(m);
       this.buns.push(m);
       this.pops.push(new Spring(grew ? 0.2 : 1, 180, 9));
@@ -125,8 +126,8 @@ export class Plate {
   jolt(k: number): void {
     this.wob.kick(k);
   }
-  /** `shut`: how far the curtain is drawn. It closes behind the plate, which is moved nearer to the lamps out of its folds. `dark`: somebody has put a candle there. */
-  update(dt: number, bits: Bits, scared: number, shut: number, dark = false, wind = 0): void {
+  /** `shut`: how far the curtain is drawn. It closes behind the plate, which is moved nearer to the lamps out of its folds. `dark`: somebody has put a candle there. `light`: nothing weighs anything, and the buns would rather be elsewhere. */
+  update(dt: number, bits: Bits, scared: number, shut: number, dark = false, wind = 0, light = 0): void {
     this.lit = damp(this.lit, dark ? 1 : 0, dark ? 7 : 5, dt);
     this.candle.update(dt, this.lit, this.at, scared, wind);
     this.at.set(PLATE.x, 0.14 * shut, PLATE.z + 0.62 * shut);
@@ -139,7 +140,11 @@ export class Plate {
       const s = this.pops[i]!.step(dt, 1);
       this.spot(i, this.buns.length, v);
       m.position.lerp(v, m.position.lengthSq() === 0 ? 1 : 1 - Math.exp(-10 * dt));
-      m.position.y = v.y + 0.02 * Math.sin(this.t * 30 + i) * scared;
+      m.position.y =
+        v.y +
+        0.02 * Math.sin(this.t * 30 + i) * scared +
+        light * (0.2 + 0.09 * Math.sin(this.t * 1.7 + i * 2.1)) * (1 + 0.5 * v.y);
+      m.rotation.z = this.tilt[i % 3]! + light * 0.3 * Math.sin(this.t * 1.1 + i * 1.7);
       m.scale.setScalar(0.86 * s);
     });
     for (const b of this.back) {

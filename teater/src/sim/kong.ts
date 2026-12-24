@@ -7,6 +7,9 @@ import type { World } from './world';
 /** His height on the swing; how long he takes a run-up, how many hits stop him, how long the way down and up again takes;
  *  how long he shows off a bun before he eats it, and how many hits make him drop it; and when he has had enough and jumps down. */
 const KONG = { high: 6.1, hurt: 5.7, run: 2.4, stop: 5, sweep: 1.5, gloat: 2.1, free: 5, down: 0.3 };
+/** From his second visit on every other breath has a chilli in it, and that burp burns a bun where it stands. It takes him longer,
+ *  but it takes more to stop him: one right in the mouth, or so many anywhere. */
+const SPICE = { breath: 2.4, stop: 3 };
 
 /** Greets the house as only he can, and nobody can stop him the first time. Then it is one thing after the other: he
  *  takes a deep breath and burps, or he takes a run-up on his swing and comes down for a bun. */
@@ -66,6 +69,12 @@ export function kong(w: World, a: Actor, h: number): void {
         w.setGag(a, 'swing', 99);
         a.face = 'laugh';
         w.ev({ t: 'huff', id: a.id });
+        return;
+      }
+      if (laps(w) > 0 && p.n % 4 === 2 && w.plate > 0) {
+        go(a, 'breathe', 0, SPICE.stop).over = true;
+        breathe(w, a, SPICE.breath);
+        w.ev({ t: 'spice', id: a.id });
         return;
       }
       go(a, 'breathe', 0);
@@ -187,6 +196,10 @@ export function struckKong(w: World, a: Actor, dmg: number, mouth: boolean): voi
   const p = a.plot!,
     k = mouth || dmg > 1 ? 2 : 1;
   if (a.gag === 'inhale' && a.b !== 1) {
+    if (p.now === 'breathe' && p.over) {
+      if ((p.need -= mouth ? SPICE.stop : dmg) > 0) return;
+      stopped(w, a);
+    }
     w.tally.gulps++;
     w.setGag(a, 'cough', 1.0);
     a.face = 'ouch';

@@ -72,6 +72,22 @@ MADE.push(
   ['on', () => S.power(true)],
   ['klump:snore_0', () => S.say('snore', 0.6, 0.9)],
 );
+voices('pysen', 'eskil', 'aria');
+MADE.push(
+  ['plop', S.plop],
+  ['pfff', () => S.pfff()],
+  ['inflate', () => S.inflate()],
+  ['crank', S.crank],
+  ['clonk', S.clonk],
+  ['gasp', S.gasp],
+  ['aria', () => S.aria()],
+  ['flump_0', () => S.flump(0)],
+  ['flump_1', () => S.flump(1)],
+  ['flump_2', () => S.flump(2)],
+  ['flump_3', () => S.flump(3)],
+  ['flump_4', () => S.flump(4)],
+  ['hall', () => S.hall()],
+);
 
 /** Those that go round and round. */
-export const LOOPS = ['applause', 'wind'];
+export const LOOPS = ['applause', 'wind', 'aria', 'hall'];

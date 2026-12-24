@@ -4,9 +4,9 @@ import type { Word } from './synth';
 
 /** Recorded sounds (public/sfx) by name and how many takes there are. */
 export const TAKES = {
-  splat: 3,
+  splat: 6,
   squish: 5,
-  thud: 5,
+  thud: 10,
   breach: 5,
   clank: 5,
   metal: 5,
@@ -15,7 +15,7 @@ export const TAKES = {
   burst: 5,
   release: 2,
   twang: 2,
-  whoosh: 3,
+  whoosh: 5,
   creak: 3,
   click: 4,
   panel: 3,
@@ -64,7 +64,19 @@ export type Made =
   | 'thunder'
   | 'zap'
   | 'off'
-  | 'on';
+  | 'on'
+  | 'plop'
+  | 'pfff'
+  | 'inflate'
+  | 'crank'
+  | 'clonk'
+  | 'gasp'
+  | 'aria'
+  | 'hall';
+/** How much one time may differ in pitch from another. No rope creaks twice on the same note, and no two are as heavy. */
+const LOOSE: Partial<Record<Clip, number>> = { creak: 0.17, whoosh: 0.12, thud: 0.09, splat: 0.09, squish: 0.08 };
+/** How many takes there are of the part of a landing that a phone can play. */
+const FLUMPS = 5;
 /** Where in which file each made sound lies (tools/sounds.mjs): its first sample, how many there are, and how loud. */
 const FILES = made as unknown as Record<string, Record<string, [number, number, number]>>,
   RATE = 22050;
@@ -86,6 +98,9 @@ export class Sound {
   private lastTake = new Map<string, number>();
   private claps: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   private gale: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+  private aria: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+  private hall: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+  private many = 0;
   private song: HTMLAudioElement | null = null;
   private songOn = false;
   private talk = 0;
@@ -125,7 +140,18 @@ export class Sound {
     this.out = c.createGain();
     this.out.gain.value = this.volume;
     this.out.connect(comp);
-    comp.connect(c.destination);
+    // However many rockets go at a time, nothing is cut off. (A compressor lifts what comes out of it: that is taken off again.)
+    const stop = c.createDynamicsCompressor(),
+      trim = c.createGain();
+    stop.threshold.value = -3;
+    stop.knee.value = 0;
+    stop.ratio.value = 20;
+    stop.attack.value = 0.001;
+    stop.release.value = 0.08;
+    trim.gain.value = 0.84;
+    comp.connect(stop);
+    stop.connect(trim);
+    trim.connect(c.destination);
     // A little of the room, so nothing sounds as if it were glued to the ear.
     this.room = c.createGain();
     this.room.gain.value = 0.16;
@@ -250,15 +276,13 @@ export class Sound {
     o: { gain?: number; rate?: number; x?: number; take?: number; delay?: number; gap?: number } = {},
   ): void {
     if (this.soon(k, o.gap ?? 45)) return;
-    const i = o.take ?? this.take(k, TAKES[k]);
-    this.start(
-      `${k}_${i}`,
-      (o.gain ?? 1) * 0.9,
-      (o.rate ?? 1) * (0.95 + Math.random() * 0.1),
-      (o.x ?? 0) * 0.22,
-      0.5,
-      o.delay,
-    );
+    const i = o.take ?? this.take(k, TAKES[k]),
+      d = LOOSE[k] ?? 0.05,
+      rate = (o.rate ?? 1) * (1 - d + Math.random() * 2 * d),
+      gain = o.gain ?? 1,
+      pan = (o.x ?? 0) * 0.22;
+    this.start(`${k}_${i}`, gain * 0.9, rate, pan, 0.5, o.delay);
+    if (k === 'thud') this.start(`flump_${this.take('flump', FLUMPS)}`, gain * 0.34, rate, pan, 0.35, o.delay);
   }
   make(k: Made, o: { gain?: number; rate?: number; x?: number; delay?: number; gap?: number } = {}): void {
     if (this.soon(k, o.gap ?? 60)) return;
@@ -295,6 +319,14 @@ export class Sound {
     src.start(0, q.at + Math.random() * q.len);
     return { src, g };
   }
+  /** The people out there, 0..1: talk one cannot make out, and hardly hears. */
+  house(k: number): void {
+    const c = this.ctx;
+    if (!c || !this.bufs.has('hall') || k === this.many) return;
+    this.many = k;
+    this.hall ??= this.round('hall');
+    this.hall.g.gain.setTargetAtTime(k * 0.05, c.currentTime, k ? 0.9 : 0.15);
+  }
   /** Hands going, 0..1. */
   clap(k: number): void {
     const c = this.ctx;
@@ -319,6 +351,25 @@ export class Sound {
     if (k <= 0) {
       this.gale.src.stop(now + 1.2);
       this.gale = null;
+    }
+  }
+  /** A long high note, for as long as `k` is above nought; `rate` tells one singer from another. */
+  sing(k: number, x = 0, rate = 1): void {
+    const c = this.ctx;
+    if (!c || !this.bufs.has('aria')) return;
+    if (!this.aria) {
+      if (k <= 0) return;
+      this.aria = this.round('aria');
+      this.aria.src.playbackRate.value = rate * 0.9;
+      this.aria.src.playbackRate.setTargetAtTime(rate, c.currentTime, 0.12);
+    }
+    const now = c.currentTime;
+    this.aria.g.gain.setTargetAtTime(0.4 * k * (1 - Math.min(0.3, Math.abs(x) * 0.1)), now, k > 0 ? 0.05 : 0.03);
+    if (k <= 0) {
+      // Whoever stops her hears it go.
+      this.aria.src.playbackRate.setTargetAtTime(rate * 0.6, now, 0.06);
+      this.aria.src.stop(now + 0.3);
+      this.aria = null;
     }
   }
   setVolume(v: number): void {

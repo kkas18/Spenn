@@ -6,7 +6,7 @@ import { disc, hard, marks, rect, star, stick, stroke } from '../gfx/shapes';
 import { BRIDGE } from '../sim/place';
 import type { Actor } from '../sim/types';
 import type { World } from '../sim/world';
-import { ActorView, air } from './actor';
+import { ActorView, air, knot } from './actor';
 
 import { RopeView, Strand } from './rope';
 
@@ -213,7 +213,7 @@ class Rig {
     this.cross.rotation.z = a;
     this.cross.scale.setScalar(this.k);
     this.grip.set(x - s * 0.47, y + c * 0.47, z);
-    const h = 0.8 * o.size,
+    const h = knot(o),
       top = v.set(o.x - Math.sin(R.th) * h, o.y + Math.cos(R.th) * h, o.z - 0.02).y,
       on = top < y - 0.12;
     this.lines.forEach((l, i) => {

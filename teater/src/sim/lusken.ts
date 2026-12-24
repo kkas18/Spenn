@@ -113,7 +113,8 @@ function snuff(w: World, a: Actor): void {
   wrap(w, a);
 }
 
-/** Gets his shadow round him, and is off. When half of him is gone it falls into three, and he is in one of them (not in Lett). */
+/** Gets his shadow round him, and is off. When half of him is gone it falls into three, and he is in one of them (not in Lett).
+ *  From his second visit on there are always others about, and they have borrowed the shapes of the rest of the cast: his has the ears. */
 function wrap(w: World, a: Actor): void {
   const p = go(a, 'slip', 0),
     T = TIME[w.mode];
@@ -126,8 +127,8 @@ function wrap(w: World, a: Actor): void {
   w.beam.r = T.lamp[half(a) ? 1 : 0] * 0.95 ** laps(w);
   [p.x, p.y] = nooks(w, a.x, a.y)[0]!;
   p.twins = [];
-  if (half(a) && w.mode === 'vanlig')
-    for (let i = 2 + Math.min(1, laps(w)); i > 0; i--) {
+  if ((half(a) || laps(w) > 0) && w.mode === 'vanlig')
+    for (let i = half(a) ? 2 + Math.min(1, laps(w)) : 2; i > 0; i--) {
       const [tx, ty] = nooks(w, a.x, a.y, [{ x: p.x, y: p.y }, ...p.twins.map((q) => ({ x: q.tx, y: q.ty }))])[0]!;
       p.twins.push({ x: a.x, y: a.y, tx, ty, wait: stay(w), burn: 0, gone: 0 });
     }

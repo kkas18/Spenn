@@ -241,10 +241,95 @@ export const CAST: Record<Creature, Role> = {
     growl: 0.1,
     suits: [{ a: '#cdb6f5', b: '#fff4fb', c: '#ff8fb4', iris: '#ffb01f', brow: '#5b3f8f' }],
   },
+  pysen: {
+    no: 'Pysen',
+    en: 'Puff',
+    size: 1,
+    hp: 1,
+    points: 60,
+    from: 7,
+    pace: 0.5,
+    moods: ['smug', 'laugh', 'glad'],
+    pitch: 1.05,
+    growl: 0.1,
+    suits: [
+      {
+        a: '#f2503f',
+        b: '#fff1d8',
+        c: '#2d6fd2',
+        iris: '#2f9be0',
+        brow: '#8c2020',
+        print: [7, 1, 1, 0],
+        not: ['skog'],
+      },
+      {
+        a: '#1fb3c6',
+        b: '#fff3c4',
+        c: '#e8463c',
+        iris: '#e8862a',
+        brow: '#0f5c70',
+        print: [7, 1, 1, 0],
+        not: ['slott', 'hav'],
+      },
+    ],
+  },
+  eskil: {
+    no: 'Eskil',
+    en: 'Jack',
+    size: 1,
+    hp: 1,
+    points: 90,
+    from: 9,
+    pace: 0.5,
+    moods: ['tease', 'laugh', 'smug'],
+    pitch: 1.3,
+    growl: 0.4,
+    suits: [
+      { a: '#4ecbb4', b: '#7a3fc8', c: '#ff8a2e', iris: '#e8463c', brow: '#b04a10', not: ['hav'] },
+      { a: '#ffcf4f', b: '#2f78d8', c: '#ef4470', iris: '#2f9b5f', brow: '#9c1f48', not: ['skog'] },
+    ],
+  },
+  aria: {
+    no: 'Aria',
+    en: 'Aria',
+    size: 1.06,
+    hp: 2,
+    points: 110,
+    from: 11,
+    pace: 0.4,
+    moods: ['smug', 'glad', 'wow'],
+    pitch: 1.6,
+    growl: 0,
+    suits: [
+      { a: '#fff4ea', b: '#b3203f', c: '#ff8db4', iris: '#2f9be0', brow: '#fff4ea', not: ['hav'] },
+      { a: '#544a78', b: '#129c96', c: '#ffcf4a', iris: '#ff9a2a', brow: '#d9cfff', not: ['natt'] },
+    ],
+  },
 };
 
 /** The ensemble: everybody the medal is about. */
 export const ENSEMBLE = (Object.keys(CAST) as Creature[]).filter((k) => !CAST[k].guest);
+/** Whoever has a place of their own on the page of the ensemble: the figures, and the three who stand on each other's shoulders. */
+export type Member = Exclude<Creature, 'dukke'> | 'tower';
+/** All of them, in the order one meets them, and the bosses last. */
+export const TROUPE: readonly Member[] = [
+  'lodden',
+  'prikk',
+  'klump',
+  'gele',
+  'flaks',
+  'dusk',
+  'blekk',
+  'slenga',
+  'abra',
+  'pysen',
+  'eskil',
+  'aria',
+  'tower',
+  'kong',
+  'snorre',
+  'lusken',
+];
 /** The suits (by number) that show up well in a set (test/colours.mjs). */
 export function wardrobe(kind: Creature, set: SetName): number[] {
   return CAST[kind].suits.flatMap((s, i) => (s.not?.includes(set) ? [] : [i]));

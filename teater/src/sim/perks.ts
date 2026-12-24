@@ -1,4 +1,4 @@
-import type { Food, PerkId } from './types';
+import type { Food, Offer, PerkId, TreatId } from './types';
 
 /** What can be picked between the acts. `every` is how often a special food
  *  comes up at each level. */
@@ -36,5 +36,9 @@ export const SPLASH = [0, 1.4, 1.75, 2.1],
 /** How far food bounces on to somebody else (metres). */
 export const REACH = 2.2;
 export const PERK_IDS = Object.keys(PERKS) as PerkId[];
+/** They fill up the signs when there are not three upgrades left to choose from: so many golden tomatoes, so much of the applause, so many points for each act there has been. */
+export const TREAT = { gilt: 2, clap: 0.5, purse: 150 } as const satisfies Record<TreatId, number>;
+export const TREAT_IDS = Object.keys(TREAT) as TreatId[];
+export const isTreat = (k: Offer): k is TreatId => k in TREAT;
 export const noPerks = (): Record<PerkId, number> =>
   Object.fromEntries(PERK_IDS.map((k) => [k, 0])) as Record<PerkId, number>;

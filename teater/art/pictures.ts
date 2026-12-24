@@ -1,19 +1,20 @@
 /** The small pictures on the pages: what each medal, mission and upgrade shows,
- *  and a sample of each curtain, drawn with the game's own figures and its own
- *  cloth. art/pictures.mjs saves them in public/img. */
+ *  a sample of each curtain, and a portrait of everybody in the ensemble, drawn
+ *  with the game's own figures and its own cloth. art/pictures.mjs saves them in
+ *  public/img. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAST } from '../src/actors/cast';
-import { Creature, CREATURES, loadModels, PROPS, setDetail } from '../src/actors/models';
+import { CAST, Member, TROUPE } from '../src/actors/cast';
+import { Creature, CREATURES, loadModels, model, PROPS, setDetail } from '../src/actors/models';
 import { FaceName, Puppet } from '../src/actors/puppet';
 import { Cut, hard, P2, paintMaterial, saw, soft } from '../src/gfx/boards';
 import { Curtain, LOOKS } from '../src/gfx/curtain';
 import { Lamp } from '../src/gfx/sets';
 import { disc, marks, star, stroke } from '../src/gfx/shapes';
-import { initShared, shared } from '../src/gfx/skin';
+import { initShared, makeLook, shared, skinMaterial } from '../src/gfx/skin';
 import { LEADS } from '../src/sim/day';
 import { PERK_IDS } from '../src/sim/perks';
-import { ACROSS, SHEET } from '../src/ui/dom';
+import { ACROSS, ROW, SHEET } from '../src/ui/dom';
 import { propMesh, rocketMesh } from '../src/view/food';
 import { perkIcon, PERK_COLOUR } from '../src/view/icons';
 import { Plate } from '../src/view/props';
@@ -855,6 +856,191 @@ const dish = (
   put(g, propMesh(k, false), s, x, y, z, r);
 };
 /** The stage: boards below, curtains at the sides. */
+// ------------------------------------------------------------ the ensemble
+
+/** Where they have their feet in the picture. */
+const FLOOR = -0.9;
+/** On its own feet, so large (`s`) that it fills the card. */
+function stands(g: THREE.Object3D, kind: Creature, face: FaceName, s: number, o: Pose = {}): Puppet {
+  const p = somebody(g, kind, face, { ...o, s });
+  p.group.position.y = (o.y ?? FLOOR) - (p.ex.foot ?? -(p.ex.radius ?? 0.6)) * CAST[kind].size * s;
+  return p;
+}
+/** A pan on its head, as in view/actor.ts. */
+function pan(p: Puppet): void {
+  const m = propMesh('panne', true, p.look),
+    r = (p.ex.radius ?? 0.6) / 0.8;
+  m.scale.setScalar(0.82 * r + 0.2);
+  m.position.set(0, (p.ex.top ?? 0.6) - 0.02 - p.restOf('head').y, 0.02);
+  m.rotation.set(-0.06, 0.6, 0.12, 'XYZ');
+  p.bones.head!.add(m);
+}
+/** A note, and its shadow. */
+const note = (x: number, y: number, r: number, c: string, low: string, a = 0): Cut => {
+  const at = (u: number, v: number): P2 => [
+    x + (u * Math.cos(a) - v * Math.sin(a)) * r,
+    y + (u * Math.sin(a) + v * Math.cos(a)) * r,
+  ];
+  return {
+    shape: [
+      soft([at(-0.62, -0.72), at(-0.3, -0.52), at(0.12, -0.6), at(0.1, -0.94), at(-0.26, -1.12), at(-0.62, -1)], 5),
+      hard([at(-0.06, -0.7), at(0.14, -0.7), at(0.14, 0.9), at(-0.06, 0.9)]),
+      soft([at(0, 0.92), at(0.34, 0.6), at(0.72, 0.34), at(0.56, -0.12), at(0.5, 0.24), at(0.1, 0.42)], 4),
+    ],
+    top: c,
+    low,
+    z: 1.1,
+    line: 0.03,
+  };
+};
+/** What he works his dolls with, and the threads that go down from it. */
+const cross = (x: number, y: number, a: number): Cut[] => {
+  const at = (u: number, v: number): P2 => [
+      x + u * Math.cos(a) - v * Math.sin(a),
+      y + u * Math.sin(a) + v * Math.cos(a),
+    ],
+    bar = (w: number, h: number, u: number, v: number, z: number): Cut => ({
+      shape: hard([at(u - w, v - h), at(u + w, v - h), at(u + w, v + h), at(u - w, v + h)]),
+      top: '#ffd79a',
+      low: '#c98a48',
+      z,
+      line: 0.028,
+    });
+  return [
+    marks(
+      [-0.26, 0, 0.26].map((u) => {
+        const [p, q] = at(u, 0);
+        return hard([
+          [p - 0.011, q],
+          [p + 0.011, q],
+          [p + 0.011, q - 0.84],
+          [p - 0.011, q - 0.84],
+        ]);
+      }),
+      '#fff3dc',
+      1.0,
+    ),
+    bar(0.05, 0.2, 0, 0.02, 1.04),
+    bar(0.32, 0.05, 0, 0.0, 1.08),
+  ];
+};
+const hips = (s: number, f: number, a: THREE.Vector3): [number, number, number] => [
+  a.x + s * f * 0.34,
+  a.y - f * 0.5,
+  0.34,
+];
+const wave = (s: number, f: number, a: THREE.Vector3): [number, number, number] =>
+  s > 0 ? [a.x + f * 0.5, a.y + f * 0.72, 0.16] : [a.x - f * 0.42, a.y - f * 0.6, 0.24];
+/** Everybody in the pose they are known by. */
+const COMPANY: Record<Member, (g: THREE.Group) => void> = {
+  lodden: (g) => {
+    stands(g, 'lodden', 'laugh', 1.12, { arms: wave, look: [0.1, 0], turn: -0.04 });
+  },
+  prikk: (g) => {
+    stands(g, 'prikk', 'wow', 0.86, { x: -0.58, z: -0.7, suit: 1, y: FLOOR + 0.12, arms: up });
+    stands(g, 'prikk', 'laugh', 0.86, { x: 0.6, z: -0.7, suit: 2, y: FLOOR + 0.12, arms: up });
+    stands(g, 'prikk', 'glad', 1.3, { z: 0.3, arms: wave });
+  },
+  klump: (g) => {
+    pan(stands(g, 'klump', 'smug', 0.92, { arms: hips }));
+  },
+  gele: (g) => {
+    stands(g, 'gele', 'tease', 1.14, { arms: up });
+  },
+  flaks: (g) => {
+    const p = somebody(g, 'flaks', 'laugh', {
+      s: 0.98,
+      y: -0.02,
+      turn: 0.1,
+      arms: (s, f, a) => [a.x + s * f * 0.5, a.y - f * 0.6, 0.2],
+    });
+    p.flapAmp = 0.8;
+    p.flap = 1.1;
+    for (let i = 0; i < 24; i++) p.update(1 / 60);
+  },
+  dusk: (g) => {
+    const p = stands(g, 'dusk', 'smug', 0.86, {
+        y: FLOOR + 0.02,
+        arms: (s, f, a) => (s > 0 ? [0.5, 0.36, 0.26] : [a.x - f * 0.5, a.y - f * 0.35, 0.3]),
+      }),
+      l = makeLook('#f0487f', '#efdcc2', '#8a2f4f'),
+      m = new THREE.Mesh(model('paraply').geo, skinMaterial(l));
+    l.uPattern.value.set(5, 1, 1, 0);
+    l.uLine.value *= 1.25;
+    m.castShadow = true;
+    m.position.set(0.5, 1.3, 0.2);
+    m.rotation.set(-0.05, 0, 0.06);
+    p.group.add(m);
+  },
+  blekk: (g) => {
+    stands(g, 'blekk', 'blow', 0.98, { arms: up });
+    g.add(
+      flat(
+        ...[
+          { shape: disc(0.09, 0.78, -0.06, 22), top: '#3a2a78', low: '#1a1038', z: 1, line: 0.03 },
+          { shape: disc(0.055, 0.92, 0.16, 18), top: '#3a2a78', low: '#1a1038', z: 1, line: 0.03 },
+          { shape: disc(0.06, -0.86, 0.04, 18), top: '#3a2a78', low: '#1a1038', z: 1, line: 0.03 },
+        ],
+      ),
+    );
+  },
+  slenga: (g) => {
+    stands(g, 'slenga', 'laugh', 0.94, {
+      arms: (s, f, a) => (s > 0 ? [a.x + f * 0.42, a.y + f * 0.42, 0.34] : [a.x - f * 0.3, a.y - f * 0.5, 0.36]),
+      look: [0.5, 0.2],
+    });
+    tomato(g, 0.86, 0.72, 0.34, 0.8, 0.1);
+  },
+  abra: (g) => {
+    stands(g, 'abra', 'smug', 0.78, {
+      arms: (s, f, a) => (s > 0 ? [a.x + f * 0.55, a.y + f * 0.6, 0.2] : [a.x - f * 0.35, a.y - f * 0.4, 0.4]),
+    });
+    g.add(flat(gold(0.13, 0.8, 0.42, 1, 0.2), gold(0.08, 0.96, 0.12, 1, -0.2), gold(0.07, 0.62, 0.72, 1, 0.4)));
+  },
+  pysen: (g) => {
+    stands(g, 'pysen', 'smug', 1.02, { arms: (s, f, a) => [s * 0.72, a.y - f * 0.16, 0.4] });
+  },
+  eskil: (g) => {
+    const p = stands(g, 'eskil', 'laugh', 0.76, { arms: up, y: FLOOR });
+    p.out.set(1);
+    p.lid.set(1);
+    p.bend.set(0.18);
+    for (let i = 0; i < 40; i++) p.update(1 / 60);
+  },
+  aria: (g) => {
+    const p = stands(g, 'aria', 'scream', 0.66, {
+      look: [0.2, 0.7],
+      arms: (s, f, a) => (s > 0 ? [a.x + f * 0.72, a.y + f * 0.3, 0.2] : [0.06, a.y - 0.05, 0.5]),
+    });
+    p.neck.set(0.5);
+    for (let i = 0; i < 20; i++) p.update(1 / 60);
+    g.add(
+      flat(note(0.72, 0.62, 0.2, '#ffe27a', '#f0a030', 0.12), note(-0.74, 0.44, 0.15, '#ff9fc0', '#d8486a', -0.16)),
+    );
+  },
+  tower: (g) => {
+    for (let i = 0; i < 3; i++)
+      stands(g, 'lodden', (['smug', 'laugh', 'wow'] as const)[i]!, 0.5, {
+        suit: 1,
+        y: FLOOR + i * 0.63,
+        z: -i * 0.4,
+        turn: [0, 0.05, -0.07][i]!,
+        x: [0, 0, -0.03][i]!,
+        arms: i < 2 ? (s) => [s * 0.62, 0.62, -0.1] : (s, f, a) => [a.x + s * f * 0.72, a.y + f * 0.24 * s, 0.15],
+      });
+  },
+  kong: (g) => {
+    stands(g, 'kong', 'laugh', 0.52, { arms: hips, look: [0, -0.1] });
+  },
+  snorre: (g) => {
+    stands(g, 'snorre', 'smug', 0.6, { arms: (s, f, a) => [a.x + s * f * 0.5, a.y + f * 0.16, 0.42] });
+    g.add(flat(...[-1, 1].flatMap((s) => cross(s * 0.6, 0.12, s * 0.12))));
+  },
+  lusken: (g) => {
+    stands(g, 'lusken', 'laugh', 0.92, { arms: (s, f, a) => [s * 0.2, a.y - f * 0.18, 0.5], look: [0.3, 0] });
+  },
+};
+
 const boards = (): THREE.Mesh => {
   const m = flat(
     {
@@ -1130,6 +1316,22 @@ function rays(d: CanvasRenderingContext2D, W: number, H: number, c: string): voi
   d.fillRect(0, 0, W, H);
 }
 
+/** What of a picture there is anything on. */
+function inked(d: ImageData): [number, number, number, number] {
+  let x0 = d.width,
+    y0 = d.height,
+    x1 = 0,
+    y1 = 0;
+  for (let y = 0; y < d.height; y++)
+    for (let x = 0; x < d.width; x++)
+      if (d.data[(y * d.width + x) * 4 + 3]! > 12) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x + 1);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y + 1);
+      }
+  return [x0, y0, x1, y1];
+}
 void (async () => {
   const ask = new URLSearchParams(location.search),
     CELL = Number(ask.get('cell') ?? 176),
@@ -1167,6 +1369,54 @@ void (async () => {
     PICS[n]!(g);
     r.render(scene, cam);
     c.drawImage(r.domElement, (i % COLS) * CELL, Math.floor(i / COLS) * CELL, CELL, CELL);
+  }
+  // The ensemble, in rows of four and large enough to stand in the spotlight.
+  const BIG = Number(ask.get('big') ?? 320),
+    troupe = document.createElement('canvas'),
+    e = troupe.getContext('2d')!;
+  troupe.width = ROW * BIG;
+  troupe.height = Math.ceil(TROUPE.length / ROW) * BIG;
+  e.imageSmoothingQuality = 'high';
+  const L = BIG * 3,
+    look = Object.assign(document.createElement('canvas'), { width: L, height: L }).getContext('2d', {
+      willReadFrequently: true,
+    })!;
+  r.setSize(L, L);
+  for (const [i, m] of TROUPE.entries()) {
+    const scene = new THREE.Scene(),
+      g = new THREE.Group(),
+      cam = new THREE.PerspectiveCamera(16, 1, 0.1, 60);
+    cam.position.set(0, 0.3, 1.7 / Math.tan((8 * Math.PI) / 180));
+    scene.add(g);
+    const key = new THREE.DirectionalLight('#ffffff', 1);
+    key.position.set(-3, 6, 8);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, { left: -2, right: 2, top: 3, bottom: -2 });
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.03;
+    scene.add(key);
+    shared.uTime.value = 1;
+    COMPANY[m](g);
+    r.render(scene, cam);
+    // Whatever size they are, they fill the card, and stand on its lower edge.
+    look.clearRect(0, 0, L, L);
+    look.drawImage(r.domElement, 0, 0);
+    const [x0, y0, x1, y1] = inked(look.getImageData(0, 0, L, L)),
+      k = Math.min((BIG * 0.95) / (x1 - x0), (BIG * 0.95) / (y1 - y0)),
+      w = (x1 - x0) * k,
+      hh = (y1 - y0) * k;
+    e.drawImage(
+      r.domElement,
+      x0,
+      y0,
+      x1 - x0,
+      y1 - y0,
+      ((i % ROW) + 0.5) * BIG - w / 2,
+      (Math.floor(i / ROW) + 0.975) * BIG - hh,
+      w,
+      hh,
+    );
   }
   // The samples: the lower end of the closed curtain, where the two halves meet.
   const W = 176,
@@ -1230,6 +1480,7 @@ void (async () => {
     names: SHEET,
     sheet: sheet.toDataURL(ask.has('png') ? 'image/png' : 'image/webp', 0.9),
     cloth: cloth.toDataURL(ask.has('png') ? 'image/png' : 'image/webp', 0.88),
+    troupe: troupe.toDataURL(ask.has('png') ? 'image/png' : 'image/webp', 0.88),
     ready: true,
   });
 })();

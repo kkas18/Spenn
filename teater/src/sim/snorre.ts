@@ -1,6 +1,7 @@
 import { clamp, lerp } from '../core/math';
-import { BRIDGE, SHOT_G } from './place';
+import { BRIDGE } from './place';
 import { go, laps } from './plot';
+import type { Creature } from '../actors/models';
 import type { Actor } from './types';
 import type { World } from './world';
 
@@ -22,6 +23,9 @@ const SHARE = 0.5,
   TAKE = 0.35,
   COME = 0.55,
   PAIR = 2;
+/** The second time he comes he has no dolls left, and has strung up those who happened to be about. They can be hit like
+ *  anybody else, but they are not to be sneezed at; and their threads can still be shot off. */
+const CAST: readonly Creature[] = ['klump', 'lodden', 'slenga', 'pysen'];
 /** Where they hang, however many there are. */
 const SPOTS: Record<number, readonly number[]> = { 2: [-0.95, 0.95], 3: [-1.6, 0, 1.6], 4: [-1.68, -0.56, 0.56, 1.68] };
 
@@ -122,8 +126,10 @@ function deal(w: World, a: Actor): void {
   p.n++;
   a.face = 'smug';
   l.forEach((x, i) => {
-    const o = w.make('dukke', x);
-    o.suit = (i + p.n - 1) % 4;
+    const real = laps(w) > 0 && !easy,
+      o = w.make(real ? CAST[(i + p.n) % CAST.length]! : 'dukke', x);
+    if (!real) o.suit = (i + p.n - 1) % 4;
+    else o.face = 'scared';
     o.phase = 'hang';
     o.nextGag = 1e9;
     o.rope = { ax: x, len: 0, th: 0, om: 0, drive: 0.05, tick: 0, top: BRIDGE.cross };
@@ -229,7 +235,7 @@ export function perch(w: World, a: Actor, h: number, still: boolean): void {
     if (s.id < 0 || s.vz >= 0 || s.z < a.z || s.z > 4.6) continue;
     const t = (a.z - s.z) / s.vz,
       x = s.x + s.vx * t,
-      y = s.y + s.vy * t - (SHOT_G * t * t) / 2;
+      y = s.y + s.vy * t - (w.pull * t * t) / 2;
     if (Math.abs(x - a.x) > 0.8 || y < BRIDGE.high - 0.15 || y > 8.4) continue;
     // With his nose behind the board he cannot see what he is doing.
     w.setGag(a, 'duck', 0.6);

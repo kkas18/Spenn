@@ -1,5 +1,4 @@
-import { ENSEMBLE } from '../actors/cast';
-import type { Creature } from '../actors/models';
+import { ENSEMBLE, Member } from '../actors/cast';
 import { PERK_IDS } from './perks';
 import type { World } from './world';
 
@@ -163,11 +162,14 @@ export const FEATS = [
   'guest',
 ] as const;
 export type FeatId = (typeof FEATS)[number];
-/** What is remembered from run to run: which kinds have been sent off, and on how many days the challenge of the day has been played. */
+/** How many of each have been sent off, all in all. */
+export type Sent = Partial<Record<Member, number>>;
+/** What is remembered from run to run: who has been sent off, and on how many days the challenge of the day has been played. */
 export interface Life {
-  cast: readonly Creature[];
+  off: Sent;
   days: number;
 }
+const gone = (l: Life): number => ENSEMBLE.filter((k) => l.off[k as Member]).length;
 /** The numbers in the rules, so the texts can say the same. */
 export const FEAT = {
   chain: 7,
@@ -191,7 +193,7 @@ const IF: Record<Exclude<FeatId, 'nose'>, (w: World, l: Life, end: boolean) => b
   // Every act so far, from the first one on.
   clean: (w, _l, end) => end && w.state === 'clear' && w.act.n >= FEAT.clean && w.tally.clean >= w.act.n,
   chef: (w) => PERK_IDS.some((k) => k !== 'bun' && w.perks[k] >= FEAT.stars),
-  cast: (_w, l) => l.cast.length >= FEAT.cast,
+  cast: (_w, l) => gone(l) >= FEAT.cast,
   // In Lett the food finds its way by itself.
   sharp: (w, _l, end) =>
     end && w.mode === 'vanlig' && w.tally.aimed >= FEAT.shots && w.tally.missed <= w.tally.aimed * 0.1,
@@ -212,9 +214,34 @@ export function owed(bestAct: number): FeatId[] {
 }
 /** How far one has come with those that take time: so many of so many. */
 export function part(id: FeatId, l: Life): [number, number] | null {
-  return id === 'cast'
-    ? [Math.min(l.cast.length, FEAT.cast), FEAT.cast]
-    : id === 'guest'
-      ? [Math.min(l.days, FEAT.days), FEAT.days]
-      : null;
+  return id === 'cast' ? [gone(l), FEAT.cast] : id === 'guest' ? [Math.min(l.days, FEAT.days), FEAT.days] : null;
 }
+
+// ------------------------------------------------------------ the ensemble
+
+/** So many of them for each star. An ordinary run brings a hundred of some and hardly one of others: about one run
+ *  for the first, five for the second and twenty-five for the third (measured: test/career.ts). */
+const MANY = [100, 500, 2500] as const,
+  OFTEN = [25, 125, 600] as const,
+  SOME = [10, 50, 250] as const,
+  FEW = [5, 25, 100] as const,
+  ONE = [1, 5, 25] as const;
+export const STARS: Record<Member, readonly [number, number, number]> = {
+  lodden: MANY,
+  prikk: MANY,
+  gele: MANY,
+  dusk: OFTEN,
+  slenga: OFTEN,
+  flaks: OFTEN,
+  klump: OFTEN,
+  blekk: SOME,
+  abra: SOME,
+  pysen: SOME,
+  eskil: SOME,
+  aria: FEW,
+  tower: ONE,
+  kong: ONE,
+  snorre: ONE,
+  lusken: ONE,
+};
+export const stars = (m: Member, off: Sent): number => STARS[m].filter((k) => (off[m] ?? 0) >= k).length;

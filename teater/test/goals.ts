@@ -10,6 +10,7 @@ import {
   FEATS,
   fill,
   goalOf,
+  Life,
   mark,
   missions,
   nearest,
@@ -19,12 +20,17 @@ import {
   QUESTS,
   Quests,
   reach,
+  Sent,
   SLOTS,
   STALE,
+  STARS,
+  stars,
 } from '../src/sim/goals';
 import { Dice } from '../src/core/math';
 import { noPerks, PERK_IDS, PERKS } from '../src/sim/perks';
-import type { Mode } from '../src/sim/types';
+import type { Mode, PerkId } from '../src/sim/types';
+import { CAST, ENSEMBLE, TROUPE } from '../src/actors/cast';
+import type { Creature } from '../src/actors/models';
 import { noTally, World } from '../src/sim/world';
 import { HANDS, play } from './bot';
 import { done, is, it, same } from './check';
@@ -124,7 +130,7 @@ it('the signs of a day are the same for everybody, but for those that are full',
         is(x.length === 3 && new Set(x).size === 3, 'three of them');
         const c = World.of(d, m);
         c.act.n = n;
-        c.perks[x[0]!] = 99;
+        c.perks[x[0] as PerkId] = 99;
         const z = c.offer();
         same(z.slice(0, 2), x.slice(1), `${m} ${d}, act ${n}: the full one steps aside`);
         is(!z.includes(x[0]!), 'it is not offered');
@@ -217,7 +223,7 @@ it('missions and medals never change how the run goes', () => {
             w,
             e.some((x) => x.t === 'over'),
           );
-          earned(won, w, { cast: [], days: 0 }, false);
+          earned(won, w, { off: {}, days: 0 }, false);
           nearest(q, w);
         });
       same([with_.w.score, with_.act, with_.acts], [plain.w.score, plain.act, plain.acts], `seed ${s} ${m}`);
@@ -377,13 +383,8 @@ it('curtains: one from the start, and each new one takes more', () => {
 // ------------------------------------------------------------ the medals
 
 it('each medal is won by just what it says, and by no less', () => {
-  const life = { cast: [] as never[], days: 0 },
-    get = (
-      f: (w: World) => void,
-      end = false,
-      l: { cast: readonly never[]; days: number } = life,
-      m: Mode = 'vanlig',
-    ): FeatId[] => {
+  const life: Life = { off: {}, days: 0 },
+    get = (f: (w: World) => void, end = false, l = life, m: Mode = 'vanlig'): FeatId[] => {
       const w = new World(1, m);
       w.act.n = 1;
       w.state = 'play';
@@ -466,13 +467,14 @@ it('each medal is won by just what it says, and by no less', () => {
     ['air'],
     'air',
   );
-  const five =
-    (k: number) =>
-    (w: World): void => {
-      w.act.n = FEAT.clean;
-      w.state = 'clear';
-      w.tally.clean = k;
-    };
+  const all: Sent = Object.fromEntries(ENSEMBLE.map((k) => [k, 1])),
+    five =
+      (k: number) =>
+      (w: World): void => {
+        w.act.n = FEAT.clean;
+        w.state = 'clear';
+        w.tally.clean = k;
+      };
   same(get(five(FEAT.clean), true), ['first', 'clean'], 'clean');
   same(get(five(FEAT.clean - 1), true), ['first'], 'not quite clean');
   same(
@@ -490,17 +492,17 @@ it('each medal is won by just what it says, and by no less', () => {
     'chef',
   );
   same(
-    get(() => {}, false, { cast: Array(FEAT.cast).fill('lodden') as never[], days: 0 }),
+    get(() => {}, false, { off: all, days: 0 }),
     ['cast'],
     'cast',
   );
   same(
-    get(() => {}, false, { cast: Array(FEAT.cast - 1).fill('lodden') as never[], days: FEAT.days - 1 }),
+    get(() => {}, false, { off: { ...all, aria: 0, tower: 9, snorre: 9 }, days: FEAT.days - 1 }),
     [],
-    'nine kinds, six days',
+    'one of them never, six days',
   );
   same(
-    get(() => {}, false, { cast: [], days: FEAT.days }),
+    get(() => {}, false, { off: {}, days: FEAT.days }),
     ['guest'],
     'guest',
   );
@@ -544,16 +546,16 @@ it('what the old records show is not asked for again', () => {
 });
 it('somebody good wins all that can be won by shooting in a dozen runs', () => {
   const won: Partial<Record<FeatId, number>> = {},
-    cast: string[] = [];
+    off: Sent = {};
   for (let i = 1; i <= 12; i++)
     // (One who is quick, and one who takes the time: the quick one is done with the king before he can burp.)
     play(i + 900, i % 2 ? HANDS.keen : HANDS.sure, 'vanlig', 16, (w, e) => {
-      for (const k of w.felled) if (!cast.includes(k)) cast.push(k);
+      for (const [m, n] of w.felled) off[m] = (off[m] ?? 0) + n;
       w.felled.clear();
       for (const f of earned(
         won,
         w,
-        { cast: cast as never[], days: 0 },
+        { off, days: 0 },
         e.some((x) => x.t === 'clear' || x.t === 'over'),
       ))
         won[f] = i;
@@ -564,5 +566,37 @@ it('somebody good wins all that can be won by shooting in a dozen runs', () => {
       .join('  ')}`,
   );
   for (const f of FEATS) if (!['nose', 'sharp', 'guest'].includes(f)) is(won[f], `${f} was not won`);
+});
+it('everybody on the page of the ensemble has three stars to win, one after the other', () => {
+  for (const m of TROUPE) {
+    const [a, b, c] = STARS[m];
+    is(a > 0 && a < b && b < c, m);
+    same(
+      [0, a - 1, a, b, c - 1, c, c * 9].map((n) => stars(m, { [m]: n })),
+      [0, 0, 1, 2, 2, 3, 3],
+      m,
+    );
+  }
+  same(stars('lodden', {}), 0, 'nobody yet');
+  same(TROUPE.length, new Set(TROUPE).size, 'nobody twice');
+  same(
+    (Object.keys(CAST) as Creature[]).filter((k) => !(TROUPE as readonly string[]).includes(k)),
+    ['dukke'],
+    'nobody left out but the dolls',
+  );
+});
+it('how many of each go is counted, and a tower only when all of it goes', () => {
+  const n: Sent = {},
+    w = new World(3, 'vanlig'),
+    count = (): void => {
+      for (const [m, k] of w.felled) n[m] = (n[m] ?? 0) + k;
+      w.felled.clear();
+    };
+  play(3, HANDS.sure, 'vanlig', 4, count, w);
+  const all = Object.values(n).reduce((s, k) => s + k, 0);
+  same(all, w.kos, 'together they are all that have been sent off, as long as there are no dolls');
+  is((n.lodden ?? 0) > 5 && !n.tower && !n.kong, `the usual ones: ${JSON.stringify(n)}`);
+  play(3, HANDS.sure, 'vanlig', 5, count, w);
+  same(n.kong, 1, 'and the King');
 });
 done();

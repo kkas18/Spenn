@@ -40,7 +40,7 @@ export class Shades {
       this.at.setXYZW(n++, x, z, r * (1.05 - 0.45 * k), 0.42 - 0.26 * k);
     };
     for (const a of actors)
-      if (a.id > 0 && a.phase !== 'exit' && a.phase !== 'bridge' && a.phase !== 'shade') {
+      if (a.id > 0 && !a.under && a.phase !== 'exit' && a.phase !== 'bridge' && a.phase !== 'shade') {
         const p = real.get(a.id)?.at;
         put(p?.x ?? a.x, p?.z ?? a.z, a.rx * (a.phase === 'down' ? 1.25 : 1), Math.max(0, (p?.y ?? a.y) - a.foot));
       }

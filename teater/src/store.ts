@@ -1,8 +1,7 @@
-import { ENSEMBLE } from './actors/cast';
-import type { Creature } from './actors/models';
+import { Member, TROUPE } from './actors/cast';
 import type { Look } from './gfx/quality';
 import { isDay } from './sim/day';
-import { CLOTHS, cloths, FeatId, FEATS, fill, missions, newQuests, QUEST_IDS, Quests, SLOTS } from './sim/goals';
+import { CLOTHS, cloths, FeatId, FEATS, fill, missions, newQuests, QUEST_IDS, Quests, Sent, SLOTS } from './sim/goals';
 import type { Mode } from './sim/types';
 import { noTally, Snapshot, Tally } from './sim/world';
 import type { Lang } from './ui/text';
@@ -43,9 +42,9 @@ export interface Saved {
   day: Daily;
   /** Three missions for each way of playing. */ quests: Record<Mode, Quests>;
   /** The medals, and the day each was won. */ won: Partial<Record<FeatId, number>>;
-  /** The kinds of monsters that have been sent off. */ cast: Creature[];
+  /** How many of each have been sent off. */ off: Sent;
   /** Which curtain hangs there. */ cloth: number;
-  /** Medals and curtains nobody has looked at yet (curtains as c1, c2 ...). */ news: string[];
+  /** What nobody has looked at yet: medals, curtains (c1, c2 ...) and new faces (m:pysen ...). */ news: string[];
   /** How much this phone was found to manage. */ look: Look | null;
 }
 const KEY = 'spenn.teater.v1',
@@ -76,11 +75,14 @@ export const fresh = (): Saved => ({
   day: { on: 0, best: none(), runs: noRuns(), days: 0, last: 0 },
   quests: { vanlig: newQuests(), lett: newQuests() },
   won: {},
-  cast: [],
+  off: {},
   cloth: 0,
   news: [],
   look: null,
 });
+/** How somebody one has met is noted in `seen` and `news`. */
+export const face = (m: Member): string => `m:${m}`;
+export const met = (s: Saved, m: Member): boolean => s.seen.includes(face(m)) || !!s.off[m];
 const n = (v: unknown, lo: number, hi: number, dd: number): number =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dd,
   int = (v: unknown, hi = 1e9): number => Math.floor(n(v, 0, hi, 0));
@@ -210,13 +212,21 @@ export function mend(x: unknown): Saved {
   for (const m of MODES) d.quests[m] = quests(obj(s.quests)[m], d.plays);
   const w = obj(s.won);
   for (const id of FEATS) if (isDay(w[id])) d.won[id] = w[id];
-  d.cast = ENSEMBLE.filter((k) => list(s.cast).includes(k));
+  // (Before 9.5 it was only known who, not how many.)
+  const o_ = obj(s.off),
+    old = list(obj(x).cast);
+  for (const m of TROUPE) {
+    const k = Math.max(int(o_[m]), old.includes(m) ? 1 : 0);
+    if (k) d.off[m] = k;
+  }
   d.cloth = Math.min(int(s.cloth, CLOTHS.length - 1), cloths(missions(Object.values(d.quests))) - 1);
   d.news = list(s.news)
     .filter(
       (q): q is string =>
         typeof q === 'string' &&
-        (q in d.won || (/^c\d$/.test(q) && Number(q[1]) < cloths(missions(Object.values(d.quests))))),
+        (q in d.won ||
+          (/^c\d$/.test(q) && Number(q[1]) < cloths(missions(Object.values(d.quests)))) ||
+          TROUPE.some((m) => q === face(m) && met(d, m))),
     )
     .slice(0, 40);
   const l = obj(s.look),

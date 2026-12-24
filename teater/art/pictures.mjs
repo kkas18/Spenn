@@ -1,4 +1,4 @@
-// node art/pictures.mjs: draws the pictures of the medals, missions, upgrades and curtains, and the posters of the day.
+// node art/pictures.mjs: draws the pictures of the medals, missions, upgrades, curtains and ensemble, and the posters of the day.
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,7 @@ if (!bad)
   for (const [k, f] of [
     ['sheet', 'tegn'],
     ['cloth', 'tepper'],
+    ['troupe', 'trupp'],
   ]) {
     const d = Buffer.from((await p.evaluate(`window.${k}`)).split(',')[1], 'base64'),
       to = png ? `${W}/${f}.png` : at(`../public/img/${f}.webp`);

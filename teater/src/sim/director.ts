@@ -1,7 +1,7 @@
 import { Dice } from '../core/math';
-import { CAST } from '../actors/cast';
+import { CAST, Member } from '../actors/cast';
 import type { Creature } from '../actors/models';
-import { bossOf, isBoss } from './bosses';
+import { boss as chief, bossOf, isBoss } from './bosses';
 import { LANES, ROWS } from './place';
 import type { Mode, Twist } from './types';
 export { bossOf, isBoss };
@@ -16,6 +16,7 @@ export interface Cue {
   n: number;
   row: number;
   peek: boolean;
+  /** Three of them on each other's shoulders, over the floor. */ tower?: boolean;
 }
 export interface Act {
   n: number;
@@ -36,15 +37,27 @@ export const setOf = (n: number): 'natt' | 'skog' | 'slott' | 'hav' | 'godteri' 
   return (['natt', 'skog', 'hav', 'godteri'] as const)[k % 4]!;
 };
 
-/** From act six on something goes wrong twice between two bosses: the lamps go out once, and once there is a storm. Never in Lett. */
+/** From this act on it can happen that nothing weighs anything. In Lett nothing else ever goes wrong. */
+export const MOON: Record<Mode, number> = { vanlig: 16, lett: 8 };
+/** From act six on something goes wrong twice between two bosses: the lamps go out once, and once there is a storm; and later on nothing
+ *  weighs anything in place of one of them. */
 export function twistOf(n: number, seed: number, mode: Mode): Twist | null {
-  if (mode === 'lett' || n < 6 || isBoss(n)) return null;
-  const d = new Dice(seed * 613 + Math.floor(n / 5) * 9973),
+  if (n < 6 || isBoss(n)) return null;
+  const five = Math.floor(n / 5),
+    d = new Dice(seed * 613 + five * 9973),
     dark = d.chance(0.5),
     k = n % 5,
-    one = 1 + d.i(2),
-    two = 3 + d.i(2);
-  return k === one ? (dark ? 'dark' : 'storm') : k === two ? (dark ? 'storm' : 'dark') : null;
+    a = d.i(2),
+    b = d.i(2),
+    // As long as there are new ones to meet they take turns: one act brings somebody, and in the next something goes wrong.
+    one = five === 2 ? 2 : five === 1 ? 1 : 1 + a,
+    two = five === 2 ? 4 : five === 1 ? 3 : 3 + b,
+    moon = n >= MOON[mode];
+  if (mode === 'lett') return moon && k === (five === 1 ? two : one) ? 'moon' : null;
+  // (The first time it comes at once.)
+  if (moon && k === (five === 3 ? 1 : one)) return 'moon';
+  if (k === one && !(moon && five === 3)) return dark ? 'dark' : 'storm';
+  return k === two ? (dark ? 'storm' : 'dark') : null;
 }
 /** What it costs to dare: so many more of them, so many more at a time. The prize: double points, and one bun more for those who lose none.
  *  (An extra sign was too much: measured, those who always dared then got further than those who never did.) */
@@ -55,6 +68,7 @@ export const canDare = (n: number, mode: Mode): boolean => mode === 'vanlig' && 
 export function twists(n: number, seed: number, mode: Mode, dared = false): Twist[] {
   const own = twistOf(n, seed, mode);
   if (!dared || !canDare(n, mode)) return own ? [own] : [];
+  if (own === 'moon') return ['moon', 'dark'];
   return own ? ['dark', 'storm'] : [new Dice(seed * 401 + n * 7919).chance(0.5) ? 'dark' : 'storm'];
 }
 
@@ -116,13 +130,29 @@ const COST: Partial<Record<Creature, number>> = {
   blekk: 2.4,
   slenga: 2.4,
   abra: 2.6,
+  pysen: 0.9,
+  eskil: 1.8,
+  aria: 2.2,
 };
+/** Those who come later on have the stage to themselves for a while in the act they first appear in (seconds). */
+const HELLO = 4.6;
+/** Three acrobats on each other's shoulders: from which act on, how dear they are, and how often it is they. */
+export const TOWER = { from: 13, cost: 2.6, often: 0.14 };
+/** The first act in which somebody can be met. (When a boss is on, he brings nobody new.) */
+export const debut = (m: Member): number => {
+  if (m === 'tower') return TOWER.from;
+  const n = CAST[m].from;
+  return isBoss(n) && !chief(m) ? n + 1 : n;
+};
+/** So many acts apart one more at a time may be about, and the waits get shorter still, once everything else has stopped rising. */
+const LATE = { from: 14, cap: 3, gap: 0.96 };
 
 /** How much of the waiting in the first acts is left for somebody who knows them. */
 const BRISK = 0.5;
 export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = [], dared = false, brisk = false): Act {
   const easy = mode === 'lett',
-    cap = Math.min(easy ? 5 : 11, (easy ? 2 : 4) + Math.floor(n / 2));
+    late = Math.max(0, n - LATE.from),
+    cap = Math.min((easy ? 5 : 11) + Math.min(3, Math.floor(late / LATE.cap)), (easy ? 2 : 4) + Math.floor(n / 2));
   const cue = (kind: Creature, gap: number, lane: number, row: number, k = 1): Cue => {
     const peek = row > 2,
       r = Math.min(row, 2);
@@ -181,21 +211,47 @@ export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = 
     return { ...act(cues, true, false), ...(easy ? {} : { cap: Math.min(cap, 4 + Math.floor(n / 10)) }) };
   }
   let left = 11 + n * 2.6 + Math.max(0, n - 6) * 1.2;
-  const gap = Math.max(0.34, 1.9 - n * 0.135);
+  const gap = Math.max(0.34, 1.9 - n * 0.135) * LATE.gap ** late,
+    tower = (g: number): Cue => ({ ...cue('lodden', g, d.pick([0, 4]), 1), tower: true });
   let was: Creature | null = null,
     lane = 2,
-    inkers = 0;
+    inkers = 0,
+    divas = 0,
+    towers = 0;
+  // Somebody new comes on first, and alone.
+  const fresh = pool.find((k) => CAST[k].from === n);
+  if (fresh || n === TOWER.from) {
+    cues.push(fresh ? cue(fresh, 0, d.pick([1, 3]), 0) : tower(0));
+    left -= fresh ? COST[fresh]! : TOWER.cost;
+    if (fresh === 'aria') divas++;
+    if (!fresh) towers++;
+    was = fresh ?? null;
+  }
   while (left > 0) {
+    if (n >= TOWER.from && towers < 1 + Math.floor(n / 20) && d.chance(TOWER.often)) {
+      towers++;
+      left -= TOWER.cost;
+      cues.push(tower(gap * d.f(0.8, 1.4)));
+      continue;
+    }
     // Lodden is always about; the others in turn, never the same twice.
     let k: Creature = d.chance(0.26) ? 'lodden' : d.pick(pool);
     if (k === was && k !== 'lodden') k = d.pick(pool);
     if (k === 'blekk' && ++inkers > 2) k = 'lodden';
+    if (k === 'aria' && ++divas > 1 + Math.floor(n / 18)) k = 'lodden';
     was = k;
     let l = d.i(5);
     if (l === lane) l = (l + 2) % 5;
     lane = l;
     left -= COST[k]!;
     cues.push(cue(k, cues.length ? gap * d.f(0.55, 1.4) : 0, l, row(k), k === 'prikk' ? 3 : 1));
+  }
+  if ((fresh || n === TOWER.from) && cues[1]) {
+    cues[1].gap = HELLO * (brisk ? 0.7 : 1) * (easy ? 1.35 : 1);
+    // And once more later on, if nobody happened to think of it.
+    const at = Math.floor(cues.length * 0.6);
+    if (fresh && at > 1 && !cues.slice(1).some((c) => c.kind === fresh))
+      cues.splice(at, 0, cue(fresh, cues[at]!.gap, d.pick([1, 3]), row(fresh)));
   }
   return act(cues, false, d.chance(0.6));
 }

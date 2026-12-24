@@ -170,12 +170,13 @@ vec3 creatureColour() {
   float m = clamp(vMask.x + vMask.y + vMask.z, 0.0, 1.0);
   vec3 a = uA, b = uB;
   // A print in the third colour. x: 1 spots, 2 stripes, 3 hearts, 4 a melon's
-  // rind, 5 the seams of an umbrella, 6 a sailor's shirt and the trousers under it; y: how strong; z: scale; w: on the first
-  // (0) or the second colour (1).
+  // rind, 5 the seams of an umbrella, 6 a sailor's shirt and the trousers under it, 7 the panels of a ball; y: how strong;
+  // z: scale; w: on the first (0) or the second colour (1).
   if (uPattern.y > 0.0) {
     vec2 q = vec2(atan(vRest.x, vRest.z) * 0.95, vRest.y) * uPattern.z; q.x += floor(q.y) * 0.5; vec2 g = fract(q) - 0.5; float k;
     if (uPattern.x < 1.5) k = crisp(0.30 - length(g + (n.xy - 0.5) * 0.35));
     else if (uPattern.x < 2.5) k = crisp(sin(vRest.y * 3.6 * uPattern.z + n.x * 5.0 + abs(vRest.x) * 2.5) - 0.35);
+    else if (uPattern.x > 6.5) { float an = atan(vRest.x, vRest.z), p = cos(3.0 * an - 0.534 * sin(an)); a = mix(a, uB, crisp(p)); a *= mix(0.30, 1.0, crisp(abs(p) * length(vRest.xz) - 0.030)); k = 0.0; }
     else if (uPattern.x > 5.5) { float body = crisp(sin(vRest.y * uPattern.z) - 0.25), arm = crisp(sin(vRest.x * uPattern.z) * sign(vRest.x) - 0.25); b = mix(b, vec3(0.019, 0.030, 0.114), max(mix(body, arm, step(0.36, abs(vRest.x))), crisp(-0.605 - vRest.y))); k = 0.0; }
     else if (uPattern.x > 4.5) { float r = length(vRest.xz), seam = crisp(0.016 - abs(sin(atan(vRest.x, vRest.z) * 4.0)) * r * 0.25); k = max(seam * 0.8, crisp(r - 0.74) * 0.9); b = mix(b, uC, k); }
     else if (uPattern.x > 3.5) { float an = atan(vRest.x, vRest.y) * uPattern.z + (texture2D(tNoise, vRest.xz * 1.6).z - 0.5) * 2.4; k = crisp(sin(an) - 0.15); }
