@@ -1,17 +1,33 @@
 /** Where everything is. Lengths are metres on the stage; the floor is y 0, the
  *  slingshot stands at z 7 and the monsters come down further in. */
 export const STEP = 1 / 120;
-export const TOP = 11.4, WING = 4.1, EDGE = 2.75, SIDE = 3.1;
-export const PLATE = { x: 0, y: 0.62, z: 1.3 }, SLING = { x: 0, y: 1.55, z: 7.35 }, EYE = { y: 6, z: 16 };
+export const TOP = 11.4,
+  WING = 4.1,
+  EDGE = 2.75,
+  SIDE = 3.1;
+export const PLATE = { x: 0, y: 0.62, z: 1.3 },
+  SLING = { x: 0, y: 1.55, z: 7.35 },
+  EYE = { y: 6, z: 16 };
 /** Snorre's bridge: where his middle is when he stands on it, the board in front of him (from, to, half as wide), how
  *  high he holds the crosses his dolls hang from, how far in he stands, his dolls, the board and the cloth behind him. */
-export const BRIDGE = { stand: 6.85, low: 5.90, high: 6.62, wide: 1.92, cross: 6.42, z: -0.75, front: -0.25, board: -0.55, cloth: -1.0 };
+export const BRIDGE = {
+  stand: 6.85,
+  low: 5.9,
+  high: 6.62,
+  wide: 1.92,
+  cross: 6.42,
+  z: -0.75,
+  front: -0.25,
+  board: -0.55,
+  cloth: -1.0,
+};
 /** Where a rope is tied: in the flies, if nothing else is said. */
 export const tie = (R: { top?: number }): number => R.top ?? TOP;
 /** How hard food is pulled down on its way. */
 export const SHOT_G = 20;
 /** The painted sky, and the hill that hides the floor behind it. */
-export const BACK = -7.5, HILL = -2.95;
+export const BACK = -7.5,
+  HILL = -2.95;
 /** How fast one that is in a hurry comes down, until it is in the picture. */
 export const RUSH = 8;
 /** Things look smaller further in: how much wider the stage is there than at z 0. */

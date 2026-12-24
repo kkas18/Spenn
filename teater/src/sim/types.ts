@@ -10,109 +10,332 @@ export type Mode = 'vanlig' | 'lett';
 export type Twist = 'dark' | 'storm';
 
 export type Phase =
-  | 'hang'      // on a rope, on its way down
-  | 'fly' | 'dive' | 'float'
-  | 'leap'      // between two ropes
-  | 'peek'      // pops up from behind the hill, makes faces and ducks again
-  | 'over'      // up and over the hill, towards us
-  | 'fall'      // has lost its grip
-  | 'down'      // flat on the floor, seeing stars
-  | 'exit'      // through the trapdoor, or fetched by the hook
-  | 'land' | 'run' | 'grab' | 'flee' | 'hop' | 'eat'
-  | 'swoop'     // the king on his swing, down past the buns and up again
-  | 'bridge'    // Snorre on his bridge, where nobody reaches him
-  | 'dangle'    // and under it, upside down in his own threads
-  | 'tiptoe'    // Lusken on his way in, as small as he is
-  | 'shade'     // when he has put the lamps out: nothing but a shadow, and food goes through it
-  | 'bare';     // the light has burst it, and there he hangs, paddling with his ears
+  | 'hang' // on a rope, on its way down
+  | 'fly'
+  | 'dive'
+  | 'float'
+  | 'leap' // between two ropes
+  | 'peek' // pops up from behind the hill, makes faces and ducks again
+  | 'over' // up and over the hill, towards us
+  | 'fall' // has lost its grip
+  | 'down' // flat on the floor, seeing stars
+  | 'exit' // through the trapdoor, or fetched by the hook
+  | 'land'
+  | 'run'
+  | 'grab'
+  | 'flee'
+  | 'hop'
+  | 'eat'
+  | 'swoop' // the king on his swing, down past the buns and up again
+  | 'bridge' // Snorre on his bridge, where nobody reaches him
+  | 'dangle' // and under it, upside down in his own threads
+  | 'tiptoe' // Lusken on his way in, as small as he is
+  | 'shade' // when he has put the lamps out: nothing but a shadow, and food goes through it
+  | 'bare'; // the light has burst it, and there he hangs, paddling with his ears
 
-export type Gag = 'wave' | 'tease' | 'butt' | 'laugh' | 'swing' | 'nap' | 'puff' | 'hold' | 'shield' | 'ears' | 'inhale' | 'burp' | 'cough' | 'yum'
-  | 'gloat' | 'giddy'    // shows off what it has got hold of; does not know up from down
-  | 'bow' | 'duck' | 'blow';   // takes the applause; gets out of the way of something; blows the lamps out
+export type Gag =
+  | 'wave'
+  | 'tease'
+  | 'butt'
+  | 'laugh'
+  | 'swing'
+  | 'nap'
+  | 'puff'
+  | 'hold'
+  | 'shield'
+  | 'ears'
+  | 'inhale'
+  | 'burp'
+  | 'cough'
+  | 'yum'
+  | 'gloat'
+  | 'giddy' // shows off what it has got hold of; does not know up from down
+  | 'bow'
+  | 'duck'
+  | 'blow'; // takes the applause; gets out of the way of something; blows the lamps out
 
 /** What a boss is up to (bosses.ts): which part of its number, how long it has been at it and is to be, how many hits it
  *  still takes to stop it, which number it is in the row, where it set off, and whether the moment that counts is over. */
-export type Move = 'plain' | 'greet' | 'rest' | 'breathe' | 'swing' | 'sweep' | 'gloat' | 'giddy' | 'stomp' | 'dolls' | 'totter' | 'dangle' | 'climb'
-  | 'sneak' | 'lurk' | 'slip' | 'creep' | 'snatch' | 'carry' | 'bare';
-export interface Plot { now: Move; t: number; T: number; need: number; n: number; x: number; y: number; z: number; over: boolean; /** Lusken: how far the light has got with his shadow (0 .. 1), and the shadows that are nobody's. */ burn: number; twins: Twin[] }
+export type Move =
+  | 'plain'
+  | 'greet'
+  | 'rest'
+  | 'breathe'
+  | 'swing'
+  | 'sweep'
+  | 'gloat'
+  | 'giddy'
+  | 'stomp'
+  | 'dolls'
+  | 'totter'
+  | 'dangle'
+  | 'climb'
+  | 'sneak'
+  | 'lurk'
+  | 'slip'
+  | 'creep'
+  | 'snatch'
+  | 'carry'
+  | 'bare';
+export interface Plot {
+  now: Move;
+  t: number;
+  T: number;
+  need: number;
+  n: number;
+  x: number;
+  y: number;
+  z: number;
+  over: boolean;
+  /** Lusken: how far the light has got with his shadow (0 .. 1), and the shadows that are nobody's. */ burn: number;
+  twins: Twin[];
+}
 /** A shadow with nobody in it: where it is and where it is going, how long it stays there, how far the light has got with it, and how long it is gone. */
-export interface Twin { x: number; y: number; tx: number; ty: number; wait: number; burn: number; gone: number }
+export interface Twin {
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  wait: number;
+  burn: number;
+  gone: number;
+}
 
 /** A rope from the flies (or from `top`, if it is tied lower down). Those on it share it: `tick` keeps it from being
  *  moved twice. `drive` is how far it is made to swing (radians). */
-export interface Rope { ax: number; len: number; th: number; om: number; drive: number; tick: number; top?: number }
+export interface Rope {
+  ax: number;
+  len: number;
+  th: number;
+  om: number;
+  drive: number;
+  tick: number;
+  top?: number;
+}
 
 /** One of Snorre's dolls: where it hangs, what it is made to do and for how long now, and how long a knock holds it up. */
-export interface Doll { home: number; job: 'come' | 'hang' | 'down' | 'take' | 'up'; t: number; held: number }
+export interface Doll {
+  home: number;
+  job: 'come' | 'hang' | 'down' | 'take' | 'up';
+  t: number;
+  held: number;
+}
 
 export interface Actor {
-  id: number; kind: Creature; suit: number; size: number;
+  id: number;
+  kind: Creature;
+  suit: number;
+  size: number;
   /** Half its width and height, and how far the feet are below its middle. */
-  rx: number; ry: number; foot: number;
-  x: number; y: number; z: number; vx: number; vy: number; vz: number;
-  phase: Phase; t: number; hp: number; max: number;
-  pan: boolean; umbrella: boolean; bun: boolean; ko: boolean; small: boolean; boss: boolean;
-  rope: Rope | null; off: number;
-  face: FaceName; gag: Gag | null; gagT: number; nextGag: number;
+  rx: number;
+  ry: number;
+  foot: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  phase: Phase;
+  t: number;
+  hp: number;
+  max: number;
+  pan: boolean;
+  umbrella: boolean;
+  bun: boolean;
+  ko: boolean;
+  small: boolean;
+  boss: boolean;
+  rope: Rope | null;
+  off: number;
+  face: FaceName;
+  gag: Gag | null;
+  gagT: number;
+  nextGag: number;
   /** Tumbling through the air, and which way it faces (0 to the house). */
-  angle: number; spin: number; yaw: number;
-  frozen: number; hot: number;
+  angle: number;
+  spin: number;
+  yaw: number;
+  frozen: number;
+  hot: number;
   /** Its number in the chain, how many it has taken with it by itself, and
    *  how often it was hit on the way down. */
-  chain: number; took: number; air: number;
+  chain: number;
+  took: number;
+  air: number;
   /** Seconds since it was last hit; seconds it has been aimed at. */
-  hurt: number; aimed: number;
+  hurt: number;
+  aimed: number;
   /** Seconds the lamp has been on it, in the dark. */ lit: number;
   /** Its own timers (ink, catching, vanishing, burping). */
-  a: number; b: number; held: Food | null; exit: 'trap' | 'hook' | 'poof'; side: 1 | -1;
+  a: number;
+  b: number;
+  held: Food | null;
+  exit: 'trap' | 'hook' | 'poof';
+  side: 1 | -1;
   /** In a hurry to get on: how far down it comes before it takes its time (0: no hurry). */
   rush: number;
   /** Its rope is gone, and it has not quite understood yet: so long it hangs in the air. */
   gape: number;
   /** Knocked off: into whom it flies, and how long until it is there (0: nobody). */
-  to: number; eta: number;
-  /** Bosses only. */ plot?: Plot; /** Dolls only: of wood, so only their threads can be hit to any purpose. */ doll?: Doll;
+  to: number;
+  eta: number;
+  /** Bosses only. */ plot?: Plot;
+  /** Dolls only: of wood, so only their threads can be hit to any purpose. */ doll?: Doll;
 }
 
-export interface Shot { id: number; food: Food; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; r: number; dmg: number; pierce: number; bounce: number; home: number; prey: number; hit: number[]; lead: boolean; /** How the wind bends its way. */ ax: number; /** Where on the one aimed at the sight was (from its middle, in half widths and heights), when that is what counts and not where the food happens to land. */ lean?: [number, number]; /** What the sight showed when it was let go: who would fall, and into whom. */ vow?: [number, number]; /** The one whose rope the sight was locked on. */ cut?: number; /** Nobody nearer than `over` is hit, and no sheet nearer than `to`: it flies over their heads. */ over: number; to: number }
+export interface Shot {
+  id: number;
+  food: Food;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  t: number;
+  r: number;
+  dmg: number;
+  pierce: number;
+  bounce: number;
+  home: number;
+  prey: number;
+  hit: number[];
+  lead: boolean;
+  /** How the wind bends its way. */ ax: number;
+  /** Where on the one aimed at the sight was (from its middle, in half widths and heights), when that is what counts and not where the food happens to land. */ lean?: [
+    number,
+    number,
+  ];
+  /** What the sight showed when it was let go: who would fall, and into whom. */ vow?: [number, number];
+  /** The one whose rope the sight was locked on. */ cut?: number;
+  /** Nobody nearer than `over` is hit, and no sheet nearer than `to`: it flies over their heads. */ over: number;
+  to: number;
+}
 
-export interface Thing { id: number; kind: 'sekk' | 'panne' | 'pinata' | 'gong' | 'bolle' | 'krone' | 'lue'; x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; hp: number; state: 'rest' | 'fall' | 'gone' | 'in'; t: number; spin: number; angle: number }
+export interface Thing {
+  id: number;
+  kind: 'sekk' | 'panne' | 'pinata' | 'gong' | 'bolle' | 'krone' | 'lue';
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  r: number;
+  hp: number;
+  state: 'rest' | 'fall' | 'gone' | 'in';
+  t: number;
+  spin: number;
+  angle: number;
+}
 
 /** The painted sheets, as far as food is concerned; whoever has painted them answers. */
 export interface Scenery {
-  /** How far in is what one sees at this place of the picture, past everybody? */ depth(px: number, py: number): number;
-  /** Does a sheet stop food that is here, on its way from z0 in to z1? How far in it stands. */ stops(x: number, y: number, z0: number, z1: number): number | null;
+  /** How far in is what one sees at this place of the picture, past everybody? */ depth(
+    px: number,
+    py: number,
+  ): number;
+  /** Does a sheet stop food that is here, on its way from z0 in to z1? How far in it stands. */ stops(
+    x: number,
+    y: number,
+    z0: number,
+    z1: number,
+  ): number | null;
 }
 
-export type PerkId = 'cherry' | 'pie' | 'ice' | 'melon' | 'chili' | 'bounce' | 'quick' | 'calm' | 'bun' | 'fans' | 'nose' | 'twice';
+export type PerkId =
+  'cherry' | 'pie' | 'ice' | 'melon' | 'chili' | 'bounce' | 'quick' | 'calm' | 'bun' | 'fans' | 'nose' | 'twice';
 
-export type Label = 'far' | 'mouth' | 'chain' | 'air' | 'saved' | 'pan' | 'bag' | 'shatter' | 'crash' | 'streak' | 'umbrella' | 'caught' | 'rope' | 'zap' | 'brake' | 'tangle' | 'lit';
+export type Label =
+  | 'far'
+  | 'mouth'
+  | 'chain'
+  | 'air'
+  | 'saved'
+  | 'pan'
+  | 'bag'
+  | 'shatter'
+  | 'crash'
+  | 'streak'
+  | 'umbrella'
+  | 'caught'
+  | 'rope'
+  | 'zap'
+  | 'brake'
+  | 'tangle'
+  | 'lit';
 
 export type Ev =
-  | { t: 'act'; n: number } | { t: 'enter'; id: number; first: boolean }
+  | { t: 'act'; n: number }
+  | { t: 'enter'; id: number; first: boolean }
   | { t: 'shoot'; id: number; food: Food; tx: number; ty: number; tz: number }
-  | { t: 'hit'; id: number; food: Food; x: number; y: number; z: number; dx: number; dy: number; ko: boolean; power: number }
+  | {
+      t: 'hit';
+      id: number;
+      food: Food;
+      x: number;
+      y: number;
+      z: number;
+      dx: number;
+      dy: number;
+      ko: boolean;
+      power: number;
+    }
   | { t: 'block'; id: number; food: Food; x: number; y: number; z: number; by: 'pan' | 'umbrella' }
   | { t: 'splat'; food: Food; x: number; y: number; z: number; on: 'back' | 'floor' | 'curtain' }
   | { t: 'boom'; food: Food; x: number; y: number; z: number; r: number }
-  | { t: 'cut'; ids: number[]; food: Food; x: number; y: number; z: number }                   // a rope torn off above somebody's hands
-  | { t: 'dunk'; id: number; by: number; x: number; y: number; z: number; k: number }  // two on their ropes have swung into each other
-  | { t: 'knock'; id: number; by: number; chain: number } | { t: 'land'; id: number; hard: number } | { t: 'exit'; id: number } | { t: 'gone'; id: number }
+  | { t: 'cut'; ids: number[]; food: Food; x: number; y: number; z: number } // a rope torn off above somebody's hands
+  | { t: 'dunk'; id: number; by: number; x: number; y: number; z: number; k: number } // two on their ropes have swung into each other
+  | { t: 'knock'; id: number; by: number; chain: number }
+  | { t: 'land'; id: number; hard: number }
+  | { t: 'exit'; id: number }
+  | { t: 'gone'; id: number }
   | { t: 'score'; x: number; y: number; z: number; n: number; label?: Label; k?: number }
-  | { t: 'miss' } | { t: 'streak'; mult: number }
-  | { t: 'grab'; id: number } | { t: 'stolen'; id: number } | { t: 'saved'; id: number; x: number; y: number; z: number } | { t: 'bun' }
-  | { t: 'ink'; id: number } | { t: 'throw'; id: number; food: Food } | { t: 'caught'; id: number; food: Food } | { t: 'puff'; id: number; x: number; y: number; z: number }
-  | { t: 'freeze'; id: number } | { t: 'shatter'; id: number } | { t: 'heat'; id: number } | { t: 'split'; id: number }
+  | { t: 'miss' }
+  | { t: 'streak'; mult: number }
+  | { t: 'grab'; id: number }
+  | { t: 'stolen'; id: number }
+  | { t: 'saved'; id: number; x: number; y: number; z: number }
+  | { t: 'bun' }
+  | { t: 'ink'; id: number }
+  | { t: 'throw'; id: number; food: Food }
+  | { t: 'caught'; id: number; food: Food }
+  | { t: 'puff'; id: number; x: number; y: number; z: number }
+  | { t: 'freeze'; id: number }
+  | { t: 'shatter'; id: number }
+  | { t: 'heat'; id: number }
+  | { t: 'split'; id: number }
   | { t: 'thing'; id: number; what: 'hit' | 'land' | 'break'; x: number; y: number; z: number }
-  | { t: 'brush'; x: number; y: number; k: number }   // swung into the curtain at the side
-  | { t: 'dark'; on: boolean }                    // the lamps go out, or come back
-  | { t: 'gust'; to: number }                     // it begins to blow (to the right: more than 0), or falls calm (0)
-  | { t: 'static'; id: number } | { t: 'bolt'; id: number; x: number; y: number; z: number }  // lightning is on its way to somebody (0: nobody), and strikes
-  | { t: 'gong' } | { t: 'burp'; id: number } | { t: 'inhale'; id: number }
-  | { t: 'huff'; id: number } | { t: 'sweep'; id: number } | { t: 'brake'; id: number }  // the king gathers himself, comes down on his swing, is stopped
-  | { t: 'wood'; id: number; food: Food; x: number; y: number; z: number; k: number }  // food against wood: a doll (id) or the front of the bridge (0)
-  | { t: 'duck'; id: number } | { t: 'haul'; id: number } | { t: 'tangle'; id: number } | { t: 'climb'; id: number }  // Snorre ducks, sends a doll down, falls off his bridge, scrambles up again
-  | { t: 'shade'; id: number } | { t: 'bare'; id: number; x: number; y: number; z: number } | { t: 'prowl'; id: number }  // Lusken gets his shadow round him, loses it in the light, sets off for the buns
-  | { t: 'through'; id: number; food: Food; x: number; y: number; z: number } | { t: 'fake'; x: number; y: number; z: number }  // food goes right through a shadow (0: nobody's), and there was nobody in the one the light was on
-  | { t: 'peek'; id: number } | { t: 'laugh'; id: number } | { t: 'gag'; id: number; gag: Gag }
-  | { t: 'show'; on: boolean } | { t: 'clear'; n: number; /** Dared, and lost nothing. */ /** What daring brought: a bun, or points if the plate is full. */ won: 'bun' | 'bonus' | null } | { t: 'over' };
+  | { t: 'brush'; x: number; y: number; k: number } // swung into the curtain at the side
+  | { t: 'dark'; on: boolean } // the lamps go out, or come back
+  | { t: 'gust'; to: number } // it begins to blow (to the right: more than 0), or falls calm (0)
+  | { t: 'static'; id: number }
+  | { t: 'bolt'; id: number; x: number; y: number; z: number } // lightning is on its way to somebody (0: nobody), and strikes
+  | { t: 'gong' }
+  | { t: 'burp'; id: number }
+  | { t: 'inhale'; id: number }
+  | { t: 'huff'; id: number }
+  | { t: 'sweep'; id: number }
+  | { t: 'brake'; id: number } // the king gathers himself, comes down on his swing, is stopped
+  | { t: 'wood'; id: number; food: Food; x: number; y: number; z: number; k: number } // food against wood: a doll (id) or the front of the bridge (0)
+  | { t: 'duck'; id: number }
+  | { t: 'haul'; id: number }
+  | { t: 'tangle'; id: number }
+  | { t: 'climb'; id: number } // Snorre ducks, sends a doll down, falls off his bridge, scrambles up again
+  | { t: 'shade'; id: number }
+  | { t: 'bare'; id: number; x: number; y: number; z: number }
+  | { t: 'prowl'; id: number } // Lusken gets his shadow round him, loses it in the light, sets off for the buns
+  | { t: 'through'; id: number; food: Food; x: number; y: number; z: number }
+  | { t: 'fake'; x: number; y: number; z: number } // food goes right through a shadow (0: nobody's), and there was nobody in the one the light was on
+  | { t: 'peek'; id: number }
+  | { t: 'laugh'; id: number }
+  | { t: 'gag'; id: number; gag: Gag }
+  | { t: 'show'; on: boolean }
+  | {
+      t: 'clear';
+      n: number;
+      /** Dared, and lost nothing. */ /** What daring brought: a bun, or points if the plate is full. */ won:
+        'bun' | 'bonus' | null;
+    }
+  | { t: 'over' };

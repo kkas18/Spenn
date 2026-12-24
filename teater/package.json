@@ -6,6 +6,8 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "check": "tsc --noEmit && tsc --noEmit -p test",
+    "format": "prettier --write \"**/*.{ts,mjs,js,css,json}\"",
+    "format:check": "prettier --check \"**/*.{ts,mjs,js,css,json}\"",
     "icon": "node art/icon.mjs",
     "pictures": "node art/pictures.mjs",
     "test:rules": "node tools/run.mjs test/words.ts && node tools/run.mjs test/rules.ts && node tools/run.mjs test/goals.ts && node tools/run.mjs test/sounds.ts",
@@ -19,6 +21,7 @@
     "@types/three": "^0.188.0",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1",
+    "prettier": "3.10.3",
     "typescript": "^7.1.2"
   }
 }

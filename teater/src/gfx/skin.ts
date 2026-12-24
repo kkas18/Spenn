@@ -12,38 +12,64 @@ export const shared = {
   /** The light from the wings, left and right, and what a shadow does to a colour. */
   uRimA: { value: new THREE.Color('#7fd8ff') },
   uRimB: { value: new THREE.Color('#ff9ad5') },
-  uShadow: { value: new THREE.Color(0.66, 0.46, 0.70) },
+  uShadow: { value: new THREE.Color(0.66, 0.46, 0.7) },
   /** The air of the set: far things take a little of its colour. And how
    *  dark the house is made round the show (1 not at all). */
   uHaze: { value: new THREE.Color('#6f8cff') },
   uDim: { value: 1 },
 };
-export function initShared(): void { shared.tNoise.value = noiseTexture(); }
+export function initShared(): void {
+  shared.tNoise.value = noiseTexture();
+}
 
 export const MAX_SPLATS = 5;
 /** How thick the line is on whoever plays a part (metres on the stage). */
-export const LINE = 0.040;
+export const LINE = 0.04;
 /** No figure of its own: the shape stands by itself. */
 export const LOOSE = -999;
 
 /** One creature's own numbers, shared by everything on it. */
 export interface Look {
-  uA: { value: THREE.Color }; uB: { value: THREE.Color }; uC: { value: THREE.Color };
-  uSway: { value: THREE.Vector3 }; uFlash: { value: number }; uFrost: { value: number }; uHeat: { value: number }; /** Black all over: struck by lightning. */ uSoot: { value: number };
+  uA: { value: THREE.Color };
+  uB: { value: THREE.Color };
+  uC: { value: THREE.Color };
+  uSway: { value: THREE.Vector3 };
+  uFlash: { value: number };
+  uFrost: { value: number };
+  uHeat: { value: number };
+  /** Black all over: struck by lightning. */ uSoot: { value: number };
   /** Splats on it: xyz where (in its rest pose), w how large. */
-  uSplat: { value: THREE.Vector4[] }; uSplatCol: { value: THREE.Color[] };
+  uSplat: { value: THREE.Vector4[] };
+  uSplatCol: { value: THREE.Color[] };
   uPattern: { value: THREE.Vector4 };
   /** How far in the card it is drawn on stands, how thick its line is, and in what ink. */
-  uCard: { value: number }; uLine: { value: number }; uInk: { value: THREE.Color }; /** How much of the air lies between it and us. */ uFar: { value: number };
-  /** How much it shines by itself: 1 for what gives light, or must be seen whatever the lamps do. */ uOwn: { value: number };
+  uCard: { value: number };
+  uLine: { value: number };
+  uInk: { value: THREE.Color };
+  /** How much of the air lies between it and us. */ uFar: { value: number };
+  /** How much it shines by itself: 1 for what gives light, or must be seen whatever the lamps do. */ uOwn: {
+    value: number;
+  };
 }
 const PLUM = new THREE.Color('#2b0f2c');
 export function makeLook(a: string, b: string, c: string, line = LINE): Look {
   return {
-    uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) }, uC: { value: new THREE.Color(c) },
-    uSway: { value: new THREE.Vector3() }, uFlash: { value: 0 }, uFrost: { value: 0 }, uHeat: { value: 0 }, uSoot: { value: 0 },
-    uSplat: { value: Array.from({ length: MAX_SPLATS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uSplatCol: { value: Array.from({ length: MAX_SPLATS }, () => new THREE.Color('#d8261c')) },
-    uPattern: { value: new THREE.Vector4(0, 0, 0, 0) }, uCard: { value: LOOSE }, uLine: { value: line }, uInk: { value: new THREE.Color(a).multiplyScalar(0.10).lerp(PLUM, 0.62) }, uFar: { value: 0 }, uOwn: { value: 0 },
+    uA: { value: new THREE.Color(a) },
+    uB: { value: new THREE.Color(b) },
+    uC: { value: new THREE.Color(c) },
+    uSway: { value: new THREE.Vector3() },
+    uFlash: { value: 0 },
+    uFrost: { value: 0 },
+    uHeat: { value: 0 },
+    uSoot: { value: 0 },
+    uSplat: { value: Array.from({ length: MAX_SPLATS }, () => new THREE.Vector4(0, 0, 0, 0)) },
+    uSplatCol: { value: Array.from({ length: MAX_SPLATS }, () => new THREE.Color('#d8261c')) },
+    uPattern: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uCard: { value: LOOSE },
+    uLine: { value: line },
+    uInk: { value: new THREE.Color(a).multiplyScalar(0.1).lerp(PLUM, 0.62) },
+    uFar: { value: 0 },
+    uOwn: { value: 0 },
   };
 }
 
@@ -234,27 +260,80 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-const LIGHTS = (): Record<string, THREE.IUniform> => THREE.UniformsUtils.clone(THREE.UniformsLib.lights) as Record<string, THREE.IUniform>;
-export interface Ways { paint?: Paint; jelly?: boolean; gloss?: number; alpha?: number; side?: THREE.Side; /** Drawn this much nearer than it is, so what it sits on does not cut into it. */ pop?: number }
+const LIGHTS = (): Record<string, THREE.IUniform> =>
+  THREE.UniformsUtils.clone(THREE.UniformsLib.lights) as Record<string, THREE.IUniform>;
+export interface Ways {
+  paint?: Paint;
+  jelly?: boolean;
+  gloss?: number;
+  alpha?: number;
+  side?: THREE.Side;
+  /** Drawn this much nearer than it is, so what it sits on does not cut into it. */ pop?: number;
+}
 export function inkMaterial(look: Look, o: Ways = {}): THREE.ShaderMaterial {
-  const defines: Record<string, string> = {}; if (o.paint === 'plain') defines.PLAIN_PAINT = ''; if (o.paint === 'points') defines.VERTEX_PAINT = ''; if (o.jelly) defines.JELLY = '';
-  return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines, lights: true, transparent: !!o.jelly || (o.alpha ?? 1) < 1, side: o.side ?? THREE.FrontSide,
-    uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, uGloss: { value: o.gloss ?? 0 }, uAlpha: { value: o.alpha ?? 1 }, uPop: { value: o.pop ?? 0 } } });
+  const defines: Record<string, string> = {};
+  if (o.paint === 'plain') defines.PLAIN_PAINT = '';
+  if (o.paint === 'points') defines.VERTEX_PAINT = '';
+  if (o.jelly) defines.JELLY = '';
+  return new THREE.ShaderMaterial({
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    defines,
+    lights: true,
+    transparent: !!o.jelly || (o.alpha ?? 1) < 1,
+    side: o.side ?? THREE.FrontSide,
+    uniforms: {
+      ...LIGHTS(),
+      ...look,
+      ...shared,
+      ...lamps,
+      uGloss: { value: o.gloss ?? 0 },
+      uAlpha: { value: o.alpha ?? 1 },
+      uPop: { value: o.pop ?? 0 },
+    },
+  });
 }
 export const skinMaterial = (look: Look): THREE.ShaderMaterial => inkMaterial(look);
 /** A shadow that goes about by itself. */
-export interface Shade { /** How it flickers along the edge (metres). */ uFray: { value: number }; /** 1: it lies on the scenery, as a shadow should. */ uFlat: { value: number }; /** How much its mouth glows. */ uGrin: { value: number }; uAlpha: { value: number } }
+export interface Shade {
+  /** How it flickers along the edge (metres). */ uFray: { value: number };
+  /** 1: it lies on the scenery, as a shadow should. */ uFlat: { value: number };
+  /** How much its mouth glows. */ uGrin: { value: number };
+  uAlpha: { value: number };
+}
 export function shadeMaterial(look: Look, u: Shade): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: { SHADE: '' }, lights: true, transparent: true, depthFunc: THREE.LessDepth, uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, uGloss: { value: 0 }, uPop: { value: 0 }, ...u } });
+  return new THREE.ShaderMaterial({
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    defines: { SHADE: '' },
+    lights: true,
+    transparent: true,
+    depthFunc: THREE.LessDepth,
+    uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, uGloss: { value: 0 }, uPop: { value: 0 }, ...u },
+  });
 }
 /** Jelly: one sees a little of what is behind it, and there are bubbles in it. */
 export const jellyMaterial = (look: Look): THREE.ShaderMaterial => inkMaterial(look, { jelly: true });
 
-export interface EyeWays { uGaze: { value: THREE.Vector3 }; uPupil: { value: number }; uIris: { value: THREE.Color }; uDizzy: { value: number }; /** Upper lid, lower lid (radians) and how they slant. */ uLid: { value: THREE.Vector3 }; uPop: { value: number } }
+export interface EyeWays {
+  uGaze: { value: THREE.Vector3 };
+  uPupil: { value: number };
+  uIris: { value: THREE.Color };
+  uDizzy: { value: number };
+  /** Upper lid, lower lid (radians) and how they slant. */ uLid: { value: THREE.Vector3 };
+  uPop: { value: number };
+}
 /** An eye, drawn: white, a big iris in two tones, a pupil, two lights that
  *  never go out, and the lids with a line along their edge. */
 export function eyeMaterial(look: Look, u: EyeWays, shade?: Shade): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({ defines: shade ? { SHADE: '' } : {}, transparent: !!shade, vertexShader: VERT.replace('vRest = position;', 'vRest = position; vEye = normalize(position);').replace('void main() {', 'varying vec3 vEye;\nvoid main() {'), lights: true,
+  return new THREE.ShaderMaterial({
+    defines: shade ? { SHADE: '' } : {},
+    transparent: !!shade,
+    vertexShader: VERT.replace('vRest = position;', 'vRest = position; vEye = normalize(position);').replace(
+      'void main() {',
+      'varying vec3 vEye;\nvoid main() {',
+    ),
+    lights: true,
     fragmentShader: /* glsl */ `
 ${SHADOWS}
 ${COLOUR}
@@ -291,5 +370,6 @@ void main() {
   c = weather(c); gl_FragColor = vec4(k > 0.0 ? seen(c) : max(seen(c), c * 0.80), 1.0);                       // open eyes are seen in the dark
   #include <colorspace_fragment>
 }`,
-    uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, ...u, ...(shade && { ...shade, uFlat: { value: 0 } }) } });
+    uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, ...u, ...(shade && { ...shade, uFlat: { value: 0 } }) },
+  });
 }

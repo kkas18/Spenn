@@ -2,159 +2,1235 @@
 // with a finger on the glass. Needs a built dist/ (npm run build). The seven parts
 // have nothing to do with each other and can go at the same time.
 import { lab } from '../tools/lab.mjs';
-const part = process.argv[2] ?? 'run', t0 = Date.now(); let bad = 0, n = 0;
-const is = (ok, what, more = '') => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'FAIL '} ${what}${ok ? '' : ` ${typeof more === 'string' ? more : JSON.stringify(more)}`}`); };
+const part = process.argv[2] ?? 'run',
+  t0 = Date.now();
+let bad = 0,
+  n = 0;
+const is = (ok, what, more = '') => {
+  n++;
+  if (!ok) bad++;
+  console.log(
+    `${ok ? 'ok   ' : 'FAIL '} ${what}${ok ? '' : ` ${typeof more === 'string' ? more : JSON.stringify(more)}`}`,
+  );
+};
 const set = { lang: 'no', volume: 0.5, music: false, pull: 1, big: false, calm: false, buzz: true, gfx: 'auto' };
-const see = (g) => g.run(() => { const p = window.game.probe, w = p.wd; return { state: p.state, act: w.act.n, plate: w.plate, score: w.score, shots: w.shotsFired, actors: w.actors.length, paused: p.paused, perks: Object.values(w.perks).reduce((s, x) => s + x, 0), saved: JSON.parse(localStorage.getItem('spenn.teater.v1')) }; });
+const see = (g) =>
+  g.run(() => {
+    const p = window.game.probe,
+      w = p.wd;
+    return {
+      state: p.state,
+      act: w.act.n,
+      plate: w.plate,
+      score: w.score,
+      shots: w.shotsFired,
+      actors: w.actors.length,
+      paused: p.paused,
+      perks: Object.values(w.perks).reduce((s, x) => s + x, 0),
+      saved: JSON.parse(localStorage.getItem('spenn.teater.v1')),
+    };
+  });
 const words = (g, q) => g.p.$$eval(q, (l) => l.filter((e) => e.getClientRects().length).map((e) => e.textContent));
-const until = async (g, state, most, how = (s) => g.pass(s)) => { for (let t = 0; t < most; t += 0.5) { if ((await see(g)).state === state) return true; await how(0.5); } return (await see(g)).state === state; };
-const pull = async (g, x0, y0, x1, y1) => { const m = g.p.mouse; await m.move(x0, y0); await m.down(); for (let i = 1; i <= 4; i++) { await m.move(x0 + ((x1 - x0) * i) / 4, y0 + ((y1 - y0) * i) / 4); await g.pass(0.05); } await m.up(); };
-const tap = async (g, x, y) => { await g.p.mouse.move(x, y); await g.p.mouse.down(); await g.p.mouse.up(); };
+const until = async (g, state, most, how = (s) => g.pass(s)) => {
+  for (let t = 0; t < most; t += 0.5) {
+    if ((await see(g)).state === state) return true;
+    await how(0.5);
+  }
+  return (await see(g)).state === state;
+};
+const pull = async (g, x0, y0, x1, y1) => {
+  const m = g.p.mouse;
+  await m.move(x0, y0);
+  await m.down();
+  for (let i = 1; i <= 4; i++) {
+    await m.move(x0 + ((x1 - x0) * i) / 4, y0 + ((y1 - y0) * i) / 4);
+    await g.pass(0.05);
+  }
+  await m.up();
+};
+const tap = async (g, x, y) => {
+  await g.p.mouse.move(x, y);
+  await g.p.mouse.down();
+  await g.p.mouse.up();
+};
 
 // Two quick ones, as one thing: a slow machine must not come between them.
-const twice = (g, x, y) => g.run(([x, y]) => { const c = document.getElementById('stage'); for (const d of [0, 2]) for (const t of ['pointerdown', 'pointerup']) c.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: t === 'pointerdown' ? 1 : 0, clientX: x + d, clientY: y + d, bubbles: true, cancelable: true })); }, [x, y]);
+const twice = (g, x, y) =>
+  g.run(
+    ([x, y]) => {
+      const c = document.getElementById('stage');
+      for (const d of [0, 2])
+        for (const t of ['pointerdown', 'pointerup'])
+          c.dispatchEvent(
+            new PointerEvent(t, {
+              pointerId: 1,
+              pointerType: 'mouse',
+              isPrimary: true,
+              button: 0,
+              buttons: t === 'pointerdown' ? 1 : 0,
+              clientX: x + d,
+              clientY: y + d,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+    },
+    [x, y],
+  );
 
 if (part === 'colours') await import('./colours.mjs');
 if (part === 'run') {
-  const g = await lab({ q: 'low' }), clear = () => g.run(() => +getComputedStyle(document.querySelector('.menu .prompt')).opacity); await g.pass(0.5); const soon = await clear(); await g.pass(1.5); let s = await see(g);
-  is(s.state === 'menu', 'starts in the menu', s); is(soon < 0.1 && (await clear()) > 0.95, 'the words wait until the title hangs still', [soon, await clear()]); is((await words(g, '.menu .prompt'))[0] === 'Dra og slipp for å starte', 'says what to do'); is((await words(g, '.menu .go .main')).length === 0, 'nothing to go on with the first time');
-  await pull(g, 206, 600, 206, 720); await g.pass(0.6); is(await until(g, 'act', 6), 'the first throw lifts the curtain'); is((await see(g)).act === 1, 'act 1');
-  await g.pass(0.6); const b4 = (await see(g)).shots; await pull(g, 206, 560, 190, 740); await g.pass(0.5); is((await see(g)).shots === b4 + 1, 'pull and let go: one shot', await see(g)); await tap(g, 100, 500); await g.pass(0.5); is((await see(g)).shots === b4 + 1, 'a single tap neither shoots nor pauses');
+  const g = await lab({ q: 'low' }),
+    clear = () => g.run(() => +getComputedStyle(document.querySelector('.menu .prompt')).opacity);
+  await g.pass(0.5);
+  const soon = await clear();
+  await g.pass(1.5);
+  let s = await see(g);
+  is(s.state === 'menu', 'starts in the menu', s);
+  is(soon < 0.1 && (await clear()) > 0.95, 'the words wait until the title hangs still', [soon, await clear()]);
+  is((await words(g, '.menu .prompt'))[0] === 'Dra og slipp for å starte', 'says what to do');
+  is((await words(g, '.menu .go .main')).length === 0, 'nothing to go on with the first time');
+  await pull(g, 206, 600, 206, 720);
+  await g.pass(0.6);
+  is(await until(g, 'act', 6), 'the first throw lifts the curtain');
+  is((await see(g)).act === 1, 'act 1');
+  await g.pass(0.6);
+  const b4 = (await see(g)).shots;
+  await pull(g, 206, 560, 190, 740);
+  await g.pass(0.5);
+  is((await see(g)).shots === b4 + 1, 'pull and let go: one shot', await see(g));
+  await tap(g, 100, 500);
+  await g.pass(0.5);
+  is((await see(g)).shots === b4 + 1, 'a single tap neither shoots nor pauses');
   is((await words(g, '.hint'))[0] === 'Dra ned og slipp', 'but it brings a hint', await words(g, '.hint'));
   // A finger or a mouse button can be let go without anybody telling the page.
-  const hand = (l) => g.run((l) => { for (const [t, id, kind, y, held] of l) document.getElementById('stage').dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: kind, isPrimary: true, button: 0, buttons: held, clientX: 200, clientY: y, bubbles: true, cancelable: true })); }, l), n1 = (await see(g)).shots;
-  await hand([['pointerdown', 5, 'touch', 560, 1], ['pointerdown', 6, 'touch', 560, 1], ['pointermove', 6, 'touch', 640, 1], ['pointermove', 6, 'touch', 730, 1], ['pointerup', 6, 'touch', 730, 0]]); await g.pass(0.7); is((await see(g)).shots === n1 + 1 && !(await see(g)).paused, 'a finger nobody saw leave is not in the way of the next', await see(g));
-  await hand([['pointerdown', 1, 'mouse', 560, 1], ['pointermove', 1, 'mouse', 730, 1], ['pointermove', 1, 'mouse', 735, 0]]); await g.pass(0.7); is((await see(g)).shots === n1 + 2, 'a mouse button let go outside the page throws all the same', await see(g));
-  await hand([['pointerdown', 7, 'touch', 560, 1], ['pointerup', 7, 'touch', 730, 0]]); const quick = await g.run(() => { const s = window.game.probe.wd.shots.at(-1); return s && { vy: s.vy, y: window.game.probe.wd.aim.y }; }); await g.pass(0.7); is((await see(g)).shots === n1 + 3 && quick?.y > 5, 'a pull the phone only saw the ends of goes where it should', quick);
+  const hand = (l) =>
+      g.run((l) => {
+        for (const [t, id, kind, y, held] of l)
+          document.getElementById('stage').dispatchEvent(
+            new PointerEvent(t, {
+              pointerId: id,
+              pointerType: kind,
+              isPrimary: true,
+              button: 0,
+              buttons: held,
+              clientX: 200,
+              clientY: y,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+      }, l),
+    n1 = (await see(g)).shots;
+  await hand([
+    ['pointerdown', 5, 'touch', 560, 1],
+    ['pointerdown', 6, 'touch', 560, 1],
+    ['pointermove', 6, 'touch', 640, 1],
+    ['pointermove', 6, 'touch', 730, 1],
+    ['pointerup', 6, 'touch', 730, 0],
+  ]);
+  await g.pass(0.7);
+  is(
+    (await see(g)).shots === n1 + 1 && !(await see(g)).paused,
+    'a finger nobody saw leave is not in the way of the next',
+    await see(g),
+  );
+  await hand([
+    ['pointerdown', 1, 'mouse', 560, 1],
+    ['pointermove', 1, 'mouse', 730, 1],
+    ['pointermove', 1, 'mouse', 735, 0],
+  ]);
+  await g.pass(0.7);
+  is((await see(g)).shots === n1 + 2, 'a mouse button let go outside the page throws all the same', await see(g));
+  await hand([
+    ['pointerdown', 7, 'touch', 560, 1],
+    ['pointerup', 7, 'touch', 730, 0],
+  ]);
+  const quick = await g.run(() => {
+    const s = window.game.probe.wd.shots.at(-1);
+    return s && { vy: s.vy, y: window.game.probe.wd.aim.y };
+  });
+  await g.pass(0.7);
+  is(
+    (await see(g)).shots === n1 + 3 && quick?.y > 5,
+    'a pull the phone only saw the ends of goes where it should',
+    quick,
+  );
   // Children often pull upwards, towards the monster.
-  await g.pass(2.8); await pull(g, 206, 700, 230, 420); await g.pass(0.4); is((await see(g)).shots === n1 + 3 && (await words(g, '.hint'))[0] === 'Dra ned og slipp', 'a pull upwards throws nothing, but says how', [await see(g), await words(g, '.hint')]);
+  await g.pass(2.8);
+  await pull(g, 206, 700, 230, 420);
+  await g.pass(0.4);
+  is(
+    (await see(g)).shots === n1 + 3 && (await words(g, '.hint'))[0] === 'Dra ned og slipp',
+    'a pull upwards throws nothing, but says how',
+    [await see(g), await words(g, '.hint')],
+  );
   // Chrome before 2024 draws a text stroke on top of the letters. Many phones still have that.
-  const ink = await g.run(() => { const all = [...document.querySelectorAll('#ui *, #air *')].map((e) => [e.className, getComputedStyle(e)]); return { stroked: all.filter(([, c]) => parseFloat(c.webkitTextStrokeWidth) > 0).map(([n]) => n), edge: getComputedStyle(document.querySelector('.hint')).textShadow.split('rgb').length - 1 }; });
+  const ink = await g.run(() => {
+    const all = [...document.querySelectorAll('#ui *, #air *')].map((e) => [e.className, getComputedStyle(e)]);
+    return {
+      stroked: all.filter(([, c]) => parseFloat(c.webkitTextStrokeWidth) > 0).map(([n]) => n),
+      edge: getComputedStyle(document.querySelector('.hint')).textShadow.split('rgb').length - 1,
+    };
+  });
   is(!ink.stroked.length && ink.edge >= 12, 'the edge of the letters lies behind them, also in older browsers', ink);
-  const lean = async (to) => { const m = g.p.mouse; await m.move(206, 560); await m.down(); for (let i = 1; i <= 4; i++) { await m.move(206 + (to * i) / 4, 560 + i * 40); await g.pass(0.05); } await g.pass(0.8); const x = await g.run(() => window.game.probe.wd.eye.x); await m.up(); await g.pass(0.8); return x; };
-  const left = await lean(110), right = await lean(-110); is(left < -0.7 && right > 0.7, 'the painted layers slide with the aim, to both sides', [left, right]);
+  const lean = async (to) => {
+    const m = g.p.mouse;
+    await m.move(206, 560);
+    await m.down();
+    for (let i = 1; i <= 4; i++) {
+      await m.move(206 + (to * i) / 4, 560 + i * 40);
+      await g.pass(0.05);
+    }
+    await g.pass(0.8);
+    const x = await g.run(() => window.game.probe.wd.eye.x);
+    await m.up();
+    await g.pass(0.8);
+    return x;
+  };
+  const left = await lean(110),
+    right = await lean(-110);
+  is(left < -0.7 && right > 0.7, 'the painted layers slide with the aim, to both sides', [left, right]);
   is(await until(g, 'choose', 75, (t) => g.play(t)), 'act 1 can be played to its end', await see(g));
   // Three signs come down on their ropes. Two in the same place would mix their words.
-  let gap = 9; for (let i = 0; i < 80; i++) { await g.pass(1 / 50, 50); gap = Math.min(gap, await g.run(() => { const s = window.game.probe.signs; return Math.min(...s.slice(1).map((q, i) => s[i].at - q.at - q.tall)); })); }
-  is(gap > 0.02, 'the signs never pass through each other on the way down', gap); s = await see(g); is(s.saved.run?.act === 2, 'the run is saved at act 2', s.saved.run);
-  const sign = await g.run(() => window.game.probe.signs[2]); await pull(g, sign.x, sign.y, sign.x + 16, sign.y + 14); is(await until(g, 'act', 8), 'choosing a sign starts the next act, also with a finger that slips'); s = await see(g); is(s.act === 2 && s.perks === 1, 'act 2 with one thing more', s);
-  await twice(g, 200, 500); await g.pass(0.1); is((await see(g)).paused && (await words(g, '.page h2'))[0] === 'Pause', 'two taps pause'); const was = await see(g); await g.pass(1); const now = await see(g); is(was.score === now.score && now.paused, 'nothing moves in the pause');
-  await g.p.click('.page .ticket:nth-child(2)'); is((await words(g, '.page h2'))[0] === 'Innstillinger', 'settings from the pause'); await g.p.click('.row:nth-of-type(1) .seg button:nth-child(2)'); is((await words(g, '.page h2'))[0] === 'Settings', 'the language changes at once');
-  is(await g.run(() => window.spennBack()), 'back once'); is((await words(g, '.page h2'))[0] === 'Paused', 'is the pause page, in English', await words(g, '.page h2')); is(await g.run(() => window.spennBack()), 'back twice'); is(!(await see(g)).paused, 'plays on'); is(await g.run(() => window.spennBack()), 'back again'); is((await see(g)).paused, 'pauses');
-  await g.p.click('.page .pair .ticket:nth-child(2)'); await g.pass(1.2); is((await see(g)).state === 'menu', 'to the menu'); is((await words(g, '.menu .go .main'))[0] === 'Continue from act 2', 'which offers to go on', await words(g, '.menu .go .ticket')); is(!(await g.run(() => window.spennBack())), 'back in the menu lets the app close');
-  await g.p.reload(); await g.p.waitForFunction('window.ready===true', null, { timeout: 90000 }); await g.p.addStyleTag({ content: '#boot{display:none!important}' }); await g.run(() => { window.__lab = true; }); await g.pass(1.2); is((await words(g, '.menu .go .main'))[0] === 'Continue from act 2', 'also after the page was closed'); await g.p.click('.menu .go .main'); is(await until(g, 'act', 6), 'and goes on'); s = await see(g); is(s.act === 2 && s.perks === 1, 'where it stopped', s);
-  await g.run(() => { const w = window.game.probe.wd; w.plate = 1; w.score = 999; }); is(await until(g, 'over', 80, (t) => g.pass(t)), 'without anybody at the slingshot it ends', await see(g)); await g.pass(0.5); is((await words(g, '.page h2'))[0] === 'The buns are gone!', 'the result'); s = await see(g); is(s.saved.run === null && s.saved.best.vanlig.score >= 999, 'the best is kept, the run is gone', s.saved);
-  await g.p.click('.page .ticket.main'); is(await until(g, 'act', 6), 'play again'); s = await see(g); is(s.act === 1 && s.score === 0 && s.plate === 3, 'from the beginning', s); await twice(g, 200, 500); await g.pass(0.1); await g.p.click('.page .pair .ticket:nth-child(1)'); is(await until(g, 'act', 6), 'start over from the pause'); is(!(await see(g)).paused, 'and it runs');
-  is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors); await g.close();
+  let gap = 9;
+  for (let i = 0; i < 80; i++) {
+    await g.pass(1 / 50, 50);
+    gap = Math.min(
+      gap,
+      await g.run(() => {
+        const s = window.game.probe.signs;
+        return Math.min(...s.slice(1).map((q, i) => s[i].at - q.at - q.tall));
+      }),
+    );
+  }
+  is(gap > 0.02, 'the signs never pass through each other on the way down', gap);
+  s = await see(g);
+  is(s.saved.run?.act === 2, 'the run is saved at act 2', s.saved.run);
+  const sign = await g.run(() => window.game.probe.signs[2]);
+  await pull(g, sign.x, sign.y, sign.x + 16, sign.y + 14);
+  is(await until(g, 'act', 8), 'choosing a sign starts the next act, also with a finger that slips');
+  s = await see(g);
+  is(s.act === 2 && s.perks === 1, 'act 2 with one thing more', s);
+  await twice(g, 200, 500);
+  await g.pass(0.1);
+  is((await see(g)).paused && (await words(g, '.page h2'))[0] === 'Pause', 'two taps pause');
+  const was = await see(g);
+  await g.pass(1);
+  const now = await see(g);
+  is(was.score === now.score && now.paused, 'nothing moves in the pause');
+  await g.p.click('.page .ticket:nth-child(2)');
+  is((await words(g, '.page h2'))[0] === 'Innstillinger', 'settings from the pause');
+  await g.p.click('.row:nth-of-type(1) .seg button:nth-child(2)');
+  is((await words(g, '.page h2'))[0] === 'Settings', 'the language changes at once');
+  is(await g.run(() => window.spennBack()), 'back once');
+  is((await words(g, '.page h2'))[0] === 'Paused', 'is the pause page, in English', await words(g, '.page h2'));
+  is(await g.run(() => window.spennBack()), 'back twice');
+  is(!(await see(g)).paused, 'plays on');
+  is(await g.run(() => window.spennBack()), 'back again');
+  is((await see(g)).paused, 'pauses');
+  await g.p.click('.page .pair .ticket:nth-child(2)');
+  await g.pass(1.2);
+  is((await see(g)).state === 'menu', 'to the menu');
+  is(
+    (await words(g, '.menu .go .main'))[0] === 'Continue from act 2',
+    'which offers to go on',
+    await words(g, '.menu .go .ticket'),
+  );
+  is(!(await g.run(() => window.spennBack())), 'back in the menu lets the app close');
+  await g.p.reload();
+  await g.p.waitForFunction('window.ready===true', null, { timeout: 90000 });
+  await g.p.addStyleTag({ content: '#boot{display:none!important}' });
+  await g.run(() => {
+    window.__lab = true;
+  });
+  await g.pass(1.2);
+  is((await words(g, '.menu .go .main'))[0] === 'Continue from act 2', 'also after the page was closed');
+  await g.p.click('.menu .go .main');
+  is(await until(g, 'act', 6), 'and goes on');
+  s = await see(g);
+  is(s.act === 2 && s.perks === 1, 'where it stopped', s);
+  await g.run(() => {
+    const w = window.game.probe.wd;
+    w.plate = 1;
+    w.score = 999;
+  });
+  is(await until(g, 'over', 80, (t) => g.pass(t)), 'without anybody at the slingshot it ends', await see(g));
+  await g.pass(0.5);
+  is((await words(g, '.page h2'))[0] === 'The buns are gone!', 'the result');
+  s = await see(g);
+  is(s.saved.run === null && s.saved.best.vanlig.score >= 999, 'the best is kept, the run is gone', s.saved);
+  await g.p.click('.page .ticket.main');
+  is(await until(g, 'act', 6), 'play again');
+  s = await see(g);
+  is(s.act === 1 && s.score === 0 && s.plate === 3, 'from the beginning', s);
+  await twice(g, 200, 500);
+  await g.pass(0.1);
+  await g.p.click('.page .pair .ticket:nth-child(1)');
+  is(await until(g, 'act', 6), 'start over from the pause');
+  is(!(await see(g)).paused, 'and it runs');
+  is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors);
+  await g.close();
 }
 if (part === 'lett') {
-  const g = await lab({ q: 'low', touch: true, save: { v: 1, set, mode: 'lett' } }); await g.pass(1.5); is((await words(g, '.menu .prompt p'))[0] === 'Trykk for å starte', 'Lett is remembered'); await tap(g, 206, 400); is(await until(g, 'act', 7), 'a tap starts it', await see(g)); await g.pass(3); let s = await see(g); is(s.plate === 5, 'five buns', s);
-  const spot = () => g.run(() => { const G = window.game, a = G.probe.wd.actors.find((q) => !q.ko && q.phase === 'hang' && q.y < 8.6); return a ? G.th.onScreen({ x: a.x, y: a.y, z: a.z, clone() { return this; }, isVector3: true }) : null; }).catch(() => null), at = await spot(), before = s.shots; await tap(g, at?.[0] ?? 206, at?.[1] ?? 300); await g.pass(0.6); s = await see(g); is(s.shots === before + 1, 'a tap throws', s); is(s.score > 0, 'and hits what was tapped', s);
-  const wait = async () => { let a = null; for (let i = 0; i < 60 && !a; i++) { await g.pass(0.2); a = await spot(); } return a; };
-  let there = await wait(), was = await see(g); await pull(g, 206, 780, there?.[0] ?? 206, there?.[1] ?? 300); await g.pass(0.6); s = await see(g); is(s.shots === was.shots + 1 && s.score > was.score, 'a finger drawn up to a monster throws there', [there, was, s]);
+  const g = await lab({ q: 'low', touch: true, save: { v: 1, set, mode: 'lett' } });
+  await g.pass(1.5);
+  is((await words(g, '.menu .prompt p'))[0] === 'Trykk for å starte', 'Lett is remembered');
+  await tap(g, 206, 400);
+  is(await until(g, 'act', 7), 'a tap starts it', await see(g));
+  await g.pass(3);
+  let s = await see(g);
+  is(s.plate === 5, 'five buns', s);
+  const spot = () =>
+      g
+        .run(() => {
+          const G = window.game,
+            a = G.probe.wd.actors.find((q) => !q.ko && q.phase === 'hang' && q.y < 8.6);
+          return a
+            ? G.th.onScreen({
+                x: a.x,
+                y: a.y,
+                z: a.z,
+                clone() {
+                  return this;
+                },
+                isVector3: true,
+              })
+            : null;
+        })
+        .catch(() => null),
+    at = await spot(),
+    before = s.shots;
+  await tap(g, at?.[0] ?? 206, at?.[1] ?? 300);
+  await g.pass(0.6);
+  s = await see(g);
+  is(s.shots === before + 1, 'a tap throws', s);
+  is(s.score > 0, 'and hits what was tapped', s);
+  const wait = async () => {
+    let a = null;
+    for (let i = 0; i < 60 && !a; i++) {
+      await g.pass(0.2);
+      a = await spot();
+    }
+    return a;
+  };
+  let there = await wait(),
+    was = await see(g);
+  await pull(g, 206, 780, there?.[0] ?? 206, there?.[1] ?? 300);
+  await g.pass(0.6);
+  s = await see(g);
+  is(s.shots === was.shots + 1 && s.score > was.score, 'a finger drawn up to a monster throws there', [there, was, s]);
   // Small fingers slip while they tap.
-  there = await wait(); was = await see(g); await pull(g, there?.[0] ?? 206, there?.[1] ?? 300, (there?.[0] ?? 206) + 20, (there?.[1] ?? 300) + 18); await g.pass(0.6); s = await see(g); is(s.shots === was.shots + 1 && s.score > was.score, 'a tap that slips a little still hits who was tapped', [there, was, s]);
-  await tap(g, 206, 300); await g.pass(0.5); await tap(g, 206, 300); await g.pass(0.1); is(!(await see(g)).paused, 'quick taps do not pause here'); is(await until(g, 'choose', 90, (t) => g.play(t)), 'act 1 to its end'); await g.pass(1.6); is((await words(g, '.hint'))[0] === 'Trykk på skiltet du vil ha', 'asks for a tap', await words(g, '.hint'));
+  there = await wait();
+  was = await see(g);
+  await pull(g, there?.[0] ?? 206, there?.[1] ?? 300, (there?.[0] ?? 206) + 20, (there?.[1] ?? 300) + 18);
+  await g.pass(0.6);
+  s = await see(g);
+  is(s.shots === was.shots + 1 && s.score > was.score, 'a tap that slips a little still hits who was tapped', [
+    there,
+    was,
+    s,
+  ]);
+  await tap(g, 206, 300);
+  await g.pass(0.5);
+  await tap(g, 206, 300);
+  await g.pass(0.1);
+  is(!(await see(g)).paused, 'quick taps do not pause here');
+  is(await until(g, 'choose', 90, (t) => g.play(t)), 'act 1 to its end');
+  await g.pass(1.6);
+  is((await words(g, '.hint'))[0] === 'Trykk på skiltet du vil ha', 'asks for a tap', await words(g, '.hint'));
   // Every special event there is, one after the other: nothing may break.
-  for (const n of [4, 5, 8, 10]) { await g.run((n) => window.game.jump(n, { cherry: 1, pie: 2, ice: 1, melon: 1, chili: 1, bounce: 1, twice: 1, nose: 1 }, 'vanlig', n * 3), n); await g.play(11, { think: 0.12, rest: 0.1 }); await g.run(() => window.game.show()); }
-  await g.run(() => { const w = window.game.probe.wd; w.applause = 1; }); await g.play(6, { think: 0.05, rest: 0.05 }); s = await see(g); is(s.score > 0, 'four busy acts', s);
+  for (const n of [4, 5, 8, 10]) {
+    await g.run(
+      (n) =>
+        window.game.jump(
+          n,
+          { cherry: 1, pie: 2, ice: 1, melon: 1, chili: 1, bounce: 1, twice: 1, nose: 1 },
+          'vanlig',
+          n * 3,
+        ),
+      n,
+    );
+    await g.play(11, { think: 0.12, rest: 0.1 });
+    await g.run(() => window.game.show());
+  }
+  await g.run(() => {
+    const w = window.game.probe.wd;
+    w.applause = 1;
+  });
+  await g.play(6, { think: 0.05, rest: 0.05 });
+  s = await see(g);
+  is(s.score > 0, 'four busy acts', s);
   // In the wildest rush the words in the air stay on the screen, and off each other.
-  await g.run(() => window.game.jump(8, { chili: 1, pie: 1, cherry: 1 }, 'vanlig', 9)); await g.play(4.4); await g.run(() => { window.game.probe.wd.applause = 0.97; }); const rush = { words: 0, off: 0, heaped: 0, title: 0, under: 0 };
-  for (let i = 0; i < 60; i++) { await g.play(0.1, { miss: 0.05, think: 0.14, rest: 0.1 }); const [l, title] = await g.run(() => { const at = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; }, t = document.querySelector('.card.show'); return [[...document.querySelectorAll('.pop')].filter((e) => +getComputedStyle(e).opacity > 0.6).map((e) => at(e.querySelector('span') ?? e)), t && at(t)]; }); if (title) rush.title++;
-    const area = (b) => Math.max(0, b[1] - b[0]) * Math.max(0, b[3] - b[2]); l.forEach((a, x) => { rush.words++; if (a[0] < 1 || a[1] > g.w - 1) rush.off++; if (title && area([Math.max(a[0], title[0]), Math.min(a[1], title[1]), Math.max(a[2], title[2]), Math.min(a[3], title[3])]) > 0.1 * area(a)) rush.under++; for (const b of l.slice(x + 1)) if (area([Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.min(a[3], b[3])]) > 0.3 * Math.min(area(a), area(b))) rush.heaped++; }); }
-  is(rush.words > 60 && !rush.off && rush.heaped < rush.words * 0.04, 'in a rush the words stay on the screen and off each other', rush); is(rush.title > 5 && rush.under <= 1, 'and off the title of the showtime', rush);
-  await g.run(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); is((await see(g)).paused || (await see(g)).state !== 'act', 'the phone is put away: pause', await see(g)); is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors); await g.close();
+  await g.run(() => window.game.jump(8, { chili: 1, pie: 1, cherry: 1 }, 'vanlig', 9));
+  await g.play(4.4);
+  await g.run(() => {
+    window.game.probe.wd.applause = 0.97;
+  });
+  const rush = { words: 0, off: 0, heaped: 0, title: 0, under: 0 };
+  for (let i = 0; i < 60; i++) {
+    await g.play(0.1, { miss: 0.05, think: 0.14, rest: 0.1 });
+    const [l, title] = await g.run(() => {
+      const at = (e) => {
+          const b = e.getBoundingClientRect();
+          return [b.left, b.right, b.top, b.bottom];
+        },
+        t = document.querySelector('.card.show');
+      return [
+        [...document.querySelectorAll('.pop')]
+          .filter((e) => +getComputedStyle(e).opacity > 0.6)
+          .map((e) => at(e.querySelector('span') ?? e)),
+        t && at(t),
+      ];
+    });
+    if (title) rush.title++;
+    const area = (b) => Math.max(0, b[1] - b[0]) * Math.max(0, b[3] - b[2]);
+    l.forEach((a, x) => {
+      rush.words++;
+      if (a[0] < 1 || a[1] > g.w - 1) rush.off++;
+      if (
+        title &&
+        area([Math.max(a[0], title[0]), Math.min(a[1], title[1]), Math.max(a[2], title[2]), Math.min(a[3], title[3])]) >
+          0.1 * area(a)
+      )
+        rush.under++;
+      for (const b of l.slice(x + 1))
+        if (
+          area([Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.min(a[3], b[3])]) >
+          0.3 * Math.min(area(a), area(b))
+        )
+          rush.heaped++;
+    });
+  }
+  is(
+    rush.words > 60 && !rush.off && rush.heaped < rush.words * 0.04,
+    'in a rush the words stay on the screen and off each other',
+    rush,
+  );
+  is(rush.title > 5 && rush.under <= 1, 'and off the title of the showtime', rush);
+  await g.run(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  is((await see(g)).paused || (await see(g)).state !== 'act', 'the phone is put away: pause', await see(g));
+  is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors);
+  await g.close();
 }
 if (part === 'goals') {
   // The challenge of the day, the missions with their curtains, and the medals.
-  const g = await lab({ q: 'low', date: '2026-12-23T23:50:00' }), on = (d) => g.p.clock.setFixedTime(new Date(d)), click = async (q, t = 0.2) => { await g.p.click(q); await g.pass(t); }, S = async () => (await see(g)).saved; await g.pass(1);
-  const end = async (o = {}) => { await g.run((o) => { const w = window.game.probe.wd; Object.assign(w, o); w.plate = 0; w.state = 'over'; w.events.push({ t: 'over' }); }, o); return until(g, 'over', 9); }, show = () => g.run(() => { const w = window.game.probe.wd; return { day: w.day, no: w.no, perks: Object.entries(w.perks).filter(([, l]) => l).map(([k, l]) => k + l).sort(), cues: JSON.stringify(w.act.cues), cloth: window.game.th.stage.curtain.cloth }; });
-  is((await words(g, '.menu .go .ticket')).join() === 'Dagens utfordring' && (await words(g, '.nook')).join() === 'Oppdrag,Prestasjoner', 'all three are there the first time', await words(g, '.menu button')); is(!(await words(g, '.menu .dot')).length, 'and nothing is new');
-  await click('.daily', 0.5); is((await words(g, '.page .date'))[0] === 'Onsdag 23. desember' && (await words(g, '.thing')).length === 2, 'the poster of the day, with what one starts with', await words(g, '.page *')); is(await g.run(() => { const i = document.querySelector('.bill img'); return i.complete && i.naturalWidth === 960; }), 'and its picture');
-  await click('.page .main'); is(await until(g, 'act', 7), 'it starts', await see(g)); const one = await show(); let s = await S(); is(one.day === 20261223 && one.perks.length === 2 && one.perks.some((k) => k.endsWith('2')), 'with the day and two things to help', one); is(s.day.run?.act === 1 && s.run === null, 'it waits in a place of its own', [s.day.run, s.run]);
-  await end({ score: 777 }); s = await S(); is(s.day.best.vanlig.score === 777 && s.best.vanlig.score === 0 && s.day.run === null && s.day.days === 1, 'a record of the day, and none of the other kind', [s.day, s.best]); is((await words(g, '.page .eyebrow'))[0] === 'Dagens utfordring · 23. des.' && (await words(g, '.page .lead')).some((q) => q === 'Dagens rekord 777'), 'the result says so', await words(g, '.page p'));
-  await click('.page .main'); is(await until(g, 'act', 7), 'again'); const two = await show(); is(two.day === 20261223 && two.cues === one.cues && two.perks.join() === one.perks.join(), 'the same show with the same monsters'); await g.run(() => window.spennBack()); is((await words(g, '.page .eyebrow'))[0] === 'Dagens utfordring' && (await words(g, '.page .task')).length === 3, 'the pause says what this is, and how the missions go'); await click('.page .pair .ticket:nth-child(2)', 1.2);
-  is(!(await words(g, '.menu .go .main')).length, 'the menu has no ordinary run to go on with'); await click('.daily', 0.4); is((await words(g, '.page .main'))[0] === 'Fortsett fra akt 1', 'the poster has', await words(g, '.page .ticket')); await click('.page .main'); is(await until(g, 'act', 7), 'and goes on with it'); is((await show()).no === two.no, 'as the same run');
+  const g = await lab({ q: 'low', date: '2026-12-23T23:50:00' }),
+    on = (d) => g.p.clock.setFixedTime(new Date(d)),
+    click = async (q, t = 0.2) => {
+      await g.p.click(q);
+      await g.pass(t);
+    },
+    S = async () => (await see(g)).saved;
+  await g.pass(1);
+  const end = async (o = {}) => {
+      await g.run((o) => {
+        const w = window.game.probe.wd;
+        Object.assign(w, o);
+        w.plate = 0;
+        w.state = 'over';
+        w.events.push({ t: 'over' });
+      }, o);
+      return until(g, 'over', 9);
+    },
+    show = () =>
+      g.run(() => {
+        const w = window.game.probe.wd;
+        return {
+          day: w.day,
+          no: w.no,
+          perks: Object.entries(w.perks)
+            .filter(([, l]) => l)
+            .map(([k, l]) => k + l)
+            .sort(),
+          cues: JSON.stringify(w.act.cues),
+          cloth: window.game.th.stage.curtain.cloth,
+        };
+      });
+  is(
+    (await words(g, '.menu .go .ticket')).join() === 'Dagens utfordring' &&
+      (await words(g, '.nook')).join() === 'Oppdrag,Prestasjoner',
+    'all three are there the first time',
+    await words(g, '.menu button'),
+  );
+  is(!(await words(g, '.menu .dot')).length, 'and nothing is new');
+  await click('.daily', 0.5);
+  is(
+    (await words(g, '.page .date'))[0] === 'Onsdag 23. desember' && (await words(g, '.thing')).length === 2,
+    'the poster of the day, with what one starts with',
+    await words(g, '.page *'),
+  );
+  is(
+    await g.run(() => {
+      const i = document.querySelector('.bill img');
+      return i.complete && i.naturalWidth === 960;
+    }),
+    'and its picture',
+  );
+  await click('.page .main');
+  is(await until(g, 'act', 7), 'it starts', await see(g));
+  const one = await show();
+  let s = await S();
+  is(
+    one.day === 20261223 && one.perks.length === 2 && one.perks.some((k) => k.endsWith('2')),
+    'with the day and two things to help',
+    one,
+  );
+  is(s.day.run?.act === 1 && s.run === null, 'it waits in a place of its own', [s.day.run, s.run]);
+  await end({ score: 777 });
+  s = await S();
+  is(
+    s.day.best.vanlig.score === 777 && s.best.vanlig.score === 0 && s.day.run === null && s.day.days === 1,
+    'a record of the day, and none of the other kind',
+    [s.day, s.best],
+  );
+  is(
+    (await words(g, '.page .eyebrow'))[0] === 'Dagens utfordring · 23. des.' &&
+      (await words(g, '.page .lead')).some((q) => q === 'Dagens rekord 777'),
+    'the result says so',
+    await words(g, '.page p'),
+  );
+  await click('.page .main');
+  is(await until(g, 'act', 7), 'again');
+  const two = await show();
+  is(
+    two.day === 20261223 && two.cues === one.cues && two.perks.join() === one.perks.join(),
+    'the same show with the same monsters',
+  );
+  await g.run(() => window.spennBack());
+  is(
+    (await words(g, '.page .eyebrow'))[0] === 'Dagens utfordring' && (await words(g, '.page .task')).length === 3,
+    'the pause says what this is, and how the missions go',
+  );
+  await click('.page .pair .ticket:nth-child(2)', 1.2);
+  is(!(await words(g, '.menu .go .main')).length, 'the menu has no ordinary run to go on with');
+  await click('.daily', 0.4);
+  is((await words(g, '.page .main'))[0] === 'Fortsett fra akt 1', 'the poster has', await words(g, '.page .ticket'));
+  await click('.page .main');
+  is(await until(g, 'act', 7), 'and goes on with it');
+  is((await show()).no === two.no, 'as the same run');
   // Past midnight: the run counts for the day it began. Then there is another show.
-  await on('2026-12-24T00:05:00'); await end({ score: 900 }); s = await S(); is(s.day.on === 20261223 && s.day.best.vanlig.score === 900 && s.day.days === 1, 'a run past midnight counts for its own day', s.day); await click('.page .main', 0.5); is((await see(g)).state === 'menu' && (await words(g, '.page .date'))[0] === 'Torsdag 24. desember', 'then there is a new poster', await words(g, '.page *')); is(!(await words(g, '.page .record')).length && (await words(g, '.page .main'))[0] === 'Start', 'without a record');
-  await on('2026-12-25T00:01:00'); await click('.page .main', 0.5); is((await see(g)).state === 'menu' && (await words(g, '.page .date'))[0] === 'Fredag 25. desember', 'the day is never another than the poster says', await words(g, '.page .date')); await click('.page .main'); await until(g, 'act', 7); const three = await show(); is(three.day === 20261225 && three.cues !== one.cues, 'another day is another show', three); await end(); s = await S(); is(s.day.days === 2 && s.day.best.vanlig.score >= 0 && s.day.on === 20261225, 'two days played', s.day);
+  await on('2026-12-24T00:05:00');
+  await end({ score: 900 });
+  s = await S();
+  is(
+    s.day.on === 20261223 && s.day.best.vanlig.score === 900 && s.day.days === 1,
+    'a run past midnight counts for its own day',
+    s.day,
+  );
+  await click('.page .main', 0.5);
+  is(
+    (await see(g)).state === 'menu' && (await words(g, '.page .date'))[0] === 'Torsdag 24. desember',
+    'then there is a new poster',
+    await words(g, '.page *'),
+  );
+  is(!(await words(g, '.page .record')).length && (await words(g, '.page .main'))[0] === 'Start', 'without a record');
+  await on('2026-12-25T00:01:00');
+  await click('.page .main', 0.5);
+  is(
+    (await see(g)).state === 'menu' && (await words(g, '.page .date'))[0] === 'Fredag 25. desember',
+    'the day is never another than the poster says',
+    await words(g, '.page .date'),
+  );
+  await click('.page .main');
+  await until(g, 'act', 7);
+  const three = await show();
+  is(three.day === 20261225 && three.cues !== one.cues, 'another day is another show', three);
+  await end();
+  s = await S();
+  is(s.day.days === 2 && s.day.best.vanlig.score >= 0 && s.day.on === 20261225, 'two days played', s.day);
   // Missions: paid at once, while the play goes on. The curtain changes when it is down.
-  await click('.page .stack .ticket:nth-child(2)', 1.2); is((await see(g)).state === 'menu', 'to the menu'); s = await S(); const before = s.quests.vanlig.slots.map((q) => q.id).join(); is(before === 'kos,mouth,act', 'the first three missions', before); await pull(g, 206, 600, 206, 720); is(await until(g, 'act', 7), 'an ordinary run'); is((await S()).run?.act === 1 && (await show()).day === 0, 'in the ordinary place');
-  await g.run(() => { const w = window.game.probe.wd; w.kos = 20; w.tally.mouth = 2; }); await g.pass(0.5); let l = await words(g, '.toast'); is(l.length === 1 && l[0] === 'Oppdrag fullførtFå 20 monstre av scenen', 'a mission done is said at once', l); await g.pass(2.6); l = await words(g, '.toast'); is(l[0] === 'Oppdrag fullførtTreff 2 monstre midt i munnen', 'and then the next', l);
-  s = await S(); is(s.quests.vanlig.done.kos === 1 && s.quests.vanlig.done.mouth === 1 && s.quests.vanlig.slots.length === 3 && s.quests.vanlig.slots.filter((q) => q.from > s.plays).length === 2, 'two others have come, for the next run', s.quests.vanlig); is(s.cloth === 1 && s.news.includes('c1') && (await show()).cloth === 0, 'a curtain is won, but not up yet', [s.cloth, s.news]); is(s.won.mouth === 20261225, 'and a medal, with its day', s.won);
-  await g.run(() => window.spennBack()); is((await words(g, '.page .task.off')).length === 2, 'the pause says that the new ones wait'); await g.run(() => window.spennBack());
-  await g.run(() => { const w = window.game.probe.wd; w.actors = []; w.act.cues = []; w.quiet = 0.89; w.shots = []; }); is(await until(g, 'clear', 9), 'the act is cleared', await see(g)); let seen = false; for (let i = 0; i < 16 && (await see(g)).state === 'clear'; i++) { await g.pass(0.25); seen ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') === 'Nytt teppeStjernenatt'; } is(seen && (await show()).cloth === 1, 'the new curtain comes down over the old one'); is(await until(g, 'choose', 5), 'and then the signs'); s = await S(); is(s.won.first && s.run.act === 2, 'the first medal of all', s.won);
-  await g.pass(1); await g.run(() => window.spennBack()); await click('.page .pair .ticket:nth-child(2)', 1.4); const dots = await g.run(() => [...document.querySelectorAll('.nook')].map((e) => e.querySelector('.dot')?.textContent)); is(dots[0] === '1' && Number(dots[1]) === Object.keys((await S()).won).length, 'the menu tells what is new', [dots, (await S()).news]);
-  await click('.nook.left', 0.4); is((await words(g, '.cloth[role=radio]')).join() === 'Rød fløyel,Stjernenatt' && (await words(g, '.cloth[aria-checked=true]'))[0] === 'Stjernenatt' && await g.run(() => !!document.querySelector('.cloth[aria-checked=true] .dot')), 'the missions show the curtains', await words(g, '.cloth')); await click('.cloth:nth-child(1)', 1.2); is((await show()).cloth === 0 && (await S()).cloth === 0 && (await words(g, '.cloth[aria-checked=true]'))[0] === 'Rød fløyel', 'and one can choose'); await g.run(() => window.spennBack());
-  await click('.nook.right', 0.4); is(await g.run(() => { const l = [...document.querySelectorAll('.feat')].map((e) => !!e.querySelector('.dot')); return l[0] && l.lastIndexOf(true) < l.filter(Boolean).length; }), 'new medals stand first'); const won = Object.keys((await S()).won).length; is((await words(g, '.feat')).length === 15 && (await words(g, '.feat.won')).length === won && (await words(g, '.page .lead'))[0] === `${won} av 15`, 'fifteen medals, those that are won among them', await words(g, '.feat.won b')); await g.run(() => window.spennBack()); await g.pass(0.1); is(!(await words(g, '.menu .dot')).length && !(await S()).news.length, 'what has been looked at is no longer new');
+  await click('.page .stack .ticket:nth-child(2)', 1.2);
+  is((await see(g)).state === 'menu', 'to the menu');
+  s = await S();
+  const before = s.quests.vanlig.slots.map((q) => q.id).join();
+  is(before === 'kos,mouth,act', 'the first three missions', before);
+  await pull(g, 206, 600, 206, 720);
+  is(await until(g, 'act', 7), 'an ordinary run');
+  is((await S()).run?.act === 1 && (await show()).day === 0, 'in the ordinary place');
+  await g.run(() => {
+    const w = window.game.probe.wd;
+    w.kos = 20;
+    w.tally.mouth = 2;
+  });
+  await g.pass(0.5);
+  let l = await words(g, '.toast');
+  is(l.length === 1 && l[0] === 'Oppdrag fullførtFå 20 monstre av scenen', 'a mission done is said at once', l);
+  await g.pass(2.6);
+  l = await words(g, '.toast');
+  is(l[0] === 'Oppdrag fullførtTreff 2 monstre midt i munnen', 'and then the next', l);
+  s = await S();
+  is(
+    s.quests.vanlig.done.kos === 1 &&
+      s.quests.vanlig.done.mouth === 1 &&
+      s.quests.vanlig.slots.length === 3 &&
+      s.quests.vanlig.slots.filter((q) => q.from > s.plays).length === 2,
+    'two others have come, for the next run',
+    s.quests.vanlig,
+  );
+  is(s.cloth === 1 && s.news.includes('c1') && (await show()).cloth === 0, 'a curtain is won, but not up yet', [
+    s.cloth,
+    s.news,
+  ]);
+  is(s.won.mouth === 20261225, 'and a medal, with its day', s.won);
+  await g.run(() => window.spennBack());
+  is((await words(g, '.page .task.off')).length === 2, 'the pause says that the new ones wait');
+  await g.run(() => window.spennBack());
+  await g.run(() => {
+    const w = window.game.probe.wd;
+    w.actors = [];
+    w.act.cues = [];
+    w.quiet = 0.89;
+    w.shots = [];
+  });
+  is(await until(g, 'clear', 9), 'the act is cleared', await see(g));
+  let seen = false;
+  for (let i = 0; i < 16 && (await see(g)).state === 'clear'; i++) {
+    await g.pass(0.25);
+    seen ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') === 'Nytt teppeStjernenatt';
+  }
+  is(seen && (await show()).cloth === 1, 'the new curtain comes down over the old one');
+  is(await until(g, 'choose', 5), 'and then the signs');
+  s = await S();
+  is(s.won.first && s.run.act === 2, 'the first medal of all', s.won);
+  await g.pass(1);
+  await g.run(() => window.spennBack());
+  await click('.page .pair .ticket:nth-child(2)', 1.4);
+  const dots = await g.run(() =>
+    [...document.querySelectorAll('.nook')].map((e) => e.querySelector('.dot')?.textContent),
+  );
+  is(dots[0] === '1' && Number(dots[1]) === Object.keys((await S()).won).length, 'the menu tells what is new', [
+    dots,
+    (await S()).news,
+  ]);
+  await click('.nook.left', 0.4);
+  is(
+    (await words(g, '.cloth[role=radio]')).join() === 'Rød fløyel,Stjernenatt' &&
+      (await words(g, '.cloth[aria-checked=true]'))[0] === 'Stjernenatt' &&
+      (await g.run(() => !!document.querySelector('.cloth[aria-checked=true] .dot'))),
+    'the missions show the curtains',
+    await words(g, '.cloth'),
+  );
+  await click('.cloth:nth-child(1)', 1.2);
+  is(
+    (await show()).cloth === 0 &&
+      (await S()).cloth === 0 &&
+      (await words(g, '.cloth[aria-checked=true]'))[0] === 'Rød fløyel',
+    'and one can choose',
+  );
+  await g.run(() => window.spennBack());
+  await click('.nook.right', 0.4);
+  is(
+    await g.run(() => {
+      const l = [...document.querySelectorAll('.feat')].map((e) => !!e.querySelector('.dot'));
+      return l[0] && l.lastIndexOf(true) < l.filter(Boolean).length;
+    }),
+    'new medals stand first',
+  );
+  const won = Object.keys((await S()).won).length;
+  is(
+    (await words(g, '.feat')).length === 15 &&
+      (await words(g, '.feat.won')).length === won &&
+      (await words(g, '.page .lead'))[0] === `${won} av 15`,
+    'fifteen medals, those that are won among them',
+    await words(g, '.feat.won b'),
+  );
+  await g.run(() => window.spennBack());
+  await g.pass(0.1);
+  is(!(await words(g, '.menu .dot')).length && !(await S()).news.length, 'what has been looked at is no longer new');
   // A nose in the menu. It has to be out far enough to be hit.
-  await click('.seg button:nth-child(2)'); for (let i = 0; i < 60 && !(await S()).won.nose && (await see(g)).state === 'menu'; i++) { await g.pass(0.2); const at = await g.run(() => { const G = window.game, q = G.peek.who()[0]; return q && q.at > 0.75 && q.at < 1.9 ? G.th.onScreen(new G.title.group.position.constructor(q.x, q.y, 1.9)) : null; }); if (at) { await tap(g, ...at); await g.pass(0.5); } } is((await S()).won.nose === 20261225, 'a nose in the menu is a medal', await see(g)); is((await words(g, '.toast'))[0]?.startsWith('Ny prestasjon'), 'and that is said', await words(g, '.toast')); await until(g, 'act', 7); is((await S()).quests.lett.slots.map((q) => q.id).join() === before, 'Lett has missions of its own'); await end(); is((await words(g, '.task.got')).some((q) => q.includes('Nysgjerrig nese')), 'the result remembers it', await words(g, '.task'));
-  const kept = await S(); await g.p.reload(); await g.p.waitForFunction('window.ready===true', null, { timeout: 90000 }); await g.p.addStyleTag({ content: '#boot{display:none!important}' }); await g.run(() => { window.__lab = true; }); await g.pass(0.5); s = await S(); is(JSON.stringify([s.won, s.quests, s.day, s.cast, s.cloth]) === JSON.stringify([kept.won, kept.quests, kept.day, kept.cast, kept.cloth]) && (await show()).cloth === kept.cloth, 'all of it is there after the page was closed', [s, kept]);
-  is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors); await g.close();
+  await click('.seg button:nth-child(2)');
+  for (let i = 0; i < 60 && !(await S()).won.nose && (await see(g)).state === 'menu'; i++) {
+    await g.pass(0.2);
+    const at = await g.run(() => {
+      const G = window.game,
+        q = G.peek.who()[0];
+      return q && q.at > 0.75 && q.at < 1.9
+        ? G.th.onScreen(new G.title.group.position.constructor(q.x, q.y, 1.9))
+        : null;
+    });
+    if (at) {
+      await tap(g, ...at);
+      await g.pass(0.5);
+    }
+  }
+  is((await S()).won.nose === 20261225, 'a nose in the menu is a medal', await see(g));
+  is((await words(g, '.toast'))[0]?.startsWith('Ny prestasjon'), 'and that is said', await words(g, '.toast'));
+  await until(g, 'act', 7);
+  is((await S()).quests.lett.slots.map((q) => q.id).join() === before, 'Lett has missions of its own');
+  await end();
+  is(
+    (await words(g, '.task.got')).some((q) => q.includes('Nysgjerrig nese')),
+    'the result remembers it',
+    await words(g, '.task'),
+  );
+  const kept = await S();
+  await g.p.reload();
+  await g.p.waitForFunction('window.ready===true', null, { timeout: 90000 });
+  await g.p.addStyleTag({ content: '#boot{display:none!important}' });
+  await g.run(() => {
+    window.__lab = true;
+  });
+  await g.pass(0.5);
+  s = await S();
+  is(
+    JSON.stringify([s.won, s.quests, s.day, s.cast, s.cloth]) ===
+      JSON.stringify([kept.won, kept.quests, kept.day, kept.cast, kept.cloth]) && (await show()).cloth === kept.cloth,
+    'all of it is there after the page was closed',
+    [s, kept],
+  );
+  is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors);
+  await g.close();
 }
 if (part === 'dare') {
   // The red sign between two acts: more monsters, a blackout or a storm, and double points.
-  const g = await lab({ q: 'low' }), D = () => g.run(() => { const p = window.game.probe, w = p.wd; return { state: p.state, sign: p.dare, dared: w.dared, act: { n: w.act.n, dared: w.act.dared, twist: [...w.act.twist], cues: w.act.cues.length }, plate: w.plate, score: w.score, run: JSON.parse(localStorage.getItem('spenn.teater.v1'))?.run }; }), end = (n, plate = 3) => g.run(([n, plate]) => { window.game.jump(n, { pie: 1 }, 'vanlig', 11); const w = window.game.probe.wd; w.plate = plate; w.actors = []; w.act.cues = []; }, [n, plate]), again = async () => { await g.p.reload(); await g.p.waitForFunction('window.ready===true', null, { timeout: 90000 }); await g.p.addStyleTag({ content: '#boot{display:none!important}' }); await g.run(() => { window.__lab = true; }); await g.pass(1); await g.p.click('.menu .go .main'); };
-  await end(1); is(await until(g, 'choose', 9), 'after act 1 there are signs'); await g.pass(1.5); is((await D()).sign === null, 'but no red one before one knows the play'); await end(4); await until(g, 'choose', 9); await g.pass(1.5); is((await D()).sign === null, 'and none when a boss comes');
-  await end(6); is(await until(g, 'choose', 9), 'after act 6'); await g.pass(2.4); let s = await D(); is(s.sign && !s.sign.on && !s.dared, 'it hangs there, and is off', s); is((await words(g, '.hint'))[0] === 'Velg et skilt. Tør du mer? Skyt på det røde først.', 'and is explained the first time', await words(g, '.hint'));
-  const aim = async () => { const q = (await D()).sign; await pull(g, q.x + 40, q.y, q.x + 52, q.y + 12); await g.pass(0.9); }; await aim(); s = await D(); is(s.sign.on && s.dared && s.state === 'choose', 'a shot at it turns it on, and one can still choose', s); is(s.run?.pick === true && s.run.dared === true && s.run.act === 7, 'and that is saved', s.run);
-  await aim(); s = await D(); is(!s.sign.on && !s.dared && !s.run.dared, 'another turns it off', s); await aim(); is((await D()).dared, 'and on again');
-  await again(); is(await until(g, 'choose', 8), 'closed while the signs hung there: they hang there still', await D()); await g.pass(2.4); s = await D(); is(s.sign?.on && s.dared, 'also the red one, as it was left', s); is((await g.run(() => window.game.probe.signs.length)) === 3, 'with three to choose from');
-  const q = await g.run(() => window.game.probe.signs[1]); await pull(g, q.x, q.y, q.x + 10, q.y + 10); let said = ''; for (let i = 0; i < 24 && (await D()).state !== 'act'; i++) { await g.pass(0.25); said ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') ?? ''; } s = await D(); is(/^Akt 7Du våger: (strømbrudd|storm|strømbrudd og storm)!$/.test(said), 'the card says what one has dared', said); is(s.state === 'act' && s.act.dared && s.act.n === 7 && s.act.twist.length > 0 && s.run.act === 7 && !s.run.pick, 'and so it is', s); is((await words(g, '.twice'))[0] === '×2', 'the points count twice', await words(g, '.hud *'));
+  const g = await lab({ q: 'low' }),
+    D = () =>
+      g.run(() => {
+        const p = window.game.probe,
+          w = p.wd;
+        return {
+          state: p.state,
+          sign: p.dare,
+          dared: w.dared,
+          act: { n: w.act.n, dared: w.act.dared, twist: [...w.act.twist], cues: w.act.cues.length },
+          plate: w.plate,
+          score: w.score,
+          run: JSON.parse(localStorage.getItem('spenn.teater.v1'))?.run,
+        };
+      }),
+    end = (n, plate = 3) =>
+      g.run(
+        ([n, plate]) => {
+          window.game.jump(n, { pie: 1 }, 'vanlig', 11);
+          const w = window.game.probe.wd;
+          w.plate = plate;
+          w.actors = [];
+          w.act.cues = [];
+        },
+        [n, plate],
+      ),
+    again = async () => {
+      await g.p.reload();
+      await g.p.waitForFunction('window.ready===true', null, { timeout: 90000 });
+      await g.p.addStyleTag({ content: '#boot{display:none!important}' });
+      await g.run(() => {
+        window.__lab = true;
+      });
+      await g.pass(1);
+      await g.p.click('.menu .go .main');
+    };
+  await end(1);
+  is(await until(g, 'choose', 9), 'after act 1 there are signs');
+  await g.pass(1.5);
+  is((await D()).sign === null, 'but no red one before one knows the play');
+  await end(4);
+  await until(g, 'choose', 9);
+  await g.pass(1.5);
+  is((await D()).sign === null, 'and none when a boss comes');
+  await end(6);
+  is(await until(g, 'choose', 9), 'after act 6');
+  await g.pass(2.4);
+  let s = await D();
+  is(s.sign && !s.sign.on && !s.dared, 'it hangs there, and is off', s);
+  is(
+    (await words(g, '.hint'))[0] === 'Velg et skilt. Tør du mer? Skyt på det røde først.',
+    'and is explained the first time',
+    await words(g, '.hint'),
+  );
+  const aim = async () => {
+    const q = (await D()).sign;
+    await pull(g, q.x + 40, q.y, q.x + 52, q.y + 12);
+    await g.pass(0.9);
+  };
+  await aim();
+  s = await D();
+  is(s.sign.on && s.dared && s.state === 'choose', 'a shot at it turns it on, and one can still choose', s);
+  is(s.run?.pick === true && s.run.dared === true && s.run.act === 7, 'and that is saved', s.run);
+  await aim();
+  s = await D();
+  is(!s.sign.on && !s.dared && !s.run.dared, 'another turns it off', s);
+  await aim();
+  is((await D()).dared, 'and on again');
+  await again();
+  is(await until(g, 'choose', 8), 'closed while the signs hung there: they hang there still', await D());
+  await g.pass(2.4);
+  s = await D();
+  is(s.sign?.on && s.dared, 'also the red one, as it was left', s);
+  is((await g.run(() => window.game.probe.signs.length)) === 3, 'with three to choose from');
+  const q = await g.run(() => window.game.probe.signs[1]);
+  await pull(g, q.x, q.y, q.x + 10, q.y + 10);
+  let said = '';
+  for (let i = 0; i < 24 && (await D()).state !== 'act'; i++) {
+    await g.pass(0.25);
+    said ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') ?? '';
+  }
+  s = await D();
+  is(/^Akt 7Du våger: (strømbrudd|storm|strømbrudd og storm)!$/.test(said), 'the card says what one has dared', said);
+  is(
+    s.state === 'act' && s.act.dared && s.act.n === 7 && s.act.twist.length > 0 && s.run.act === 7 && !s.run.pick,
+    'and so it is',
+    s,
+  );
+  is((await words(g, '.twice'))[0] === '×2', 'the points count twice', await words(g, '.hud *'));
   // Both at once, for a while, with everything that belongs to them.
-  await g.run(() => { const w = window.game.probe.wd; w.act.twist = ['dark', 'storm']; w.gale.t = 0; w.bolt.t = 2; for (const a of w.actors) a.pan = true; }); await g.play(5, { think: 0.2, rest: 0.2 }); await g.run(() => window.game.drop()); is((await g.run(() => { const w = window.game.probe.wd; return w.dark && w.wind !== 0 && w.sight.x !== w.aim.x && window.game.th.storm.wetness > 0.5; })), 'dark and wet');
-  const b4 = await D(); await g.run(() => { const w = window.game.probe.wd; w.plate = 4; w.had = 4; w.actors = []; w.act.cues = []; w.shots = []; }); is(await until(g, 'clear', 6), 'the act ends', await D()); said = ''; for (let i = 0; i < 10; i++) { await g.pass(0.2); said ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') ?? ''; } s = await D(); is(s.plate === 5 && said.endsWith('Våget og vunnet: en bolle til'), 'nothing lost: one bun more', [said, s.plate]); is(s.score >= b4.score + 700 && !s.dared && !(await words(g, '.twice')).length, 'and that was that', [b4.score, s]);
-  await g.run(() => { const w = window.game.probe.wd; w.plate = 6; }); is(await until(g, 'choose', 9), 'the next signs'); await g.pass(2.4); s = await D(); is(s.sign && !s.sign.on, 'the red one is off again', s); await tap(g, s.sign.x, s.sign.y); await g.pass(0.5); is((await D()).sign.on, 'a tap does it too'); await g.pass(0.4); await g.run(() => { const w = window.game.probe.wd; w.perks.cherry = 3; w.next = 'cherry'; }); await tap(g, s.sign.x, s.sign.y); await g.pass(1); is(!(await D()).sign.on, 'five cherries at once are one answer'); await g.run(() => { const w = window.game.probe.wd; w.perks.twice = 3; w.twice = 98; w.next = 'tomat'; }); await tap(g, s.sign.x, s.sign.y); await g.pass(1.2); is((await D()).sign.on, 'and so are two tomatoes'); is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors); await g.close();
+  await g.run(() => {
+    const w = window.game.probe.wd;
+    w.act.twist = ['dark', 'storm'];
+    w.gale.t = 0;
+    w.bolt.t = 2;
+    for (const a of w.actors) a.pan = true;
+  });
+  await g.play(5, { think: 0.2, rest: 0.2 });
+  await g.run(() => window.game.drop());
+  is(
+    await g.run(() => {
+      const w = window.game.probe.wd;
+      return w.dark && w.wind !== 0 && w.sight.x !== w.aim.x && window.game.th.storm.wetness > 0.5;
+    }),
+    'dark and wet',
+  );
+  const b4 = await D();
+  await g.run(() => {
+    const w = window.game.probe.wd;
+    w.plate = 4;
+    w.had = 4;
+    w.actors = [];
+    w.act.cues = [];
+    w.shots = [];
+  });
+  is(await until(g, 'clear', 6), 'the act ends', await D());
+  said = '';
+  for (let i = 0; i < 10; i++) {
+    await g.pass(0.2);
+    said ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') ?? '';
+  }
+  s = await D();
+  is(s.plate === 5 && said.endsWith('Våget og vunnet: en bolle til'), 'nothing lost: one bun more', [said, s.plate]);
+  is(s.score >= b4.score + 700 && !s.dared && !(await words(g, '.twice')).length, 'and that was that', [b4.score, s]);
+  await g.run(() => {
+    const w = window.game.probe.wd;
+    w.plate = 6;
+  });
+  is(await until(g, 'choose', 9), 'the next signs');
+  await g.pass(2.4);
+  s = await D();
+  is(s.sign && !s.sign.on, 'the red one is off again', s);
+  await tap(g, s.sign.x, s.sign.y);
+  await g.pass(0.5);
+  is((await D()).sign.on, 'a tap does it too');
+  await g.pass(0.4);
+  await g.run(() => {
+    const w = window.game.probe.wd;
+    w.perks.cherry = 3;
+    w.next = 'cherry';
+  });
+  await tap(g, s.sign.x, s.sign.y);
+  await g.pass(1);
+  is(!(await D()).sign.on, 'five cherries at once are one answer');
+  await g.run(() => {
+    const w = window.game.probe.wd;
+    w.perks.twice = 3;
+    w.twice = 98;
+    w.next = 'tomat';
+  });
+  await tap(g, s.sign.x, s.sign.y);
+  await g.pass(1.2);
+  is((await D()).sign.on, 'and so are two tomatoes');
+  is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors);
+  await g.close();
 }
 if (part === 'bosses') {
   // Every fifth act somebody comes who cannot be beaten like the others: what is said, what is seen, and that he goes again.
-  const g = await lab({ q: 'low', save: { v: 1, set, seen: ['vanlig', 'lett', 'bun', 'wipe', 'dark', 'storm', 'wind', 'dare'], plays: 9 } }), ERR = () => g.errors.filter((e) => !/KHR_parallel/.test(e));
+  const g = await lab({
+      q: 'low',
+      save: { v: 1, set, seen: ['vanlig', 'lett', 'bun', 'wipe', 'dark', 'storm', 'wind', 'dare'], plays: 9 },
+    }),
+    ERR = () => g.errors.filter((e) => !/KHR_parallel/.test(e));
   await g.run(() => {
     // Food at a point on the stage, from where one stands, as if the pull had been just right.
-    window.at = (x, y, z) => { const w = window.game.probe.wd, e = w.eye, s = e.z / (e.z - z); w.aim.on = false; w.aim.x = e.x + (x - e.x) * s; w.aim.y = e.y + (y - e.y) * s; w.reload = 0; return w.release(); };
+    window.at = (x, y, z) => {
+      const w = window.game.probe.wd,
+        e = w.eye,
+        s = e.z / (e.z - z);
+      w.aim.on = false;
+      w.aim.x = e.x + (x - e.x) * s;
+      w.aim.y = e.y + (y - e.y) * s;
+      w.reload = 0;
+      return w.release();
+    };
     window.boss = () => window.game.probe.wd.actors.find((a) => a.boss);
   });
-  const boss = () => g.run(() => { const w = window.game.probe.wd, a = window.boss(); return { state: window.game.probe.state, act: w.act.n, plate: w.plate, boss: a && { kind: a.kind, phase: a.phase, hp: a.hp, ko: a.ko, now: a.plot?.now }, dolls: w.actors.filter((o) => o.doll && !o.ko).length }; });
-  const see1 = async (cond, most, step = 0.1) => { for (let t = 0; t < most; t += step) { if (await g.run(([c]) => !!new Function('a', 'w', `return (${c});`)(window.boss(), window.game.probe.wd), [cond])) return true; await g.pass(step); } return false; };
-  const said = async (what, most = 1.5) => { for (let t = 0; t < most; t += 0.1) { if ((await words(g, '.pop')).some((q) => q.includes(what))) return true; await g.pass(0.1); } return false; };
-  const icons = [], WHO = [
-    ['kong', 5, 'Kongen kommer', 'Kongen tar fart! Treff ham før han slipper seg ned.', 'Kongen er slått!', async () => { is(await see1("a.plot?.now === 'swing'", 30), 'the king takes a run-up', await boss()); }],
-    ['snorre', 10, 'Dukkeføreren kommer', 'Dukkene er av tre. Skyt av trådene deres!', 'Dukkeføreren er slått!', async () => {
-      is(await see1("a.phase === 'bridge' && w.actors.filter((o) => o.doll?.job === 'hang').length > 1", 12), 'the puppeteer stands on his bridge, with his puppets', await boss()); is(await g.run(() => !!window.game.th.bridge?.group.visible), 'which is there'); const n = (await boss()).dolls;
-      for (let i = 0; i < 9 && (await boss()).dolls; i++) { await see1("w.actors.some((o) => o.doll && !o.ko && o.doll.job !== 'come')", 4); await g.run(() => { const w = window.game.probe.wd, o = w.actors.find((q) => q.doll && !q.ko && q.doll.job !== 'come'), R = o?.rope; if (R) window.at(R.ax + (o.x - R.ax) * 0.45, R.top + (o.y - R.top) * 0.45, o.z); }); await g.pass(0.7); }
-      is(!(await boss()).dolls, `their strings can be shot off (${n})`, await boss()); is(await said('Nå detter han!', 2), 'and then he falls'); is(await see1("a.phase === 'dangle'", 4), 'and hangs there by a foot', await boss()); await g.pass(0.5); const b4 = await boss(); await g.run(() => { const a = window.boss(); window.at(a.x, a.y, a.z); }); await g.pass(0.7); is((await boss()).boss.hp < b4.boss.hp, 'where he can be hit', [b4, await boss()]);
-    }],
-    ['lusken', 15, 'Skyggen kommer', 'Hold lyset på skyggen til den sprekker. Da kan du treffe ham.', 'Skyggen er slått!', async () => {
-      const seen = () => g.run(() => { const a = window.boss(), T = window.game.th; return { own: T.actors.get(a.id).p.group.visible, dark: window.game.probe.wd.dark, shadow: !!T.umbra }; });
-      is(await see1("a.phase === 'shade' && a.plot.now !== 'slip'", 12), 'the lamps are out and there is only a shadow', await boss()); await g.pass(0.3); const s = await seen(); is(!s.own && s.dark && s.shadow, 'nobody but the shadow is to be seen', s);
-      const b4 = await boss(); await g.run(() => { const a = window.boss(); window.at(a.x, a.y, a.z); }); await g.pass(0.5); is((await boss()).boss.hp === b4.boss.hp && (await g.run(() => window.game.probe.wd.shots.every((q) => q.z < window.boss().z - 0.5 || q.dead))), 'food goes right through it', [b4, await boss()]);
-      // The lamp follows the aim: a finger that holds it there.
-      const hold = () => g.run(() => { const w = window.game.probe.wd, a = window.boss(), e = w.eye, s = e.z / (e.z - a.z); w.aim.on = true; w.aim.x = e.x + (a.x - e.x) * s; w.aim.y = e.y + (a.y - e.y) * s; return a.phase; }); let ph = ''; for (let i = 0; i < 90 && ph !== 'bare'; i++) { ph = await hold(); await g.pass(0.05); }
-      is(ph === 'bare', 'the light bursts it', await boss()); is(await said('Avslørt!', 1), 'and that is said', await words(g, '.pop')); await g.run(() => window.game.drop()); is((await seen()).own, 'and there he is himself', await seen());
-      const b5 = await boss(); for (let i = 0; i < 4 && (await boss()).boss.hp === b5.boss.hp; i++) { await g.run(() => { const a = window.boss(); a.plot.T = 99; window.at(a.x, a.y, a.z); }); await g.pass(0.6); } is((await boss()).boss.hp < b5.boss.hp, 'where he can be hit', [b5, await boss()]);
-    }],
-  ];
+  const boss = () =>
+    g.run(() => {
+      const w = window.game.probe.wd,
+        a = window.boss();
+      return {
+        state: window.game.probe.state,
+        act: w.act.n,
+        plate: w.plate,
+        boss: a && { kind: a.kind, phase: a.phase, hp: a.hp, ko: a.ko, now: a.plot?.now },
+        dolls: w.actors.filter((o) => o.doll && !o.ko).length,
+      };
+    });
+  const see1 = async (cond, most, step = 0.1) => {
+    for (let t = 0; t < most; t += step) {
+      if (await g.run(([c]) => !!new Function('a', 'w', `return (${c});`)(window.boss(), window.game.probe.wd), [cond]))
+        return true;
+      await g.pass(step);
+    }
+    return false;
+  };
+  const said = async (what, most = 1.5) => {
+    for (let t = 0; t < most; t += 0.1) {
+      if ((await words(g, '.pop')).some((q) => q.includes(what))) return true;
+      await g.pass(0.1);
+    }
+    return false;
+  };
+  const icons = [],
+    WHO = [
+      [
+        'kong',
+        5,
+        'Kongen kommer',
+        'Kongen tar fart! Treff ham før han slipper seg ned.',
+        'Kongen er slått!',
+        async () => {
+          is(await see1("a.plot?.now === 'swing'", 30), 'the king takes a run-up', await boss());
+        },
+      ],
+      [
+        'snorre',
+        10,
+        'Dukkeføreren kommer',
+        'Dukkene er av tre. Skyt av trådene deres!',
+        'Dukkeføreren er slått!',
+        async () => {
+          is(
+            await see1("a.phase === 'bridge' && w.actors.filter((o) => o.doll?.job === 'hang').length > 1", 12),
+            'the puppeteer stands on his bridge, with his puppets',
+            await boss(),
+          );
+          is(await g.run(() => !!window.game.th.bridge?.group.visible), 'which is there');
+          const n = (await boss()).dolls;
+          for (let i = 0; i < 9 && (await boss()).dolls; i++) {
+            await see1("w.actors.some((o) => o.doll && !o.ko && o.doll.job !== 'come')", 4);
+            await g.run(() => {
+              const w = window.game.probe.wd,
+                o = w.actors.find((q) => q.doll && !q.ko && q.doll.job !== 'come'),
+                R = o?.rope;
+              if (R) window.at(R.ax + (o.x - R.ax) * 0.45, R.top + (o.y - R.top) * 0.45, o.z);
+            });
+            await g.pass(0.7);
+          }
+          is(!(await boss()).dolls, `their strings can be shot off (${n})`, await boss());
+          is(await said('Nå detter han!', 2), 'and then he falls');
+          is(await see1("a.phase === 'dangle'", 4), 'and hangs there by a foot', await boss());
+          await g.pass(0.5);
+          const b4 = await boss();
+          await g.run(() => {
+            const a = window.boss();
+            window.at(a.x, a.y, a.z);
+          });
+          await g.pass(0.7);
+          is((await boss()).boss.hp < b4.boss.hp, 'where he can be hit', [b4, await boss()]);
+        },
+      ],
+      [
+        'lusken',
+        15,
+        'Skyggen kommer',
+        'Hold lyset på skyggen til den sprekker. Da kan du treffe ham.',
+        'Skyggen er slått!',
+        async () => {
+          const seen = () =>
+            g.run(() => {
+              const a = window.boss(),
+                T = window.game.th;
+              return { own: T.actors.get(a.id).p.group.visible, dark: window.game.probe.wd.dark, shadow: !!T.umbra };
+            });
+          is(
+            await see1("a.phase === 'shade' && a.plot.now !== 'slip'", 12),
+            'the lamps are out and there is only a shadow',
+            await boss(),
+          );
+          await g.pass(0.3);
+          const s = await seen();
+          is(!s.own && s.dark && s.shadow, 'nobody but the shadow is to be seen', s);
+          const b4 = await boss();
+          await g.run(() => {
+            const a = window.boss();
+            window.at(a.x, a.y, a.z);
+          });
+          await g.pass(0.5);
+          is(
+            (await boss()).boss.hp === b4.boss.hp &&
+              (await g.run(() => window.game.probe.wd.shots.every((q) => q.z < window.boss().z - 0.5 || q.dead))),
+            'food goes right through it',
+            [b4, await boss()],
+          );
+          // The lamp follows the aim: a finger that holds it there.
+          const hold = () =>
+            g.run(() => {
+              const w = window.game.probe.wd,
+                a = window.boss(),
+                e = w.eye,
+                s = e.z / (e.z - a.z);
+              w.aim.on = true;
+              w.aim.x = e.x + (a.x - e.x) * s;
+              w.aim.y = e.y + (a.y - e.y) * s;
+              return a.phase;
+            });
+          let ph = '';
+          for (let i = 0; i < 90 && ph !== 'bare'; i++) {
+            ph = await hold();
+            await g.pass(0.05);
+          }
+          is(ph === 'bare', 'the light bursts it', await boss());
+          is(await said('Avslørt!', 1), 'and that is said', await words(g, '.pop'));
+          await g.run(() => window.game.drop());
+          is((await seen()).own, 'and there he is himself', await seen());
+          const b5 = await boss();
+          for (let i = 0; i < 4 && (await boss()).boss.hp === b5.boss.hp; i++) {
+            await g.run(() => {
+              const a = window.boss();
+              a.plot.T = 99;
+              window.at(a.x, a.y, a.z);
+            });
+            await g.pass(0.6);
+          }
+          is((await boss()).boss.hp < b5.boss.hp, 'where he can be hit', [b5, await boss()]);
+        },
+      ],
+    ];
   for (const [kind, n, card, hint, end, how] of WHO) {
-    await g.run((n) => { window.game.jump(n - 1, { cherry: 1 }, 'vanlig', 11); const w = window.game.probe.wd; w.plate = w.had = 5; w.actors = []; w.act.cues = []; }, n); is(await until(g, 'choose', 9), `before act ${n}`); await g.pass(1.2); const q = await g.run(() => window.game.probe.signs[0]); await pull(g, q.x, q.y, q.x + 10, q.y + 10);
-    let text = ''; for (let i = 0; i < 24 && (await boss()).state !== 'act'; i++) { await g.pass(0.25); text ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') ?? ''; } is(text === `Akt ${n}${card}`, 'the card says who is coming', text);
-    is(await see1('a && a.y < 7.6', 9), `${kind} is there`, await boss()); is((await boss()).boss?.kind === kind, 'it is he', await boss()); await g.pass(0.3); const bar = await g.run(() => { const b = document.querySelector('.boss, .king, .bar'); return b && !b.hidden && b.querySelector('svg').outerHTML; }); is(bar && !icons.includes(bar), 'with a bar of his own', String(bar).slice(0, 60)); icons.push(bar);
-    let tip = ''; for (let i = 0; i < 90 && !tip; i++) { await g.pass(0.2); tip = (await words(g, '.hint'))[0] ?? ''; await g.run(() => { const w = window.game.probe.wd; w.plate = Math.max(w.plate, 3); }); } is(tip === hint, 'the first time one is told what to do', tip);
-    await g.run(() => { const w = window.game.probe.wd; w.plate = 5; w.act.cues = []; for (const o of w.actors) if (!o.boss && !o.doll) o.hp = 0; w.actors = w.actors.filter((o) => o.boss || o.doll); }); await how();
-    await g.run(() => { const a = window.boss(), w = window.game.probe.wd; a.hp = 1; w.strike(a, 'tomat', 1, 0.3, 0.2, a.x, a.y, a.z + 0.4, false); }); is(await said(end, 2), 'beaten, and that is said', await words(g, '.pop')); is((await boss()).boss?.ko !== false, 'he is', await boss()); await g.pass(0.3); is(await g.run(() => [...document.querySelectorAll('.boss, .king, .bar')].every((b) => b.hidden || !b.getClientRects().length)), 'and the bar goes');
-    await g.run(() => { const w = window.game.probe.wd; w.act.cues = []; }); is(await until(g, 'choose', 14), 'the act ends', await boss()); is(await g.run(() => !window.game.th.bridge && !window.game.th.umbra && !window.game.probe.wd.dark), 'and the stage is empty and lit again');
-    await g.run((n) => window.game.jump(n, { cherry: 1 }, 'vanlig', 12), n); let again = 0; for (let i = 0; i < 40; i++) { await g.pass(0.25); if ((await words(g, '.hint'))[0] === hint) again++; } is(!again, 'the second time one knows', again); is(!ERR().length, 'no errors on the way', ERR());
+    await g.run((n) => {
+      window.game.jump(n - 1, { cherry: 1 }, 'vanlig', 11);
+      const w = window.game.probe.wd;
+      w.plate = w.had = 5;
+      w.actors = [];
+      w.act.cues = [];
+    }, n);
+    is(await until(g, 'choose', 9), `before act ${n}`);
+    await g.pass(1.2);
+    const q = await g.run(() => window.game.probe.signs[0]);
+    await pull(g, q.x, q.y, q.x + 10, q.y + 10);
+    let text = '';
+    for (let i = 0; i < 24 && (await boss()).state !== 'act'; i++) {
+      await g.pass(0.25);
+      text ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') ?? '';
+    }
+    is(text === `Akt ${n}${card}`, 'the card says who is coming', text);
+    is(await see1('a && a.y < 7.6', 9), `${kind} is there`, await boss());
+    is((await boss()).boss?.kind === kind, 'it is he', await boss());
+    await g.pass(0.3);
+    const bar = await g.run(() => {
+      const b = document.querySelector('.boss, .king, .bar');
+      return b && !b.hidden && b.querySelector('svg').outerHTML;
+    });
+    is(bar && !icons.includes(bar), 'with a bar of his own', String(bar).slice(0, 60));
+    icons.push(bar);
+    let tip = '';
+    for (let i = 0; i < 90 && !tip; i++) {
+      await g.pass(0.2);
+      tip = (await words(g, '.hint'))[0] ?? '';
+      await g.run(() => {
+        const w = window.game.probe.wd;
+        w.plate = Math.max(w.plate, 3);
+      });
+    }
+    is(tip === hint, 'the first time one is told what to do', tip);
+    await g.run(() => {
+      const w = window.game.probe.wd;
+      w.plate = 5;
+      w.act.cues = [];
+      for (const o of w.actors) if (!o.boss && !o.doll) o.hp = 0;
+      w.actors = w.actors.filter((o) => o.boss || o.doll);
+    });
+    await how();
+    await g.run(() => {
+      const a = window.boss(),
+        w = window.game.probe.wd;
+      a.hp = 1;
+      w.strike(a, 'tomat', 1, 0.3, 0.2, a.x, a.y, a.z + 0.4, false);
+    });
+    is(await said(end, 2), 'beaten, and that is said', await words(g, '.pop'));
+    is((await boss()).boss?.ko !== false, 'he is', await boss());
+    await g.pass(0.3);
+    is(
+      await g.run(() =>
+        [...document.querySelectorAll('.boss, .king, .bar')].every((b) => b.hidden || !b.getClientRects().length),
+      ),
+      'and the bar goes',
+    );
+    await g.run(() => {
+      const w = window.game.probe.wd;
+      w.act.cues = [];
+    });
+    is(await until(g, 'choose', 14), 'the act ends', await boss());
+    is(
+      await g.run(() => !window.game.th.bridge && !window.game.th.umbra && !window.game.probe.wd.dark),
+      'and the stage is empty and lit again',
+    );
+    await g.run((n) => window.game.jump(n, { cherry: 1 }, 'vanlig', 12), n);
+    let again = 0;
+    for (let i = 0; i < 40; i++) {
+      await g.pass(0.25);
+      if ((await words(g, '.hint'))[0] === hint) again++;
+    }
+    is(!again, 'the second time one knows', again);
+    is(!ERR().length, 'no errors on the way', ERR());
   }
   await g.close();
 }
 if (part === 'screens') {
   // Nothing may stick out, whatever the screen, language and size of text.
-  for (const [w, h, lang, big] of [[320, 568, 'en', true], [360, 640, 'no', true], [412, 915, 'en', false], [844, 390, 'no', false], [768, 1024, 'en', true]]) {
-    const g = await lab({ w, h, q: 'low', save: { v: 1, set: { ...set, lang, big }, best: { vanlig: { score: 1234560, act: 38 } }, quests: { vanlig: { slots: [{ id: 'knock', goal: 25, top: 24, runs: 3, from: 0 }, { id: 'clean', goal: 11, top: 9, runs: 3, from: 0 }, { id: 'score', goal: 40000, top: 39999, runs: 3, from: 0 }], done: { kos: 9, shows: 7, bag: 9 }, far: 38 } }, won: { king: 20261220 }, news: ['c3', 'king'], cloth: 3, run: { v: 1, mode: 'vanlig', act: 27, score: 987650, plate: 4, perks: {}, seed: 5, hits: 900, shots: 1300, kos: 640, bestStreak: 77, time: 2000 }, seen: ['vanlig', 'bun'], plays: 9 } }); const name = `${w}×${h} ${lang}${big ? ' large' : ''}`;
-    const out = () => g.run(() => { const bad = []; for (const e of document.querySelectorAll('.menu *, .hud *, .page, .page *, .hint, .card, .toast, .toast *')) { const r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).visibility === 'hidden' || e.closest('.away') || e.closest('details:not([open]) > :not(summary)')) continue; if (r.left < -1.5 || r.right > innerWidth + 1.5) bad.push(`${e.className || e.tagName} ${Math.round(r.left)}–${Math.round(r.right)} «${e.textContent.slice(0, 24)}»`); if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === 'hidden' && e.className !== 'way') bad.push(`${e.className} cuts «${e.textContent.slice(0, 24)}»`); } return bad.slice(0, 4); });
-    const small = () => g.run(() => [...document.querySelectorAll('.menu button, .page button, .page summary')].filter((e) => e.getClientRects().length && Math.min(e.getBoundingClientRect().height, e.getBoundingClientRect().width) < 38).map((e) => `«${e.textContent}» ${Math.round(e.getBoundingClientRect().width)}×${Math.round(e.getBoundingClientRect().height)}`).slice(0, 5));
-    const page = async (what) => { const a = await out(), b = await small(); is(!a.length, `${name}: ${what} is on the screen`, a); is(!b.length, `${name}: ${what} has buttons a thumb can hit`, b); };
-    await g.pass(1.5); await page('the menu'); for (const [q, what] of [['.daily', 'the poster'], ['.nook.left', 'the missions'], ['.nook.right', 'the medals']]) { await g.p.click(q); await g.pass(0.5); await page(what); await g.run(() => window.spennBack()); } await g.p.click('.gear'); await g.pass(0.5); await page('settings'); const last = await g.run(() => { const p = document.querySelector('.page'), b = p.querySelector('.ticket:last-of-type'); b.scrollIntoView(); const r = b.getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top >= 0; }); is(last, `${name}: the settings can be closed`); await g.run(() => window.spennBack());
-    await g.p.click('.menu .go .main'); await g.pass(0.6); await page('the act card'); await g.pass(3); await g.run(() => { const w = window.game.probe.wd; w.tally.knock = 25; w.tally.clean = 11; }); await g.pass(1.2); await page('the news of a mission'); is((await words(g, '.toast')).length === 1, `${name}: which is there`); await g.run(() => window.spennBack()); await page('the pause'); await g.run(() => window.spennBack()); await g.run(() => { const w = window.game.probe.wd; w.plate = 0; w.state = 'over'; w.events.push({ t: 'over' }); }); await until(g, 'over', 8); await g.pass(0.4); await page('the result'); is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, `${name}: no errors`, g.errors); await g.close();
+  for (const [w, h, lang, big] of [
+    [320, 568, 'en', true],
+    [360, 640, 'no', true],
+    [412, 915, 'en', false],
+    [844, 390, 'no', false],
+    [768, 1024, 'en', true],
+  ]) {
+    const g = await lab({
+      w,
+      h,
+      q: 'low',
+      save: {
+        v: 1,
+        set: { ...set, lang, big },
+        best: { vanlig: { score: 1234560, act: 38 } },
+        quests: {
+          vanlig: {
+            slots: [
+              { id: 'knock', goal: 25, top: 24, runs: 3, from: 0 },
+              { id: 'clean', goal: 11, top: 9, runs: 3, from: 0 },
+              { id: 'score', goal: 40000, top: 39999, runs: 3, from: 0 },
+            ],
+            done: { kos: 9, shows: 7, bag: 9 },
+            far: 38,
+          },
+        },
+        won: { king: 20261220 },
+        news: ['c3', 'king'],
+        cloth: 3,
+        run: {
+          v: 1,
+          mode: 'vanlig',
+          act: 27,
+          score: 987650,
+          plate: 4,
+          perks: {},
+          seed: 5,
+          hits: 900,
+          shots: 1300,
+          kos: 640,
+          bestStreak: 77,
+          time: 2000,
+        },
+        seen: ['vanlig', 'bun'],
+        plays: 9,
+      },
+    });
+    const name = `${w}×${h} ${lang}${big ? ' large' : ''}`;
+    const out = () =>
+      g.run(() => {
+        const bad = [];
+        for (const e of document.querySelectorAll('.menu *, .hud *, .page, .page *, .hint, .card, .toast, .toast *')) {
+          const r = e.getBoundingClientRect();
+          if (
+            !r.width ||
+            getComputedStyle(e).visibility === 'hidden' ||
+            e.closest('.away') ||
+            e.closest('details:not([open]) > :not(summary)')
+          )
+            continue;
+          if (r.left < -1.5 || r.right > innerWidth + 1.5)
+            bad.push(
+              `${e.className || e.tagName} ${Math.round(r.left)}–${Math.round(r.right)} «${e.textContent.slice(0, 24)}»`,
+            );
+          if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === 'hidden' && e.className !== 'way')
+            bad.push(`${e.className} cuts «${e.textContent.slice(0, 24)}»`);
+        }
+        return bad.slice(0, 4);
+      });
+    const small = () =>
+      g.run(() =>
+        [...document.querySelectorAll('.menu button, .page button, .page summary')]
+          .filter(
+            (e) =>
+              e.getClientRects().length &&
+              Math.min(e.getBoundingClientRect().height, e.getBoundingClientRect().width) < 38,
+          )
+          .map(
+            (e) =>
+              `«${e.textContent}» ${Math.round(e.getBoundingClientRect().width)}×${Math.round(e.getBoundingClientRect().height)}`,
+          )
+          .slice(0, 5),
+      );
+    const page = async (what) => {
+      const a = await out(),
+        b = await small();
+      is(!a.length, `${name}: ${what} is on the screen`, a);
+      is(!b.length, `${name}: ${what} has buttons a thumb can hit`, b);
+    };
+    await g.pass(1.5);
+    await page('the menu');
+    for (const [q, what] of [
+      ['.daily', 'the poster'],
+      ['.nook.left', 'the missions'],
+      ['.nook.right', 'the medals'],
+    ]) {
+      await g.p.click(q);
+      await g.pass(0.5);
+      await page(what);
+      await g.run(() => window.spennBack());
+    }
+    await g.p.click('.gear');
+    await g.pass(0.5);
+    await page('settings');
+    const last = await g.run(() => {
+      const p = document.querySelector('.page'),
+        b = p.querySelector('.ticket:last-of-type');
+      b.scrollIntoView();
+      const r = b.getBoundingClientRect();
+      return r.bottom <= innerHeight + 1 && r.top >= 0;
+    });
+    is(last, `${name}: the settings can be closed`);
+    await g.run(() => window.spennBack());
+    await g.p.click('.menu .go .main');
+    await g.pass(0.6);
+    await page('the act card');
+    await g.pass(3);
+    await g.run(() => {
+      const w = window.game.probe.wd;
+      w.tally.knock = 25;
+      w.tally.clean = 11;
+    });
+    await g.pass(1.2);
+    await page('the news of a mission');
+    is((await words(g, '.toast')).length === 1, `${name}: which is there`);
+    await g.run(() => window.spennBack());
+    await page('the pause');
+    await g.run(() => window.spennBack());
+    await g.run(() => {
+      const w = window.game.probe.wd;
+      w.plate = 0;
+      w.state = 'over';
+      w.events.push({ t: 'over' });
+    });
+    await until(g, 'over', 8);
+    await g.pass(0.4);
+    await page('the result');
+    is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, `${name}: no errors`, g.errors);
+    await g.close();
   }
 }
-console.log(`${part}: ${bad ? `${bad} of ${n} failed` : `${n} checks passed`} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); process.exit(bad ? 1 : 0);
+console.log(
+  `${part}: ${bad ? `${bad} of ${n} failed` : `${n} checks passed`} (${((Date.now() - t0) / 1000).toFixed(0)} s)`,
+);
+process.exit(bad ? 1 : 0);

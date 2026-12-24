@@ -6,10 +6,17 @@ import { shared } from '../gfx/skin';
 /** A drawn line with some body to it: from one point to another, bent by a
  *  third, with a dark edge. Ropes are laid of strands and end in a knot;
  *  rubber is smooth with a light along it. */
-const N = 26, geo = ((): THREE.BufferGeometry => {
-  const g = new THREE.BufferGeometry(), p: number[] = [], ix: number[] = []; for (let i = 0; i <= N; i++) p.push(-1, i / N, 0, 1, i / N, 0); for (let i = 0; i < N; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;
-})();
+const N = 26,
+  geo = ((): THREE.BufferGeometry => {
+    const g = new THREE.BufferGeometry(),
+      p: number[] = [],
+      ix: number[] = [];
+    for (let i = 0; i <= N; i++) p.push(-1, i / N, 0, 1, i / N, 0);
+    for (let i = 0; i < N; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setIndex(ix);
+    return g;
+  })();
 const VERT = /* glsl */ `
 uniform vec3 uA, uB, uC; uniform float uThick, uEnd, uLong, uLine, uTwist; varying vec2 vS; varying float vZ;
 void main() {
@@ -30,25 +37,78 @@ void main() {
 }`;
 export class Strand {
   readonly mesh: THREE.Mesh;
-  readonly u = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uThick: { value: 0.05 }, uEnd: { value: 0.05 }, uLong: { value: 8 }, uLine: { value: 0.022 }, uTwist: { value: 1 }, uFar: { value: 0 }, uCol: { value: new THREE.Color() }, uShadow: shared.uShadow, uHaze: shared.uHaze, uDim: shared.uDim, ...lamps };
-  constructor(col: string, thick: number, twist = true) { this.u.uCol.value.set(col); this.u.uThick.value = this.u.uEnd.value = thick; this.u.uTwist.value = twist ? 1 : 0; this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u, side: THREE.DoubleSide })); this.mesh.frustumCulled = false; }
-  dispose(): void { this.mesh.removeFromParent(); (this.mesh.material as THREE.Material).dispose(); }
+  readonly u = {
+    uA: { value: new THREE.Vector3() },
+    uB: { value: new THREE.Vector3() },
+    uC: { value: new THREE.Vector3() },
+    uThick: { value: 0.05 },
+    uEnd: { value: 0.05 },
+    uLong: { value: 8 },
+    uLine: { value: 0.022 },
+    uTwist: { value: 1 },
+    uFar: { value: 0 },
+    uCol: { value: new THREE.Color() },
+    uShadow: shared.uShadow,
+    uHaze: shared.uHaze,
+    uDim: shared.uDim,
+    ...lamps,
+  };
+  constructor(col: string, thick: number, twist = true) {
+    this.u.uCol.value.set(col);
+    this.u.uThick.value = this.u.uEnd.value = thick;
+    this.u.uTwist.value = twist ? 1 : 0;
+    this.mesh = new THREE.Mesh(
+      geo,
+      new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u, side: THREE.DoubleSide }),
+    );
+    this.mesh.frustumCulled = false;
+  }
+  dispose(): void {
+    this.mesh.removeFromParent();
+    (this.mesh.material as THREE.Material).dispose();
+  }
 }
 
 /** A rope somebody hangs from, bent by how it swings. */
 export class RopeView extends Strand {
-  private bow = new Spring(0, 60, 5); private up = 0; gone = false; private free = false;
-  constructor(col = '#d9b27a', thick = 0.05, far = 0) { super(col, thick); this.u.uFar.value = far; }
+  private bow = new Spring(0, 60, 5);
+  private up = 0;
+  gone = false;
+  private free = false;
+  constructor(col = '#d9b27a', thick = 0.05, far = 0) {
+    super(col, thick);
+    this.u.uFar.value = far;
+  }
   /** Hangs from `a` to `c`; `swing` is the speed it moves sideways with. */
   set(a: THREE.Vector3, c: THREE.Vector3, swing: number, dt: number): void {
-    this.u.uA.value.copy(a); this.u.uC.value.copy(c); const b = this.bow.step(dt, -swing * 0.10); this.u.uB.value.copy(a).lerp(c, 0.55); this.u.uB.value.x += b; this.u.uLong.value = a.distanceTo(c);
+    this.u.uA.value.copy(a);
+    this.u.uC.value.copy(c);
+    const b = this.bow.step(dt, -swing * 0.1);
+    this.u.uB.value.copy(a).lerp(c, 0.55);
+    this.u.uB.value.x += b;
+    this.u.uLong.value = a.distanceTo(c);
   }
-  pluck(v: number): void { this.bow.kick(v); }
+  pluck(v: number): void {
+    this.bow.kick(v);
+  }
   /** Nobody on it any more: it whips about and is drawn up. */
-  letGo(): void { this.free = true; this.bow.kick((Math.random() < 0.5 ? -1 : 1) * 6); }
-  get loose(): boolean { return this.free; }
+  letGo(): void {
+    this.free = true;
+    this.bow.kick((Math.random() < 0.5 ? -1 : 1) * 6);
+  }
+  get loose(): boolean {
+    return this.free;
+  }
   update(dt: number): void {
-    if (!this.free) return; this.up += dt; const v = Math.max(0, this.up - 0.28) * 9; const c = this.u.uC.value; c.y += v * dt * (1 + this.up); c.x += Math.sin(this.up * 14) * dt * 1.1;
-    const b = this.bow.step(dt, 0); this.u.uB.value.lerpVectors(this.u.uA.value, c, 0.55); this.u.uB.value.x += b * 0.5; if (c.y > this.u.uA.value.y - 0.4) this.gone = true;
+    if (!this.free) return;
+    this.up += dt;
+    const v = Math.max(0, this.up - 0.28) * 9;
+    const c = this.u.uC.value;
+    c.y += v * dt * (1 + this.up);
+    c.x += Math.sin(this.up * 14) * dt * 1.1;
+    const b = this.bow.step(dt, 0);
+    this.u.uB.value.lerpVectors(this.u.uA.value, c, 0.55);
+    this.u.uB.value.x += b * 0.5;
+    if (c.y > this.u.uA.value.y - 0.4) this.gone = true;
   }
 }

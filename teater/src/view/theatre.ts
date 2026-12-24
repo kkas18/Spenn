@@ -27,238 +27,1560 @@ import { Sight3, Sling } from './sling';
 import { Smear } from './smear';
 import { SMOKE, UmbraView } from './umbra';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), v = V(), w = V(), d = V();
-interface ShotView { m: THREE.Mesh; food: Food; age: number; seen: [number, number]; tail: Smear }
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
+  v = V(),
+  w = V(),
+  d = V();
+interface ShotView {
+  m: THREE.Mesh;
+  food: Food;
+  age: number;
+  seen: [number, number];
+  tail: Smear;
+}
 /** Something thrown at the player. */
-interface Fling { m: THREE.Mesh; from: THREE.Vector3; t: number; food: Food }
+interface Fling {
+  m: THREE.Mesh;
+  from: THREE.Vector3;
+  t: number;
+  food: Food;
+}
 
 /** The whole performance: takes what the rules say has happened and makes it
  *  worth looking at. */
 export class Theatre {
-  readonly scene = new THREE.Scene(); readonly stage: Stage; readonly eye = new Eye(); readonly post: Post; readonly bits: Bits; readonly splats: Splats; readonly lens = new Lens();
-  readonly sling: Sling; readonly sight: Sight3; readonly plate: Plate; private hatches: Hatches; private hooks: Hooks; private shades = new Shades(); private said = new Map<string, number>();
-  readonly actors = new Map<number, ActorView>(); private ropes = new Map<Rope, RopeView>(); private oldRopes: RopeView[] = []; private things = new Map<number, ThingView>(); private shots = new Map<number, ShotView>(); private flings: Fling[] = [];
-  private s: Sight; private stop = 0; private slow = 0; private slowTo = 1; private hits = 0; time = 0; private flash = 0; private kick = 0; private clapT = 0; private cannon = 0; W = 1; H = 1; private wiped = 0; private drawn = 0; soft = false;
-  /** Which way the king's swing is going. */ private sway = 0; /** Snorre's bridge, when he is here. */ private bridge: BridgeView | null = null; /** Lusken's shadow, when he is here. */ private umbra: UmbraView | null = null;
-  /** Who the follow spot is on, and how many pixels there are. */ private star = 0; private px = new THREE.Vector2();
-  /** The bad weather; who is about to be struck by lightning, and for how long still. */ readonly storm: Storm; private charged = { id: 0, t: 0 }; private leaves = 0;
-  onInk: (() => void) | null = null; buzz: (ms: number) => void = () => {};
+  readonly scene = new THREE.Scene();
+  readonly stage: Stage;
+  readonly eye = new Eye();
+  readonly post: Post;
+  readonly bits: Bits;
+  readonly splats: Splats;
+  readonly lens = new Lens();
+  readonly sling: Sling;
+  readonly sight: Sight3;
+  readonly plate: Plate;
+  private hatches: Hatches;
+  private hooks: Hooks;
+  private shades = new Shades();
+  private said = new Map<string, number>();
+  readonly actors = new Map<number, ActorView>();
+  private ropes = new Map<Rope, RopeView>();
+  private oldRopes: RopeView[] = [];
+  private things = new Map<number, ThingView>();
+  private shots = new Map<number, ShotView>();
+  private flings: Fling[] = [];
+  private s: Sight;
+  private stop = 0;
+  private slow = 0;
+  private slowTo = 1;
+  private hits = 0;
+  time = 0;
+  private flash = 0;
+  private kick = 0;
+  private clapT = 0;
+  private cannon = 0;
+  W = 1;
+  H = 1;
+  private wiped = 0;
+  private drawn = 0;
+  soft = false;
+  /** Which way the king's swing is going. */ private sway = 0;
+  /** Snorre's bridge, when he is here. */ private bridge: BridgeView | null = null;
+  /** Lusken's shadow, when he is here. */ private umbra: UmbraView | null = null;
+  /** Who the follow spot is on, and how many pixels there are. */ private star = 0;
+  private px = new THREE.Vector2();
+  /** The bad weather; who is about to be struck by lightning, and for how long still. */ readonly storm: Storm;
+  private charged = { id: 0, t: 0 };
+  private leaves = 0;
+  onInk: (() => void) | null = null;
+  buzz: (ms: number) => void = () => {};
 
-  constructor(private r: THREE.WebGLRenderer, public q: Quality, private snd: Sound, private pop: Popups) {
+  constructor(
+    private r: THREE.WebGLRenderer,
+    public q: Quality,
+    private snd: Sound,
+    private pop: Popups,
+  ) {
     this.scene.background = new THREE.Color('#12060f');
-    this.stage = new Stage(this.scene, q); this.post = new Post(r); this.bits = new Bits(q.name === 'low' ? 360 : q.name === 'mid' ? 560 : 800, q.name === 'low' ? 0.5 : q.name === 'mid' ? 0.8 : 1); this.scene.add(this.bits.mesh); this.splats = new Splats(new THREE.TextureLoader().load('img/sol.png')); this.scene.add(this.splats.mesh);
-    this.bits.onFloor = (x, z, rr, c) => { if (fx.chance(0.5)) this.splats.put(x, 0.02, z, rr * fx.f(2, 3.6), c.clone(), true, 5); };
-    this.scene.add(this.shades.mesh); this.sling = new Sling(this.scene); this.sight = new Sight3(this.scene); this.plate = new Plate(this.scene); this.hatches = new Hatches(this.scene); this.hooks = new Hooks(this.scene); this.post.u.tLens.value = this.lens.tex; this.storm = new Storm(this.scene, q.name === 'low' ? 60 : q.name === 'mid' ? 100 : 150);
-    this.s = { bits: this.bits, interest: V(), heed: 0, shot: null, aimX: 0, aimY: 0, party: 0, time: 0, plate: V(PLATE.x, PLATE.y, PLATE.z), calm: false };
+    this.stage = new Stage(this.scene, q);
+    this.post = new Post(r);
+    this.bits = new Bits(
+      q.name === 'low' ? 360 : q.name === 'mid' ? 560 : 800,
+      q.name === 'low' ? 0.5 : q.name === 'mid' ? 0.8 : 1,
+    );
+    this.scene.add(this.bits.mesh);
+    this.splats = new Splats(new THREE.TextureLoader().load('img/sol.png'));
+    this.scene.add(this.splats.mesh);
+    this.bits.onFloor = (x, z, rr, c) => {
+      if (fx.chance(0.5)) this.splats.put(x, 0.02, z, rr * fx.f(2, 3.6), c.clone(), true, 5);
+    };
+    this.scene.add(this.shades.mesh);
+    this.sling = new Sling(this.scene);
+    this.sight = new Sight3(this.scene);
+    this.plate = new Plate(this.scene);
+    this.hatches = new Hatches(this.scene);
+    this.hooks = new Hooks(this.scene);
+    this.post.u.tLens.value = this.lens.tex;
+    this.storm = new Storm(this.scene, q.name === 'low' ? 60 : q.name === 'mid' ? 100 : 150);
+    this.s = {
+      bits: this.bits,
+      interest: V(),
+      heed: 0,
+      shot: null,
+      aimX: 0,
+      aimY: 0,
+      party: 0,
+      time: 0,
+      plate: V(PLATE.x, PLATE.y, PLATE.z),
+      calm: false,
+    };
   }
-  resize(wd: number, h: number): void { this.W = wd; this.H = h; this.eye.resize(wd, h); this.stage.fit((VIEW.camZ - WALL) * this.eye.tan * wd / h); this.post.resize(wd, h); }
+  resize(wd: number, h: number): void {
+    this.W = wd;
+    this.H = h;
+    this.eye.resize(wd, h);
+    this.stage.fit(((VIEW.camZ - WALL) * this.eye.tan * wd) / h);
+    this.post.resize(wd, h);
+  }
   /** `easy` has fewer clouds to hide behind. */
-  mount(name: SetName, easy = false): void { this.stage.mount(name, easy); this.post.shade(this.stage.set!.mood.shade); this.splats.clear(); }
+  mount(name: SetName, easy = false): void {
+    this.stage.mount(name, easy);
+    this.post.shade(this.stage.set!.mood.shade);
+    this.splats.clear();
+  }
   /** What the rules need to know about the scenery: what is seen at a place in the picture, and what food runs into. */
-  readonly scenery: Scenery = { depth: (x, y) => this.stage.set?.find(x, y, this.eye.cam.position)?.z ?? BACK, stops: (x, y, z0, z1) => this.stage.set?.stops(x, y, z0, z1) ?? null };
+  readonly scenery: Scenery = {
+    depth: (x, y) => this.stage.set?.find(x, y, this.eye.cam.position)?.z ?? BACK,
+    stops: (x, y, z0, z1) => this.stage.set?.stops(x, y, z0, z1) ?? null,
+  };
   /** Where a place on the stage is on the screen (CSS pixels). */
-  onScreen(p: THREE.Vector3): [number, number] { w.copy(p).project(this.eye.cam); return [(w.x * 0.5 + 0.5) * this.W, (0.5 - w.y * 0.5) * this.H]; }
+  onScreen(p: THREE.Vector3): [number, number] {
+    w.copy(p).project(this.eye.cam);
+    return [(w.x * 0.5 + 0.5) * this.W, (0.5 - w.y * 0.5) * this.H];
+  }
   /** What place at this depth is under a point on the screen. */
-  onStage(px: number, py: number, z = 0): THREE.Vector3 { const c = this.eye.cam; w.set((px / this.W) * 2 - 1, 1 - (py / this.H) * 2, 0.5).unproject(c).sub(c.position); return V().copy(c.position).addScaledVector(w, (z - c.position.z) / w.z); }
+  onStage(px: number, py: number, z = 0): THREE.Vector3 {
+    const c = this.eye.cam;
+    w.set((px / this.W) * 2 - 1, 1 - (py / this.H) * 2, 0.5)
+      .unproject(c)
+      .sub(c.position);
+    return V()
+      .copy(c.position)
+      .addScaledVector(w, (z - c.position.z) / w.z);
+  }
 
   /** Forget everybody (between acts). */
-  empty(): void { for (const a of this.actors.values()) a.dispose(); this.actors.clear(); for (const q of [...this.ropes.values(), ...this.oldRopes]) q.dispose(); this.ropes.clear(); this.oldRopes = []; for (const x of this.things.values()) x.dispose(); this.things.clear(); for (const x of this.shots.values()) { x.m.removeFromParent(); x.tail.dispose(); } this.shots.clear(); for (const f of this.flings) f.m.removeFromParent(); this.flings = []; this.bridge?.dispose(); this.bridge = null; this.umbra?.dispose(); this.umbra = null; this.stage.lights.gutter = 0; this.stage.danger(null, 0); this.charged.t = 0; this.stage.lights.dark = this.stage.lights.storm = 0; }
+  empty(): void {
+    for (const a of this.actors.values()) a.dispose();
+    this.actors.clear();
+    for (const q of [...this.ropes.values(), ...this.oldRopes]) q.dispose();
+    this.ropes.clear();
+    this.oldRopes = [];
+    for (const x of this.things.values()) x.dispose();
+    this.things.clear();
+    for (const x of this.shots.values()) {
+      x.m.removeFromParent();
+      x.tail.dispose();
+    }
+    this.shots.clear();
+    for (const f of this.flings) f.m.removeFromParent();
+    this.flings = [];
+    this.bridge?.dispose();
+    this.bridge = null;
+    this.umbra?.dispose();
+    this.umbra = null;
+    this.stage.lights.gutter = 0;
+    this.stage.danger(null, 0);
+    this.charged.t = 0;
+    this.stage.lights.dark = this.stage.lights.storm = 0;
+  }
 
-  hold(s: number): void { this.stop = Math.max(this.stop, s); }
-  drag(s: number, to = 0.3): void { this.slow = s; this.slowTo = to; }
+  hold(s: number): void {
+    this.stop = Math.max(this.stop, s);
+  }
+  drag(s: number, to = 0.3): void {
+    this.slow = s;
+    this.slowTo = to;
+  }
   /** How fast the world may go just now. */
-  pace(dt: number): number { if (this.stop > 0) { this.stop -= dt; return 0.02; } if (this.slow > 0) { this.slow -= dt; return this.slowTo; } return 1; }
-  look(p: THREE.Vector3, s = 0.9): void { this.s.interest.copy(p); this.s.heed = s; }
+  pace(dt: number): number {
+    if (this.stop > 0) {
+      this.stop -= dt;
+      return 0.02;
+    }
+    if (this.slow > 0) {
+      this.slow -= dt;
+      return this.slowTo;
+    }
+    return 1;
+  }
+  look(p: THREE.Vector3, s = 0.9): void {
+    this.s.interest.copy(p);
+    this.s.heed = s;
+  }
   /** Lines from the edge of the picture towards something big. */
-  private lines(kick: number, p?: THREE.Vector3): void { this.kick = kick; const [x, y] = p ? this.inPicture(p) : [0.5, 0.58]; this.post.u.uAt.value.set(clamp(x, 0.1, 0.9), clamp(y, 0.1, 0.9)); }
-  private inPicture(p: THREE.Vector3): [number, number] { const [x, y] = this.onScreen(p); return [x / this.W, 1 - y / this.H]; }
-  private word(p: THREE.Vector3, text: string, hue?: number): void { const [x, y] = this.onScreen(p); this.pop.bam(x, y, text, hue); }
-  private talk(a: Actor, k: 'laugh' | 'tease' | 'ouch'): void { const vw = this.actors.get(a.id); if (!vw) return; const [x, y] = this.onScreen(v.set(a.x, vw.at.y + a.ry * 0.9, a.z)); if (y < 30) return; const left = x > this.W / 2; this.pop.bubble(x + (left ? -1 : 1) * a.rx * this.H * 0.05, y - 8, shout(k), left ? -1 : 1); }
+  private lines(kick: number, p?: THREE.Vector3): void {
+    this.kick = kick;
+    const [x, y] = p ? this.inPicture(p) : [0.5, 0.58];
+    this.post.u.uAt.value.set(clamp(x, 0.1, 0.9), clamp(y, 0.1, 0.9));
+  }
+  private inPicture(p: THREE.Vector3): [number, number] {
+    const [x, y] = this.onScreen(p);
+    return [x / this.W, 1 - y / this.H];
+  }
+  private word(p: THREE.Vector3, text: string, hue?: number): void {
+    const [x, y] = this.onScreen(p);
+    this.pop.bam(x, y, text, hue);
+  }
+  private talk(a: Actor, k: 'laugh' | 'tease' | 'ouch'): void {
+    const vw = this.actors.get(a.id);
+    if (!vw) return;
+    const [x, y] = this.onScreen(v.set(a.x, vw.at.y + a.ry * 0.9, a.z));
+    if (y < 30) return;
+    const left = x > this.W / 2;
+    this.pop.bubble(x + (left ? -1 : 1) * a.rx * this.H * 0.05, y - 8, shout(k), left ? -1 : 1);
+  }
 
   // ------------------------------------------------------------ what has happened
 
   handle(e: Ev, wd: World): void {
-    const { bits, snd, stage, eye } = this; const at = (id: number): Actor | undefined => wd.find(id);
+    const { bits, snd, stage, eye } = this;
+    const at = (id: number): Actor | undefined => wd.find(id);
     switch (e.t) {
-      case 'enter': { const a = at(e.id); if (!a) return; if (a.doll) { snd.play('wood', { x: a.x, gain: 0.45, rate: 1.25, gap: 60 }); return; } if (!a.small) { if (a.kind === 'flaks') snd.play('whoosh', { x: a.x, gain: 0.5 }); else if (a.kind !== 'abra') snd.play('creak', { x: a.x, gain: 0.35, gap: 400 }); if (fx.chance(0.4)) snd.say(a.kind, fx.chance(0.5) ? 'yay' : 'laugh', a.x, 0.45); } else snd.say(a.kind, 'wow', a.x, 0.6, true); if (a.kind === 'lusken') snd.play('creak', { x: a.x, gain: 0.6, rate: 1.3, delay: 0.35, gap: 0 }); else if (a.boss) { eye.bang(0.5); snd.play('boss', { gain: 0.9 }); snd.say(a.kind, 'laugh', 0, 0.9); } break; }
-      case 'shoot': { this.sling.snap(); eye.push.kick(1.4); snd.play(e.food === 'rakett' ? 'whoosh' : 'release', { gain: 0.8, rate: e.food === 'melon' ? 0.72 : e.food === 'cherry' ? 1.2 : 1, gap: 30 }); if (e.food === 'rakett') snd.make('fizz', { gain: 0.35, gap: 90 }); else snd.play('whoosh', { gain: 0.35, gap: 60, rate: 1.1 }); const s = wd.shots.find((q) => q.id === e.id); if (s) this.addShot(s.id, e.food); this.buzz(8); break; }
-      case 'hit': {
-        const a = at(e.id), vw = this.actors.get(e.id), D = DISH[e.food], p = v.set(e.x, e.y, e.z).clone(); if (!a) return; vw?.hit(e.x, e.y, e.dx, e.power, D.juice, D.splat * 0.62); d.set(e.dx, 0.3, 0.6);
-        bits.splash(p, d, e.ko ? 26 : 16, D.juice, e.food === 'melon' ? 1.5 : 1.1, e.food === 'melon' ? 0.10 : 0.075); if (D.crumbs) bits.crumbs(p, 9, D.crumbs, 1, e.food === 'tomat' || e.food === 'cherry' ? 0.042 : 0.07); if (vw && vw.p.ex.furIndex > 0 && (vw.p.ex.fur ?? 0) > 0.02) bits.tufts(p, e.ko ? 9 : 4, vw.colour, e.dx); if (a.kind === 'gele') bits.splash(p, d, 10, vw?.colour ?? '#5fdc3a', 0.9, 0.09); bits.burst(p, e.ko ? 0.98 : 0.62, e.ko ? '#ffd12e' : '#ffe98a', e.ko ? 0.26 : 0.20); bits.dashes(p, e.ko ? 9 : 5, '#fff4d0', e.ko ? 0.85 : 0.55, e.ko ? 9 : 6.5); if (e.ko) bits.ring(p, 1.7, '#fff2d0', 0.34, 0.9); this.post.u.uAt.value.set(...this.inPicture(p));
-        this.hits++; snd.play(e.food === 'chili' || e.food === 'rakett' ? 'squish' : 'splat', { x: e.x, gain: 0.85, rate: e.food === 'melon' ? 0.75 : 1 }); snd.play('squish', { x: e.x, gain: 0.5, delay: 0.02 }); snd.say(a.kind, e.ko ? 'fall' : 'ouch', a.x, 0.7, a.small); if (e.ko) snd.play('thud', { x: e.x, gain: 0.7 });
-        this.hold(e.ko ? 0.062 : 0.036); eye.bang(e.ko ? 0.30 : 0.16); if (e.ko && fx.chance(0.35)) this.word(v.set(e.x + (e.x > 0 ? -0.6 : 0.6), e.y + 0.3, e.z), shout('splash'), 6); else if (!e.ko && fx.chance(0.4)) this.talk(a, 'ouch'); this.look(p); this.buzz(e.ko ? 26 : 14); if (e.ko) stage.please(0.08);
-        if (a.boss) { eye.bang(0.4); if (e.ko) this.kingFalls(a); } break;
-      }
-      case 'block': { const a = at(e.id), vw = this.actors.get(e.id), D = DISH[e.food], p = v.set(e.x, e.y, e.z).clone(); d.set(0, 0.4, 1); bits.splash(p, d, 14, D.juice, 1.1); if (e.by === 'pan') { snd.play('clank', { x: e.x, gain: 1 }); snd.play('metal', { x: e.x, gain: 0.5 }); bits.burst(p, 0.7, '#fff6d8'); bits.sparks(p, 8, '#ffe6a8', 7); bits.stars(p, 5, 4.5, 0.13); vw?.losePan(); vw?.hit(e.x, e.y, 0.2, 0.9, D.juice, 0.2); this.hold(0.05); eye.bang(0.25); } else { snd.make('boing', { x: e.x, gain: 0.7 }); vw?.bounceUmbrella(D.juice); if (a) this.talk(a, 'laugh'); } this.buzz(14); break; }
-      case 'splat': {
-        const D = DISH[e.food], p = v.set(e.x, e.y, e.z).clone(); if (e.on === 'floor') { this.splats.put(e.x, 0.021, e.z, D.splat * 0.85, D.juice, true); d.set(0, 1.2, 0.3); bits.splash(p.setY(0.1), d, 12, D.juice, 0.9); snd.play('squish', { x: e.x, gain: 0.55 }); }
-        else if (e.on === 'curtain') { stage.curtain.hit(e.x, e.y, 1); d.set(0, 0, 1.4); bits.splash(p, d, 14, D.juice, 0.8); snd.play('thud', { x: e.x, gain: 0.7 }); }
-        else {
-          const set = stage.set, on = set?.at(e.x, e.y, e.z) ?? null; d.set(0, 0.2, 1.6); bits.splash(p.setZ(p.z + 0.2), d, 14, D.juice, 1); snd.play('splat', { x: e.x, gain: 0.5 });
-          if (on === 'lamp') { set!.lamp!.hit(e.x, e.y, D.juice); this.word(v.set(e.x, e.y + 0.9, e.z + 0.5), shout('moon'), 45); snd.say('dusk', 'ouch', e.x, 0.6); stage.please(0.2); snd.make('crowdlaugh', { gain: 0.3, gap: 2500 }); }
-          else if (on) { on.hit(e.x, 1); const r = set!.room(on, e.x, e.y, D.splat * 0.9); if (r > 0) this.splats.put(e.x, e.y, on.at.z, r, D.juice, false, 8, 0.4, on.group); snd.play('wood', { x: e.x, gain: 0.45 }); }
-          else this.splats.put(e.x, e.y, BACK - 0.06, D.splat, D.juice, false, 7);
+      case 'enter': {
+        const a = at(e.id);
+        if (!a) return;
+        if (a.doll) {
+          snd.play('wood', { x: a.x, gain: 0.45, rate: 1.25, gap: 60 });
+          return;
+        }
+        if (!a.small) {
+          if (a.kind === 'flaks') snd.play('whoosh', { x: a.x, gain: 0.5 });
+          else if (a.kind !== 'abra') snd.play('creak', { x: a.x, gain: 0.35, gap: 400 });
+          if (fx.chance(0.4)) snd.say(a.kind, fx.chance(0.5) ? 'yay' : 'laugh', a.x, 0.45);
+        } else snd.say(a.kind, 'wow', a.x, 0.6, true);
+        if (a.kind === 'lusken') snd.play('creak', { x: a.x, gain: 0.6, rate: 1.3, delay: 0.35, gap: 0 });
+        else if (a.boss) {
+          eye.bang(0.5);
+          snd.play('boss', { gain: 0.9 });
+          snd.say(a.kind, 'laugh', 0, 0.9);
         }
         break;
       }
-      case 'boom': { const D = DISH[e.food], p = v.set(e.x, e.y, e.z).clone(); if (e.food === 'rakett') { const c = fx.pick(PARTY); stage.lights.flare(p, 2.7, c, 0.75, 0.34); bits.burst(p, 1.05, c, 0.24); bits.dashes(p, 12, c, 0.7, 10, 0.07); bits.sparks(p, 12, '#fff4d0', 5, 0.05); bits.stars(p, 4, 4, 0.13, PARTY); bits.ring(p, 1.5, c, 0.35, 0.8); bits.confetti(p, d.set(0, 0.5, 0.4), 6, 4, 1); snd.make('bang', { x: e.x, gain: 0.42, rate: fx.f(0.85, 1.3), gap: 90 }); eye.bang(0.14); this.flash = Math.max(this.flash, 0.05); } else { stage.lights.flare(p, e.r * 1.7, e.food === 'chili' ? '#ffb45a' : '#fff0d8', e.food === 'chili' ? 0.95 : 0.4, e.food === 'chili' ? 0.5 : 0.24); bits.burst(p, e.r * 0.85, '#fff6e0', 0.28); bits.dashes(p, 12, '#fffaf0', e.r * 0.7, 10, 0.07); bits.ring(p, e.r * 1.15, '#fff6e0', 0.42, 0.9); d.set(0, 0.3, 0.8); bits.splash(p, d, 34, D.juice, 1.6, 0.10); if (D.crumbs) bits.crumbs(p, 14, D.crumbs, 1.4); bits.puff(p, 5, '#fff4de', 0.35, 2); snd.play('splat', { x: e.x, gain: 1, rate: 0.8 }); snd.play('breach', { x: e.x, gain: 0.45 }); eye.bang(0.35); } break; }
-      case 'knock': { const a = at(e.id), vw = this.actors.get(e.id); if (!a) return; const p = V(a.x, a.y + a.ry * 0.6, a.z + 0.3); vw?.p.hitBy(d.set(fx.f(-0.7, 0.7), 0, 0), 1.2); vw?.p.shine(); bits.burst(p, 0.80, '#fff0b0', 0.22); bits.dashes(p, 7, '#fff4d0', 0.6, 8); bits.stars(p, 5, 4.4, 0.15); if (vw && (vw.p.ex.fur ?? 0) > 0.02) bits.tufts(p, 5, vw.colour); snd.play('knock', { x: a.x, gain: 0.9 }); snd.play('thud', { x: a.x, gain: 0.8 }); snd.say(a.kind, 'ouch', a.x, 0.7, a.small); this.hold(0.045); eye.bang(0.22 + 0.06 * e.chain); if (e.chain > 1) snd.play('harp', { take: Math.min(5, e.chain - 1), gain: 0.5, gap: 20, rate: 1 }); if (e.chain >= 3) { this.drag(0.35, 0.4); stage.please(0.4); snd.make('ooh', { gain: 0.35, gap: 2000 }); } this.look(p); this.buzz(20); break; }
+      case 'shoot': {
+        this.sling.snap();
+        eye.push.kick(1.4);
+        snd.play(e.food === 'rakett' ? 'whoosh' : 'release', {
+          gain: 0.8,
+          rate: e.food === 'melon' ? 0.72 : e.food === 'cherry' ? 1.2 : 1,
+          gap: 30,
+        });
+        if (e.food === 'rakett') snd.make('fizz', { gain: 0.35, gap: 90 });
+        else snd.play('whoosh', { gain: 0.35, gap: 60, rate: 1.1 });
+        const s = wd.shots.find((q) => q.id === e.id);
+        if (s) this.addShot(s.id, e.food);
+        this.buzz(8);
+        break;
+      }
+      case 'hit': {
+        const a = at(e.id),
+          vw = this.actors.get(e.id),
+          D = DISH[e.food],
+          p = v.set(e.x, e.y, e.z).clone();
+        if (!a) return;
+        vw?.hit(e.x, e.y, e.dx, e.power, D.juice, D.splat * 0.62);
+        d.set(e.dx, 0.3, 0.6);
+        bits.splash(p, d, e.ko ? 26 : 16, D.juice, e.food === 'melon' ? 1.5 : 1.1, e.food === 'melon' ? 0.1 : 0.075);
+        if (D.crumbs) bits.crumbs(p, 9, D.crumbs, 1, e.food === 'tomat' || e.food === 'cherry' ? 0.042 : 0.07);
+        if (vw && vw.p.ex.furIndex > 0 && (vw.p.ex.fur ?? 0) > 0.02) bits.tufts(p, e.ko ? 9 : 4, vw.colour, e.dx);
+        if (a.kind === 'gele') bits.splash(p, d, 10, vw?.colour ?? '#5fdc3a', 0.9, 0.09);
+        bits.burst(p, e.ko ? 0.98 : 0.62, e.ko ? '#ffd12e' : '#ffe98a', e.ko ? 0.26 : 0.2);
+        bits.dashes(p, e.ko ? 9 : 5, '#fff4d0', e.ko ? 0.85 : 0.55, e.ko ? 9 : 6.5);
+        if (e.ko) bits.ring(p, 1.7, '#fff2d0', 0.34, 0.9);
+        this.post.u.uAt.value.set(...this.inPicture(p));
+        this.hits++;
+        snd.play(e.food === 'chili' || e.food === 'rakett' ? 'squish' : 'splat', {
+          x: e.x,
+          gain: 0.85,
+          rate: e.food === 'melon' ? 0.75 : 1,
+        });
+        snd.play('squish', { x: e.x, gain: 0.5, delay: 0.02 });
+        snd.say(a.kind, e.ko ? 'fall' : 'ouch', a.x, 0.7, a.small);
+        if (e.ko) snd.play('thud', { x: e.x, gain: 0.7 });
+        this.hold(e.ko ? 0.062 : 0.036);
+        eye.bang(e.ko ? 0.3 : 0.16);
+        if (e.ko && fx.chance(0.35)) this.word(v.set(e.x + (e.x > 0 ? -0.6 : 0.6), e.y + 0.3, e.z), shout('splash'), 6);
+        else if (!e.ko && fx.chance(0.4)) this.talk(a, 'ouch');
+        this.look(p);
+        this.buzz(e.ko ? 26 : 14);
+        if (e.ko) stage.please(0.08);
+        if (a.boss) {
+          eye.bang(0.4);
+          if (e.ko) this.kingFalls(a);
+        }
+        break;
+      }
+      case 'block': {
+        const a = at(e.id),
+          vw = this.actors.get(e.id),
+          D = DISH[e.food],
+          p = v.set(e.x, e.y, e.z).clone();
+        d.set(0, 0.4, 1);
+        bits.splash(p, d, 14, D.juice, 1.1);
+        if (e.by === 'pan') {
+          snd.play('clank', { x: e.x, gain: 1 });
+          snd.play('metal', { x: e.x, gain: 0.5 });
+          bits.burst(p, 0.7, '#fff6d8');
+          bits.sparks(p, 8, '#ffe6a8', 7);
+          bits.stars(p, 5, 4.5, 0.13);
+          vw?.losePan();
+          vw?.hit(e.x, e.y, 0.2, 0.9, D.juice, 0.2);
+          this.hold(0.05);
+          eye.bang(0.25);
+        } else {
+          snd.make('boing', { x: e.x, gain: 0.7 });
+          vw?.bounceUmbrella(D.juice);
+          if (a) this.talk(a, 'laugh');
+        }
+        this.buzz(14);
+        break;
+      }
+      case 'splat': {
+        const D = DISH[e.food],
+          p = v.set(e.x, e.y, e.z).clone();
+        if (e.on === 'floor') {
+          this.splats.put(e.x, 0.021, e.z, D.splat * 0.85, D.juice, true);
+          d.set(0, 1.2, 0.3);
+          bits.splash(p.setY(0.1), d, 12, D.juice, 0.9);
+          snd.play('squish', { x: e.x, gain: 0.55 });
+        } else if (e.on === 'curtain') {
+          stage.curtain.hit(e.x, e.y, 1);
+          d.set(0, 0, 1.4);
+          bits.splash(p, d, 14, D.juice, 0.8);
+          snd.play('thud', { x: e.x, gain: 0.7 });
+        } else {
+          const set = stage.set,
+            on = set?.at(e.x, e.y, e.z) ?? null;
+          d.set(0, 0.2, 1.6);
+          bits.splash(p.setZ(p.z + 0.2), d, 14, D.juice, 1);
+          snd.play('splat', { x: e.x, gain: 0.5 });
+          if (on === 'lamp') {
+            set!.lamp!.hit(e.x, e.y, D.juice);
+            this.word(v.set(e.x, e.y + 0.9, e.z + 0.5), shout('moon'), 45);
+            snd.say('dusk', 'ouch', e.x, 0.6);
+            stage.please(0.2);
+            snd.make('crowdlaugh', { gain: 0.3, gap: 2500 });
+          } else if (on) {
+            on.hit(e.x, 1);
+            const r = set!.room(on, e.x, e.y, D.splat * 0.9);
+            if (r > 0) this.splats.put(e.x, e.y, on.at.z, r, D.juice, false, 8, 0.4, on.group);
+            snd.play('wood', { x: e.x, gain: 0.45 });
+          } else this.splats.put(e.x, e.y, BACK - 0.06, D.splat, D.juice, false, 7);
+        }
+        break;
+      }
+      case 'boom': {
+        const D = DISH[e.food],
+          p = v.set(e.x, e.y, e.z).clone();
+        if (e.food === 'rakett') {
+          const c = fx.pick(PARTY);
+          stage.lights.flare(p, 2.7, c, 0.75, 0.34);
+          bits.burst(p, 1.05, c, 0.24);
+          bits.dashes(p, 12, c, 0.7, 10, 0.07);
+          bits.sparks(p, 12, '#fff4d0', 5, 0.05);
+          bits.stars(p, 4, 4, 0.13, PARTY);
+          bits.ring(p, 1.5, c, 0.35, 0.8);
+          bits.confetti(p, d.set(0, 0.5, 0.4), 6, 4, 1);
+          snd.make('bang', { x: e.x, gain: 0.42, rate: fx.f(0.85, 1.3), gap: 90 });
+          eye.bang(0.14);
+          this.flash = Math.max(this.flash, 0.05);
+        } else {
+          stage.lights.flare(
+            p,
+            e.r * 1.7,
+            e.food === 'chili' ? '#ffb45a' : '#fff0d8',
+            e.food === 'chili' ? 0.95 : 0.4,
+            e.food === 'chili' ? 0.5 : 0.24,
+          );
+          bits.burst(p, e.r * 0.85, '#fff6e0', 0.28);
+          bits.dashes(p, 12, '#fffaf0', e.r * 0.7, 10, 0.07);
+          bits.ring(p, e.r * 1.15, '#fff6e0', 0.42, 0.9);
+          d.set(0, 0.3, 0.8);
+          bits.splash(p, d, 34, D.juice, 1.6, 0.1);
+          if (D.crumbs) bits.crumbs(p, 14, D.crumbs, 1.4);
+          bits.puff(p, 5, '#fff4de', 0.35, 2);
+          snd.play('splat', { x: e.x, gain: 1, rate: 0.8 });
+          snd.play('breach', { x: e.x, gain: 0.45 });
+          eye.bang(0.35);
+        }
+        break;
+      }
+      case 'knock': {
+        const a = at(e.id),
+          vw = this.actors.get(e.id);
+        if (!a) return;
+        const p = V(a.x, a.y + a.ry * 0.6, a.z + 0.3);
+        vw?.p.hitBy(d.set(fx.f(-0.7, 0.7), 0, 0), 1.2);
+        vw?.p.shine();
+        bits.burst(p, 0.8, '#fff0b0', 0.22);
+        bits.dashes(p, 7, '#fff4d0', 0.6, 8);
+        bits.stars(p, 5, 4.4, 0.15);
+        if (vw && (vw.p.ex.fur ?? 0) > 0.02) bits.tufts(p, 5, vw.colour);
+        snd.play('knock', { x: a.x, gain: 0.9 });
+        snd.play('thud', { x: a.x, gain: 0.8 });
+        snd.say(a.kind, 'ouch', a.x, 0.7, a.small);
+        this.hold(0.045);
+        eye.bang(0.22 + 0.06 * e.chain);
+        if (e.chain > 1) snd.play('harp', { take: Math.min(5, e.chain - 1), gain: 0.5, gap: 20, rate: 1 });
+        if (e.chain >= 3) {
+          this.drag(0.35, 0.4);
+          stage.please(0.4);
+          snd.make('ooh', { gain: 0.35, gap: 2000 });
+        }
+        this.look(p);
+        this.buzz(20);
+        break;
+      }
       case 'cut': {
         // The rope goes with a twang, its upper half whips up into the flies, and whoever held it has not understood it yet.
-        if (at(e.ids[0]!)?.doll) { this.snip(e, wd); break; }
-        let rv: RopeView | undefined; for (const q of this.ropes.values()) if (e.ids.includes(q.mesh.userData.by as number)) rv = q; const col = rv ? rv.u.uCol.value : new THREE.Color('#d9b27a'), p = V(e.x, e.y, e.z + 0.15), D = DISH[e.food]; if (rv) rv.u.uC.value.set(e.x, e.y, e.z - 0.03);
-        e.ids.forEach((id, i) => { const a = at(id); if (a) this.actors.get(id)?.cut(i ? 0.40 : clamp(e.y - a.y - a.ry - 0.42 * a.size, 0.14, 1.2), col); }); const a = at(e.ids[0]!), hex = `#${col.getHexString()}`;
-        bits.crumbs(p, 12, [hex, '#fff0c8'], 0.7, 0.034); bits.splash(p, d.set(0, 0.3, 0.8), 9, D.juice, 0.9); bits.burst(p, 0.60, '#ffe98a', 0.20); bits.dashes(p, 7, '#fff4d0', 0.42, 8);
-        snd.play('twang', { x: e.x, gain: 1, rate: 1.15 }); snd.play('squish', { x: e.x, gain: 0.45 }); if (a) snd.say(a.kind, 'wow', a.x, 0.75, a.small); for (const id of e.ids) { const o = at(id); if (o) snd.say(o.kind, 'fall', o.x, 0.55, o.small); } snd.make('down', { x: e.x, gain: 0.35, delay: 0.42, gap: 200 }); this.drag(0.30, 0.5); this.hold(0.04); eye.bang(0.18); this.look(p); stage.please(0.25); this.buzz(18); break;
+        if (at(e.ids[0]!)?.doll) {
+          this.snip(e, wd);
+          break;
+        }
+        let rv: RopeView | undefined;
+        for (const q of this.ropes.values()) if (e.ids.includes(q.mesh.userData.by as number)) rv = q;
+        const col = rv ? rv.u.uCol.value : new THREE.Color('#d9b27a'),
+          p = V(e.x, e.y, e.z + 0.15),
+          D = DISH[e.food];
+        if (rv) rv.u.uC.value.set(e.x, e.y, e.z - 0.03);
+        e.ids.forEach((id, i) => {
+          const a = at(id);
+          if (a) this.actors.get(id)?.cut(i ? 0.4 : clamp(e.y - a.y - a.ry - 0.42 * a.size, 0.14, 1.2), col);
+        });
+        const a = at(e.ids[0]!),
+          hex = `#${col.getHexString()}`;
+        bits.crumbs(p, 12, [hex, '#fff0c8'], 0.7, 0.034);
+        bits.splash(p, d.set(0, 0.3, 0.8), 9, D.juice, 0.9);
+        bits.burst(p, 0.6, '#ffe98a', 0.2);
+        bits.dashes(p, 7, '#fff4d0', 0.42, 8);
+        snd.play('twang', { x: e.x, gain: 1, rate: 1.15 });
+        snd.play('squish', { x: e.x, gain: 0.45 });
+        if (a) snd.say(a.kind, 'wow', a.x, 0.75, a.small);
+        for (const id of e.ids) {
+          const o = at(id);
+          if (o) snd.say(o.kind, 'fall', o.x, 0.55, o.small);
+        }
+        snd.make('down', { x: e.x, gain: 0.35, delay: 0.42, gap: 200 });
+        this.drag(0.3, 0.5);
+        this.hold(0.04);
+        eye.bang(0.18);
+        this.look(p);
+        stage.please(0.25);
+        this.buzz(18);
+        break;
       }
       case 'dunk': {
-        const a = at(e.id), b = at(e.by); if (!a || !b) return; const s = Math.sign(b.x - a.x) || 1, p = V(e.x, e.y, e.z + 0.35); this.actors.get(a.id)?.bumped(-s, e.k); this.actors.get(b.id)?.bumped(s, e.k); snd.play('thud', { x: e.x, gain: 0.22 + 0.45 * e.k, rate: 1.2, gap: 110 });
-        if (e.k > 0.28) { bits.dashes(p, 5, '#fff4d0', 0.25, 5); bits.puff(p, 2, '#fff4de', 0.15, 1.1); snd.say(a.kind, 'ouch', a.x, 0.35 + 0.3 * e.k, a.small); if (fx.chance(0.3)) this.talk(fx.chance(0.5) ? a : b, 'ouch'); } break;
+        const a = at(e.id),
+          b = at(e.by);
+        if (!a || !b) return;
+        const s = Math.sign(b.x - a.x) || 1,
+          p = V(e.x, e.y, e.z + 0.35);
+        this.actors.get(a.id)?.bumped(-s, e.k);
+        this.actors.get(b.id)?.bumped(s, e.k);
+        snd.play('thud', { x: e.x, gain: 0.22 + 0.45 * e.k, rate: 1.2, gap: 110 });
+        if (e.k > 0.28) {
+          bits.dashes(p, 5, '#fff4d0', 0.25, 5);
+          bits.puff(p, 2, '#fff4de', 0.15, 1.1);
+          snd.say(a.kind, 'ouch', a.x, 0.35 + 0.3 * e.k, a.small);
+          if (fx.chance(0.3)) this.talk(fx.chance(0.5) ? a : b, 'ouch');
+        }
+        break;
       }
-      case 'land': { const a = at(e.id); if (!a) return; if (a.doll) { snd.play('wood', { x: a.x, gain: 0.9, gap: 30 }); snd.play('knock', { x: a.x, gain: 0.5, rate: 1.3, delay: 0.06 }); snd.play('wood', { x: a.x, gain: 0.5, rate: 1.3, delay: 0.13, gap: 0 }); bits.dust(v.set(a.x, 0, a.z + 0.2), 0.4, 3, 0.18, 2.4); bits.crumbs(v.set(a.x, 0.3, a.z + 0.3), 6, ['#dba05e', '#8a5530'], 0.8, 0.05); return; } const boss = a.boss && a.kind !== 'lusken', big = boss || a.kind === 'klump', k = clamp(e.hard / 14) * (big ? 1.6 : 1); if (e.hard > 3) { bits.dust(v.set(a.x, 0, a.z + 0.25), a.rx, big ? 6 : 3, boss ? 0.46 : big ? 0.32 : 0.20, boss ? 5 : big ? 3.6 : 2.6); snd.play(big ? 'breach' : 'thud', { x: a.x, gain: 0.35 + 0.5 * k, rate: big ? 0.8 : 1 }); eye.bang(k * 0.45); if (big) { this.plate.jolt(6); this.shakeSet(boss ? 1.6 : 0.8); if (boss) { this.hold(0.09); snd.play(a.kind === 'kong' ? 'metal' : 'wood', { gain: 0.6, rate: 0.6 }); } } this.buzz(big ? 45 : 12); } else snd.play('thud', { x: a.x, gain: 0.3 }); break; }
-      case 'exit': { const a = at(e.id); if (!a) return; if (a.boss || a.exit === 'trap') { this.hatches.open(a.x, a.z, a.kind === 'kong' ? 1.9 : Math.max(0.62, a.rx * (a.boss ? 1.9 : 1.25))); snd.play('wood', { x: a.x, gain: 0.7 }); snd.make('down', { x: a.x, gain: 0.35, delay: 0.12, gap: 250, rate: a.boss ? 0.7 : 1 }); } else if (a.exit === 'hook') { this.hooks.fetch(a.x, Math.max(a.y, a.ry), a.z, a.side); snd.play('whoosh', { x: a.x, gain: 0.6 }); snd.make('up', { x: a.x, gain: 0.3, delay: 0.32, gap: 250 }); } else snd.make('poof', { x: a.x, gain: 0.6, delay: 0.14 }); break; }
-      case 'gone': { const vw = this.actors.get(e.id); vw?.dispose(); this.actors.delete(e.id); break; }
-      case 'score': { const lu = wd.actors.find((a) => a.phase === 'bare' && Math.abs(a.x - e.x) < 0.8 && Math.abs(a.y - e.y) < 0.8), up = lu ? (e.label === 'lit' ? 1.35 : 2.15) : 0, [x, y] = this.onScreen(e.label === 'tangle' ? v.set(e.x > 0 ? -1.45 : 1.45, 5.0, 0) : v.set(e.x, Math.min(e.y + up, 8.1), e.z));   // (not on top of one who can be hit just now)
-        const often = e.label === 'mouth' || e.label === 'far', now = this.time, series = e.label === 'chain' || e.label === 'air' || e.label === 'crash', tell = e.label && (series || now - (this.said.get(e.label) ?? -9) > (often ? 2.2 : 0.5)); if (tell) this.said.set(e.label!, now); const aside = e.label !== 'tangle' && wd.actors.some((a) => a.boss && !a.ko && Math.abs(a.x - e.x) < a.rx) ? (e.x >= 0 ? 1 : -1) * this.W * 0.30 : 0; this.pop.score(x + aside, y, e.n, tell ? label(e.label!, e.k) : undefined, e.k ?? 0, series); if (e.label === 'mouth') { snd.make('ding', { gain: 0.6, gap: 80 }); snd.make('munch', { gain: 0.5, delay: 0.1 }); stage.please(0.25); } else if (e.label === 'air') snd.make('ding', { gain: 0.6, rate: 1 + 0.12 * (e.k ?? 1), gap: 40 }); break; }
-      case 'miss': if (fx.chance(0.25)) snd.make('aww', { gain: 0.14, gap: 5000 }); break;
-      case 'streak': if (e.mult > 1) { snd.play('streak', { gain: 0.7, rate: 0.9 + e.mult * 0.08 }); stage.please(0.2); } break;
-      case 'grab': { const a = at(e.id); if (!a) return; this.plate.jolt(-5); snd.say(a.kind, 'grab', a.x, 0.9, a.small); snd.make('pop', { x: a.x, gain: 0.6 }); snd.make('ooh', { gain: 0.32, gap: 1500 }); break; }
-      case 'stolen': { const a = at(e.id), x = a ? clamp(a.x, -2.4, 2.4) : 0; this.word(v.set(x, 1.6, 1), T('stolen'), 350); snd.make('aww', { gain: 0.6, gap: 600 }); snd.play('lose', { gain: 0.35, gap: 1500 }); if (a) snd.say(a.kind, 'laugh', a.x, 0.7, a.small); if (a?.boss) snd.make('munch', { gain: 1 }); this.buzz(60); eye.bang(0.2); break; }
-      case 'saved': { const p = V(e.x, e.y + 0.3, e.z); this.plate.returnFrom(p.x, p.y, p.z, () => { snd.make('pop', { gain: 0.7 }); snd.make('ding', { gain: 0.5 }); }); snd.make('cheer', { gain: 0.45, gap: 900 }); stage.please(0.5); this.drag(0.22, 0.45); break; }
-      case 'bun': snd.make('pop', { gain: 0.7 }); snd.make('ding', { gain: 0.5, delay: 0.05 }); break;
-      case 'ink': { const a = at(e.id); if (!a) return; const m = V(a.x, a.y - 0.1, a.z + a.rx); snd.play('splat', { gain: 1, rate: 0.7 }); snd.play('squish', { gain: 0.8, rate: 0.7 }); for (let i = 0; i < 16; i++) { const to = d.copy(eye.cam.position).add(w.set(fx.f(-2.4, 2.4), fx.f(-3, 3), 0)).sub(m).multiplyScalar(2.4); bits.add(0, m.x, m.y, m.z, to.x, to.y, to.z, fx.f(0.08, 0.2), 0.42, '#2a1250'); } const [x, y] = this.onScreen(m); setTimeout(() => { for (let i = 0; i < 3; i++) this.lens.throwAt(clamp(x / this.W + fx.f(-0.22, 0.22), 0.15, 0.85), clamp(y / this.H * 0.6 + 0.2 + fx.f(-0.14, 0.14), 0.15, 0.7), fx.f(0.17, 0.27), '#2a1250', 5.2); eye.bang(0.3); this.onInk?.(); }, 300); break; }
-      case 'throw': { const a = at(e.id), vw = this.actors.get(e.id); if (!a) return; const m = flyMesh(e.food); m.castShadow = false; this.scene.add(m); this.flings.push({ m, from: vw ? V(a.x + 0.4, a.y + 0.5, a.z + 0.8) : V(a.x, a.y, a.z), t: 0, food: e.food }); snd.play('whoosh', { x: a.x, gain: 0.8, rate: 0.8 }); break; }
-      case 'caught': { const a = at(e.id); if (!a) return; snd.play('thud', { x: a.x, gain: 0.6 }); snd.say(a.kind, 'laugh', a.x, 0.8); bits.stars(v.set(a.x, a.y + 0.4, a.z + 0.5), 4, 3); snd.make('ooh', { gain: 0.3, gap: 1500 }); break; }
-      case 'puff': bits.puff(v.set(e.x, e.y, e.z + 0.2), 13, '#cbb6ff', 0.4, 2.3, { life: 0.8 }); bits.stars(v, 7, 4, 0.12, ['#ffd23a', '#ff8fd0', '#8fe0ff']); snd.make('poof', { x: e.x, gain: 0.6, gap: 30 }); break;
-      case 'freeze': { const a = at(e.id); if (!a) return; snd.make('chill', { x: a.x, gain: 0.6 }); bits.ring(v.set(a.x, a.y, a.z), 1.3, '#a8e8ff', 0.4, 0.8); bits.puff(v, 6, '#dff6ff', 0.3, 1.3); break; }
-      case 'shatter': { const a = at(e.id); if (!a) return; snd.play('burst', { x: a.x, gain: 1 }); snd.make('chill', { x: a.x, gain: 0.4 }); bits.ice(v.set(a.x, a.y, a.z), 26, 1.1); this.hold(0.05); eye.bang(0.3); break; }
-      case 'heat': { const a = at(e.id); if (!a) return; snd.make('sizzle', { x: a.x, gain: 0.7 }); snd.make('fizz', { x: a.x, gain: 0.7 }); bits.flame(v.set(a.x, a.y, a.z + 0.3), 16, 0.3); stage.lights.flare(v, 2.0, '#ff9a4a', 0.8, 0.6); break; }
-      case 'split': { const a = at(e.id); if (!a) return; const p = V(a.x, a.y, a.z + 0.2); bits.splash(p, d.set(0, 0.5, 0.6), 34, this.actors.get(e.id)?.colour ?? '#5fdc3a', 1.4, 0.10); bits.ring(p, 1.5, '#e8ffd0', 0.35, 0.7); snd.play('squish', { x: a.x, gain: 1, rate: 0.8 }); snd.make('pop', { x: a.x, gain: 0.8, rate: 0.7 }); this.hold(0.05); break; }
-      case 'thing': this.thing(e, wd); break;
-      case 'brush': stage.curtain.hit(e.x, e.y, 0.35 + e.k * 0.8); snd.play('thud', { x: e.x, gain: 0.25 + e.k * 0.45 }); break;
-      case 'dark': { const L = stage.lights; L.dark = !e.on ? 0 : wd.mode === 'lett' ? 0.62 : 1; if (e.on) { L.fail(); snd.make('off', { gain: 0.9 }); snd.make('ooh', { gain: 0.5, delay: 0.35, gap: 0 }); for (const a of wd.actors) if (a.phase === 'hang' && fx.chance(0.5)) snd.say(a.kind, 'wow', a.x, 0.4, a.small); } else { snd.make('on', { gain: 0.8 }); snd.make('cheer', { gain: 0.35, delay: 0.3, gap: 900 }); } break; }
-      case 'gust': if (e.to) { stage.curtain.hit(e.to > 0 ? -3 : 3, 5, 0.8 * Math.abs(e.to)); snd.play('creak', { x: -Math.sign(e.to) * 2, gain: 0.35, gap: 900 }); } break;
-      case 'static': { if (e.id) { this.charged = { id: e.id, t: 1.05 }; const a = at(e.id); if (a) { snd.make('fizz', { x: a.x, gain: 0.5 }); snd.say(a.kind, 'wow', a.x, 0.6, a.small); } } break; }
+      case 'land': {
+        const a = at(e.id);
+        if (!a) return;
+        if (a.doll) {
+          snd.play('wood', { x: a.x, gain: 0.9, gap: 30 });
+          snd.play('knock', { x: a.x, gain: 0.5, rate: 1.3, delay: 0.06 });
+          snd.play('wood', { x: a.x, gain: 0.5, rate: 1.3, delay: 0.13, gap: 0 });
+          bits.dust(v.set(a.x, 0, a.z + 0.2), 0.4, 3, 0.18, 2.4);
+          bits.crumbs(v.set(a.x, 0.3, a.z + 0.3), 6, ['#dba05e', '#8a5530'], 0.8, 0.05);
+          return;
+        }
+        const boss = a.boss && a.kind !== 'lusken',
+          big = boss || a.kind === 'klump',
+          k = clamp(e.hard / 14) * (big ? 1.6 : 1);
+        if (e.hard > 3) {
+          bits.dust(
+            v.set(a.x, 0, a.z + 0.25),
+            a.rx,
+            big ? 6 : 3,
+            boss ? 0.46 : big ? 0.32 : 0.2,
+            boss ? 5 : big ? 3.6 : 2.6,
+          );
+          snd.play(big ? 'breach' : 'thud', { x: a.x, gain: 0.35 + 0.5 * k, rate: big ? 0.8 : 1 });
+          eye.bang(k * 0.45);
+          if (big) {
+            this.plate.jolt(6);
+            this.shakeSet(boss ? 1.6 : 0.8);
+            if (boss) {
+              this.hold(0.09);
+              snd.play(a.kind === 'kong' ? 'metal' : 'wood', { gain: 0.6, rate: 0.6 });
+            }
+          }
+          this.buzz(big ? 45 : 12);
+        } else snd.play('thud', { x: a.x, gain: 0.3 });
+        break;
+      }
+      case 'exit': {
+        const a = at(e.id);
+        if (!a) return;
+        if (a.boss || a.exit === 'trap') {
+          this.hatches.open(a.x, a.z, a.kind === 'kong' ? 1.9 : Math.max(0.62, a.rx * (a.boss ? 1.9 : 1.25)));
+          snd.play('wood', { x: a.x, gain: 0.7 });
+          snd.make('down', { x: a.x, gain: 0.35, delay: 0.12, gap: 250, rate: a.boss ? 0.7 : 1 });
+        } else if (a.exit === 'hook') {
+          this.hooks.fetch(a.x, Math.max(a.y, a.ry), a.z, a.side);
+          snd.play('whoosh', { x: a.x, gain: 0.6 });
+          snd.make('up', { x: a.x, gain: 0.3, delay: 0.32, gap: 250 });
+        } else snd.make('poof', { x: a.x, gain: 0.6, delay: 0.14 });
+        break;
+      }
+      case 'gone': {
+        const vw = this.actors.get(e.id);
+        vw?.dispose();
+        this.actors.delete(e.id);
+        break;
+      }
+      case 'score': {
+        const lu = wd.actors.find((a) => a.phase === 'bare' && Math.abs(a.x - e.x) < 0.8 && Math.abs(a.y - e.y) < 0.8),
+          up = lu ? (e.label === 'lit' ? 1.35 : 2.15) : 0,
+          [x, y] = this.onScreen(
+            e.label === 'tangle' ? v.set(e.x > 0 ? -1.45 : 1.45, 5.0, 0) : v.set(e.x, Math.min(e.y + up, 8.1), e.z),
+          ); // (not on top of one who can be hit just now)
+        const often = e.label === 'mouth' || e.label === 'far',
+          now = this.time,
+          series = e.label === 'chain' || e.label === 'air' || e.label === 'crash',
+          tell = e.label && (series || now - (this.said.get(e.label) ?? -9) > (often ? 2.2 : 0.5));
+        if (tell) this.said.set(e.label!, now);
+        const aside =
+          e.label !== 'tangle' && wd.actors.some((a) => a.boss && !a.ko && Math.abs(a.x - e.x) < a.rx)
+            ? (e.x >= 0 ? 1 : -1) * this.W * 0.3
+            : 0;
+        this.pop.score(x + aside, y, e.n, tell ? label(e.label!, e.k) : undefined, e.k ?? 0, series);
+        if (e.label === 'mouth') {
+          snd.make('ding', { gain: 0.6, gap: 80 });
+          snd.make('munch', { gain: 0.5, delay: 0.1 });
+          stage.please(0.25);
+        } else if (e.label === 'air') snd.make('ding', { gain: 0.6, rate: 1 + 0.12 * (e.k ?? 1), gap: 40 });
+        break;
+      }
+      case 'miss':
+        if (fx.chance(0.25)) snd.make('aww', { gain: 0.14, gap: 5000 });
+        break;
+      case 'streak':
+        if (e.mult > 1) {
+          snd.play('streak', { gain: 0.7, rate: 0.9 + e.mult * 0.08 });
+          stage.please(0.2);
+        }
+        break;
+      case 'grab': {
+        const a = at(e.id);
+        if (!a) return;
+        this.plate.jolt(-5);
+        snd.say(a.kind, 'grab', a.x, 0.9, a.small);
+        snd.make('pop', { x: a.x, gain: 0.6 });
+        snd.make('ooh', { gain: 0.32, gap: 1500 });
+        break;
+      }
+      case 'stolen': {
+        const a = at(e.id),
+          x = a ? clamp(a.x, -2.4, 2.4) : 0;
+        this.word(v.set(x, 1.6, 1), T('stolen'), 350);
+        snd.make('aww', { gain: 0.6, gap: 600 });
+        snd.play('lose', { gain: 0.35, gap: 1500 });
+        if (a) snd.say(a.kind, 'laugh', a.x, 0.7, a.small);
+        if (a?.boss) snd.make('munch', { gain: 1 });
+        this.buzz(60);
+        eye.bang(0.2);
+        break;
+      }
+      case 'saved': {
+        const p = V(e.x, e.y + 0.3, e.z);
+        this.plate.returnFrom(p.x, p.y, p.z, () => {
+          snd.make('pop', { gain: 0.7 });
+          snd.make('ding', { gain: 0.5 });
+        });
+        snd.make('cheer', { gain: 0.45, gap: 900 });
+        stage.please(0.5);
+        this.drag(0.22, 0.45);
+        break;
+      }
+      case 'bun':
+        snd.make('pop', { gain: 0.7 });
+        snd.make('ding', { gain: 0.5, delay: 0.05 });
+        break;
+      case 'ink': {
+        const a = at(e.id);
+        if (!a) return;
+        const m = V(a.x, a.y - 0.1, a.z + a.rx);
+        snd.play('splat', { gain: 1, rate: 0.7 });
+        snd.play('squish', { gain: 0.8, rate: 0.7 });
+        for (let i = 0; i < 16; i++) {
+          const to = d
+            .copy(eye.cam.position)
+            .add(w.set(fx.f(-2.4, 2.4), fx.f(-3, 3), 0))
+            .sub(m)
+            .multiplyScalar(2.4);
+          bits.add(0, m.x, m.y, m.z, to.x, to.y, to.z, fx.f(0.08, 0.2), 0.42, '#2a1250');
+        }
+        const [x, y] = this.onScreen(m);
+        setTimeout(() => {
+          for (let i = 0; i < 3; i++)
+            this.lens.throwAt(
+              clamp(x / this.W + fx.f(-0.22, 0.22), 0.15, 0.85),
+              clamp((y / this.H) * 0.6 + 0.2 + fx.f(-0.14, 0.14), 0.15, 0.7),
+              fx.f(0.17, 0.27),
+              '#2a1250',
+              5.2,
+            );
+          eye.bang(0.3);
+          this.onInk?.();
+        }, 300);
+        break;
+      }
+      case 'throw': {
+        const a = at(e.id),
+          vw = this.actors.get(e.id);
+        if (!a) return;
+        const m = flyMesh(e.food);
+        m.castShadow = false;
+        this.scene.add(m);
+        this.flings.push({ m, from: vw ? V(a.x + 0.4, a.y + 0.5, a.z + 0.8) : V(a.x, a.y, a.z), t: 0, food: e.food });
+        snd.play('whoosh', { x: a.x, gain: 0.8, rate: 0.8 });
+        break;
+      }
+      case 'caught': {
+        const a = at(e.id);
+        if (!a) return;
+        snd.play('thud', { x: a.x, gain: 0.6 });
+        snd.say(a.kind, 'laugh', a.x, 0.8);
+        bits.stars(v.set(a.x, a.y + 0.4, a.z + 0.5), 4, 3);
+        snd.make('ooh', { gain: 0.3, gap: 1500 });
+        break;
+      }
+      case 'puff':
+        bits.puff(v.set(e.x, e.y, e.z + 0.2), 13, '#cbb6ff', 0.4, 2.3, { life: 0.8 });
+        bits.stars(v, 7, 4, 0.12, ['#ffd23a', '#ff8fd0', '#8fe0ff']);
+        snd.make('poof', { x: e.x, gain: 0.6, gap: 30 });
+        break;
+      case 'freeze': {
+        const a = at(e.id);
+        if (!a) return;
+        snd.make('chill', { x: a.x, gain: 0.6 });
+        bits.ring(v.set(a.x, a.y, a.z), 1.3, '#a8e8ff', 0.4, 0.8);
+        bits.puff(v, 6, '#dff6ff', 0.3, 1.3);
+        break;
+      }
+      case 'shatter': {
+        const a = at(e.id);
+        if (!a) return;
+        snd.play('burst', { x: a.x, gain: 1 });
+        snd.make('chill', { x: a.x, gain: 0.4 });
+        bits.ice(v.set(a.x, a.y, a.z), 26, 1.1);
+        this.hold(0.05);
+        eye.bang(0.3);
+        break;
+      }
+      case 'heat': {
+        const a = at(e.id);
+        if (!a) return;
+        snd.make('sizzle', { x: a.x, gain: 0.7 });
+        snd.make('fizz', { x: a.x, gain: 0.7 });
+        bits.flame(v.set(a.x, a.y, a.z + 0.3), 16, 0.3);
+        stage.lights.flare(v, 2.0, '#ff9a4a', 0.8, 0.6);
+        break;
+      }
+      case 'split': {
+        const a = at(e.id);
+        if (!a) return;
+        const p = V(a.x, a.y, a.z + 0.2);
+        bits.splash(p, d.set(0, 0.5, 0.6), 34, this.actors.get(e.id)?.colour ?? '#5fdc3a', 1.4, 0.1);
+        bits.ring(p, 1.5, '#e8ffd0', 0.35, 0.7);
+        snd.play('squish', { x: a.x, gain: 1, rate: 0.8 });
+        snd.make('pop', { x: a.x, gain: 0.8, rate: 0.7 });
+        this.hold(0.05);
+        break;
+      }
+      case 'thing':
+        this.thing(e, wd);
+        break;
+      case 'brush':
+        stage.curtain.hit(e.x, e.y, 0.35 + e.k * 0.8);
+        snd.play('thud', { x: e.x, gain: 0.25 + e.k * 0.45 });
+        break;
+      case 'dark': {
+        const L = stage.lights;
+        L.dark = !e.on ? 0 : wd.mode === 'lett' ? 0.62 : 1;
+        if (e.on) {
+          L.fail();
+          snd.make('off', { gain: 0.9 });
+          snd.make('ooh', { gain: 0.5, delay: 0.35, gap: 0 });
+          for (const a of wd.actors)
+            if (a.phase === 'hang' && fx.chance(0.5)) snd.say(a.kind, 'wow', a.x, 0.4, a.small);
+        } else {
+          snd.make('on', { gain: 0.8 });
+          snd.make('cheer', { gain: 0.35, delay: 0.3, gap: 900 });
+        }
+        break;
+      }
+      case 'gust':
+        if (e.to) {
+          stage.curtain.hit(e.to > 0 ? -3 : 3, 5, 0.8 * Math.abs(e.to));
+          snd.play('creak', { x: -Math.sign(e.to) * 2, gain: 0.35, gap: 900 });
+        }
+        break;
+      case 'static': {
+        if (e.id) {
+          this.charged = { id: e.id, t: 1.05 };
+          const a = at(e.id);
+          if (a) {
+            snd.make('fizz', { x: a.x, gain: 0.5 });
+            snd.say(a.kind, 'wow', a.x, 0.6, a.small);
+          }
+        }
+        break;
+      }
       case 'bolt': {
-        const a = e.id ? at(e.id) : undefined, p = V(e.x, a ? e.y + 0.1 : fx.f(2.2, 3.4), e.z); this.storm.strike(p); stage.lights.strike(); eye.bang(a ? 0.45 : 0.2); snd.make('thunder', { x: e.x, gain: a ? 1 : 0.6, rate: a ? 1.06 : 0.86, delay: a ? 0.02 : 0.28, gap: 0 }); this.shakeSet(a ? 0.8 : 0.4); this.flash = Math.max(this.flash, a ? 0.12 : 0.05);
-        if (a) { const vw = this.actors.get(a.id); stage.lights.flare(p, 2.6, '#fff2a8', 0.9, 0.42); bits.burst(p, 0.95, '#ffe14a', 0.26); bits.dashes(p, 12, '#fff6b8', 0.75, 11, 0.07); bits.sparks(p, 22, '#ffe98a', 8, 0.05); bits.puff(v.set(a.x, a.y + a.ry * 0.5, a.z + 0.3), 7, '#6b5a78', 0.30, 1.8, { up: 1.2, life: 1.0 }); vw?.losePan(); vw?.zapped(); snd.make('zap', { x: a.x, gain: 0.8 }); snd.play('clank', { x: a.x, gain: 0.8 }); snd.say(a.kind, 'fall', a.x, 0.8, a.small); this.hold(0.07); this.drag(0.35, 0.45); stage.please(0.6); snd.make('crowdlaugh', { gain: 0.5, delay: 0.7, gap: 1500 }); this.look(p); this.buzz(60); } break;
+        const a = e.id ? at(e.id) : undefined,
+          p = V(e.x, a ? e.y + 0.1 : fx.f(2.2, 3.4), e.z);
+        this.storm.strike(p);
+        stage.lights.strike();
+        eye.bang(a ? 0.45 : 0.2);
+        snd.make('thunder', { x: e.x, gain: a ? 1 : 0.6, rate: a ? 1.06 : 0.86, delay: a ? 0.02 : 0.28, gap: 0 });
+        this.shakeSet(a ? 0.8 : 0.4);
+        this.flash = Math.max(this.flash, a ? 0.12 : 0.05);
+        if (a) {
+          const vw = this.actors.get(a.id);
+          stage.lights.flare(p, 2.6, '#fff2a8', 0.9, 0.42);
+          bits.burst(p, 0.95, '#ffe14a', 0.26);
+          bits.dashes(p, 12, '#fff6b8', 0.75, 11, 0.07);
+          bits.sparks(p, 22, '#ffe98a', 8, 0.05);
+          bits.puff(v.set(a.x, a.y + a.ry * 0.5, a.z + 0.3), 7, '#6b5a78', 0.3, 1.8, { up: 1.2, life: 1.0 });
+          vw?.losePan();
+          vw?.zapped();
+          snd.make('zap', { x: a.x, gain: 0.8 });
+          snd.play('clank', { x: a.x, gain: 0.8 });
+          snd.say(a.kind, 'fall', a.x, 0.8, a.small);
+          this.hold(0.07);
+          this.drag(0.35, 0.45);
+          stage.please(0.6);
+          snd.make('crowdlaugh', { gain: 0.5, delay: 0.7, gap: 1500 });
+          this.look(p);
+          this.buzz(60);
+        }
+        break;
       }
-      case 'gong': { snd.make('gong', { gain: 1 }); snd.make('gong', { gain: 0.5, rate: 1.5, gap: 0 }); const g = wd.things.find((q) => q.kind === 'gong'); if (g) for (let i = 0; i < 4; i++) bits.add(6, g.x, g.y, g.z + 0.3, 0, 0, 0, 1.4 + i * 1.3, 0.55 + i * 0.16, '#ffd98a', { alpha: 0.8, grow: 0.2, delay: i * 0.09 }); eye.bang(0.7); if (g) { this.lines(1.2, v.set(g.x, g.y, g.z)); stage.lights.flare(v, 3.4, '#ffd98a', 0.55, 0.55); } stage.please(0.3); this.buzz(70); break; }
-      case 'inhale': snd.make('gulp', { gain: 1 }); break;
-      case 'huff': { const a = at(e.id); if (!a) return; snd.say(a.kind, 'laugh', a.x, 0.9); snd.play('creak', { x: a.x, gain: 0.9, rate: 0.7, gap: 0 }); this.look(v.set(a.x, a.y, a.z), 1.6); break; }
-      case 'sweep': { const a = at(e.id); if (!a) return; snd.play('whoosh', { x: a.x, gain: 1.2, rate: 0.55, gap: 0 }); snd.play('whoosh', { x: 0, gain: 1, rate: 0.75, delay: 0.42, gap: 0 }); snd.say(a.kind, 'yay', a.x, 1); snd.make('ooh', { gain: 0.6, delay: 0.1, gap: 0 }); this.lines(0.9, v.set(PLATE.x, PLATE.y + 0.8, 0)); break; }
-      case 'brake': { const a = at(e.id); if (!a) return; const p = V(a.x, a.y + a.ry * 0.5, a.z + a.rx); snd.make('boing', { x: a.x, gain: 0.9 }); snd.make('down', { x: a.x, gain: 0.4, delay: 0.08, gap: 0 }); snd.make('crowdlaugh', { gain: 0.6, delay: 0.3, gap: 900 }); bits.stars(p, 12, 6, 0.17, PARTY); bits.burst(p, 1.2, '#ffd12e', 0.28); this.hold(0.07); eye.bang(0.35); stage.please(0.4); this.buzz(50); break; }
+      case 'gong': {
+        snd.make('gong', { gain: 1 });
+        snd.make('gong', { gain: 0.5, rate: 1.5, gap: 0 });
+        const g = wd.things.find((q) => q.kind === 'gong');
+        if (g)
+          for (let i = 0; i < 4; i++)
+            bits.add(6, g.x, g.y, g.z + 0.3, 0, 0, 0, 1.4 + i * 1.3, 0.55 + i * 0.16, '#ffd98a', {
+              alpha: 0.8,
+              grow: 0.2,
+              delay: i * 0.09,
+            });
+        eye.bang(0.7);
+        if (g) {
+          this.lines(1.2, v.set(g.x, g.y, g.z));
+          stage.lights.flare(v, 3.4, '#ffd98a', 0.55, 0.55);
+        }
+        stage.please(0.3);
+        this.buzz(70);
+        break;
+      }
+      case 'inhale':
+        snd.make('gulp', { gain: 1 });
+        break;
+      case 'huff': {
+        const a = at(e.id);
+        if (!a) return;
+        snd.say(a.kind, 'laugh', a.x, 0.9);
+        snd.play('creak', { x: a.x, gain: 0.9, rate: 0.7, gap: 0 });
+        this.look(v.set(a.x, a.y, a.z), 1.6);
+        break;
+      }
+      case 'sweep': {
+        const a = at(e.id);
+        if (!a) return;
+        snd.play('whoosh', { x: a.x, gain: 1.2, rate: 0.55, gap: 0 });
+        snd.play('whoosh', { x: 0, gain: 1, rate: 0.75, delay: 0.42, gap: 0 });
+        snd.say(a.kind, 'yay', a.x, 1);
+        snd.make('ooh', { gain: 0.6, delay: 0.1, gap: 0 });
+        this.lines(0.9, v.set(PLATE.x, PLATE.y + 0.8, 0));
+        break;
+      }
+      case 'brake': {
+        const a = at(e.id);
+        if (!a) return;
+        const p = V(a.x, a.y + a.ry * 0.5, a.z + a.rx);
+        snd.make('boing', { x: a.x, gain: 0.9 });
+        snd.make('down', { x: a.x, gain: 0.4, delay: 0.08, gap: 0 });
+        snd.make('crowdlaugh', { gain: 0.6, delay: 0.3, gap: 900 });
+        bits.stars(p, 12, 6, 0.17, PARTY);
+        bits.burst(p, 1.2, '#ffd12e', 0.28);
+        this.hold(0.07);
+        eye.bang(0.35);
+        stage.please(0.4);
+        this.buzz(50);
+        break;
+      }
       case 'wood': {
         // Knock on wood: it says so, and that is all that happens.
-        const a = e.id ? at(e.id) : undefined, p = V(e.x, e.y, e.z + 0.12), D = DISH[e.food], soft = !a && e.y > 6.6; bits.splash(p, d.set(0, 0.3, 1), 9, D.juice, 0.9); snd.play('squish', { x: e.x, gain: 0.4 }); if (soft) { snd.play('thud', { x: e.x, gain: 0.5 }); } else { snd.play('wood', { x: e.x, gain: 1, rate: a ? 1.25 : 0.9, gap: 20 }); snd.play('knock', { x: e.x, gain: 0.7, rate: a ? 1.35 : 1, gap: 20 }); }
-        if (a) { this.actors.get(a.id)?.hit(e.x, e.y, Math.sign(a.x - e.x) || 1, 0.7, D.juice, 0.16); this.bridge?.pluck(a.id, fx.f(2, 4) * (fx.chance(0.5) ? 1 : -1)); bits.burst(p, 0.55, '#fff0c8', 0.18); bits.crumbs(p, 6, ['#dba05e', '#fff0c8'], 0.8, 0.035); if (fx.chance(0.6)) this.word(v.set(e.x + (e.x > 0 ? -0.5 : 0.5), e.y + 0.45, e.z), label('pan').toUpperCase(), 40); snd.say('dukke', 'ouch', e.x, 0.45); this.hold(0.03); }
-        else { this.bridge?.jolt(1.6 * e.k, e.x); if (this.bridge) this.splats.put(e.x, e.y, e.z + 0.06, 0.34, D.juice, false, 8, 0.4, this.bridge.group); } eye.bang(0.12); this.buzz(12); break;
+        const a = e.id ? at(e.id) : undefined,
+          p = V(e.x, e.y, e.z + 0.12),
+          D = DISH[e.food],
+          soft = !a && e.y > 6.6;
+        bits.splash(p, d.set(0, 0.3, 1), 9, D.juice, 0.9);
+        snd.play('squish', { x: e.x, gain: 0.4 });
+        if (soft) {
+          snd.play('thud', { x: e.x, gain: 0.5 });
+        } else {
+          snd.play('wood', { x: e.x, gain: 1, rate: a ? 1.25 : 0.9, gap: 20 });
+          snd.play('knock', { x: e.x, gain: 0.7, rate: a ? 1.35 : 1, gap: 20 });
+        }
+        if (a) {
+          this.actors.get(a.id)?.hit(e.x, e.y, Math.sign(a.x - e.x) || 1, 0.7, D.juice, 0.16);
+          this.bridge?.pluck(a.id, fx.f(2, 4) * (fx.chance(0.5) ? 1 : -1));
+          bits.burst(p, 0.55, '#fff0c8', 0.18);
+          bits.crumbs(p, 6, ['#dba05e', '#fff0c8'], 0.8, 0.035);
+          if (fx.chance(0.6))
+            this.word(v.set(e.x + (e.x > 0 ? -0.5 : 0.5), e.y + 0.45, e.z), label('pan').toUpperCase(), 40);
+          snd.say('dukke', 'ouch', e.x, 0.45);
+          this.hold(0.03);
+        } else {
+          this.bridge?.jolt(1.6 * e.k, e.x);
+          if (this.bridge) this.splats.put(e.x, e.y, e.z + 0.06, 0.34, D.juice, false, 8, 0.4, this.bridge.group);
+        }
+        eye.bang(0.12);
+        this.buzz(12);
+        break;
       }
-      case 'duck': { const a = at(e.id); if (!a) return; snd.play('whoosh', { x: a.x, gain: 0.5, rate: 1.4 }); if (fx.chance(0.6)) snd.say(a.kind, 'wow', a.x, 0.7); break; }
-      case 'haul': { const a = at(e.id), b = wd.actors.find((o) => o.kind === 'snorre'); if (!a) return; snd.play('creak', { x: a.x, gain: 0.8, rate: 1.2, gap: 0 }); snd.make('down', { x: a.x, gain: 0.22, gap: 200 }); if (b) snd.say(b.kind, fx.chance(0.5) ? 'laugh' : 'tease', b.x, 0.7); this.look(v.set(a.x, a.y, a.z), 1.2); break; }
-      case 'tangle': { const a = at(e.id); if (!a) return; const p = V(a.x, a.y, a.z + 0.4); this.bridge?.jolt(4, a.x); snd.make('boing', { gain: 1 }); snd.make('down', { x: a.x, gain: 0.5, gap: 0 }); snd.play('creak', { x: a.x, gain: 1, rate: 0.75, delay: 0.25, gap: 0 }); snd.say(a.kind, 'fall', a.x, 1); snd.make('crowdlaugh', { gain: 0.8, delay: 0.35, gap: 0 }); bits.stars(p, 12, 6, 0.16, PARTY); bits.dashes(p, 9, '#fff4d0', 0.8, 9); stage.please(0.8); eye.bang(0.5); this.lines(0.7, p); this.look(p, 1.4); this.drag(0.30, 0.5); this.buzz(70); break; }
-      case 'climb': { const a = at(e.id); if (!a) return; snd.play('creak', { x: a.x, gain: 0.9, rate: 0.9, gap: 0 }); snd.play('creak', { x: a.x, gain: 0.8, rate: 1.1, delay: 0.45, gap: 0 }); snd.say(a.kind, 'boo', a.x, 0.8); break; }
-      case 'peek': { const a = at(e.id); if (!a) return; snd.make('pop', { x: a.x, gain: 0.55, rate: 1.15, gap: 60 }); if (fx.chance(0.6)) snd.say(a.kind, fx.pick(['wow', 'laugh', 'yay'] as const), a.x, 0.5, a.kind === 'prikk'); break; }
-      case 'burp': { const a = at(e.id); if (!a) return; snd.make('burp', { gain: 1.1 }); snd.play('breach', { gain: 0.4, rate: 0.6 }); eye.bang(1); this.lines(1.6, v.set(a.x, a.y, a.z)); this.shakeSet(1.2); this.buzz(120); const m = V(a.x, a.y - 0.15, a.z + a.rx); for (let i = 0; i < 5; i++) bits.add(6, m.x, m.y, m.z + i * 0.5, 0, -0.6, 7, 0.8 + i * 0.45, 0.65, '#c8ff8a', { alpha: 0.75, grow: 0.25, delay: i * 0.10 }); for (let i = 0; i < 26; i++) bits.add(2, m.x + fx.f(-0.3, 0.3), m.y + fx.f(-0.2, 0.2), m.z, fx.f(-3, 3), fx.f(-3.4, 1), fx.f(3, 8), fx.f(0.25, 0.5), fx.f(0.8, 1.4), fx.pick(['#b8e06a', '#d8f09a', '#98c850']), { drag: 1.6, grow: 2.0, spin: fx.f(-1, 1), delay: fx.f(0.5) }); snd.make('crowdlaugh', { gain: 0.7, delay: 1.1, gap: 900 }); this.word(v.set(a.x, a.y + 1.9, a.z), 'BØØØRP!', 80); break; }
-      case 'laugh': { const a = at(e.id); if (!a || a.y > 9) return; snd.say(a.kind, 'laugh', a.x, 0.6, a.small); if (fx.chance(0.55)) this.talk(a, 'laugh'); break; }
-      case 'gag': { const a = at(e.id); if (!a || a.y > 9) return; if (e.gag === 'tease' || e.gag === 'butt') { snd.say(a.kind, 'tease', a.x, 0.55, a.small); if (fx.chance(0.6)) this.talk(a, 'tease'); } else if (e.gag === 'wave' && fx.chance(0.5)) snd.say(a.kind, 'yay', a.x, 0.4, a.small); else if (e.gag === 'puff') snd.make('gulp', { x: a.x, gain: 0.55, rate: 1.4 }); else if (e.gag === 'blow') { snd.make('gulp', { x: a.x, gain: 0.7, rate: 1.5 }); snd.play('whoosh', { x: a.x, gain: 1, rate: 0.85, delay: 0.30, gap: 0 }); } else if (e.gag === 'nap') snd.say(a.kind === 'klump' ? 'klump' : a.kind, 'snore', a.x, 0.7); else if (e.gag === 'yum') snd.make('munch', { gain: 0.9 }); break; }
-      case 'show': if (e.on) { snd.make('fanfare', { gain: 0.8 }); snd.make('cheer', { gain: 0.8, delay: 0.25, gap: 0 }); snd.make('cymbal', { gain: 0.6, delay: 0.36 }); stage.please(1.2); this.flash = 0.18; this.lines(1.4); eye.bang(0.35); this.cannons(46); this.drag(0.3, 0.35); this.buzz(80); } else snd.make('cymbal', { gain: 0.3 }); break;
-      case 'clear': snd.make('grand', { gain: 0.75, delay: 0.1 }); snd.make('cheer', { gain: 0.9, delay: 0.2, gap: 0 }); this.cannons(60); bits.rain(130); stage.please(1.5); this.clapT = 3.4; break;
-      case 'over': snd.play('lose', { gain: 0.9, delay: 0.25 }); snd.make('aww', { gain: 0.9, gap: 0 }); snd.make('crowdlaugh', { gain: 0.25, delay: 1.2 }); this.drag(0.7, 0.3); for (const a of wd.actors) if (fx.chance(0.6)) snd.say(a.kind, 'laugh', a.x, 0.6); break;
+      case 'duck': {
+        const a = at(e.id);
+        if (!a) return;
+        snd.play('whoosh', { x: a.x, gain: 0.5, rate: 1.4 });
+        if (fx.chance(0.6)) snd.say(a.kind, 'wow', a.x, 0.7);
+        break;
+      }
+      case 'haul': {
+        const a = at(e.id),
+          b = wd.actors.find((o) => o.kind === 'snorre');
+        if (!a) return;
+        snd.play('creak', { x: a.x, gain: 0.8, rate: 1.2, gap: 0 });
+        snd.make('down', { x: a.x, gain: 0.22, gap: 200 });
+        if (b) snd.say(b.kind, fx.chance(0.5) ? 'laugh' : 'tease', b.x, 0.7);
+        this.look(v.set(a.x, a.y, a.z), 1.2);
+        break;
+      }
+      case 'tangle': {
+        const a = at(e.id);
+        if (!a) return;
+        const p = V(a.x, a.y, a.z + 0.4);
+        this.bridge?.jolt(4, a.x);
+        snd.make('boing', { gain: 1 });
+        snd.make('down', { x: a.x, gain: 0.5, gap: 0 });
+        snd.play('creak', { x: a.x, gain: 1, rate: 0.75, delay: 0.25, gap: 0 });
+        snd.say(a.kind, 'fall', a.x, 1);
+        snd.make('crowdlaugh', { gain: 0.8, delay: 0.35, gap: 0 });
+        bits.stars(p, 12, 6, 0.16, PARTY);
+        bits.dashes(p, 9, '#fff4d0', 0.8, 9);
+        stage.please(0.8);
+        eye.bang(0.5);
+        this.lines(0.7, p);
+        this.look(p, 1.4);
+        this.drag(0.3, 0.5);
+        this.buzz(70);
+        break;
+      }
+      case 'climb': {
+        const a = at(e.id);
+        if (!a) return;
+        snd.play('creak', { x: a.x, gain: 0.9, rate: 0.9, gap: 0 });
+        snd.play('creak', { x: a.x, gain: 0.8, rate: 1.1, delay: 0.45, gap: 0 });
+        snd.say(a.kind, 'boo', a.x, 0.8);
+        break;
+      }
+      case 'peek': {
+        const a = at(e.id);
+        if (!a) return;
+        snd.make('pop', { x: a.x, gain: 0.55, rate: 1.15, gap: 60 });
+        if (fx.chance(0.6)) snd.say(a.kind, fx.pick(['wow', 'laugh', 'yay'] as const), a.x, 0.5, a.kind === 'prikk');
+        break;
+      }
+      case 'burp': {
+        const a = at(e.id);
+        if (!a) return;
+        snd.make('burp', { gain: 1.1 });
+        snd.play('breach', { gain: 0.4, rate: 0.6 });
+        eye.bang(1);
+        this.lines(1.6, v.set(a.x, a.y, a.z));
+        this.shakeSet(1.2);
+        this.buzz(120);
+        const m = V(a.x, a.y - 0.15, a.z + a.rx);
+        for (let i = 0; i < 5; i++)
+          bits.add(6, m.x, m.y, m.z + i * 0.5, 0, -0.6, 7, 0.8 + i * 0.45, 0.65, '#c8ff8a', {
+            alpha: 0.75,
+            grow: 0.25,
+            delay: i * 0.1,
+          });
+        for (let i = 0; i < 26; i++)
+          bits.add(
+            2,
+            m.x + fx.f(-0.3, 0.3),
+            m.y + fx.f(-0.2, 0.2),
+            m.z,
+            fx.f(-3, 3),
+            fx.f(-3.4, 1),
+            fx.f(3, 8),
+            fx.f(0.25, 0.5),
+            fx.f(0.8, 1.4),
+            fx.pick(['#b8e06a', '#d8f09a', '#98c850']),
+            { drag: 1.6, grow: 2.0, spin: fx.f(-1, 1), delay: fx.f(0.5) },
+          );
+        snd.make('crowdlaugh', { gain: 0.7, delay: 1.1, gap: 900 });
+        this.word(v.set(a.x, a.y + 1.9, a.z), 'BØØØRP!', 80);
+        break;
+      }
+      case 'laugh': {
+        const a = at(e.id);
+        if (!a || a.y > 9) return;
+        snd.say(a.kind, 'laugh', a.x, 0.6, a.small);
+        if (fx.chance(0.55)) this.talk(a, 'laugh');
+        break;
+      }
+      case 'gag': {
+        const a = at(e.id);
+        if (!a || a.y > 9) return;
+        if (e.gag === 'tease' || e.gag === 'butt') {
+          snd.say(a.kind, 'tease', a.x, 0.55, a.small);
+          if (fx.chance(0.6)) this.talk(a, 'tease');
+        } else if (e.gag === 'wave' && fx.chance(0.5)) snd.say(a.kind, 'yay', a.x, 0.4, a.small);
+        else if (e.gag === 'puff') snd.make('gulp', { x: a.x, gain: 0.55, rate: 1.4 });
+        else if (e.gag === 'blow') {
+          snd.make('gulp', { x: a.x, gain: 0.7, rate: 1.5 });
+          snd.play('whoosh', { x: a.x, gain: 1, rate: 0.85, delay: 0.3, gap: 0 });
+        } else if (e.gag === 'nap') snd.say(a.kind === 'klump' ? 'klump' : a.kind, 'snore', a.x, 0.7);
+        else if (e.gag === 'yum') snd.make('munch', { gain: 0.9 });
+        break;
+      }
+      case 'show':
+        if (e.on) {
+          snd.make('fanfare', { gain: 0.8 });
+          snd.make('cheer', { gain: 0.8, delay: 0.25, gap: 0 });
+          snd.make('cymbal', { gain: 0.6, delay: 0.36 });
+          stage.please(1.2);
+          this.flash = 0.18;
+          this.lines(1.4);
+          eye.bang(0.35);
+          this.cannons(46);
+          this.drag(0.3, 0.35);
+          this.buzz(80);
+        } else snd.make('cymbal', { gain: 0.3 });
+        break;
+      case 'clear':
+        snd.make('grand', { gain: 0.75, delay: 0.1 });
+        snd.make('cheer', { gain: 0.9, delay: 0.2, gap: 0 });
+        this.cannons(60);
+        bits.rain(130);
+        stage.please(1.5);
+        this.clapT = 3.4;
+        break;
+      case 'over':
+        snd.play('lose', { gain: 0.9, delay: 0.25 });
+        snd.make('aww', { gain: 0.9, gap: 0 });
+        snd.make('crowdlaugh', { gain: 0.25, delay: 1.2 });
+        this.drag(0.7, 0.3);
+        for (const a of wd.actors) if (fx.chance(0.6)) snd.say(a.kind, 'laugh', a.x, 0.6);
+        break;
       // Lusken: dark all over, bare, after the buns, shot at to no avail, and one that was nobody.
-      case 'shade': { const a = at(e.id); if (!a) return; this.umbra?.gather(a, bits); snd.make('poof', { x: a.x, gain: 0.7, rate: 0.62, gap: 0 }); snd.play('whoosh', { x: a.x, gain: 0.6, rate: 0.6 }); snd.say(a.kind, 'laugh', a.x, 0.9); break; }
-      case 'bare': { const a = at(e.id), p = V(e.x, e.y, e.z); this.umbra?.burst(e.x, e.y, e.z, bits); stage.lights.flare(p, 2.6, '#d8ccff', 0.55, 0.4); snd.play('burst', { x: e.x, gain: 0.9 }); snd.make('pop', { x: e.x, gain: 0.9, rate: 0.7, gap: 0 }); if (a) snd.say(a.kind, 'wow', a.x, 1); snd.make('crowdlaugh', { gain: 0.4, delay: 0.3, gap: 1500 }); this.hold(0.06); eye.bang(0.35); this.look(p, 1.2); stage.please(0.3); this.drag(0.22, 0.5); this.buzz(30); break; }
-      case 'prowl': { const a = at(e.id); if (a) snd.say(a.kind, 'tease', a.x, 0.8); snd.make('ooh', { gain: 0.55, gap: 0 }); break; }
-      case 'through': { this.umbra?.ripple(e.id, e.x, e.y); const p = v.set(e.x, e.y, e.z + 0.3); bits.puff(p, 5, SMOKE, 0.26, 1.8, { life: 0.5 }); bits.ring(p, 0.85, '#8f7be0', 0.30, 0.7); snd.play('whoosh', { x: e.x, gain: 0.6, rate: 1.5 }); if (e.id) snd.say('lusken', 'laugh', e.x, 0.7); break; }
-      case 'fake': this.umbra?.fake(e.x, e.y, e.z, bits); snd.make('poof', { x: e.x, gain: 0.6, rate: 0.85, gap: 0 }); break;
-      case 'act': break;
+      case 'shade': {
+        const a = at(e.id);
+        if (!a) return;
+        this.umbra?.gather(a, bits);
+        snd.make('poof', { x: a.x, gain: 0.7, rate: 0.62, gap: 0 });
+        snd.play('whoosh', { x: a.x, gain: 0.6, rate: 0.6 });
+        snd.say(a.kind, 'laugh', a.x, 0.9);
+        break;
+      }
+      case 'bare': {
+        const a = at(e.id),
+          p = V(e.x, e.y, e.z);
+        this.umbra?.burst(e.x, e.y, e.z, bits);
+        stage.lights.flare(p, 2.6, '#d8ccff', 0.55, 0.4);
+        snd.play('burst', { x: e.x, gain: 0.9 });
+        snd.make('pop', { x: e.x, gain: 0.9, rate: 0.7, gap: 0 });
+        if (a) snd.say(a.kind, 'wow', a.x, 1);
+        snd.make('crowdlaugh', { gain: 0.4, delay: 0.3, gap: 1500 });
+        this.hold(0.06);
+        eye.bang(0.35);
+        this.look(p, 1.2);
+        stage.please(0.3);
+        this.drag(0.22, 0.5);
+        this.buzz(30);
+        break;
+      }
+      case 'prowl': {
+        const a = at(e.id);
+        if (a) snd.say(a.kind, 'tease', a.x, 0.8);
+        snd.make('ooh', { gain: 0.55, gap: 0 });
+        break;
+      }
+      case 'through': {
+        this.umbra?.ripple(e.id, e.x, e.y);
+        const p = v.set(e.x, e.y, e.z + 0.3);
+        bits.puff(p, 5, SMOKE, 0.26, 1.8, { life: 0.5 });
+        bits.ring(p, 0.85, '#8f7be0', 0.3, 0.7);
+        snd.play('whoosh', { x: e.x, gain: 0.6, rate: 1.5 });
+        if (e.id) snd.say('lusken', 'laugh', e.x, 0.7);
+        break;
+      }
+      case 'fake':
+        this.umbra?.fake(e.x, e.y, e.z, bits);
+        snd.make('poof', { x: e.x, gain: 0.6, rate: 0.85, gap: 0 });
+        break;
+      case 'act':
+        break;
     }
   }
   /** The threads of a doll go, all at once. */
   private snip(e: Extract<Ev, { t: 'cut' }>, wd: World): void {
-    const { bits, snd } = this, a = wd.find(e.ids[0]!)!, p = V(e.x, e.y, e.z + 0.15), D = DISH[e.food], vw = this.actors.get(a.id); this.bridge?.snap(a.id, e.y, Math.sign(e.x) || 1); vw?.cut(clamp(e.y - a.y - 0.85 * a.size, 0.12, 0.8), new THREE.Color('#fff1d6'), 0.022);
-    bits.splash(p, d.set(0, 0.3, 0.8), 9, D.juice, 0.9); bits.burst(p, 0.66, '#ffe98a', 0.20); bits.dashes(p, 8, '#fff4d0', 0.5, 8); bits.stars(p, 4, 4, 0.12); snd.play('twang', { x: e.x, gain: 1, rate: 1.45 }); snd.play('twang', { x: e.x, gain: 0.6, rate: 1.75, delay: 0.05, gap: 0 }); snd.play('squish', { x: e.x, gain: 0.4 }); snd.say(a.kind, 'wow', a.x, 0.7);
-    const b = wd.actors.find((o) => o.kind === 'snorre' && !o.ko); if (b) snd.say(b.kind, 'ouch', b.x, 0.8); this.drag(0.22, 0.5); this.hold(0.04); this.eye.bang(0.2); this.look(p); this.stage.please(0.3); this.buzz(20);
+    const { bits, snd } = this,
+      a = wd.find(e.ids[0]!)!,
+      p = V(e.x, e.y, e.z + 0.15),
+      D = DISH[e.food],
+      vw = this.actors.get(a.id);
+    this.bridge?.snap(a.id, e.y, Math.sign(e.x) || 1);
+    vw?.cut(clamp(e.y - a.y - 0.85 * a.size, 0.12, 0.8), new THREE.Color('#fff1d6'), 0.022);
+    bits.splash(p, d.set(0, 0.3, 0.8), 9, D.juice, 0.9);
+    bits.burst(p, 0.66, '#ffe98a', 0.2);
+    bits.dashes(p, 8, '#fff4d0', 0.5, 8);
+    bits.stars(p, 4, 4, 0.12);
+    snd.play('twang', { x: e.x, gain: 1, rate: 1.45 });
+    snd.play('twang', { x: e.x, gain: 0.6, rate: 1.75, delay: 0.05, gap: 0 });
+    snd.play('squish', { x: e.x, gain: 0.4 });
+    snd.say(a.kind, 'wow', a.x, 0.7);
+    const b = wd.actors.find((o) => o.kind === 'snorre' && !o.ko);
+    if (b) snd.say(b.kind, 'ouch', b.x, 0.8);
+    this.drag(0.22, 0.5);
+    this.hold(0.04);
+    this.eye.bang(0.2);
+    this.look(p);
+    this.stage.please(0.3);
+    this.buzz(20);
   }
   private thing(e: Extract<Ev, { t: 'thing' }>, wd: World): void {
-    const { bits, snd, eye } = this, vw = this.things.get(e.id), th = vw?.th ?? wd.things.find((q) => q.id === e.id), p = V(e.x, e.y, e.z);   // one that has just burst is known here only
-    if (e.what === 'hit' && !th) { snd.make('boing', { x: e.x, gain: 0.7 }); this.actors.get(e.id)?.bounceUmbrella('#ffffff'); return; } if (!th) return; vw?.hit(e.x);
-    if (e.what === 'hit') { bits.splash(p, d.set(0, 0.3, 0.8), 10, DISH.tomat.juice, 0.9); this.eye.bang(0.12); if (th.kind === 'sekk') { snd.play('thud', { x: e.x, gain: 0.8 }); snd.play('creak', { x: e.x, gain: 0.7 }); snd.make('down', { x: e.x, gain: 0.25, gap: 200 }); } if (th.kind === 'pinata') { snd.play('squish', { x: e.x, gain: 0.7 }); bits.confetti(p, d.set(0, 0.6, 0.6), 12, 4, 0.9); snd.play('harp', { gain: 0.5, take: 3 - Math.max(0, th.hp) }); } if (th.kind === 'gong') snd.play('metal', { x: e.x, gain: 0.6 }); }
-    if (e.what === 'land') { bits.dust(p, 0.3, 4, 0.22, 3); if (th.kind === 'sekk') { snd.play('breach', { x: e.x, gain: 0.9 }); eye.bang(0.4); bits.crumbs(p, 18, ['#e8cf96', '#d9b873'], 1, 0.045); } else { snd.play('clank', { x: e.x, gain: 0.8 }); snd.play('metal', { x: e.x, gain: 0.35 }); } }
-    if (e.what === 'break') { bits.sweets(p, 26); this.stage.lights.flare(p, 2.6, '#fff0c0', 0.6, 0.4); bits.confetti(p, d.set(0, 0.7, 0.4), 60, 8, 1); bits.stars(p, 8, 5, 0.15, PARTY); snd.make('bang', { x: e.x, gain: 0.6, rate: 1.3 }); snd.play('record', { gain: 0.7 }); snd.make('cheer', { gain: 0.6, gap: 0 }); this.stage.please(0.9); eye.bang(0.35); this.hold(0.06); }
+    const { bits, snd, eye } = this,
+      vw = this.things.get(e.id),
+      th = vw?.th ?? wd.things.find((q) => q.id === e.id),
+      p = V(e.x, e.y, e.z); // one that has just burst is known here only
+    if (e.what === 'hit' && !th) {
+      snd.make('boing', { x: e.x, gain: 0.7 });
+      this.actors.get(e.id)?.bounceUmbrella('#ffffff');
+      return;
+    }
+    if (!th) return;
+    vw?.hit(e.x);
+    if (e.what === 'hit') {
+      bits.splash(p, d.set(0, 0.3, 0.8), 10, DISH.tomat.juice, 0.9);
+      this.eye.bang(0.12);
+      if (th.kind === 'sekk') {
+        snd.play('thud', { x: e.x, gain: 0.8 });
+        snd.play('creak', { x: e.x, gain: 0.7 });
+        snd.make('down', { x: e.x, gain: 0.25, gap: 200 });
+      }
+      if (th.kind === 'pinata') {
+        snd.play('squish', { x: e.x, gain: 0.7 });
+        bits.confetti(p, d.set(0, 0.6, 0.6), 12, 4, 0.9);
+        snd.play('harp', { gain: 0.5, take: 3 - Math.max(0, th.hp) });
+      }
+      if (th.kind === 'gong') snd.play('metal', { x: e.x, gain: 0.6 });
+    }
+    if (e.what === 'land') {
+      bits.dust(p, 0.3, 4, 0.22, 3);
+      if (th.kind === 'sekk') {
+        snd.play('breach', { x: e.x, gain: 0.9 });
+        eye.bang(0.4);
+        bits.crumbs(p, 18, ['#e8cf96', '#d9b873'], 1, 0.045);
+      } else {
+        snd.play('clank', { x: e.x, gain: 0.8 });
+        snd.play('metal', { x: e.x, gain: 0.35 });
+      }
+    }
+    if (e.what === 'break') {
+      bits.sweets(p, 26);
+      this.stage.lights.flare(p, 2.6, '#fff0c0', 0.6, 0.4);
+      bits.confetti(p, d.set(0, 0.7, 0.4), 60, 8, 1);
+      bits.stars(p, 8, 5, 0.15, PARTY);
+      snd.make('bang', { x: e.x, gain: 0.6, rate: 1.3 });
+      snd.play('record', { gain: 0.7 });
+      snd.make('cheer', { gain: 0.6, gap: 0 });
+      this.stage.please(0.9);
+      eye.bang(0.35);
+      this.hold(0.06);
+    }
   }
   /** Paper from both wings. */
-  cannons(n: number): void { for (const s of [1, -1]) { v.set(s * 3.1, 0.4, 1.6); this.stage.lights.flare(v, 2.6, '#fff0c8', 0.7, 0.32); this.bits.confetti(v, d.set(-s * 0.45, 1.05, -0.05), n, 15, 0.32); this.bits.puff(v, 6, '#fff0e0', 0.3, 2); } this.snd.make('bang', { gain: 0.5, rate: 1.5, gap: 0 }); }
-  private shakeSet(k: number): void { for (const f of this.stage.set?.flats ?? []) { f.tip.kick(fx.f(0.5, 1.4) * k); f.turn.kick(fx.f(-0.6, 0.6) * k); } this.stage.curtain.hit(3, 5, k * 0.6); this.stage.curtain.hit(-3, 5, k * 0.6); }
-  private kingFalls(a: Actor): void { this.drag(1.0, 0.28); this.eye.bang(1); this.flash = 0.2; this.lines(1.6, v.set(a.x, a.y, a.z)); this.stage.please(1.5); this.clapT = 3; const p = V(a.x, a.y, a.z + 0.6); this.stage.lights.flare(p, 5.5, '#ffe08a', 1, 0.95); this.bits.stars(p, 22, 8, 0.2, PARTY); this.bits.sparks(p, 40, '#ffe08a', 10, 0.06); this.bits.ring(p, 4, '#ffe6b0', 0.6, 1); this.snd.make('roll', { gain: 0.5 }); this.snd.make('cheer', { gain: 1, delay: 0.4, gap: 0 }); const [x, y] = this.onScreen(v.set(a.x, a.y + 1.8, a.z)); this.pop.score(x, y, 0, beaten(a.kind), 3); this.buzz(200); }
+  cannons(n: number): void {
+    for (const s of [1, -1]) {
+      v.set(s * 3.1, 0.4, 1.6);
+      this.stage.lights.flare(v, 2.6, '#fff0c8', 0.7, 0.32);
+      this.bits.confetti(v, d.set(-s * 0.45, 1.05, -0.05), n, 15, 0.32);
+      this.bits.puff(v, 6, '#fff0e0', 0.3, 2);
+    }
+    this.snd.make('bang', { gain: 0.5, rate: 1.5, gap: 0 });
+  }
+  private shakeSet(k: number): void {
+    for (const f of this.stage.set?.flats ?? []) {
+      f.tip.kick(fx.f(0.5, 1.4) * k);
+      f.turn.kick(fx.f(-0.6, 0.6) * k);
+    }
+    this.stage.curtain.hit(3, 5, k * 0.6);
+    this.stage.curtain.hit(-3, 5, k * 0.6);
+  }
+  private kingFalls(a: Actor): void {
+    this.drag(1.0, 0.28);
+    this.eye.bang(1);
+    this.flash = 0.2;
+    this.lines(1.6, v.set(a.x, a.y, a.z));
+    this.stage.please(1.5);
+    this.clapT = 3;
+    const p = V(a.x, a.y, a.z + 0.6);
+    this.stage.lights.flare(p, 5.5, '#ffe08a', 1, 0.95);
+    this.bits.stars(p, 22, 8, 0.2, PARTY);
+    this.bits.sparks(p, 40, '#ffe08a', 10, 0.06);
+    this.bits.ring(p, 4, '#ffe6b0', 0.6, 1);
+    this.snd.make('roll', { gain: 0.5 });
+    this.snd.make('cheer', { gain: 1, delay: 0.4, gap: 0 });
+    const [x, y] = this.onScreen(v.set(a.x, a.y + 1.8, a.z));
+    this.pop.score(x, y, 0, beaten(a.kind), 3);
+    this.buzz(200);
+  }
 
-  private addShot(id: number, food: Food): void { const m = flyMesh(food); m.position.copy(this.sling.pouchAt); this.scene.add(m); const tail = new Smear(DISH[food].juice, (food === 'melon' ? 0.40 : food === 'cherry' ? 0.13 : 0.22)); this.scene.add(tail.mesh); this.shots.set(id, { m, food, age: 0, seen: [0, 0], tail }); }
+  private addShot(id: number, food: Food): void {
+    const m = flyMesh(food);
+    m.position.copy(this.sling.pouchAt);
+    this.scene.add(m);
+    const tail = new Smear(DISH[food].juice, food === 'melon' ? 0.4 : food === 'cherry' ? 0.13 : 0.22);
+    this.scene.add(tail.mesh);
+    this.shots.set(id, { m, food, age: 0, seen: [0, 0], tail });
+  }
 
   // ------------------------------------------------------------ every frame
 
   /** `dt` is real time, `wdt` the time that passed in the world. */
   update(dt: number, wdt: number, wd: World, aim: { pull: number; on: boolean; x: number; y: number }): void {
-    this.time += dt; shared.uTime.value = this.time; const { s, stage, bits } = this; const eye = this.eye.cam.position; wd.eye.x = eye.x; wd.eye.y = eye.y; wd.eye.z = eye.z; wd.scenery = wd.lobby ? null : this.scenery; const party = stage.party = damp(stage.party, wd.show > 0 ? 1 : 0, 6, dt); stage.applause = wd.show > 0 ? clamp(wd.show / 6.5) : wd.applause;
-    s.party = party; s.prey = this.sight.to; s.time = this.time; s.real = dt; s.heed = Math.max(0, s.heed - dt); s.aimX = wd.aim.x; s.aimY = wd.aim.y; const first = wd.shots[0]; s.shot = first ? v.set(first.x, first.y, first.z).clone() : null;
+    this.time += dt;
+    shared.uTime.value = this.time;
+    const { s, stage, bits } = this;
+    const eye = this.eye.cam.position;
+    wd.eye.x = eye.x;
+    wd.eye.y = eye.y;
+    wd.eye.z = eye.z;
+    wd.scenery = wd.lobby ? null : this.scenery;
+    const party = (stage.party = damp(stage.party, wd.show > 0 ? 1 : 0, 6, dt));
+    stage.applause = wd.show > 0 ? clamp(wd.show / 6.5) : wd.applause;
+    s.party = party;
+    s.prey = this.sight.to;
+    s.time = this.time;
+    s.real = dt;
+    s.heed = Math.max(0, s.heed - dt);
+    s.aimX = wd.aim.x;
+    s.aimY = wd.aim.y;
+    const first = wd.shots[0];
+    s.shot = first ? v.set(first.x, first.y, first.z).clone() : null;
     // ---- people
     const seen = new Set<Rope>();
     for (const a of wd.actors) {
-      let vw = this.actors.get(a.id); if (!vw) { if (a.id < 0) continue; vw = new ActorView(a, this.scene); this.actors.set(a.id, vw); }
+      let vw = this.actors.get(a.id);
+      if (!vw) {
+        if (a.id < 0) continue;
+        vw = new ActorView(a, this.scene);
+        this.actors.set(a.id, vw);
+      }
       vw.update(wdt, s);
-      if (a.rope && !a.doll && (a.phase === 'hang' || a.phase === 'swoop')) { const R = a.rope, up = a.boss ? 0 : (a.kind === 'gele' ? 0.05 : 0.42) * a.size + a.ry; let rv = this.ropes.get(R); if (!seen.has(R)) { seen.add(R); if (!rv) { rv = new RopeView(a.boss ? '#e8b04a' : ['#d9b27a', '#e0a0b0', '#a9c4e8', '#b8d9a0'][a.id % 4], a.boss ? 0.085 : a.kind === 'prikk' ? 0.036 : 0.050, air(a.z)); this.ropes.set(R, rv); this.scene.add(rv.mesh); if (a.boss) { const r2 = new RopeView('#e8b04a', 0.085, air(a.z)); this.scene.add(r2.mesh); rv.mesh.userData.twin = r2; } } }
-        const sn = Math.sin(R.th), cs = Math.cos(R.th); if (a.boss && a.gag === 'swing' && Math.sign(R.om) !== this.sway && Math.abs(R.th) > 0.05) { this.sway = Math.sign(R.om); this.snd.play('creak', { x: a.x, gain: 0.8, rate: 0.8, gap: 0 }); this.snd.play('whoosh', { x: a.x, gain: 0.25 + Math.abs(R.th), rate: 0.7, gap: 0 }); }
-        if (a.boss) { const r2 = rv!.mesh.userData.twin as RopeView; for (const [q, sd] of [[rv!, 1], [r2, -1]] as const) { const ox = sd * 1.52 * a.size, oy = -1.30 * a.size; q.set(v.set(R.ax + ox * 0.96, TOP + 2.5, a.z), V(a.x + cs * ox - sn * oy, a.y + sn * ox + cs * oy, a.z + 0.05), 0, wdt); } }
-        else { const end = up - 0.30 * a.size, low = rv!.mesh.userData.low as number | undefined, y = a.y + cs * end; if (low === undefined || y < low || (rv!.mesh.userData.by as number) === a.id || !this.actors.has(rv!.mesh.userData.by as number)) { rv!.mesh.userData.low = y; rv!.mesh.userData.by = a.id; rv!.set(v.set(R.ax, TOP + 2.2, a.z - 0.03), V(a.x - sn * end, y, a.z - 0.03), R.om - wd.wind * 3.2, wdt); } } }
+      if (a.rope && !a.doll && (a.phase === 'hang' || a.phase === 'swoop')) {
+        const R = a.rope,
+          up = a.boss ? 0 : (a.kind === 'gele' ? 0.05 : 0.42) * a.size + a.ry;
+        let rv = this.ropes.get(R);
+        if (!seen.has(R)) {
+          seen.add(R);
+          if (!rv) {
+            rv = new RopeView(
+              a.boss ? '#e8b04a' : ['#d9b27a', '#e0a0b0', '#a9c4e8', '#b8d9a0'][a.id % 4],
+              a.boss ? 0.085 : a.kind === 'prikk' ? 0.036 : 0.05,
+              air(a.z),
+            );
+            this.ropes.set(R, rv);
+            this.scene.add(rv.mesh);
+            if (a.boss) {
+              const r2 = new RopeView('#e8b04a', 0.085, air(a.z));
+              this.scene.add(r2.mesh);
+              rv.mesh.userData.twin = r2;
+            }
+          }
+        }
+        const sn = Math.sin(R.th),
+          cs = Math.cos(R.th);
+        if (a.boss && a.gag === 'swing' && Math.sign(R.om) !== this.sway && Math.abs(R.th) > 0.05) {
+          this.sway = Math.sign(R.om);
+          this.snd.play('creak', { x: a.x, gain: 0.8, rate: 0.8, gap: 0 });
+          this.snd.play('whoosh', { x: a.x, gain: 0.25 + Math.abs(R.th), rate: 0.7, gap: 0 });
+        }
+        if (a.boss) {
+          const r2 = rv!.mesh.userData.twin as RopeView;
+          for (const [q, sd] of [
+            [rv!, 1],
+            [r2, -1],
+          ] as const) {
+            const ox = sd * 1.52 * a.size,
+              oy = -1.3 * a.size;
+            q.set(
+              v.set(R.ax + ox * 0.96, TOP + 2.5, a.z),
+              V(a.x + cs * ox - sn * oy, a.y + sn * ox + cs * oy, a.z + 0.05),
+              0,
+              wdt,
+            );
+          }
+        } else {
+          const end = up - 0.3 * a.size,
+            low = rv!.mesh.userData.low as number | undefined,
+            y = a.y + cs * end;
+          if (
+            low === undefined ||
+            y < low ||
+            (rv!.mesh.userData.by as number) === a.id ||
+            !this.actors.has(rv!.mesh.userData.by as number)
+          ) {
+            rv!.mesh.userData.low = y;
+            rv!.mesh.userData.by = a.id;
+            rv!.set(v.set(R.ax, TOP + 2.2, a.z - 0.03), V(a.x - sn * end, y, a.z - 0.03), R.om - wd.wind * 3.2, wdt);
+          }
+        }
+      }
     }
-    for (const [R, rv] of this.ropes) if (!seen.has(R)) { rv.letGo(); this.oldRopes.push(rv); const tw = rv.mesh.userData.twin as RopeView | undefined; if (tw) { tw.letGo(); this.oldRopes.push(tw); } this.ropes.delete(R); this.snd.play('creak', { gain: 0.25, gap: 200 }); }
-    this.oldRopes = this.oldRopes.filter((q) => { q.update(wdt); if (q.gone) q.dispose(); return !q.gone; });
-    for (const [id, vw] of this.actors) if (id > 0 && !wd.find(id)) { vw.dispose(); this.actors.delete(id); }
-    if (!this.bridge && wd.actors.some((a) => a.kind === 'snorre' && !a.ko)) this.bridge = new BridgeView(this.scene); if (this.bridge) { this.bridge.update(wdt, wd, this.actors); s.hands = this.bridge.hands; s.busy = this.bridge.busy; }
-    const lu = wd.actors.find((a) => a.kind === 'lusken'); if (lu && !this.umbra) this.umbra = new UmbraView(this.scene, wd, lu.size); if (this.umbra) { this.umbra.update(wdt, wd, lu, lu && this.actors.get(lu.id), s); stage.lights.gutter = this.umbra.gutter; }
+    for (const [R, rv] of this.ropes)
+      if (!seen.has(R)) {
+        rv.letGo();
+        this.oldRopes.push(rv);
+        const tw = rv.mesh.userData.twin as RopeView | undefined;
+        if (tw) {
+          tw.letGo();
+          this.oldRopes.push(tw);
+        }
+        this.ropes.delete(R);
+        this.snd.play('creak', { gain: 0.25, gap: 200 });
+      }
+    this.oldRopes = this.oldRopes.filter((q) => {
+      q.update(wdt);
+      if (q.gone) q.dispose();
+      return !q.gone;
+    });
+    for (const [id, vw] of this.actors)
+      if (id > 0 && !wd.find(id)) {
+        vw.dispose();
+        this.actors.delete(id);
+      }
+    if (!this.bridge && wd.actors.some((a) => a.kind === 'snorre' && !a.ko)) this.bridge = new BridgeView(this.scene);
+    if (this.bridge) {
+      this.bridge.update(wdt, wd, this.actors);
+      s.hands = this.bridge.hands;
+      s.busy = this.bridge.busy;
+    }
+    const lu = wd.actors.find((a) => a.kind === 'lusken');
+    if (lu && !this.umbra) this.umbra = new UmbraView(this.scene, wd, lu.size);
+    if (this.umbra) {
+      this.umbra.update(wdt, wd, lu, lu && this.actors.get(lu.id), s);
+      stage.lights.gutter = this.umbra.gutter;
+    }
     this.shades.update(wd.actors, wd.things, this.actors);
     // ---- food on its way
     for (const q of wd.shots) {
-      let sv = this.shots.get(q.id); if (!sv) { this.addShot(q.id, q.food); sv = this.shots.get(q.id)!; } sv.age += wdt; const m = sv.m; v.set(q.x, q.y, q.z); const k = clamp(sv.age / 0.07); if (k < 1) v.lerp(this.sling.pouchAt, (1 - k) * 0.6); m.position.copy(v); sv.tail.update(m.position, this.eye.cam.position, wdt);
-      const c = this.eye.cam.position, s16 = 16 / (c.z - v.z), at: [number, number] = [(v.x - c.x) * s16, (v.y - c.y) * s16], dx = at[0] - sv.seen[0], dy = at[1] - sv.seen[1]; if (sv.age > wdt * 1.5 && Math.hypot(dx, dy) > 1e-3 && q.food === 'rakett') m.rotation.z = Math.atan2(-dx, dy); sv.seen = at;
-      if (q.food === 'rakett') { bits.sparks(m.position, 1.6, '#ffd27a', 1.6, 0.05, 2); bits.sparks(m.position, 0.6, fx.pick(PARTY), 1.6, 0.05, 2); }
-      else { m.rotation.z -= wdt * (q.food === 'melon' ? 9 : q.food === 'pai' ? 7 : 13) * (q.vx < 0 ? -1 : 1); const J = DISH[q.food].juice; if (fx.chance(wdt * 40)) bits.add(q.food === 'chili' ? 10 : 0, v.x + fx.f(-0.08, 0.08), v.y + fx.f(-0.08, 0.08), v.z, q.vx * 0.12, q.vy * 0.12, q.vz * 0.1, fx.f(0.03, 0.06) * (q.food === 'melon' ? 1.7 : q.food === 'chili' ? 3 : 1), 0.45, J, { fall: 8 }); }
+      let sv = this.shots.get(q.id);
+      if (!sv) {
+        this.addShot(q.id, q.food);
+        sv = this.shots.get(q.id)!;
+      }
+      sv.age += wdt;
+      const m = sv.m;
+      v.set(q.x, q.y, q.z);
+      const k = clamp(sv.age / 0.07);
+      if (k < 1) v.lerp(this.sling.pouchAt, (1 - k) * 0.6);
+      m.position.copy(v);
+      sv.tail.update(m.position, this.eye.cam.position, wdt);
+      const c = this.eye.cam.position,
+        s16 = 16 / (c.z - v.z),
+        at: [number, number] = [(v.x - c.x) * s16, (v.y - c.y) * s16],
+        dx = at[0] - sv.seen[0],
+        dy = at[1] - sv.seen[1];
+      if (sv.age > wdt * 1.5 && Math.hypot(dx, dy) > 1e-3 && q.food === 'rakett') m.rotation.z = Math.atan2(-dx, dy);
+      sv.seen = at;
+      if (q.food === 'rakett') {
+        bits.sparks(m.position, 1.6, '#ffd27a', 1.6, 0.05, 2);
+        bits.sparks(m.position, 0.6, fx.pick(PARTY), 1.6, 0.05, 2);
+      } else {
+        m.rotation.z -= wdt * (q.food === 'melon' ? 9 : q.food === 'pai' ? 7 : 13) * (q.vx < 0 ? -1 : 1);
+        const J = DISH[q.food].juice;
+        if (fx.chance(wdt * 40))
+          bits.add(
+            q.food === 'chili' ? 10 : 0,
+            v.x + fx.f(-0.08, 0.08),
+            v.y + fx.f(-0.08, 0.08),
+            v.z,
+            q.vx * 0.12,
+            q.vy * 0.12,
+            q.vz * 0.1,
+            fx.f(0.03, 0.06) * (q.food === 'melon' ? 1.7 : q.food === 'chili' ? 3 : 1),
+            0.45,
+            J,
+            { fall: 8 },
+          );
+      }
     }
-    for (const [id, sv] of this.shots) if (!wd.shots.some((q) => q.id === id)) { sv.m.removeFromParent(); sv.tail.dispose(); this.shots.delete(id); }
+    for (const [id, sv] of this.shots)
+      if (!wd.shots.some((q) => q.id === id)) {
+        sv.m.removeFromParent();
+        sv.tail.dispose();
+        this.shots.delete(id);
+      }
     // ---- what is thrown back
-    for (const f of this.flings) { f.t += dt / 0.55; const k = clamp(f.t); v.copy(this.eye.cam.position); v.z -= 1.2; v.y -= 0.2; f.m.position.lerpVectors(f.from, v, k ** 1.5); f.m.position.y += Math.sin(k * Math.PI) * 0.9; f.m.rotation.z += dt * 12; if (k >= 1) { f.m.removeFromParent(); this.lens.throwAt(fx.f(0.32, 0.68), fx.f(0.3, 0.55), 0.34, DISH[f.food].lens, 4.6); this.snd.play('splat', { gain: 1.2, rate: 0.8 }); this.eye.bang(0.6); this.buzz(50); this.onInk?.(); this.snd.make('crowdlaugh', { gain: 0.5, delay: 0.15, gap: 900 }); } } this.flings = this.flings.filter((f) => f.t < 1);
+    for (const f of this.flings) {
+      f.t += dt / 0.55;
+      const k = clamp(f.t);
+      v.copy(this.eye.cam.position);
+      v.z -= 1.2;
+      v.y -= 0.2;
+      f.m.position.lerpVectors(f.from, v, k ** 1.5);
+      f.m.position.y += Math.sin(k * Math.PI) * 0.9;
+      f.m.rotation.z += dt * 12;
+      if (k >= 1) {
+        f.m.removeFromParent();
+        this.lens.throwAt(fx.f(0.32, 0.68), fx.f(0.3, 0.55), 0.34, DISH[f.food].lens, 4.6);
+        this.snd.play('splat', { gain: 1.2, rate: 0.8 });
+        this.eye.bang(0.6);
+        this.buzz(50);
+        this.onInk?.();
+        this.snd.make('crowdlaugh', { gain: 0.5, delay: 0.15, gap: 900 });
+      }
+    }
+    this.flings = this.flings.filter((f) => f.t < 1);
     // ---- things
-    for (const q of wd.things) { let tv = this.things.get(q.id); if (!tv) { tv = new ThingView(q, this.scene); this.things.set(q.id, tv); } tv.update(wdt, party); } for (const [id, tv] of this.things) if (!wd.things.some((q) => q.id === id)) { tv.dispose(); this.things.delete(id); }
-    let near = 0; for (const a of wd.actors) if (!a.ko && (a.phase === 'run' || a.phase === 'grab' || a.phase === 'dive' || a.phase === 'hop' || a.phase === 'eat')) near = Math.max(near, 1 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 3.5) + 0.3); else if (a.phase === 'swoop' && !a.plot?.over) near = 1; else if (a.boss && a.gag === 'swing' && !a.ko) near = Math.max(near, clamp(Math.abs(a.rope?.th ?? 0) * 2.2)); else if (a.doll && !a.ko && (a.doll.job === 'down' || a.doll.job === 'take')) near = Math.max(near, clamp(1.6 - a.y * 0.4)); if (this.umbra) near = Math.max(near, this.umbra.gutter);
-    this.plate.set(Math.max(0, wd.plate - this.plate.coming)); this.plate.update(wdt, bits, clamp(near), ease.io(1 - clamp((stage.curtain.open.x - 0.22) / 0.4)), stage.lights.dark > 0, wd.wind + 0.8 * stage.lights.gutter * Math.sin(this.time * 19)); stage.lights.candle.copy(this.plate.flame); this.hatches.update(wdt); this.hooks.update(wdt);
-    let low: Actor | null = null; for (const a of wd.actors) if ((a.phase === 'hang' || a.phase === 'float') && a.z > -2.6 && a.y - a.foot < 2.1 && (!low || a.y < low.y)) low = a; stage.danger(low ? v.set(low.x, 0, low.z + 0.1) : null, low ? 0.75 : 0);
+    for (const q of wd.things) {
+      let tv = this.things.get(q.id);
+      if (!tv) {
+        tv = new ThingView(q, this.scene);
+        this.things.set(q.id, tv);
+      }
+      tv.update(wdt, party);
+    }
+    for (const [id, tv] of this.things)
+      if (!wd.things.some((q) => q.id === id)) {
+        tv.dispose();
+        this.things.delete(id);
+      }
+    let near = 0;
+    for (const a of wd.actors)
+      if (
+        !a.ko &&
+        (a.phase === 'run' || a.phase === 'grab' || a.phase === 'dive' || a.phase === 'hop' || a.phase === 'eat')
+      )
+        near = Math.max(near, 1 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 3.5) + 0.3);
+      else if (a.phase === 'swoop' && !a.plot?.over) near = 1;
+      else if (a.boss && a.gag === 'swing' && !a.ko) near = Math.max(near, clamp(Math.abs(a.rope?.th ?? 0) * 2.2));
+      else if (a.doll && !a.ko && (a.doll.job === 'down' || a.doll.job === 'take'))
+        near = Math.max(near, clamp(1.6 - a.y * 0.4));
+    if (this.umbra) near = Math.max(near, this.umbra.gutter);
+    this.plate.set(Math.max(0, wd.plate - this.plate.coming));
+    this.plate.update(
+      wdt,
+      bits,
+      clamp(near),
+      ease.io(1 - clamp((stage.curtain.open.x - 0.22) / 0.4)),
+      stage.lights.dark > 0,
+      wd.wind + 0.8 * stage.lights.gutter * Math.sin(this.time * 19),
+    );
+    stage.lights.candle.copy(this.plate.flame);
+    this.hatches.update(wdt);
+    this.hooks.update(wdt);
+    let low: Actor | null = null;
+    for (const a of wd.actors)
+      if ((a.phase === 'hang' || a.phase === 'float') && a.z > -2.6 && a.y - a.foot < 2.1 && (!low || a.y < low.y))
+        low = a;
+    stage.danger(low ? v.set(low.x, 0, low.z + 0.1) : null, low ? 0.75 : 0);
     // A king taking a deep breath draws everything loose toward him.
-    for (const a of wd.actors) if (a.gag === 'inhale') for (let i = 0; i < 2; i++) { const an = fx.f(6.28), rr = fx.f(2.4, 3.6), px = a.x + Math.cos(an) * rr, py = a.y + Math.sin(an) * rr, q = 1 / 0.45; bits.add(3, px, py, a.z + 2, (a.x - px) * q, (a.y - 0.2 - py) * q, -1.2 * q, 0.035, 0.42, '#e8f4ff', { alpha: 0.6 }); }
+    for (const a of wd.actors)
+      if (a.gag === 'inhale')
+        for (let i = 0; i < 2; i++) {
+          const an = fx.f(6.28),
+            rr = fx.f(2.4, 3.6),
+            px = a.x + Math.cos(an) * rr,
+            py = a.y + Math.sin(an) * rr,
+            q = 1 / 0.45;
+          bits.add(3, px, py, a.z + 2, (a.x - px) * q, (a.y - 0.2 - py) * q, -1.2 * q, 0.035, 0.42, '#e8f4ff', {
+            alpha: 0.6,
+          });
+        }
     // ---- the weather
-    const bad = !wd.lobby && wd.act.twist.includes('storm') && wd.state === 'play', W = wd.lobby ? 0 : wd.wind; this.storm.calm = this.soft; stage.lights.storm = damp(stage.lights.storm, bad ? 1 : 0, 3, dt); this.storm.update(wdt, bad, W); if (stage.set) stage.set.wind = W; Puppet.wind = W; this.snd.blow(Math.abs(W) < 0.02 && !bad ? 0 : 0.16 + 0.84 * Math.abs(W));
-    if (Math.abs(W) > 0.2 && (this.leaves -= wdt * Math.abs(W) * (this.soft ? 4 : 11)) < 0) { this.leaves = 1; bits.blow(W, 1); } if (this.storm.wetness > 0.5 && fx.chance(wdt * 22)) { const x = fx.f(-2.9, 2.9), z = fx.f(-2.6, 1.1); for (const s of [1, -1]) bits.add(0, x, 0.04, z, s * fx.f(0.5, 1.1) + W, fx.f(1.0, 1.8), 0, fx.f(0.018, 0.030), 0.30, '#bfe0ff', { fall: 11, alpha: 0.8 }); }
-    if (this.charged.t > 0) { this.charged.t -= wdt; const a = wd.find(this.charged.id); if (a && a.phase === 'hang') for (let i = 0; i < 2; i++) { const q = fx.f(6.28), rr = a.rx * fx.f(0.8, 1.25); bits.add(3, a.x + Math.cos(q) * rr, a.y + a.ry * 0.55 + Math.sin(q) * rr * 0.8, a.z + 0.35, fx.f(-2, 2), fx.f(-2, 2), 0, fx.f(0.03, 0.055), 0.12, '#fff27a'); this.actors.get(a.id)?.bristle(); } }
+    const bad = !wd.lobby && wd.act.twist.includes('storm') && wd.state === 'play',
+      W = wd.lobby ? 0 : wd.wind;
+    this.storm.calm = this.soft;
+    stage.lights.storm = damp(stage.lights.storm, bad ? 1 : 0, 3, dt);
+    this.storm.update(wdt, bad, W);
+    if (stage.set) stage.set.wind = W;
+    Puppet.wind = W;
+    this.snd.blow(Math.abs(W) < 0.02 && !bad ? 0 : 0.16 + 0.84 * Math.abs(W));
+    if (Math.abs(W) > 0.2 && (this.leaves -= wdt * Math.abs(W) * (this.soft ? 4 : 11)) < 0) {
+      this.leaves = 1;
+      bits.blow(W, 1);
+    }
+    if (this.storm.wetness > 0.5 && fx.chance(wdt * 22)) {
+      const x = fx.f(-2.9, 2.9),
+        z = fx.f(-2.6, 1.1);
+      for (const s of [1, -1])
+        bits.add(0, x, 0.04, z, s * fx.f(0.5, 1.1) + W, fx.f(1.0, 1.8), 0, fx.f(0.018, 0.03), 0.3, '#bfe0ff', {
+          fall: 11,
+          alpha: 0.8,
+        });
+    }
+    if (this.charged.t > 0) {
+      this.charged.t -= wdt;
+      const a = wd.find(this.charged.id);
+      if (a && a.phase === 'hang')
+        for (let i = 0; i < 2; i++) {
+          const q = fx.f(6.28),
+            rr = a.rx * fx.f(0.8, 1.25);
+          bits.add(
+            3,
+            a.x + Math.cos(q) * rr,
+            a.y + a.ry * 0.55 + Math.sin(q) * rr * 0.8,
+            a.z + 0.35,
+            fx.f(-2, 2),
+            fx.f(-2, 2),
+            0,
+            fx.f(0.03, 0.055),
+            0.12,
+            '#fff27a',
+          );
+          this.actors.get(a.id)?.bristle();
+        }
+    }
     // ---- the player
-    this.sling.update(dt, wd, aim.pull, wd.aim.x, wd.aim.y, wd.show, eye.x); this.sight.update(dt, wd, this.sling.pouchAt, aim.on, wd.show > 0 ? 'rakett' : wd.next);
+    this.sling.update(dt, wd, aim.pull, wd.aim.x, wd.aim.y, wd.show, eye.x);
+    this.sight.update(dt, wd, this.sling.pouchAt, aim.on, wd.show > 0 ? 'rakett' : wd.next);
     // ---- the house
-    if (party > 0.4) { this.cannon -= dt; if (this.cannon < 0) { this.cannon = 0.5; bits.rain(12); } } this.clapT = Math.max(0, this.clapT - dt); this.snd.clap(clamp(Math.max(stage.cheer * 0.55, party * 0.7, clamp(this.clapT) * 1)) * (wd.state === 'over' ? 0 : 1));
+    if (party > 0.4) {
+      this.cannon -= dt;
+      if (this.cannon < 0) {
+        this.cannon = 0.5;
+        bits.rain(12);
+      }
+    }
+    this.clapT = Math.max(0, this.clapT - dt);
+    this.snd.clap(
+      clamp(Math.max(stage.cheer * 0.55, party * 0.7, clamp(this.clapT) * 1)) * (wd.state === 'over' ? 0 : 1),
+    );
     // A new curtain comes down over the old one, and its edge scatters sparks.
-    const edge = stage.curtain.edge; if (edge !== null) { bits.sparks(v.set(fx.f(-3.3, 3.3), edge + 0.1, 2.0), 3, fx.pick(['#fff3c0', '#ffd76a', '#ffffff']), 3.2, 0.055, 9); if (fx.chance(0.4)) bits.stars(v.set(fx.f(-3, 3), edge + 0.2, 2.0), 1, 2.2, 0.12); }
-    bits.update(wdt); this.splats.update(wdt); this.lens.update(dt); stage.update(dt); this.eye.calm = Puppet.calm = this.soft; this.eye.aim(aim.on ? clamp(wd.aim.x / 3, -1, 1) : 0, aim.on ? clamp((wd.aim.y - 4.5) / 4, -1, 1) : 0); this.eye.update(dt); this.shine(dt, wd);
-    this.pop.tick(dt); const u = this.post.u; this.flash = Math.max(0, this.flash - dt * 1.4); this.kick = damp(this.kick, 0, 7, dt); u.uFlash.value = this.soft ? this.flash * 0.3 : this.flash; u.uKick.value = this.soft ? 0 : this.kick; u.uTime.value = this.time; u.uLens.value = this.lens.on; this.wiped = Math.max(0, this.wiped - dt);
+    const edge = stage.curtain.edge;
+    if (edge !== null) {
+      bits.sparks(
+        v.set(fx.f(-3.3, 3.3), edge + 0.1, 2.0),
+        3,
+        fx.pick(['#fff3c0', '#ffd76a', '#ffffff']),
+        3.2,
+        0.055,
+        9,
+      );
+      if (fx.chance(0.4)) bits.stars(v.set(fx.f(-3, 3), edge + 0.2, 2.0), 1, 2.2, 0.12);
+    }
+    bits.update(wdt);
+    this.splats.update(wdt);
+    this.lens.update(dt);
+    stage.update(dt);
+    this.eye.calm = Puppet.calm = this.soft;
+    this.eye.aim(aim.on ? clamp(wd.aim.x / 3, -1, 1) : 0, aim.on ? clamp((wd.aim.y - 4.5) / 4, -1, 1) : 0);
+    this.eye.update(dt);
+    this.shine(dt, wd);
+    this.pop.tick(dt);
+    const u = this.post.u;
+    this.flash = Math.max(0, this.flash - dt * 1.4);
+    this.kick = damp(this.kick, 0, 7, dt);
+    u.uFlash.value = this.soft ? this.flash * 0.3 : this.flash;
+    u.uKick.value = this.soft ? 0 : this.kick;
+    u.uTime.value = this.time;
+    u.uLens.value = this.lens.on;
+    this.wiped = Math.max(0, this.wiped - dt);
   }
   /** The follow spot is turned to whoever is after the buns, the king, or the one who is showing off just now. */
   private shine(dt: number, wd: World): void {
-    const L = this.stage.lights; L.calm = this.soft; let best: Actor | null = null, top = 0;
-    if (!wd.lobby && wd.state === 'play') for (const a of wd.actors) {
-      if (a.ko || a.id < 0 || a.y > 8.4 || a.y < 0.2 || Math.abs(a.x) > 2.9) continue; const after = a.phase === 'run' || a.phase === 'grab' || a.phase === 'dive' || a.phase === 'hop' || a.phase === 'land' || a.phase === 'eat' || a.doll?.job === 'down' || a.doll?.job === 'take';
-      const k = 1 + (a.bun ? 40 : 0) + (after ? 30 - Math.hypot(a.x - PLATE.x, a.z - PLATE.z) : 0) + (a.boss && a.phase !== 'bridge' ? 20 : 0) + (a.gag ? 5 : 0) + (a.id === this.star ? 4 : 0); if (k > top) { top = k; best = a; }
-    }
-    this.star = best?.id ?? 0; if (wd.dark) L.follow(v.set(wd.beam.x, wd.beam.y, 0), wd.beam.r, true); else L.follow(best ? (this.actors.get(best.id)?.at ?? best) : null, best ? Math.max(best.rx, best.ry) * 1.2 + 0.5 : 0);
-    this.r.getDrawingBufferSize(this.px); L.update(dt, this.stage.curtain.open.x, this.stage.party, { cam: this.eye.cam, tan: this.eye.tan, w: this.px.x, h: this.px.y }); this.umbra?.round(L);
+    const L = this.stage.lights;
+    L.calm = this.soft;
+    let best: Actor | null = null,
+      top = 0;
+    if (!wd.lobby && wd.state === 'play')
+      for (const a of wd.actors) {
+        if (a.ko || a.id < 0 || a.y > 8.4 || a.y < 0.2 || Math.abs(a.x) > 2.9) continue;
+        const after =
+          a.phase === 'run' ||
+          a.phase === 'grab' ||
+          a.phase === 'dive' ||
+          a.phase === 'hop' ||
+          a.phase === 'land' ||
+          a.phase === 'eat' ||
+          a.doll?.job === 'down' ||
+          a.doll?.job === 'take';
+        const k =
+          1 +
+          (a.bun ? 40 : 0) +
+          (after ? 30 - Math.hypot(a.x - PLATE.x, a.z - PLATE.z) : 0) +
+          (a.boss && a.phase !== 'bridge' ? 20 : 0) +
+          (a.gag ? 5 : 0) +
+          (a.id === this.star ? 4 : 0);
+        if (k > top) {
+          top = k;
+          best = a;
+        }
+      }
+    this.star = best?.id ?? 0;
+    if (wd.dark) L.follow(v.set(wd.beam.x, wd.beam.y, 0), wd.beam.r, true);
+    else
+      L.follow(best ? (this.actors.get(best.id)?.at ?? best) : null, best ? Math.max(best.rx, best.ry) * 1.2 + 0.5 : 0);
+    this.r.getDrawingBufferSize(this.px);
+    L.update(dt, this.stage.curtain.open.x, this.stage.party, {
+      cam: this.eye.cam,
+      tan: this.eye.tan,
+      w: this.px.x,
+      h: this.px.y,
+    });
+    this.umbra?.round(L);
   }
   /** A finger over the glass. */
-  wipe(px: number, py: number, first: boolean): void { if (this.lens.wipe(px / this.W, py / this.H, first) && !first && this.wiped <= 0) { this.wiped = 0.16; this.snd.make('squeak', { gain: 0.4, rate: fx.f(0.85, 1.2) }); } }
-  ready(): Promise<unknown> { return this.post.ready(this.scene, this.eye.cam); }
+  wipe(px: number, py: number, first: boolean): void {
+    if (this.lens.wipe(px / this.W, py / this.H, first) && !first && this.wiped <= 0) {
+      this.wiped = 0.16;
+      this.snd.make('squeak', { gain: 0.4, rate: fx.f(0.85, 1.2) });
+    }
+  }
+  ready(): Promise<unknown> {
+    return this.post.ready(this.scene, this.eye.cam);
+  }
   /** On a weak phone the shadows are drawn anew every other time. */
-  draw(): void { this.r.info.reset(); const s = this.r.shadowMap; s.autoUpdate = !this.q.half; if (this.q.half) s.needsUpdate = (this.drawn++ & 1) === 0; this.post.render(this.scene, this.eye.cam); }
+  draw(): void {
+    this.r.info.reset();
+    const s = this.r.shadowMap;
+    s.autoUpdate = !this.q.half;
+    if (this.q.half) s.needsUpdate = (this.drawn++ & 1) === 0;
+    this.post.render(this.scene, this.eye.cam);
+  }
 }

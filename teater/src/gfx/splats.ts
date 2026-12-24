@@ -41,33 +41,146 @@ void main() {
 
 export class Splats {
   readonly mesh: THREE.Mesh;
-  private at = 0; private list: { age: number; life: number; run: number; on: boolean; by: THREE.Object3D | null; at: THREE.Vector3 }[] = [];
-  private a: THREE.InstancedBufferAttribute; private r: THREE.InstancedBufferAttribute; private c: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute;
+  private at = 0;
+  private list: {
+    age: number;
+    life: number;
+    run: number;
+    on: boolean;
+    by: THREE.Object3D | null;
+    at: THREE.Vector3;
+  }[] = [];
+  private a: THREE.InstancedBufferAttribute;
+  private r: THREE.InstancedBufferAttribute;
+  private c: THREE.InstancedBufferAttribute;
+  private b: THREE.InstancedBufferAttribute;
   constructor(sheet: THREE.Texture) {
-    const g = new THREE.InstancedBufferGeometry(); const p: number[] = [], ix: number[] = [], N = 6;
+    const g = new THREE.InstancedBufferGeometry();
+    const p: number[] = [],
+      ix: number[] = [],
+      N = 6;
     for (let j = 0; j <= N; j++) for (let i = 0; i <= 1; i++) p.push(i * 2 - 1, (j / N) * 2 - 1, 0);
     for (let j = 0; j < N; j++) ix.push(j * 2, j * 2 + 1, j * 2 + 3, j * 2, j * 2 + 3, j * 2 + 2);
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
-    const mk = () => { const x = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); x.setUsage(THREE.DynamicDrawUsage); return x; };
-    this.a = mk(); this.r = mk(); this.c = mk(); this.b = mk(); g.setAttribute('iAt', this.a); g.setAttribute('iRot', this.r); g.setAttribute('iCol', this.c); g.setAttribute('iB', this.b); g.instanceCount = MAX;
-    sheet.colorSpace = THREE.NoColorSpace; sheet.minFilter = THREE.LinearMipmapLinearFilter; sheet.anisotropy = 4;
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { tSplat: { value: sheet }, tNoise: shared.tNoise, uShadow: shared.uShadow, uDim: shared.uDim, ...lamps }, transparent: true, depthWrite: false }));
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.list = Array.from({ length: MAX }, () => ({ age: 0, life: 0, run: 0, on: false, by: null, at: new THREE.Vector3() }));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setIndex(ix);
+    const mk = () => {
+      const x = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
+      x.setUsage(THREE.DynamicDrawUsage);
+      return x;
+    };
+    this.a = mk();
+    this.r = mk();
+    this.c = mk();
+    this.b = mk();
+    g.setAttribute('iAt', this.a);
+    g.setAttribute('iRot', this.r);
+    g.setAttribute('iCol', this.c);
+    g.setAttribute('iB', this.b);
+    g.instanceCount = MAX;
+    sheet.colorSpace = THREE.NoColorSpace;
+    sheet.minFilter = THREE.LinearMipmapLinearFilter;
+    sheet.anisotropy = 4;
+    this.mesh = new THREE.Mesh(
+      g,
+      new THREE.ShaderMaterial({
+        vertexShader: VERT,
+        fragmentShader: FRAG,
+        uniforms: {
+          tSplat: { value: sheet },
+          tNoise: shared.tNoise,
+          uShadow: shared.uShadow,
+          uDim: shared.uDim,
+          ...lamps,
+        },
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+    this.list = Array.from({ length: MAX }, () => ({
+      age: 0,
+      life: 0,
+      run: 0,
+      on: false,
+      by: null,
+      at: new THREE.Vector3(),
+    }));
   }
   /** `flat` on the floor, else upright facing the seats; `by` is the sheet it sticks to. */
-  put(x: number, y: number, z: number, r: number, c: string | THREE.Color, flat: boolean, life = 11, run = 0.55, by: THREE.Object3D | null = null): void {
-    const i = this.at; this.at = (this.at + 1) % MAX; const s = this.list[i]!, t = fx.f(TAU), k = tmp.set(c as THREE.ColorRepresentation);
-    s.on = true; s.age = 0; s.life = life; s.by = by; if (by) { by.updateMatrixWorld(); by.worldToLocal(s.at.set(x, y, z)); } s.run = flat ? 0 : run * fx.f(0.6, 1.3); this.a.setXYZW(i, x, y, z, r); this.r.setXYZW(i, Math.cos(t), Math.sin(t), flat ? 1 : 0, fx.i(4)); this.c.setXYZW(i, k.r, k.g, k.b, 1); this.b.setXYZW(i, 0, 0, fx.f(), 0);
+  put(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    c: string | THREE.Color,
+    flat: boolean,
+    life = 11,
+    run = 0.55,
+    by: THREE.Object3D | null = null,
+  ): void {
+    const i = this.at;
+    this.at = (this.at + 1) % MAX;
+    const s = this.list[i]!,
+      t = fx.f(TAU),
+      k = tmp.set(c as THREE.ColorRepresentation);
+    s.on = true;
+    s.age = 0;
+    s.life = life;
+    s.by = by;
+    if (by) {
+      by.updateMatrixWorld();
+      by.worldToLocal(s.at.set(x, y, z));
+    }
+    s.run = flat ? 0 : run * fx.f(0.6, 1.3);
+    this.a.setXYZW(i, x, y, z, r);
+    this.r.setXYZW(i, Math.cos(t), Math.sin(t), flat ? 1 : 0, fx.i(4));
+    this.c.setXYZW(i, k.r, k.g, k.b, 1);
+    this.b.setXYZW(i, 0, 0, fx.f(), 0);
     for (const q of [this.a, this.r, this.c, this.b]) q.needsUpdate = true;
   }
   update(dt: number): void {
     let any = false;
     this.list.forEach((s, i) => {
-      if (!s.on) return; any = true; s.age += dt; const left = s.life - s.age; if (left <= 0) { s.on = false; this.a.setW(i, 0); this.a.needsUpdate = true; return; }
-      if (s.by) { if (!s.by.parent) { s.on = false; this.a.setW(i, 0); this.a.needsUpdate = true; return; } const p = s.by.localToWorld(place.copy(s.at)); this.a.setXYZ(i, p.x, p.y, p.z); this.a.needsUpdate = true; } this.b.setX(i, s.age); this.b.setY(i, s.run * (1 - Math.exp(-s.age * 0.55))); this.c.setW(i, Math.min(1, left / 1.6));
+      if (!s.on) return;
+      any = true;
+      s.age += dt;
+      const left = s.life - s.age;
+      if (left <= 0) {
+        s.on = false;
+        this.a.setW(i, 0);
+        this.a.needsUpdate = true;
+        return;
+      }
+      if (s.by) {
+        if (!s.by.parent) {
+          s.on = false;
+          this.a.setW(i, 0);
+          this.a.needsUpdate = true;
+          return;
+        }
+        const p = s.by.localToWorld(place.copy(s.at));
+        this.a.setXYZ(i, p.x, p.y, p.z);
+        this.a.needsUpdate = true;
+      }
+      this.b.setX(i, s.age);
+      this.b.setY(i, s.run * (1 - Math.exp(-s.age * 0.55)));
+      this.c.setW(i, Math.min(1, left / 1.6));
     });
-    this.mesh.visible = any; if (any) { this.b.needsUpdate = true; this.c.needsUpdate = true; }
+    this.mesh.visible = any;
+    if (any) {
+      this.b.needsUpdate = true;
+      this.c.needsUpdate = true;
+    }
   }
-  clear(): void { this.list.forEach((s, i) => { s.on = false; s.by = null; this.a.setW(i, 0); }); this.a.needsUpdate = true; }
+  clear(): void {
+    this.list.forEach((s, i) => {
+      s.on = false;
+      s.by = null;
+      this.a.setW(i, 0);
+    });
+    this.a.needsUpdate = true;
+  }
 }
-const tmp = new THREE.Color(), place = new THREE.Vector3();
+const tmp = new THREE.Color(),
+  place = new THREE.Vector3();
