@@ -1,0 +1,31 @@
+// node test/colours.mjs [all] : every suit against every set it may be worn in.
+// The sets are photographed as they are lit in the game, without anybody on.
+// A suit is too like a set when a fifth of the picture or more is close to its
+// colour (OKLab, where equal steps look equal). With "all" also those that may
+// not be worn there. Needs a built dist/.
+import { build } from 'esbuild';
+import { lab } from '../tools/lab.mjs';
+const all = process.argv[2] === 'all', js = await build({ entryPoints: ['src/actors/cast.ts'], bundle: true, write: false, format: 'esm', logLevel: 'error' });
+const { CAST, wardrobe } = await import(`data:text/javascript;base64,${Buffer.from(js.outputFiles[0].contents).toString('base64')}`);
+const ACT = { natt: 1, skog: 3, slott: 5, hav: 6, godteri: 8 }, NEAR = 0.13, MOST = 20, t0 = Date.now();
+const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), LAB = (r, g, b) => { const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b); return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s]; };
+const hex = (h) => LAB(...[1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255))), mid = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
+const g = await lab({ q: 'high', save: { v: 1, seen: ['vanlig', 'lett', 'bun', 'wipe', ...Object.keys(CAST).map((k) => `m:${k}`)], set: { lang: 'no', gfx: 'high' } } }), ground = {};
+for (const [set, n] of Object.entries(ACT)) {
+  await g.run((n) => { window.game.jump(n, { cherry: 1 }, 'vanlig', 11); window.game.probe.wd.act.twist = []; }, n); await g.pass(n === 5 ? 1.6 : 4.5);
+  await g.run(() => { const T = window.game.th; for (const a of T.actors.values()) a.p.group.visible = false; T.stage.lights.follow(null); T.stage.lights.update(1, 1, 0, { cam: T.eye.cam, tan: T.eye.tan, w: innerWidth, h: innerHeight }); for (const e of document.querySelectorAll('#ui, #air')) e.style.visibility = 'hidden'; window.game.show(); });
+  if (process.env.OUT) await g.p.screenshot({ path: `${process.env.OUT}/${set}.png` });
+  const shot = (await g.p.screenshot({ clip: { x: 40, y: 95, width: 332, height: 405 } })).toString('base64');
+  const px = await g.run(async (b) => { const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${b}`)).blob()), c = new OffscreenCanvas(im.width, im.height).getContext('2d'); c.drawImage(im, 0, 0); const d = c.getImageData(0, 0, im.width, im.height).data, o = []; for (let y = 0; y < im.height; y += 3) for (let x = 0; x < im.width; x += 3) { const i = (y * im.width + x) * 4; o.push(d[i], d[i + 1], d[i + 2]); } return o; }, shot);
+  ground[set] = []; for (let i = 0; i < px.length; i += 3) ground[set].push(LAB(lin(px[i] / 255), lin(px[i + 1] / 255), lin(px[i + 2] / 255)));
+}
+await g.close();
+const sets = Object.keys(ACT), pad = (s, n) => String(s).padStart(n); console.log(`${''.padEnd(12)}${sets.map((s) => pad(s, 9)).join('')}`); let bad = 0, n = 0;
+console.log(`${'light'.padEnd(12)}${sets.map((s) => pad(mid(ground[s].map((c) => c[0])).toFixed(2), 9)).join('')}\n${'colour'.padEnd(12)}${sets.map((s) => pad(mid(ground[s].map((c) => Math.hypot(c[1], c[2]))).toFixed(3), 9)).join('')}`);
+// The bosses, and what they bring, have a set of their own.
+const HOME = { kong: ['slott'], snorre: ['slott'], dukke: ['slott'], lusken: ['natt'] };
+for (const [kind, role] of Object.entries(CAST)) role.suits.forEach((suit, i) => {
+  const v = hex(suit.a); console.log(`${`${kind} ${i}`.padEnd(12)}${sets.map((s) => { const worn = (HOME[kind] ?? sets).includes(s) && wardrobe(kind, s).includes(i); if (!worn && !all) return pad('-', 9); const p = (100 * ground[s].filter((c) => Math.hypot(c[0] - v[0], c[1] - v[1], c[2] - v[2]) < NEAR).length) / ground[s].length; if (worn) { n++; if (p >= MOST) bad++; } return pad(`${Math.round(p)}${worn ? (p >= MOST ? '!' : ' ') : 'x'}`, 9); }).join('')}`);
+});
+for (const kind of Object.keys(CAST)) for (const s of HOME[kind] ?? sets) if (!wardrobe(kind, s).length) { bad++; console.log(`FAIL ${kind} has nothing to wear in ${s}`); }
+console.log(`${bad ? 'FAIL' : 'ok  '} ${n} suits in their sets, ${bad} hard to see (${Math.round((Date.now() - t0) / 1000)} s)`); process.exit(bad ? 1 : 0);

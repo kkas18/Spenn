@@ -53,3 +53,13 @@ smoke_04, smoke_07, trace_06, circle_04, circle_05
 ## Fonts — SIL Open Font License 1.1
 
 Gluten (Etcetera Type Co.) and Nunito (Vernon Adams et al.), from google/fonts, SIL OFL 1.1; licences in `fonts/`.
+
+## Spenn Teater (`teater/`)
+
+- The same music, sounds and fonts as above, re-encoded as MP3 and WOFF2
+  (`teater/public/`). The credits are shown in the game, under Settings.
+- Engine: three.js (threejs.org), MIT licence. Bundled with esbuild (MIT).
+- Figures, scenery, icon and the monsters' voices are made for this game: figures
+  written as shapes in `teater/art/` and built in Blender, scenery and the way
+  everything is drawn in `teater/src/gfx/`, voices made by
+  `teater/src/audio/synth.ts`.

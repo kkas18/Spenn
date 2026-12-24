@@ -1,0 +1,52 @@
+import { HELP_LEVEL, kit, LEAD_LEVEL } from '../sim/day';
+import { CLOTHS, cloths, counts, FeatId, FEATS, missions, part, QUESTS, Slot } from '../sim/goals';
+import type { World } from '../sim/world';
+import type { Saved } from '../store';
+import { PERK_COLOUR } from '../view/icons';
+import { bar, featPic, h, Kid, perkPic, poster, questPic, sample, tick } from './dom';
+import { clothName, dayName, featHow, featName, Key, num, perkName, perkText, questText, t } from './text';
+
+/** The pages about what there is to go for: the challenge of the day, the
+ *  missions with the curtains they bring, and the medals. */
+
+/** Buttons, made by the interface that shows the page. */
+export interface Press { ticket(k: Key, f: () => void, main?: boolean, o?: Record<string, string | number>): HTMLElement; tap(b: HTMLElement, f: () => void): void }
+
+/** A mission: what it is, and how far one has come: in this run, or at best. */
+export function task(s: Slot, w: World | null): HTMLElement {
+  const off = !!w && !counts(s, w), now = !w ? s.top : off ? 0 : Math.min(s.goal, QUESTS[s.id].now(w)), say = off ? t('questNext') : w ? t('ofGoal', { n: num(now), m: num(s.goal) }) : now ? t('bestTry', { n: num(now) }) : t('ofGoal', { n: 0, m: num(s.goal) });
+  return h('div', `task${off ? ' off' : ''}`, questPic(s.id), h('div', '', h('p', '', questText(s.id, s.goal)), h('div', 'far', bar(now / s.goal), h('small', '', say))));
+}
+/** Something that has been won in this run. */
+export const got = (pic: HTMLElement, small: string, text: string): HTMLElement => h('div', 'task got', h('span', 'seal', pic, tick()), h('div', '', h('small', '', small), h('p', '', text)));
+
+/** A page: what is on it can be moved up and down if it is long, and the buttons below stay where they are. */
+export const sheet = (cls: string, on: Kid[], foot: Kid[] = []): HTMLElement => h('div', cls, h('div', 'scroll', ...on), foot.length ? h('div', 'stack', ...foot) : null);
+
+export function missionsPage(s: Saved, b: Press, hang: (i: number) => void, close: () => void): HTMLElement {
+  const n = missions(Object.values(s.quests)), have = cloths(n), next = CLOTHS[have], was = CLOTHS[have - 1]!, row = h('div', 'cloths'); row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', t('cloths'));
+  CLOTHS.forEach((at, i) => {
+    const own = i < have, e = h(own ? 'button' : 'div', `cloth${own ? '' : ' shut'}`, sample(i), h('span', '', own ? clothName(i) : t('clothAt', { n: at })), own && i === s.cloth ? tick() : null, s.news.includes(`c${i}`) ? h('b', 'dot') : null);
+    if (own) { e.setAttribute('role', 'radio'); e.setAttribute('aria-checked', String(i === s.cloth)); b.tap(e, () => hang(i)); } row.append(e);
+  });
+  const left = next === undefined ? 0 : next - n;
+  return sheet('goals', [h('h2', '', t('quests')), h('p', 'lead', t('questsWhy')), ...s.quests[s.mode].slots.map((q) => task(q, null)), h('h3', '', t('cloths')), h('p', 'lead', left === 0 ? t('clothAll') : left === 1 ? t('clothOne') : t('clothIn', { n: left })), next === undefined ? null : bar((n - was) / (next - was)), row], [b.ticket('close', close, true)]);
+}
+
+export function featsPage(s: Saved, b: Press, close: () => void): HTMLElement {
+  const won = FEATS.filter((id) => s.won[id]).length, life = { cast: s.cast, days: s.day.days }, isNew = (id: FeatId): boolean => s.news.includes(id), all = [...FEATS.filter(isNew), ...FEATS.filter((id) => !isNew(id))];  // what is new comes first
+  return sheet('goals', [h('h2', '', t('feats')), h('p', 'lead', t('ofGoal', { n: won, m: FEATS.length })), h('div', 'feats', ...all.map((id) => {
+    const at = s.won[id], p = at ? null : part(id, life);
+    return h('div', `feat${at ? ' won' : ''}`, featPic(id), h('div', '', h('b', '', featName(id)), h('p', '', featHow(id)), at ? h('small', '', t('featOn', { d: dayName(at, true) })) : p ? h('div', 'far', bar(p[0] / p[1]), h('small', '', t('ofGoal', { n: p[0], m: p[1] }))) : null), isNew(id) ? h('b', 'dot') : null);
+  }))], [b.ticket('close', close, true)]);
+}
+
+/** The poster of the day. */
+export function posterPage(s: Saved, b: Press, go: (on: boolean) => void, close: () => void): HTMLElement {
+  const d = s.day, k = kit(d.on), best = d.best[s.mode], run = d.run?.mode === s.mode ? d.run : null, art = h('img'); art.src = `img/${poster(d.on)}.webp`; art.alt = '';
+  const thing = (p: typeof k.lead, l: number): HTMLElement => h('div', 'thing', perkPic(p, PERK_COLOUR[p]), h('div', '', h('b', '', perkName(p), l > 1 ? h('i', '', ` ${'★'.repeat(l)}`) : null), h('p', '', perkText(p, l))));
+  const bill = h('div', 'bill', art, h('div', 'date', dayName(d.on))); bill.style.setProperty('--c', PERK_COLOUR[k.lead]);
+  return sheet('goals day', [bill, h('h2', '', t('day')), h('p', 'lead', t('dayWhy')), h('div', 'kit', h('small', '', t('dayKit')), thing(k.lead, LEAD_LEVEL), thing(k.help, HELP_LEVEL)),
+    best.score > 0 ? h('p', 'record', `${t('dayBest')} `, h('b', '', num(best.score)), ` · ${t('act', { n: best.act }).toLowerCase()}`) : null],
+    run ? [b.ticket('goOn', () => go(true), true, { n: run.act }), h('div', 'pair', b.ticket('anew', () => go(false)), b.ticket('close', close))] : [b.ticket('dayGo', () => go(false), true), b.ticket('close', close)]);
+}

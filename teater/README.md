@@ -1,0 +1,116 @@
+# Spenn Teater
+
+Den nye utgaven av Spenn, tegnet som en tegnefilm i 2D, med dybde i lag (2.5D). Monstrene
+firer seg ned i tau på en teaterscene for å stjele de nybakte bollene dine. De henger i
+tre rekker, nær og langt bak, og noen gjemmer seg bak kulissene. Du skyter dem ned med mat
+fra spretterten.
+
+Den er et eget spill med egen app (`no.kkas18.spenn.teater`) og ligger ved siden av den
+vanlige Spenn-appen. Den rører verken appen, rekordene eller innstillingene der.
+
+## Spille
+
+- **Android:** [spenn-teater.apk](https://github.com/kkas18/Spenn/releases/download/spenn-teater/spenn-teater.apk)
+  (Android 7 eller nyere). Åpne fila på telefonen og godta installasjonen. Appen ber ikke
+  om nett og har bare lov til å vibrere.
+- **I nettleseren:** se «Kjøre fra kildekoden».
+
+| | Vanlig | Lett |
+|---|---|---|
+| Skyte | dra hvor som helst, sikt og slipp | trykk på monsteret |
+| Boller | 3 | 5 |
+| Tempo | øker for hver akt | roligere hele veien |
+| Strømbrudd og storm | fra akt 6, eller når du våger | aldri |
+| Våge mer for større premie | fra akt 4 | nei |
+| Pause | dobbelttrykk eller Tilbake | to fingre eller Tilbake |
+
+Du trenger bare å sikte på monsteret slik du ser det. Maten finner selv riktig dybde, og de
+som henger foran, er ikke i veien. Treff lenger bak gir flere poeng.
+
+Et monster som når gulvet, løper etter en bolle. Treffer du tyven før den er ute av
+scenen, kommer bollen tilbake. Når alle lampene foran scenen lyser, er det showtime: resten
+av køen strømmer inn, og du skyter raketter så fort du orker. Etter hver akt skyter du ned
+skiltet med oppgraderingen du vil ha.
+
+Hver femte akt kommer en sjef, og de tre bytter på:
+
+| Sjef | Akt | Slik slår du ham |
+|---|---|---|
+| Kong Rap | 5, 20, 35 … | Treff ham mens han tar fart på husken, før han slipper seg ned etter en bolle |
+| Dukkeføreren Snorre | 10, 25, 40 … | Skyt av trådene til tredukkene. Når den siste er borte, faller han og kan treffes |
+| Skyggen Lusken | 15, 30, 45 … | Hold lyset på skyggen til den sprekker. Da kan han treffes til han har fått den på igjen |
+
+### Noe å gå etter
+
+- **Dagens utfordring:** den samme forestillingen for alle på samme dag, med to ting å starte
+  med og en egen rekord. En vanlig runde som venter, blir ikke rørt.
+- **Oppdrag:** tre om gangen, og hvert gjelder én runde. De gir nye tepper til scenen, åtte i
+  alt. På oppdragssiden velger du hvilket som skal henge der.
+- **Prestasjoner:** femten medaljer du beholder.
+
+Fremgangen lagres på telefonen og sendes ingen steder.
+
+## Kjøre fra kildekoden
+
+Krever Node 22.
+
+```bash
+cd teater
+npm ci
+npm run build            # lager dist/
+npx http-server dist     # eller en annen enkel filtjener
+```
+
+`node tools/build.mjs --link` lager `dist-link/`, der modellene ligger som tekstfiler. Den
+brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og tekst.
+
+## Hva som ligger hvor
+
+| Mappe | Innhold |
+|---|---|
+| `src/sim/` | Reglene: tau, kast, vekt, akter og vrier, monstrenes oppførsel, sjefene (`kong.ts`, `snorre.ts`, `lusken.ts`), oppgraderinger, dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
+| `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet, dukkeførerens bod og skyggen |
+| `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), lyset (`light.ts`), uværet, kulissene i malte lag, søl, røyk og kameraet |
+| `src/actors/` | Hvem som er hvem, og hvordan ansikt, armer og bein beveger seg |
+| `src/audio/` | Lyder: stemmene lages i farten, resten er korte klipp |
+| `src/ui/` | Meny, innstillinger, sidene om dagens utfordring, oppdrag og medaljer, og ordene på skjermen, på norsk og engelsk |
+| `art/` | Figurene og rekvisittene, skrevet som former i Python og bygd i Blender (se `art/README.md`) |
+| `android/` | Appen: én skjerm rundt siden, uten andre biblioteker |
+| `test/` | Testene |
+
+## Slik blir det en tegning
+
+Figurene er bygd som former med skjelett, slik at de kan bevege seg fritt. Det du ser, er
+likevel tegnet: `src/gfx/skin.ts` maler hver figur i to–tre flate farger med rette
+skyggekanter, `src/gfx/ink.ts` legger strek rundt og tuster av pels på, og hver figur
+flates ut til en skive på sin egen dybde. Kulissene er flate tegninger (`shapes.ts`,
+`boards.ts`, `sets.ts`) på opptil tolv forskjellige avstander. Når du sikter, flytter lagene
+seg hver for seg, og det er det som gir dybden.
+
+## Tester
+
+```bash
+npm run check         # typene
+npm run test:rules    # reglene, lagringen, tekstene og lydene, ca. 15 sekunder
+npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, vrier, sjefer, oppdrag, fem skjermformer og fargene
+```
+
+| Test | Hva den passer på |
+|---|---|
+| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen. Fysikken holder det siktet lover. Hver sjef har sine egne tester |
+| `test/goals.ts` | Dagens utfordring er lik for alle på samme dag. Oppdragene låser seg aldri og rører ikke rundens terninger. Hver medalje kan vinnes, og bare når den er fortjent |
+| `test/words.ts` | Lagret fremgang tåler skadet innhold, og alt er skrevet på begge språk |
+| `test/sounds.ts` | Hver av de 75 lydene: ingen klipping, ingen klikk, stemmene like sterke |
+| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i sju deler: `run`, `lett`, `goals`, `dare`, `bosses`, `screens` og `colours`. `SLOW=6` foran gjør maskinen seks ganger tregere |
+| `test/colours.mjs` | Delen `colours`: hver drakt målt mot hver kulisse den brukes i, så ingen forsvinner i bakgrunnen |
+| `test/career.ts` | Ingen test, men en måling: hvor fort oppdrag, tepper og medaljer kommer for den som spiller runde etter runde |
+| `test/phone.sh` | Appen på en telefon (i CI: en simulert): installer, start, skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |
+
+`.github/workflows/teater.yml` kjører alt dette ved hver endring, bygger appen og legger
+den ut som `spenn-teater` når alt har bestått.
+
+## Appen
+
+`android/build.sh <ut.apk>` pakker `dist/` i en app. Den trenger Android SDK i
+`ANDROID_SDK_ROOT` og signeringsnøkkelen i `KEYSTORE`, `KEY_ALIAS` og `KEY_PASS`. I CI
+brukes samme nøkkel som for den vanlige appen, så nye bygg kan installeres over gamle.

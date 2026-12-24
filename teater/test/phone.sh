@@ -1,0 +1,65 @@
+#!/bin/bash
+# test/phone.sh <app.apk> <pictures>: puts the app on the phone that is
+# connected (in CI: a simulated one), starts it, throws something, goes back
+# and looks for anything that broke.
+#
+# Every question to the phone has a time limit. A simulated phone that stops
+# answering is told apart from an app that fails: it ends with 3, leaves a file
+# called gone, and says what the machine knows about it. A file called began says
+# that there was a phone at all. The same goes for a phone whose own browser
+# engine never starts: then not a line of the app's code has been read.
+set -uo pipefail
+APK=$1; OUT=$2; APP=no.kkas18.spenn.teater; mkdir -p "$OUT"; bad=0; LIVE=
+say() { echo "$1  $2"; [ "$1" = ok ] || bad=1; }
+a() { timeout "${T:-${LIMIT:-30}}" adb "$@"; }                       # one question to the phone
+there() { [ "$(T=10 a get-state 2>/dev/null)" = device ] && T=20 a shell true; }
+machine() { free -m | sed -n '1,2p'; ps -eo pid,rss,pcpu,etimes,comm --sort=-rss | head -5; }
+why() {  # what the phone itself said about the app and its browser engine
+  echo "--- the phone about the app"; grep -iE "$APP|webview|chromium|cr_|ANR in|Watchdog" "$OUT/logcat.txt" 2>/dev/null | cut -c1-220 | tail -40
+  echo "--- running"; T=20 a shell ps -A -o PID,ETIME,RSS,NAME 2>/dev/null | grep -iE "$APP|webview"
+}
+mute() { ! grep -qE "/(Spenn|chromium) *\(" "$OUT/logcat.txt"; }  # neither the page nor the engine under it has said a word
+gone() {
+  echo "FAIL  the simulated phone stopped answering $1" | tee "$OUT/gone"; machine; why
+  sudo -n dmesg 2>/dev/null | grep -iE "killed process|out of memory|segfault|qemu" | tail -5
+  T=10 a devices; tail -15 "$OUT/logcat.txt" 2>/dev/null; [ -n "$LIVE" ] && kill "$LIVE" 2>/dev/null; exit 3
+}
+snap() { a exec-out screencap -p > "$OUT/$1.png" || there || gone "at picture $1"; }
+front() { a shell dumpsys activity activities | grep -E "ResumedActivity" | grep -c "$APP"; }
+page() { grep "/Spenn " "$OUT/logcat.txt"; }
+ready() { [ "$(page | grep -c " ready")" -ge 1 ]; }
+playing() { page | grep -E "stays lit|may go dark" | tail -1 | grep -q "stays lit"; }  # the screen stays lit during an act, and only then
+
+date > "$OUT/began"
+T=120 a wait-for-device || gone "before we began"
+a logcat -c; adb logcat -v brief > "$OUT/logcat.txt" 2>/dev/null & LIVE=$!
+T=180 a install -r -g "$APK" && say ok installed || { there || gone "while installing"; say FAIL "not installed"; }
+a shell wm size; a shell getprop ro.build.version.release; a shell dumpsys package com.google.android.webview | grep -m1 versionName
+a shell settings put secure immersive_mode_confirmations confirmed
+T=90 a shell am start -W -n "$APP/.MainActivity" | grep -E "TotalTime|Status"
+for i in $(seq 1 100); do ready && break; [ $((i % 10)) = 0 ] && { there || gone "while the page was loading"; }; sleep 2; done
+if ready; then say ok "the page is ready after about $((i * 2)) s"; else
+  mute && gone "when its browser engine was to start (200 s without a line from it)"
+  say FAIL "the page never got ready"; why
+fi
+machine; sleep 26; snap 1_menu  # the title is let down first, and there is about one picture a second
+read -r W H < <(a shell wm size | tail -1 | sed 's/.*: //; s/x/ /'); [ -n "${H:-}" ] || gone "when asked for its size"
+playing && say FAIL "it started by itself"
+a shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 80 / 100)) 700
+for i in $(seq 1 20); do playing && break; sleep 2; done
+playing && say ok "a pull and a let go starts the game" || say FAIL "a pull and a let go did not start the game"
+# A simulated phone draws few pictures a second, and the game waits for each of them.
+sleep 24; snap 2_act
+for i in 1 2 3; do a shell input swipe $((W / 2)) $((H * 60 / 100)) $((W * (40 + i * 5) / 100)) $((H * 84 / 100)) 500; sleep 4; done; snap 3_play
+there || gone "while playing"
+[ "$(front)" -ge 1 ] && say ok "still in front" || say FAIL "not in front any more"
+a shell input keyevent 4; sleep 6; snap 4_pause; [ "$(front)" -ge 1 ] && say ok "back does not close the app" || say FAIL "back closed the app in the middle of an act"
+playing && say FAIL "back did not pause" || say ok "back pauses"
+a shell input keyevent 3; sleep 3; a shell am start -n "$APP/.MainActivity" > /dev/null; sleep 5; snap 5_again; [ "$(front)" -ge 1 ] && say ok "comes back after the home button" || say FAIL "did not come back"
+there || gone "at the end"
+a shell dumpsys meminfo "$APP" | grep -m1 "TOTAL PSS"
+page > "$OUT/log.txt"; grep -E "FATAL|AndroidRuntime|chromium.*(ERROR|crash)|lowmemorykiller.*$APP" "$OUT/logcat.txt" | grep -v "D/AndroidRuntime" | tail -30 > "$OUT/errors.txt"
+grep -E "not in the app|SyntaxError|TypeError|ReferenceError|Uncaught|closed by the phone" "$OUT/log.txt" && say FAIL "the page reported something" || say ok "the page reported nothing wrong"
+grep -E "FATAL EXCEPTION" "$OUT/errors.txt" && say FAIL "it crashed" || say ok "no crash"
+kill "$LIVE" 2>/dev/null
+echo "--- log"; tail -25 "$OUT/log.txt"; echo "--- errors"; tail -12 "$OUT/errors.txt"; ls -la "$OUT"; exit $bad
