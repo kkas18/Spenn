@@ -272,27 +272,9 @@ export class ThingView {
     if (th.kind === 'krone') this.body = crown();
     else if (th.kind === 'lue') this.body = beret();
     else if (th.kind === 'gong') {
-      const rod = (r: number, l: number): THREE.BufferGeometry => new THREE.CapsuleGeometry(r, l, 4, 12),
-        red = '#c23a48',
-        m = new Made();
       this.body = propMesh('gong');
       this.body.scale.setScalar(1.0);
-      for (const s of [1, -1])
-        m.add(rod(0.06, 2.06).translate(s * 0.8, -0.3, 0), red)
-          .add(
-            rod(0.062, 0.36)
-              .rotateZ(Math.PI / 2)
-              .translate(s * 0.8, -1.36, 0),
-            red,
-          )
-          .add(new THREE.SphereGeometry(0.095, 14, 12).translate(s * 1.0, 0.8, 0), GOLD);
-      m.add(
-        rod(0.066, 1.86)
-          .rotateZ(Math.PI / 2)
-          .translate(0, 0.8, 0.01),
-        red,
-      );
-      const f = madeMesh(m.geo(), { gloss: 0.4, line: 0.034 });
+      const f = madeMesh((frame ??= stand()), { gloss: 0.4, line: 0.034 });
       f.castShadow = true;
       f.position.z = -0.1;
       this.mesh.add(f);
@@ -360,7 +342,30 @@ export class ThingView {
   }
 }
 let beretGeo: THREE.BufferGeometry | null = null,
-  crownGeo: THREE.BufferGeometry | null = null;
+  crownGeo: THREE.BufferGeometry | null = null,
+  frame: THREE.BufferGeometry | null = null;
+/** What the gong hangs in. */
+function stand(): THREE.BufferGeometry {
+  const rod = (r: number, l: number): THREE.BufferGeometry => new THREE.CapsuleGeometry(r, l, 4, 12),
+    red = '#c23a48',
+    m = new Made();
+  for (const s of [1, -1])
+    m.add(rod(0.06, 2.06).translate(s * 0.8, -0.3, 0), red)
+      .add(
+        rod(0.062, 0.36)
+          .rotateZ(Math.PI / 2)
+          .translate(s * 0.8, -1.36, 0),
+        red,
+      )
+      .add(new THREE.SphereGeometry(0.095, 14, 12).translate(s * 1.0, 0.8, 0), GOLD);
+  m.add(
+    rod(0.066, 1.86)
+      .rotateZ(Math.PI / 2)
+      .translate(0, 0.8, 0.01),
+    red,
+  );
+  return m.geo();
+}
 function beret(): THREE.Mesh {
   beretGeo ??= new Made()
     .add(new THREE.SphereGeometry(0.5, 26, 16).scale(1, 0.46, 1).translate(0, 0.02, 0), '#ffc02e')

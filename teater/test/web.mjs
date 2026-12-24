@@ -1,5 +1,5 @@
-// node test/web.mjs <run|lett|goals|dare|bosses|screens|colours> : the real page in a real browser,
-// with a finger on the glass. Needs a built dist/ (npm run build). The seven parts
+// node test/web.mjs <run|lett|goals|dare|bosses|screens|colours|house> : the real page in a real browser,
+// with a finger on the glass. Needs a built dist/ (npm run build). The eight parts
 // have nothing to do with each other and can go at the same time.
 import { lab } from '../tools/lab.mjs';
 const part = process.argv[2] ?? 'run',
@@ -33,6 +33,12 @@ const see = (g) =>
 /** What is written there. (Without the soft hyphens: they are only seen where a name is broken.) */
 const words = (g, q) =>
   g.p.$$eval(q, (l) => l.filter((e) => e.getClientRects().length).map((e) => e.textContent.replaceAll('\u00ad', '')));
+/** Shaders made since the doors opened. */
+const linked = (g) => g.run(() => window.__linked);
+const calm = async (g) => {
+  is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors);
+  is((await linked(g)) === 0, 'and no shader is made while one plays', await linked(g));
+};
 const until = async (g, state, most, how = (s) => g.pass(s)) => {
   for (let t = 0; t < most; t += 0.5) {
     if ((await see(g)).state === state) return true;
@@ -376,7 +382,7 @@ if (part === 'run') {
   await g.p.click('.page .pair .ticket:nth-child(1)');
   is(await until(g, 'act', 6), 'start over from the pause: in the first act there is nothing to ask about');
   is(!(await see(g)).paused, 'and it runs');
-  is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors);
+  await calm(g);
   await g.close();
 }
 if (part === 'lett') {
@@ -520,7 +526,7 @@ if (part === 'lett') {
     document.dispatchEvent(new Event('visibilitychange'));
   });
   is((await see(g)).paused || (await see(g)).state !== 'act', 'the phone is put away: pause', await see(g));
-  is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors);
+  await calm(g);
   await g.close();
 }
 if (part === 'goals') {
@@ -805,7 +811,7 @@ if (part === 'goals') {
     'all of it is there after the page was closed',
     [s, kept],
   );
-  is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors);
+  await calm(g);
   await g.close();
 }
 if (part === 'dare') {
@@ -963,7 +969,7 @@ if (part === 'dare') {
   await tap(g, s.sign.x, s.sign.y);
   await g.pass(1.2);
   is((await D()).sign.on, 'and so are two tomatoes');
-  is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors);
+  await calm(g);
   await g.close();
 }
 if (part === 'bosses') {
@@ -1207,6 +1213,7 @@ if (part === 'bosses') {
     }
     is(!again, 'the second time one knows', again);
     is(!ERR().length, 'no errors on the way', ERR());
+    is((await linked(g)) === 0, 'and no shader is made while one plays', await linked(g));
   }
   await g.close();
 }
@@ -1361,6 +1368,93 @@ if (part === 'screens') {
     is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, `${name}: no errors`, g.errors);
     await g.close();
   }
+}
+if (part === 'house') {
+  const { readdirSync, readFileSync } = await import('node:fs'),
+    index = JSON.parse(readFileSync('src/audio/made.json', 'utf8')),
+    files = readdirSync('dist/sfx').filter((f) => f.endsWith('.mp3')).length,
+    made = Object.values(index).reduce((s, f) => s + Object.keys(f).length, 0),
+    g = await lab({ w: 320, h: 640, dpr: 0.5, q: 'low' });
+  await g.pass(0.5);
+  // ---- the sounds lie ready, and each piece is cut where it should be
+  const had = await g.run(async (n) => {
+    const S = window.game.snd,
+      t = performance.now();
+    S.wake();
+    while (S.bufs.size < n && performance.now() - t < 20000)
+      await new Promise((k) => {
+        const m = new MessageChannel();
+        m.port1.onmessage = () => k();
+        m.port2.postMessage(0);
+      });
+    return S.bufs.size;
+  }, made + files);
+  is(had === made + files, `${made} made sounds and ${files} recorded ones`, had);
+  const wrong = await g.run((index) => {
+    const S = window.game.snd,
+      out = [];
+    for (const f of Object.values(index))
+      for (const [k, [, , loud]] of Object.entries(f)) {
+        const c = S.bufs.get(k),
+          d = c.b.getChannelData(0),
+          R = c.b.sampleRate,
+          rms = (a, b) => {
+            let s = 0;
+            const i0 = Math.max(0, Math.round(a * R)),
+              i1 = Math.min(d.length, Math.round(b * R));
+            for (let i = i0; i < i1; i++) s += d[i] * d[i];
+            return Math.sqrt(s / Math.max(1, i1 - i0)) / loud;
+          },
+          round = k === 'applause' || k === 'wind',
+          l = [
+            rms(c.at, c.at + c.len),
+            round ? 0 : rms(c.at - 0.04, c.at - 0.006),
+            round ? 0 : rms(c.at + c.len + 0.02, c.at + c.len + 0.06),
+          ];
+        if (Math.abs(l[0] - 1) > 0.12 || l[1] > 0.04 || l[2] > 0.06) out.push([k, ...l.map((x) => +x.toFixed(3))]);
+      }
+    return out;
+  }, index);
+  is(!wrong.length, 'each is as loud as it was made, with silence before and after', wrong.slice(0, 6));
+  // ---- the scenery is changed where nobody sees it
+  await g.run(() => {
+    const G = window.game;
+    G.jump(2, {}, 'vanlig', 5);
+    const w = G.probe.wd;
+    w.act.cues.length = 0;
+    for (const a of w.actors) a.gone = true;
+  });
+  const chink = await g.run(() => {
+    const G = window.game,
+      was = G.mounted;
+    for (let i = 0; i < 1200 && G.mounted === was; i++) {
+      G.pass(1 / 60, 1 / 60);
+      window.__tick(1 / 60);
+    }
+    return G.mounted === was ? 'never changed' : G.th.stage.curtain.open.x;
+  });
+  is(chink <= 0, 'the next scenery goes up behind a curtain without a chink', chink);
+  // ---- what is put up is taken down again: every set, every boss, twice round
+  const held = [];
+  for (let r = 0; r < 3; r++) {
+    for (const n of [1, 3, 6, 8, 5, 10, 15]) {
+      await g.run((n) => window.game.jump(n, { cherry: 1, pie: 1, ice: 1 }, 'vanlig', n * 7), n);
+      await g.play(1.4, { think: 0.12, rest: 0.1 });
+      await g.run(() => window.game.show());
+    }
+    await g.run(() => window.game.toMenu());
+    await g.pass(2.5);
+    held.push(
+      await g.run(() => {
+        window.game.show();
+        const { geometries, textures } = window.game.r.info.memory;
+        return `${geometries} shapes, ${textures} pictures`;
+      }),
+    );
+  }
+  is(held[1] === held[2], 'nothing piles up on the graphics card', held);
+  await calm(g);
+  await g.close();
 }
 console.log(
   `${part}: ${bad ? `${bad} of ${n} failed` : `${n} checks passed`} (${((Date.now() - t0) / 1000).toFixed(0)} s)`,

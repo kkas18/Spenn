@@ -3,7 +3,7 @@ import { damp, Spring, TAU } from '../core/math';
 import { body, shadowOnly } from '../actors/models';
 import { Cut, Flat, hard, heap, lightFrom, P2, rng, soft } from './boards';
 import { grade } from './grade';
-import { inkShape } from './ink';
+import { drop } from './keep';
 import { LAMP, lamps, LIGHT } from './light';
 import {
   bush,
@@ -29,7 +29,8 @@ import {
   tree,
   wave,
 } from './shapes';
-import { eyeMaterial, EyeWays, Look, makeLook, shared, skinMaterial } from './skin';
+import { Eyes } from './eyes';
+import { dry, Look, makeLook, shared, skinMaterial, splat } from './skin';
 
 /** The five sets, painted on sheets that stand one behind another. The
  *  monsters hang in three rows between them, at LAYER.back, mid and front. */
@@ -68,11 +69,10 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 // ---------------------------------------------------------------- the lamp with a face (moon, sun, doughnut)
 
-const eyeGeo = inkShape(new THREE.SphereGeometry(1, 26, 18));
 export class Lamp {
   readonly group = new THREE.Group();
   readonly look: Look;
-  private eyes: { u: EyeWays; s: number }[] = [];
+  private eyes: Eyes;
   private bob = new Spring(0, 40, 2.2);
   private spin = new Spring(0, 36, 2.0);
   private ouch = 0;
@@ -97,21 +97,8 @@ export class Lamp {
     m.mesh.frustumCulled = false;
     shadowOnly(m.mesh);
     this.group.add(m.root);
-    for (const [x, y, z, rad] of m.model.ex.eyes!) {
-      const u: EyeWays = {
-        uGaze: { value: V(0, 0, 1) },
-        uPupil: { value: 0.5 },
-        uIris: { value: new THREE.Color(iris) },
-        uDizzy: { value: 0 },
-        uLid: { value: V(0.6, -1, 0) },
-        uPop: { value: rad * r * 0.62 },
-      };
-      const q = new THREE.Mesh(eyeGeo, eyeMaterial({ ...this.look, uLine: { value: 0.028 } }, u));
-      q.position.set(x, y, z);
-      q.scale.setScalar(rad);
-      this.group.add(q);
-      this.eyes.push({ u, s: Math.sign(x) });
-    }
+    this.eyes = new Eyes(this.look, m.model.ex.eyes!, { iris, line: 0.028, size: r, fine: 26 });
+    this.group.add(this.eyes.mesh);
     if (rays) {
       const ray = (i: number): THREE.Shape => {
         const a0 = (i / 14) * TAU,
@@ -141,6 +128,9 @@ export class Lamp {
     this.group.scale.setScalar(r);
     this.look.uCard.value = at.z;
   }
+  get face(): THREE.Mesh {
+    return this.eyes.mesh;
+  }
   has(x: number, y: number): boolean {
     return Math.hypot(x - this.group.position.x, y - this.group.position.y) < this.r * 1.12;
   }
@@ -148,12 +138,7 @@ export class Lamp {
     this.ouch = 1.8;
     this.bob.kick(-3.2);
     this.spin.kick(x - this.at.x > 0 ? -3 : 3);
-    const p = V((x - this.at.x) / this.r, (y - this.at.y) / this.r, 0.8),
-      L = this.look;
-    const k = L.uSplat.value.findIndex((s) => s.w <= 0),
-      i = k < 0 ? 0 : k;
-    L.uSplat.value[i]!.set(p.x, p.y, 0.8, 0.42);
-    L.uSplatCol.value[i]!.set(col);
+    splat(this.look, (x - this.at.x) / this.r, (y - this.at.y) / this.r, 0.8, 0.42, col);
   }
   /** It is a lamp like the others: when they go it goes too. */
   shine(k: number): void {
@@ -169,12 +154,12 @@ export class Lamp {
     const g = V(0, 0, 0).copy(this.watch).sub(this.group.position);
     g.z += 5;
     g.normalize();
-    for (const e of this.eyes) {
-      e.u.uGaze.value.lerp(g, 1 - Math.exp(-7 * dt));
-      e.u.uDizzy.value = damp(e.u.uDizzy.value, dizzy ? 1 : 0, 9, dt);
-      e.u.uLid.value.set(-0.3 + 1.3 * this.lid * blink, hurt ? -0.28 : -1.05, e.s * (hurt ? -0.35 : 0.12));
+    this.eyes.dizzy.value = damp(this.eyes.dizzy.value, dizzy ? 1 : 0, 9, dt);
+    for (const e of this.eyes.eyes) {
+      e.gaze.lerp(g, 1 - Math.exp(-7 * dt));
+      e.lid.set(-0.3 + 1.3 * this.lid * blink, hurt ? -0.28 : -1.05, e.s * (hurt ? -0.35 : 0.12));
     }
-    for (const s of this.look.uSplat.value) if (s.w > 0) s.w = Math.max(0, s.w - dt * 0.05);
+    dry(this.look, dt * 0.05);
     this.group.position.y = this.at.y + this.bob.step(dt, 0) * 0.12 + Math.sin(this.t * 0.6) * 0.05;
     this.group.rotation.z = this.spin.step(dt, 0) * 0.16 + Math.sin(this.t * 0.4) * 0.05;
     if (this.rays) this.rays.group.rotation.z = this.t * 0.1;
@@ -341,6 +326,10 @@ class Drift {
   }
 }
 
+/** One of each, for the shaders to be made ready (view/warm.ts). */
+export const motes = (): THREE.Object3D[] =>
+  (['fly', 'leaf', 'stick', 'ember', 'bubble'] as const).map((k) => new Drift(k, ['#fff'], 1, 0, 0.01).mesh);
+
 // ---------------------------------------------------------------- the sets
 
 export interface Found {
@@ -488,8 +477,11 @@ export class StageSet {
   dispose(): void {
     this.group.removeFromParent();
     this.group.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh && m.geometry !== eyeGeo) m.geometry.dispose();
+      if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+      if (!(o instanceof THREE.Mesh)) return;
+      if (!(o instanceof THREE.SkinnedMesh) && o !== this.lamp?.face) o.geometry.dispose();
+      drop(o.material as THREE.Material);
     });
   }
 

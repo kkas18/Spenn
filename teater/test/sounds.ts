@@ -1,50 +1,18 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { CAST } from '../src/actors/cast';
+import index from '../src/audio/made.json';
+import { LOOPS, MADE } from '../src/audio/made';
 import * as S from '../src/audio/synth';
-/** Every made sound: finite, not too loud, silent at both ends. With a folder as argument it writes them as wav too. */
+/** Every made sound: finite, not too loud, silent at both ends, and lying in the files as it is made now (else: run
+ *  tools/sounds.mjs). With a folder as argument it writes them as wav too. */
 const dir = process.argv[2];
 if (dir) mkdirSync(dir, { recursive: true });
-let bad = 0;
-const t0 = performance.now();
-let secs = 0;
-const loud: [string, number][] = [];
-const all: [string, () => Float32Array][] = [
-  ['burp', S.burp],
-  ['wind', () => S.wind()],
-  ['thunder', S.thunder],
-  ['zap', S.zap],
-  ['off', () => S.power()],
-  ['on', () => S.power(true)],
-  ['gulp', S.gulp],
-  ['munch', S.munch],
-  ['applause', () => S.applause()],
-  ['cheer', () => S.crowd('cheer')],
-  ['aww', () => S.crowd('aww')],
-  ['ooh', () => S.crowd('ooh')],
-  ['crowdlaugh', () => S.crowd('laugh')],
-  ['gong', S.gong],
-  ['ding', () => S.ding()],
-  ['cymbal', S.cymbal],
-  ['roll', () => S.roll()],
-  ['up', () => S.slide(true)],
-  ['down', () => S.slide(false)],
-  ['boing', S.boing],
-  ['pop', S.pop],
-  ['poof', S.poof],
-  ['squeak', S.squeak],
-  ['bang', () => S.bang()],
-  ['fizz', S.fizz],
-  ['drape', () => S.drape()],
-  ['chill', S.chill],
-  ['sizzle', S.sizzle],
-  ['fanfare', () => S.fanfare()],
-  ['grand', () => S.fanfare(true)],
-];
-for (const c of ['lodden', 'prikk', 'klump', 'kong', 'dusk'] as const)
-  for (const w of ['laugh', 'tease', 'ouch', 'fall', 'wow', 'grab', 'yay', 'snore', 'boo'] as const)
-    all.push([`${c}_${w}`, () => S.say(w, CAST[c].pitch, CAST[c].growl, 0)]);
-for (const [n, f] of all) {
-  const a = f();
+let bad = 0,
+  secs = 0;
+const t0 = performance.now(),
+  loud: [string, number][] = [],
+  kept = new Map(Object.values(index).flatMap((f) => Object.entries(f as Record<string, number[]>)));
+for (const [n, make] of MADE) {
+  const a = make();
   let p = 0,
     e = 0,
     dc = 0;
@@ -58,18 +26,20 @@ for (const [n, f] of all) {
   let zc = 0;
   for (let i = 1; i < a.length; i++) if (a[i - 1]! < 0 !== a[i]! < 0) zc++;
   const L = S.loudness(a);
-  if (/_/.test(n)) loud.push([n, L]);
+  if (n.includes(':')) loud.push([n, L]);
   const wrong =
-    !Number.isFinite(p) ||
-    p > 1 ||
-    p < 0.2 ||
-    rms < 0.01 ||
-    Math.abs(dc / a.length) > 0.05 ||
-    (n !== 'applause' && n !== 'wind' && (Math.abs(a[0]!) > 0.05 || Math.abs(a[a.length - 1]!) > 0.05));
-  if (wrong) bad++;
-  if (wrong || dir)
+      !Number.isFinite(p) ||
+      p > 1 ||
+      p < 0.2 ||
+      rms < 0.01 ||
+      Math.abs(dc / a.length) > 0.05 ||
+      (!LOOPS.includes(n) && (Math.abs(a[0]!) > 0.05 || Math.abs(a[a.length - 1]!) > 0.05)),
+    was = kept.get(n),
+    old = !was || was[1] !== a.length || Math.abs(was[2]! - rms) > 0.0006;
+  if (wrong || old) bad++;
+  if (wrong || old || dir)
     console.log(
-      `${wrong ? 'BAD ' : ''}${n.padEnd(14)} ${(a.length / S.RATE).toFixed(2)} s peak ${p.toFixed(2)} rms ${rms.toFixed(3)} loud ${L.toFixed(3)} dc ${(dc / a.length).toFixed(3)} zc ${(zc / (a.length / S.RATE) / 2).toFixed(0)} Hz`,
+      `${wrong ? 'BAD ' : ''}${old ? 'NOT AS IN THE FILES ' : ''}${n.padEnd(16)} ${(a.length / S.RATE).toFixed(2)} s peak ${p.toFixed(2)} rms ${rms.toFixed(3)} loud ${L.toFixed(3)} dc ${(dc / a.length).toFixed(3)} zc ${(zc / (a.length / S.RATE) / 2).toFixed(0)} Hz`,
     );
   if (dir) {
     const b = Buffer.alloc(44 + a.length * 2);
@@ -86,8 +56,12 @@ for (const [n, f] of all) {
     b.write('data', 36);
     b.writeUInt32LE(a.length * 2, 40);
     a.forEach((x, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, x)) * 32767), 44 + i * 2));
-    writeFileSync(`${dir}/${n}.wav`, b);
+    writeFileSync(`${dir}/${n.replace(':', '_')}.wav`, b);
   }
+}
+if (kept.size !== MADE.length) {
+  bad++;
+  console.log(`${kept.size} sounds in the files, and ${MADE.length} made`);
 }
 // Everybody is to be heard equally well: the king no less than the smallest one.
 const ls = loud.map((q) => q[1]),
@@ -104,6 +78,6 @@ if (db > 3) {
   );
 } else console.log(`voices within ${db.toFixed(1)} dB`);
 console.log(
-  `${all.length} sounds, ${secs.toFixed(1)} s of them made in ${(performance.now() - t0).toFixed(0)} ms, ${bad} bad`,
+  `${MADE.length} sounds, ${secs.toFixed(1)} s of them made in ${(performance.now() - t0).toFixed(0)} ms, ${bad} bad`,
 );
 if (bad) process.exit(1);

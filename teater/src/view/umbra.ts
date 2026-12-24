@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FACES, FaceName, Puppet } from '../actors/puppet';
 import { clamp, damp, ease, fx, lerp, smooth, Spring, TAU } from '../core/math';
+import { drop } from '../gfx/keep';
 import type { Bits } from '../gfx/bits';
 import type { Lights } from '../gfx/light';
 import type { Shade } from '../gfx/skin';
@@ -415,7 +416,7 @@ export class UmbraView {
       p.squash.kick(5);
     } else if (!a.bun && this.bun) {
       this.bun.removeFromParent();
-      (this.bun.material as THREE.Material).dispose();
+      drop(this.bun.material as THREE.Material);
       this.bun = null;
     }
     if (this.bun) {
@@ -462,6 +463,6 @@ export class UmbraView {
     this.real.dispose();
     for (const q of this.twins) q.dispose();
     this.ring.removeFromParent();
-    this.ring.material.dispose();
+    drop(this.ring.material);
   }
 }

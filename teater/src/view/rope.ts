@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Spring } from '../core/math';
+import { drop } from '../gfx/keep';
 import { LAMP, lamps } from '../gfx/light';
 import { shared } from '../gfx/skin';
 
@@ -65,7 +66,7 @@ export class Strand {
   }
   dispose(): void {
     this.mesh.removeFromParent();
-    (this.mesh.material as THREE.Material).dispose();
+    drop(this.mesh.material as THREE.Material);
   }
 }
 

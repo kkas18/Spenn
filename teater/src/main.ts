@@ -3,7 +3,7 @@ import { CREATURES, HOUSE, loadModels, PROPS, setDetail } from './actors/models'
 import { CAST } from './actors/cast';
 import { Sound } from './audio/sound';
 import { clamp } from './core/math';
-import { Governor, guess, Quality, TIERS } from './gfx/quality';
+import { Beat, Governor, guess, Quality, TIERS } from './gfx/quality';
 import { initShared } from './gfx/skin';
 import type { SetName } from './gfx/sets';
 import { today } from './sim/day';
@@ -40,6 +40,7 @@ interface Host {
   buzz?(ms: number): void;
   ready?(): void;
   awake?(on: boolean): void;
+  music?(): boolean;
 }
 const host = (window as unknown as { SpennHost?: Host }).SpennHost;
 type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'fallen' | 'over';
@@ -67,6 +68,9 @@ class Game {
   private last = 0;
   private saved: Saved = read();
   private gov!: Governor;
+  private beat = new Beat();
+  /** When the screen last asked for a picture. */ private asked = 0;
+  /** Milliseconds the last picture kept us busy. */ private work = 0;
   private dirty = true;
   private hidden = false;
   private lost = false;
@@ -117,13 +121,9 @@ class Game {
     const gl = r.getContext(),
       x = gl.getExtension('WEBGL_debug_renderer_info');
     this.gpu = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : '');
-    const nav = navigator as Navigator & { deviceMemory?: number };
     const pin = this.saved.set.gfx;
     const q = new URLSearchParams(location.search).get('q') as Quality['name'] | null;
-    this.gov = new Governor(
-      q ?? (pin === 'auto' ? guess(this.gpu, nav.hardwareConcurrency ?? 4, nav.deviceMemory ?? 4) : pin),
-      pin !== 'auto' || !!q,
-    );
+    this.gov = q ? new Governor(q, true) : pin === 'auto' ? this.auto() : new Governor(pin, true);
     initShared();
     const tier = TIERS[this.gov.tier];
     try {
@@ -141,6 +141,7 @@ class Game {
     this.title = new Title(this.th.scene);
     this.peek = new Peek(this.th.scene, this.th.stage.curtain);
     this.th.buzz = (ms) => this.buzz(ms);
+    this.snd.others = () => host?.music?.() ?? false;
     this.th.onInk = () => {
       if (!this.saved.seen.includes('wipe')) {
         this.saved.seen.push('wipe');
@@ -225,7 +226,7 @@ class Game {
     this.wd = new World(1, this.saved.mode);
     this.wd.idle();
     this.wd.meets = (s) => this.met(s);
-    this.th.stage.curtain.open.to = 0;
+    this.th.stage.curtain.close();
     if (first) this.th.stage.curtain.open.set(0);
     this.title.show(true);
     this.peek.clear();
@@ -435,8 +436,13 @@ class Game {
     this.later(0.15, () => this.ui.card(t('clear'), sub, 1850, 'gold'));
     this.later(0.7, () => this.ui.playing(false));
     this.later(1.15, () => {
-      this.th.stage.curtain.open.to = 0;
+      this.th.stage.curtain.close();
       this.snd.make('drape', { gain: 0.6 });
+    });
+    // Behind the curtain the next scenery is put up before the signs come: both at once would be felt.
+    this.later(1.93, () => {
+      this.th.empty();
+      if (this.th.stage.curtain.shut) this.set(setOf(n + 1));
     });
     this.later(2.0, () => (this.hang() ? this.later(2.0, () => this.offer()) : this.offer()));
   }
@@ -579,7 +585,7 @@ class Game {
     this.ui.hint(null);
     this.ui.king(null);
     this.later(1.7, () => {
-      this.th.stage.curtain.open.to = 0;
+      this.th.stage.curtain.close();
       this.snd.make('drape', { gain: 0.6 });
     });
     const show = (): void => {
@@ -619,7 +625,7 @@ class Game {
       this.note(true);
       this.th.empty();
       this.state = 'over';
-      this.th.stage.curtain.open.to = 0;
+      this.th.stage.curtain.close();
     }
     this.after = [];
     this.paused = false;
@@ -716,14 +722,20 @@ class Game {
     this.snd.setMusic(s.music ? 0.7 : 0);
     this.th.soft = s.calm;
     const pinned = s.gfx !== 'auto';
-    if (pinned && this.gov.tier !== s.gfx) {
+    if (pinned && !(this.gov.pinned && this.gov.tier === s.gfx)) {
       this.gov = new Governor(s.gfx as Quality['name'], true);
       this.retune();
     } else if (!pinned && this.gov.pinned && !new URLSearchParams(location.search).has('q')) {
-      const nav = navigator as Navigator & { deviceMemory?: number };
-      this.gov = new Governor(guess(this.gpu, nav.hardwareConcurrency ?? 4, nav.deviceMemory ?? 4));
+      this.gov = this.auto();
       this.retune();
     }
+  }
+  /** As much as this phone was found to manage the last time, or else what one would think of it. */
+  private auto(): Governor {
+    const nav = navigator as Navigator & { deviceMemory?: number },
+      l = this.saved.look;
+    if (l && l.gpu === this.gpu) return new Governor(l.tier, false, l);
+    return new Governor(guess(this.gpu, nav.hardwareConcurrency ?? 4, nav.deviceMemory ?? 4));
   }
   private retune(): void {
     this.th.q = TIERS[this.gov.tier];
@@ -1033,6 +1045,9 @@ class Game {
   }
   private frame(now: number): void {
     requestAnimationFrame((n) => this.frame(n));
+    const due = this.beat.ask(now - this.asked);
+    this.asked = now;
+    if (!due) return;
     const lit = !this.paused && !this.hidden && this.state !== 'menu' && this.state !== 'over';
     if (lit !== this.lit) {
       this.lit = lit;
@@ -1041,12 +1056,23 @@ class Game {
     if (this.hidden) return;
     const ms = now - this.last;
     this.last = now;
-    if (!this.paused && this.gov.frame(ms)) this.retune();
+    const { state } = this,
+      still = state === 'menu' || state === 'choose' || state === 'over';
+    if (!this.paused && this.gov.frame(ms, this.work, state === 'act', still)) {
+      this.retune();
+      const { tier, scale, wait, pinned } = this.gov;
+      if (!pinned) {
+        this.saved.look = { gpu: this.gpu, tier, scale, wait };
+        write(this.saved);
+      }
+    }
+    const from = performance.now();
     this.step(clamp(ms / 1000, 0, 0.05));
     if (!this.paused || this.dirty) {
       this.dirty = false;
       this.th.draw();
     }
+    this.work = performance.now() - from;
   }
   /** One moment of everything. */
   step(dt: number): void {

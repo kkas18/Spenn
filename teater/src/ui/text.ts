@@ -477,4 +477,6 @@ export const shout = (k: keyof typeof SHOUT): string => {
   const l = SHOUT[k][lang === 'no' ? 0 : 1];
   return l[Math.floor(Math.random() * l.length)]!;
 };
-export const num = (n: number): string => Math.round(n).toLocaleString(lang === 'no' ? 'nb-NO' : 'en-GB');
+/** «12 500», “12,500”. (Asked for the first time, the browser needs so long to work this out that the picture stops.) */
+export const num = (n: number): string =>
+  String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, lang === 'no' ? '\u00a0' : ',');

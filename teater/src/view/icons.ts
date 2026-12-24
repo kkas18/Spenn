@@ -3,8 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Cut, hard, paintMaterial, saw, soft } from '../gfx/boards';
 import { looksWith } from '../gfx/made';
 import { disc, marks, star, stroke } from '../gfx/shapes';
-import { eyeMaterial } from '../gfx/skin';
-import { inkShape } from '../gfx/ink';
+import { Eyes } from '../gfx/eyes';
 import type { PerkId, Twist } from '../sim/types';
 import { propMesh } from './food';
 
@@ -23,7 +22,6 @@ export const PERK_COLOUR: Record<PerkId, string> = {
   nose: '#1fa49c',
   twice: '#c23e88',
 };
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 /** Each drawing is cut out once, and shared by all the signs it ever hangs on. */
 const cut = new Map<string, THREE.BufferGeometry>();
 const flat = (name: string, cuts: () => Cut[]): THREE.Mesh => {
@@ -338,25 +336,19 @@ export function perkIcon(k: PerkId): THREE.Object3D {
         );
         pose(t, 0.35, two ? 0.6 * s : 0, 0);
       }
-      if (!two)
-        for (const e of [1, -1]) {
-          const look = looksWith(null, 0.022),
-            m = new THREE.Mesh(
-              (eye ??= inkShape(new THREE.SphereGeometry(1, 22, 16))),
-              eyeMaterial(look, {
-                uGaze: { value: V(0.25, 0.2, 1).normalize() },
-                uPupil: { value: 0.6 },
-                uIris: { value: new THREE.Color('#2f9be0') },
-                uDizzy: { value: 0 },
-                uLid: { value: V(0.9, -1.2, 0) },
-                uPop: { value: 0.1 },
-              }),
-            );
-          m.scale.setScalar(0.125);
-          m.position.set(0.125 * e, 0.05, 0.4);
-          g.add(m);
+      if (!two) {
+        const face = new Eyes(
+          looksWith(null, 0.022),
+          [1, -1].map((e) => [0.125 * e, 0.05, 0.4, 0.125] as const),
+          { iris: '#2f9be0', line: 0.022, size: 1.3, fine: 22 },
+        );
+        face.pupil.value = 0.6;
+        for (const e of face.eyes) {
+          e.gaze.set(0.25, 0.2, 1).normalize();
+          e.lid.set(0.9, -1.2, 0);
         }
-      else
+        g.add(face.mesh);
+      } else
         put(
           flat(k, () => [{ shape: star(0.15, 0.3, -0.27), top: '#ffe04a', low: '#ffa52a', line: 0.022 }]),
           1,
@@ -369,4 +361,3 @@ export function perkIcon(k: PerkId): THREE.Object3D {
   }
   return g;
 }
-let eye: THREE.BufferGeometry | null = null;

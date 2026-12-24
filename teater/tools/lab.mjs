@@ -58,6 +58,13 @@ export async function lab({
       due.push({ at: now + ms, f: () => f(...a) });
       return 1e6 + due.length;
     };
+    // Shaders made after the doors have opened: each is felt as a jerk.
+    window.__linked = 0;
+    const link = WebGL2RenderingContext.prototype.linkProgram;
+    WebGL2RenderingContext.prototype.linkProgram = function (p) {
+      if (window.ready) window.__linked++;
+      return link.call(this, p);
+    };
     window.__tick = (dt) => {
       now += dt * 1000;
       for (const a of document.getAnimations()) {

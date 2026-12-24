@@ -10,8 +10,8 @@
     "format:check": "prettier --check \"**/*.{ts,mjs,js,css,json}\"",
     "icon": "node art/icon.mjs",
     "pictures": "node art/pictures.mjs",
-    "test:rules": "node tools/run.mjs test/words.ts && node tools/run.mjs test/rules.ts && node tools/run.mjs test/goals.ts && node tools/run.mjs test/sounds.ts",
-    "test:page": "node test/web.mjs run && node test/web.mjs lett && node test/web.mjs goals && node test/web.mjs dare && node test/web.mjs bosses && node test/web.mjs screens && node test/web.mjs colours"
+    "test:rules": "node tools/run.mjs test/words.ts && node tools/run.mjs test/rules.ts && node tools/run.mjs test/goals.ts && node tools/run.mjs test/sounds.ts && node tools/run.mjs test/pace.ts",
+    "test:page": "node test/web.mjs run && node test/web.mjs lett && node test/web.mjs goals && node test/web.mjs dare && node test/web.mjs bosses && node test/web.mjs screens && node test/web.mjs colours && node test/web.mjs house"
   },
   "dependencies": {
     "three": "^0.188.0"

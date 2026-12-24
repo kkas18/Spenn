@@ -39,8 +39,8 @@ export const lamps = {
   uKeyC: { value: new THREE.Color(1, 1, 1) },
   uSunD: { value: new THREE.Vector3(-0.394, 0.563, 0.727) },
   /** x, y, how wide, how bright. */ uSpot: { value: new THREE.Vector4(0, 0, 0, 1) },
-  uFlare: { value: Array.from({ length: FLARES }, () => new THREE.Vector4()) },
-  uFlareC: { value: Array.from({ length: FLARES }, () => new THREE.Color()) },
+  uFlare: { value: new Float32Array(FLARES * 4) },
+  uFlareC: { value: new Float32Array(FLARES * 3) },
 };
 
 /** z is how far in something stands: behind the curtain (less than 1.24) is the
@@ -81,8 +81,7 @@ export interface Glass {
   w: number;
   h: number;
 }
-const v = new THREE.Vector3(),
-  col = new THREE.Color();
+const v = new THREE.Vector3();
 
 /** The one who sits at the switchboard. */
 export class Lights {
@@ -201,9 +200,10 @@ export class Lights {
     const l = [...this.flares].sort((p, q) => now(q) - now(p));
     for (let i = 0; i < FLARES; i++) {
       const f = l[i],
-        u = L.uFlare.value[i]!;
+        u = L.uFlare.value,
+        k = i * 4;
       if (!f) {
-        u.w = 0;
+        u[k + 3] = 0;
         if (i === l.length && d > 0.02) {
           this.wick += dt;
           const [x, y] = at(this.candle),
@@ -214,14 +214,14 @@ export class Lights {
                 (0.035 + 0.07 * G) * Math.sin(this.wick * 11) +
                 (0.025 + 0.05 * G) * Math.sin(this.wick * 27) -
                 0.16 * G;
-          u.set(x, y, 1.75 * px(this.candle.z) * q, 0.8 * d);
-          L.uFlareC.value[i]!.setRGB(1.0, 0.8, 0.52);
+          u.set([x, y, 1.75 * px(this.candle.z) * q, 0.8 * d], k);
+          L.uFlareC.value.set([1.0, 0.8, 0.52], i * 3);
         }
         continue;
       }
       const [x, y] = at(f.at);
-      u.set(x, y, f.r * px(f.at.z) * (0.86 + 0.14 * clamp(f.age / 0.09)), now(f));
-      L.uFlareC.value[i]!.copy(col.copy(f.c));
+      u.set([x, y, f.r * px(f.at.z) * (0.86 + 0.14 * clamp(f.age / 0.09)), now(f)], k);
+      f.c.toArray(L.uFlareC.value, i * 3);
     }
   }
 }

@@ -220,8 +220,13 @@ export class Curtain {
     const s = velvet.uSweep.value;
     return s < 1 ? 11.2 + (-0.9 - 11.2) * s : null;
   }
+  /** Together, a little past the middle: a spring that only aims for "shut" leaves a chink for long. */
+  close(): void {
+    this.open.to = -0.04;
+  }
+  /** Not a chink left. */
   get shut(): boolean {
-    return this.open.x < 0.04;
+    return this.open.x <= 0;
   }
   get wide(): boolean {
     return this.open.x > 0.93;

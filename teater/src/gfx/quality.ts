@@ -35,51 +35,129 @@ export function guess(gpu: string, cores: number, mem: number): Quality['name'] 
   return cores >= 8 && mem >= 6 ? 'mid' : cores >= 6 ? 'mid' : 'low';
 }
 
-/** Watches the frame time and turns the picture's sharpness (and, if that is
- *  not enough, the whole step) down or up. Slow to raise, so it never saws. */
+const ORDER: Quality['name'][] = ['low', 'mid', 'high'],
+  /** Pictures between each time it makes up its mind. */ WINDOW = 60;
+/** What was found out about this phone, for the next visit. */
+export interface Look {
+  gpu: string;
+  tier: Quality['name'];
+  scale: number;
+  /** How many good spells it wants to see before it tries more. */ wait: number;
+}
+
+/** Watches how long the pictures take, and turns the sharpness (and if that is not enough, the whole step) down or up.
+ *  One stumble means nothing; it is slow to raise, and slower still where it has already failed, so it never saws. */
 export class Governor {
   scale = 1;
-  private sum = 0;
-  private n = 0;
+  wait = 20;
+  private l: number[] = [];
+  private work = 0;
   private good = 0;
+  private bad = 0;
+  private pause = 90;
+  /** Raised from here, and not yet proven. */ private tried: { tier: Quality['name']; scale: number } | null = null;
+  /** Where it stood when it began to go slowly. */ private was: {
+    tier: Quality['name'];
+    scale: number;
+    ms: number;
+  } | null = null;
+  /** Something else sets the pace, such as a phone saving its battery: it is not for us to draw less. */ held = false;
   constructor(
     public tier: Quality['name'],
     public pinned = false,
-  ) {}
-  /** Returns true when the renderer should be set up again. */
-  frame(ms: number): boolean {
-    if (ms > 250) return false; // the app was away
-    this.sum += ms;
-    this.n++;
-    if (this.n < 60) return false;
-    const avg = this.sum / this.n;
-    this.sum = this.n = 0;
-    const order: Quality['name'][] = ['low', 'mid', 'high'],
-      at = order.indexOf(this.tier);
-    if (avg > 21) {
-      this.good = 0;
-      if (this.scale > 0.72) {
-        this.scale = Math.max(0.7, this.scale - (avg > 30 ? 0.2 : 0.1));
-        return true;
-      }
-      if (at > 0 && !this.pinned) {
-        this.tier = order[at - 1]!;
-        this.scale = 0.9;
-        return true;
-      }
-      if (this.scale > 0.5) {
-        this.scale = 0.5;
-        return true;
-      }
+    known: Look | null = null,
+  ) {
+    if (!known) return;
+    this.scale = known.scale;
+    this.wait = known.wait;
+  }
+  /** A picture took so long, `work` of it ours. Good times count in an act only, for that is where it matters; and the
+   *  picture is made better only when it is `still` enough for nobody to notice. True when the renderer should be set
+   *  up again. */
+  frame(ms: number, work = 0, act = true, still = true): boolean {
+    if (ms > 250) this.pause = Math.max(this.pause, 20); // the app was away
+    if (this.pause > 0) {
+      this.pause--;
       return false;
     }
-    if (avg < 17.4) {
-      if (++this.good >= 8 && this.scale < 1) {
-        this.good = 0;
-        this.scale = Math.min(1, this.scale + 0.1);
-        return true;
-      }
-    } else this.good = 0;
+    this.l.push(ms);
+    this.work += work;
+    if (this.l.length < WINDOW) return false;
+    // The four slowest are left out: somebody walking on, a call coming in.
+    const l = this.l.sort((a, b) => a - b).slice(0, WINDOW - 4),
+      avg = l.reduce((s, x) => s + x, 0) / l.length,
+      ours = this.work / WINDOW;
+    this.l = [];
+    this.work = 0;
+    if (avg > 21) return this.lower(avg, ours);
+    this.bad = 0;
+    this.was = null;
+    if (avg > 17.4) {
+      this.good = 0;
+      return false;
+    }
+    if (act && ++this.good >= 30) this.tried = null;
+    if (!still || this.held) return false;
+    // A sharper picture first, then the step above.
+    const { tier, scale } = this;
+    if (scale < 1) {
+      const steps = Math.floor(this.good / (this.wait * 0.4));
+      if (steps < 1) return false;
+      this.tried = { tier, scale };
+      return this.set(tier, Math.min(1, scale + 0.1 * Math.min(3, steps)));
+    }
+    const up = ORDER[ORDER.indexOf(tier) + 1];
+    if (!up || this.pinned || ours > 9 || this.good < this.wait) return false;
+    this.tried = { tier, scale };
+    return this.set(up, 1);
+  }
+  private lower(avg: number, ours: number): boolean {
+    this.good = 0;
+    if (this.held || (++this.bad < 2 && avg < 30)) return false;
+    if (this.tried) {
+      // It was too much after all: back, and a long time until the next attempt.
+      const { tier, scale } = this.tried;
+      this.tried = null;
+      this.wait = Math.min(6000, this.wait * 3);
+      return this.set(tier, scale);
+    }
+    this.was ??= { tier: this.tier, scale: this.scale, ms: avg };
+    const at = ORDER.indexOf(this.tier);
+    if (this.scale > 0.72) return this.set(this.tier, Math.max(0.7, this.scale - (avg > 30 ? 0.2 : 0.1)));
+    if (at > 0 && !this.pinned) return this.set(ORDER[at - 1]!, 0.9);
+    if (this.scale > 0.5) return this.set(this.tier, 0.5);
+    // As low as it goes. If that has not helped at all, it was never the picture's fault.
+    if (ours < 10 && avg > this.was.ms * 0.96 && this.was.scale > 0.5) {
+      this.held = true;
+      return this.set(this.was.tier, this.was.scale);
+    }
     return false;
+  }
+  private set(tier: Quality['name'], scale: number): boolean {
+    this.tier = tier;
+    this.scale = scale;
+    this.good = this.bad = 0;
+    this.pause = 12;
+    return true;
+  }
+}
+
+/** Sixty pictures a second is what the game draws. A screen that asks for twice as many gets every other one: the rest
+ *  would only make the phone hot. (Ninety is left alone; half of it would be seen.) */
+export class Beat {
+  private l: number[] = [];
+  private every = 1;
+  private i = 0;
+  /** The screen asks, so long after the last time. Is it a picture it is to have? */
+  ask(ms: number): boolean {
+    this.l.push(ms);
+    if (this.l.length >= 48) {
+      const typical = this.l.sort((a, b) => a - b)[16]!;
+      this.every = Math.max(1, Math.floor(1000 / 60 / Math.max(1, typical) + 0.2));
+      this.l = [];
+    }
+    if (++this.i < this.every) return false;
+    this.i = 0;
+    return true;
   }
 }

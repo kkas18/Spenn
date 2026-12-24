@@ -372,7 +372,7 @@ export class Stage {
       }
     });
     // Their arms, all in one draw call.
-    this.arms = new THREE.InstancedMesh(raised(), mat, this.guests.length * 2);
+    this.arms = new THREE.InstancedMesh(raised(), paintMaterial(true), this.guests.length * 2);
     this.guests.forEach((g, i) => {
       for (const k of [0, 1]) {
         this.arms.setColorAt(i * 2 + k, tmp.set(g.colour ?? '#ffffff'));

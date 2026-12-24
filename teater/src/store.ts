@@ -1,5 +1,6 @@
 import { ENSEMBLE } from './actors/cast';
 import type { Creature } from './actors/models';
+import type { Look } from './gfx/quality';
 import { isDay } from './sim/day';
 import { CLOTHS, cloths, FeatId, FEATS, fill, missions, newQuests, QUEST_IDS, Quests, SLOTS } from './sim/goals';
 import type { Mode } from './sim/types';
@@ -45,6 +46,7 @@ export interface Saved {
   /** The kinds of monsters that have been sent off. */ cast: Creature[];
   /** Which curtain hangs there. */ cloth: number;
   /** Medals and curtains nobody has looked at yet (curtains as c1, c2 ...). */ news: string[];
+  /** How much this phone was found to manage. */ look: Look | null;
 }
 const KEY = 'spenn.teater.v1',
   MODES = ['vanlig', 'lett'] as const;
@@ -77,6 +79,7 @@ export const fresh = (): Saved => ({
   cast: [],
   cloth: 0,
   news: [],
+  look: null,
 });
 const n = (v: unknown, lo: number, hi: number, dd: number): number =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dd,
@@ -216,6 +219,10 @@ export function mend(x: unknown): Saved {
         (q in d.won || (/^c\d$/.test(q) && Number(q[1]) < cloths(missions(Object.values(d.quests))))),
     )
     .slice(0, 40);
+  const l = obj(s.look),
+    tier = one(l.tier, ['low', 'mid', 'high'] as const, null as never);
+  if (typeof l.gpu === 'string' && tier)
+    d.look = { gpu: l.gpu.slice(0, 300), tier, scale: n(l.scale, 0.5, 1, 1), wait: n(l.wait, 20, 6000, 20) };
   return d;
 }
 export function read(): Saved {

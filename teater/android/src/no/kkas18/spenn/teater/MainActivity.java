@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
@@ -57,6 +58,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private long backAt;
+    /** Somebody else is playing music. Asked before the game itself makes a sound: afterwards nobody can tell. */
+    private volatile boolean music;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -68,7 +71,17 @@ public class MainActivity extends Activity {
                     : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(p);
         }
+        // Sixty pictures a second is what the game draws; more would only heat the phone.
+        WindowManager.LayoutParams p = getWindow().getAttributes();
+        p.preferredRefreshRate = 60f;
+        getWindow().setAttributes(p);
+        listen();
         open();
+    }
+
+    private void listen() {
+        AudioManager a = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        music = a != null && a.isMusicActive();
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -137,6 +150,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        listen();
         web.onResume();
         hideBars();
     }
@@ -199,10 +213,10 @@ public class MainActivity extends Activity {
 
     /** What the page may ask of the phone. */
     private static class Host {
-        private final Activity c;
+        private final MainActivity c;
         private final Vibrator v;
 
-        Host(Activity c) {
+        Host(MainActivity c) {
             this.c = c;
             this.v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
         }
@@ -229,6 +243,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public float scale() {
             return c.getResources().getConfiguration().fontScale;
+        }
+
+        /** The owner of the phone is listening to something: then the game leaves out its own tune. */
+        @JavascriptInterface
+        public boolean music() {
+            return c.music;
         }
 
         @JavascriptInterface

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { body } from '../actors/models';
 import { ease, fx, Spring, TAU } from '../core/math';
+import { drop } from '../gfx/keep';
 import { Cut, paintMaterial, saw } from '../gfx/boards';
 import { disc, marks, mix, stroke } from '../gfx/shapes';
 import { makeLook, skinMaterial } from '../gfx/skin';
@@ -263,11 +264,31 @@ const print = (cv: HTMLCanvasElement): THREE.CanvasTexture => {
   t.anisotropy = 4;
   return t;
 };
-/** What a sign has on the graphics card. (Not its materials: the next signs would then have to wait for new shaders.) */
+/** What the words stand on, and the shadow over a sign that is off. */
+const letters = (map: THREE.Texture): THREE.MeshBasicMaterial =>
+  new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+const veil = (): THREE.MeshBasicMaterial =>
+  new THREE.MeshBasicMaterial({ color: '#2a0624', transparent: true, opacity: 0.4, depthWrite: false });
+/** Nothing written yet. */
+let empty: THREE.Texture | null = null;
+const blank = (): THREE.Texture => {
+  if (empty) return empty;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 2;
+  return (empty = print(cv));
+};
+/** A little of each, for the shaders to be made ready (view/warm.ts). */
+export const signStuff = (): THREE.Object3D[] =>
+  [letters(blank()), veil()].map((m) => new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), m));
+/** The boards, one for each colour there is: cut once, and used again. */
+const boards = new Map<string, THREE.BufferGeometry>();
+/** What a sign has on the graphics card. */
 const scrap = (g: THREE.Object3D): void =>
   g.traverse((o) => {
     if (o instanceof THREE.InstancedMesh) o.dispose();
-    if (o instanceof THREE.Mesh) o.geometry.dispose();
+    if (!(o instanceof THREE.Mesh)) return;
+    if (![...boards.values()].includes(o.geometry as THREE.BufferGeometry)) o.geometry.dispose();
+    drop(o.material as THREE.Material);
   });
 
 export class Sign {
@@ -284,7 +305,7 @@ export class Sign {
   private out = 0;
   private pick = -1;
   private glow = 0;
-  private tex: THREE.CanvasTexture;
+  private tex: THREE.CanvasTexture | null = null;
   private face: THREE.MeshBasicMaterial;
   static readonly W = 5.05;
   static readonly H = 1.42;
@@ -309,7 +330,7 @@ export class Sign {
         { shape: disc(0.058, x, y, 14), top: '#ffd45a', low: '#e08a2a', z: 0.03, line: 0.016, lit: 0 },
         marks([disc(0.018, x - 0.016, y + 0.018, 8)], '#fffbe0', 0.035),
       ];
-    const board: Cut[] = [
+    const board = (): Cut[] => [
       { shape: plate(W, H, 0.2), top: mix(k, '#ffffff', 0.1), low: mix(k, '#2a0828', 0.34), line: 0.045 },
       marks(
         [0.2, 0.45, 0.8].map((q, i) => stroke((i - 1) * 1.1, -H / 2 + 0.055 + q * 0.03, 1.2, 0.022, 0, 0.02)),
@@ -319,11 +340,12 @@ export class Sign {
       { shape: plate(W - 0.2, H - 0.22, 0.14), top: '#fff4dc', low: '#ffe3b8', z: 0.012, line: 0.022, lit: 0 },
       ...[-1, 1].flatMap((x) => [-1, 1].flatMap((y) => nail(x * (W / 2 - 0.11), y * (H / 2 - 0.12)))),
     ];
-    const wood = new THREE.Mesh(mergeGeometries(board.map(saw)), paintMaterial());
+    let geo = boards.get(k);
+    if (!geo) boards.set(k, (geo = mergeGeometries(board().map(saw))));
+    const wood = new THREE.Mesh(geo, paintMaterial());
     wood.castShadow = true;
     this.group.add(wood);
-    this.tex = this.paint();
-    this.face = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false });
+    this.face = letters(blank());
     const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.face);
     face.position.z = 0.02;
     this.group.add(face);
@@ -416,9 +438,10 @@ export class Sign {
     }
     return print(cv);
   }
-  /** The size of the letters was changed while it hung here. */
+  /** The words, painted just before it comes down (not all the signs in the same picture), and anew if the size of
+   *  the letters is changed. */
   repaint(): void {
-    this.tex.dispose();
+    this.tex?.dispose();
     this.tex = this.face.map = this.paint();
   }
   /** Is this point (at the sign's depth) on it? */
@@ -461,6 +484,7 @@ export class Sign {
   }
   update(dt: number, up?: Sign): void {
     this.t += dt;
+    if (!this.tex && this.wait < 0.1) this.repaint();
     if (this.wait > 0) {
       this.wait -= dt;
       if (this.wait <= 0) this.drop.to = 0;
@@ -504,7 +528,7 @@ export class Sign {
     this.icon.removeFromParent();
     scrap(this.group);
     this.ropes.forEach((r) => r.dispose());
-    this.tex.dispose();
+    this.tex?.dispose();
   }
 }
 
@@ -556,13 +580,13 @@ export class Dare {
     wood.castShadow = true;
     this.group.add(wood);
     this.tex = [this.paint(false), this.paint(true)];
-    this.face = new THREE.MeshBasicMaterial({ map: this.tex[0], transparent: true, depthWrite: false });
+    this.face = letters(this.tex[0]);
     const f = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.face);
     f.position.z = 0.024;
     f.renderOrder = 0.1;
     this.group.add(f);
     // Off: as if a shadow lay over it.
-    this.shade = new THREE.MeshBasicMaterial({ color: '#2a0624', transparent: true, opacity: 0.4, depthWrite: false });
+    this.shade = veil();
     const s = new THREE.Mesh(new THREE.ShapeGeometry(plate(W - 0.36, H - 0.36, 0.13)), this.shade);
     s.position.z = 0.02;
     this.group.add(s);

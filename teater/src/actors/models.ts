@@ -106,6 +106,11 @@ export async function loadModels(names: readonly string[], step: (k: number) => 
       });
       mesh.geometry = geo;
       src.dispose();
+      // Whether it is in the picture: measured once, with room for any way of standing and stretching. (Left to itself
+      // every new figure would be measured point by point the first time it is seen.)
+      geo.computeBoundingSphere();
+      mesh.boundingSphere = geo.boundingSphere!.clone();
+      mesh.boundingSphere.radius *= 2.2;
       store.set(name, {
         root: g.scene,
         geo,
@@ -130,6 +135,11 @@ export function setDetail(light: boolean): void {
 /** A fresh skeleton and skin of a creature (geometry shared). */
 export function body(name: Creature | House): { root: THREE.Object3D; mesh: THREE.SkinnedMesh; model: Model } {
   const m = model(name),
-    root = clone(m.root);
-  return { root, mesh: root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh, model: m };
+    root = clone(m.root),
+    mesh = root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
+  mesh.customDepthMaterial = depth;
+  return { root, mesh, model: m };
 }
+/** What their shadows are drawn with. (three.js has one for everything, which then has to change program back and forth
+ *  between what has bones and what has not.) */
+const depth = new THREE.MeshDepthMaterial();

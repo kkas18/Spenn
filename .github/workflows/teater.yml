@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [run, lett, goals, dare, bosses, screens, colours]
+        part: [run, lett, goals, dare, bosses, screens, colours, house]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -1,19 +1,8 @@
 import * as THREE from 'three';
 import { clamp, fx, lerp, Spring, TAU } from '../core/math';
-import { inkShape } from '../gfx/ink';
-import {
-  eyeMaterial,
-  EyeWays,
-  inkMaterial,
-  jellyMaterial,
-  LINE,
-  Look,
-  makeLook,
-  MAX_SPLATS,
-  Shade,
-  shadeMaterial,
-  skinMaterial,
-} from '../gfx/skin';
+import { drop } from '../gfx/keep';
+import { Eyes } from '../gfx/eyes';
+import { dry, jellyMaterial, LINE, Look, makeLook, Shade, shadeMaterial, skinMaterial, splat } from '../gfx/skin';
 import { body, Creature, Extras, shadowOnly } from './models';
 
 export interface Face {
@@ -86,8 +75,6 @@ const t1 = V(),
   bz = V(),
   mat = new THREE.Matrix4(),
   q1 = new THREE.Quaternion();
-const eyeGeo = inkShape(new THREE.SphereGeometry(1, 20, 14)),
-  browGeo = inkShape(new THREE.CapsuleGeometry(1, 3.4, 3, 8).rotateZ(Math.PI / 2));
 
 export interface Colours {
   a: string;
@@ -112,8 +99,7 @@ export class Puppet {
   private rest: Record<string, THREE.Vector3> = {};
   readonly arms: Limb[] = [];
   readonly legs: Limb[] = [];
-  private eyes: { mesh: THREE.Mesh; u: EyeWays; s: number }[] = [];
-  private brows: { m: THREE.Mesh; s: number }[] = [];
+  private eyes: Eyes | null = null;
   readonly face: Face = { ...FACES.glad };
   want: Face = { ...FACES.glad };
   /** How the whole body stands: turned, leaning, nodding. */
@@ -203,35 +189,19 @@ export class Puppet {
     }
     const head = B.head!,
       h0 = R.head!,
-      eyes = this.ex.eyes ?? [],
-      one = eyes.length === 1;
-    for (const [x, y, z, r] of eyes) {
-      const s = one ? 0 : Math.sign(x);
-      const u: EyeWays = {
-        uGaze: { value: V(0, 0, 1) },
-        uPupil: { value: 0.5 },
-        uIris: { value: new THREE.Color(col.iris) },
-        uDizzy: { value: 0 },
-        uLid: { value: V(1, -1.2, 0) },
-        uPop: { value: r * size * 0.62 },
-      };
-      const mesh = new THREE.Mesh(eyeGeo, eyeMaterial({ ...this.look, uLine: { value: LINE * 0.62 } }, u, shade));
-      mesh.position.set(x, y, z).sub(h0);
-      mesh.scale.setScalar(r);
-      head.add(mesh);
-      if (this.ex.jelly) mesh.renderOrder = 3;
-      if (shade) mesh.renderOrder = 0.1;
-      this.eyes.push({ mesh, u, s });
-    }
-    if (this.ex.brow && !shade) {
-      const L = { ...this.look, uLine: { value: LINE * 0.7 }, uA: { value: new THREE.Color(col.brow ?? col.c) } },
-        mm = inkMaterial(L, { paint: 'plain', pop: 0.12 * size });
-      for (const s of one ? [0] : [1, -1]) {
-        const m = new THREE.Mesh(browGeo, mm);
-        if (this.ex.jelly) m.renderOrder = 3;
-        head.add(m);
-        this.brows.push({ m, s });
-      }
+      eyes = this.ex.eyes ?? [];
+    if (eyes.length) {
+      this.eyes = new Eyes(this.look, eyes, {
+        from: h0,
+        iris: col.iris,
+        line: LINE * 0.62,
+        size,
+        shade,
+        brow: this.ex.brow && !shade ? { colour: col.brow ?? col.c, line: LINE * 0.7 } : undefined,
+      });
+      if (this.ex.jelly) this.eyes.mesh.renderOrder = 3;
+      if (shade) this.eyes.mesh.renderOrder = 0.1;
+      head.add(this.eyes.mesh);
     }
   }
 
@@ -291,15 +261,7 @@ export class Puppet {
   }
 
   splat(at: THREE.Vector3, r: number, col: string): void {
-    const L = this.look;
-    let k = 0;
-    for (let i = 0; i < MAX_SPLATS; i++)
-      if (L.uSplat.value[i]!.w <= 0) {
-        k = i;
-        break;
-      } else if (L.uSplat.value[i]!.w < L.uSplat.value[k]!.w) k = i;
-    L.uSplat.value[k]!.set(at.x, at.y, at.z, r);
-    L.uSplatCol.value[k]!.set(col);
+    splat(this.look, at.x, at.y, at.z, r, col);
   }
 
   update(dt: number, real = dt): void {
@@ -334,27 +296,30 @@ export class Puppet {
       this.sac.set(fx.f(-0.16, 0.16), fx.f(-0.1, 0.1), 0);
     }
     this.gz.lerp(t1.copy(this.gaze).add(this.sac), 1 - Math.exp(-14 * dt));
-    for (const e of this.eyes) {
-      e.u.uGaze.value.set(this.gz.x - e.s * 0.1, this.gz.y, Math.max(0.35, this.gz.z)).normalize();
-      e.u.uPupil.value = f.pupil;
-      e.u.uDizzy.value = clamp(f.dizzy * 1.4 - 0.2);
-      e.u.uLid.value.set(
-        lerp(-0.3, 1.05, clamp(f.lid * bl, 0, 1.15)),
-        lerp(-1.25, -0.3, f.squint),
-        (e.s || 1) * f.mood * (e.s ? 0.42 : 0.0),
-      );
-    }
-    if (this.ex.brow) {
-      const [x, y, z, len, th] = this.ex.brow,
-        h0 = R.head!;
-      for (const b of this.brows) {
-        b.m.position.set(
-          b.s * x - h0.x,
-          y - h0.y + f.brow * th * 1.3 + (f.mood > 0 ? 0.3 : 0.5) * Math.abs(f.mood) * -th * 0.6,
-          z - h0.z,
+    if (this.eyes) {
+      this.eyes.pupil.value = f.pupil;
+      this.eyes.dizzy.value = clamp(f.dizzy * 1.4 - 0.2);
+      for (const e of this.eyes.eyes) {
+        e.gaze.set(this.gz.x - e.s * 0.1, this.gz.y, Math.max(0.35, this.gz.z)).normalize();
+        e.lid.set(
+          lerp(-0.3, 1.05, clamp(f.lid * bl, 0, 1.15)),
+          lerp(-1.25, -0.3, f.squint),
+          (e.s || 1) * f.mood * (e.s ? 0.42 : 0.0),
         );
-        b.m.rotation.set(-0.25, 0, -b.s * (0.12 + f.mood * 0.42));
-        b.m.scale.set(len / 2.7, th * 0.55, th * 0.6);
+      }
+      if (this.ex.brow) {
+        const [x, y, z, len, th] = this.ex.brow,
+          h0 = R.head!;
+        for (const { s, at } of this.eyes.brows) {
+          at.position.set(
+            s * x - h0.x,
+            y - h0.y + f.brow * th * 1.3 + (f.mood > 0 ? 0.3 : 0.5) * Math.abs(f.mood) * -th * 0.6,
+            z - h0.z,
+          );
+          at.rotation.set(-0.25, 0, -s * (0.12 + f.mood * 0.42));
+          at.scale.set(len / 2.7, th * 0.55, th * 0.6);
+        }
+        this.eyes.moved();
       }
     }
     // ---- body
@@ -501,7 +466,7 @@ export class Puppet {
     u.lerp(t1, g);
     const L = this.look;
     if (this.lit > 0 && (this.lit -= real) <= 0) L.uFlash.value = 0;
-    for (const s of L.uSplat.value) if (s.w > 0) s.w = Math.max(0, s.w - dt * 0.012);
+    dry(L, dt * 0.012);
   }
 
   private tail(t: number, side: number, j: number): void {
@@ -679,7 +644,7 @@ export class Puppet {
     this.group.removeFromParent();
     this.group.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-      m?.dispose?.();
+      if (m) drop(m);
     });
     this.mesh.skeleton.dispose();
   }

@@ -4,10 +4,11 @@ import { CAST } from '../actors/cast';
 import { model } from '../actors/models';
 import { FaceName, FACES, Puppet } from '../actors/puppet';
 import { clamp, damp, ease, fx, hump, lerp, smooth, TAU } from '../core/math';
+import { drop } from '../gfx/keep';
 import type { Bits } from '../gfx/bits';
 import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
 import { disc, marks, rect, star, stroke } from '../gfx/shapes';
-import { Look, makeLook, skinMaterial } from '../gfx/skin';
+import { Look, makeLook, skinMaterial, splat } from '../gfx/skin';
 import type { Actor } from '../sim/types';
 import { DISH, foodMesh, propMesh } from './food';
 import { iceBlock } from './ice';
@@ -225,7 +226,7 @@ export class ActorView {
   losePan(): void {
     if (this.pan) {
       this.pan.removeFromParent();
-      (this.pan.material as THREE.Material).dispose();
+      drop(this.pan.material as THREE.Material);
       this.pan = null;
       this.p.hatUp.kick(3);
     }
@@ -234,8 +235,8 @@ export class ActorView {
     this.brollyKick = 1;
     const c = this.canopy;
     if (c) {
-      c.uSplat.value[0]!.set(0.1, 0.46, 0.25, 0.44);
-      c.uSplatCol.value[0]!.set(col);
+      c.uSplat.value.fill(0);
+      splat(c, 0.1, 0.46, 0.25, 0.44, col);
       c.uFlash.value = 0.28;
     }
   }
@@ -1234,6 +1235,9 @@ export class ActorView {
     this.seat?.removeFromParent();
     this.p.dispose();
     if (this.umbrella)
-      this.umbrella.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.dispose?.());
+      this.umbrella.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (m) drop(m);
+      });
   }
 }

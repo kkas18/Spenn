@@ -37,10 +37,11 @@ void main() {
   c = mix(c, uHaze, vFar * 0.30 * own) * mix(1.0, uDim, own); vec3 l = lamp(c, vZ); gl_FragColor = vec4(own > 0.5 || vZ > 1.24 ? l : mix(c, l, 0.45), 1.0);
   #include <colorspace_fragment>
 }`;
-let paint: THREE.ShaderMaterial | null = null;
-/** One paint for all of it. */
-export function paintMaterial(): THREE.ShaderMaterial {
-  return (paint ??= new THREE.ShaderMaterial({
+const paint: Partial<Record<'one' | 'many', THREE.ShaderMaterial>> = {};
+/** One paint for all of it. `many`: for what is drawn many times over at once (it is another program, and a paint that
+ *  has to change program for every other thing is slow). */
+export function paintMaterial(many = false): THREE.ShaderMaterial {
+  return (paint[many ? 'many' : 'one'] ??= new THREE.ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
     lights: true,

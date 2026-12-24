@@ -1,6 +1,6 @@
 import type { Creature } from '../actors/models';
-import { CAST } from '../actors/cast';
-import * as S from './synth';
+import made from './made.json';
+import type { Word } from './synth';
 
 /** Recorded sounds (public/sfx) by name and how many takes there are. */
 export const TAKES = {
@@ -65,38 +65,15 @@ export type Made =
   | 'zap'
   | 'off'
   | 'on';
-const MAKE: Record<Made, () => Float32Array> = {
-  burp: S.burp,
-  gulp: S.gulp,
-  munch: S.munch,
-  applause: () => S.applause(),
-  cheer: () => S.crowd('cheer'),
-  aww: () => S.crowd('aww'),
-  ooh: () => S.crowd('ooh'),
-  crowdlaugh: () => S.crowd('laugh'),
-  gong: S.gong,
-  ding: () => S.ding(),
-  cymbal: S.cymbal,
-  roll: () => S.roll(),
-  up: () => S.slide(true),
-  down: () => S.slide(false),
-  boing: S.boing,
-  pop: S.pop,
-  poof: S.poof,
-  squeak: S.squeak,
-  bang: () => S.bang(),
-  fizz: S.fizz,
-  drape: () => S.drape(),
-  chill: S.chill,
-  sizzle: S.sizzle,
-  fanfare: () => S.fanfare(),
-  grand: () => S.fanfare(true),
-  wind: () => S.wind(),
-  thunder: S.thunder,
-  zap: S.zap,
-  off: () => S.power(),
-  on: () => S.power(true),
-};
+/** Where in which file each made sound lies (tools/sounds.mjs): its first sample, how many there are, and how loud. */
+const FILES = made as unknown as Record<string, Record<string, [number, number, number]>>,
+  RATE = 22050;
+/** A sound, or a piece of a longer one. In seconds. */
+interface Clipping {
+  b: AudioBuffer;
+  at: number;
+  len: number;
+}
 
 /** Everything that is heard. Silent until the first touch: browsers insist. */
 export class Sound {
@@ -104,18 +81,18 @@ export class Sound {
   private out!: GainNode;
   private room!: GainNode;
   private music!: GainNode;
-  private bufs = new Map<string, AudioBuffer>();
-  private skip = new Map<string, number>();
+  private bufs = new Map<string, Clipping>();
   private lastAt = new Map<string, number>();
   private lastTake = new Map<string, number>();
   private claps: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   private gale: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   private song: HTMLAudioElement | null = null;
   private songOn = false;
-  private made = false;
   private talk = 0;
   volume = 1;
   musicVolume = 0.7;
+  /** Is somebody listening to music of their own? Then ours is left out: starting it would stop theirs. */
+  others: () => boolean = () => false;
   rate = 1;
   get ready(): boolean {
     return !!this.ctx && this.ctx.state === 'running';
@@ -130,6 +107,9 @@ export class Sound {
     const C =
       window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!C) return;
+    // Where the browser lets one say so: we play along with whatever is on already.
+    const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (s) s.type = 'ambient';
     let c: AudioContext;
     try {
       c = new C({ latencyHint: 'interactive' });
@@ -168,78 +148,51 @@ export class Sound {
     this.music.connect(this.out);
     void c.resume();
     void this.load();
-    this.bake();
   }
   private async load(): Promise<void> {
     const c = this.ctx!;
-    await Promise.all(
-      (Object.keys(TAKES) as Clip[]).flatMap((k) =>
+    await Promise.all([
+      ...Object.keys(FILES).map((f) => this.unpack(f)),
+      ...(Object.keys(TAKES) as Clip[]).flatMap((k) =>
         Array.from({ length: TAKES[k] }, async (_, i) => {
           try {
-            const r = await fetch(`sfx/${k}_${i}.mp3`);
-            const b = await c.decodeAudioData(await r.arrayBuffer());
-            this.bufs.set(`${k}_${i}`, b);
-            const d = b.getChannelData(0);
+            const r = await fetch(`sfx/${k}_${i}.mp3`),
+              b = await c.decodeAudioData(await r.arrayBuffer()),
+              d = b.getChannelData(0);
             let s = 0;
             while (s < d.length && s < b.sampleRate * 0.08 && Math.abs(d[s]!) < 0.004) s++;
-            this.skip.set(`${k}_${i}`, s / b.sampleRate);
+            const at = s / b.sampleRate;
+            this.bufs.set(`${k}_${i}`, { b, at, len: b.duration - at });
           } catch {
             /* the show goes on without it */
           }
         }),
       ),
-    );
+    ]);
   }
-  /** Makes the rest a little at a time, so the picture never stops for it. */
-  private bake(): void {
-    if (this.made) return;
-    this.made = true;
-    const jobs: [string, () => Float32Array][] = [];
-    const words: [S.Word, number][] = [
-      ['laugh', 3],
-      ['ouch', 3],
-      ['fall', 2],
-      ['tease', 1],
-      ['wow', 1],
-      ['grab', 1],
-      ['yay', 1],
-      ['boo', 1],
-    ];
-    for (const k of ['pop', 'fizz', 'poof', 'boing', 'drape', 'ding', 'down', 'up', 'applause', 'cheer'] as Made[])
-      jobs.push([k, MAKE[k]]);
-    for (const c of [
-      'lodden',
-      'prikk',
-      'klump',
-      'flaks',
-      'gele',
-      'dusk',
-      'slenga',
-      'blekk',
-      'abra',
-      'kong',
-      'snorre',
-      'dukke',
-      'lusken',
-    ] as Creature[])
-      for (const [w, n] of words)
-        for (let i = 0; i < n; i++) jobs.push([`${c}:${w}_${i}`, () => S.say(w, CAST[c].pitch, CAST[c].growl, i)]);
-    for (const k of Object.keys(MAKE) as Made[]) if (!jobs.some((j) => j[0] === k)) jobs.push([k, MAKE[k]]);
-    jobs.push(['klump:snore_0', () => S.say('snore', 0.6, 0.9)]);
-    const run = (): void => {
-      const t = performance.now();
-      while (jobs.length && performance.now() - t < 5) {
-        const [k, f] = jobs.shift()!;
-        this.put(k, f());
+  /** One of the files with many sounds in it. */
+  private async unpack(file: string): Promise<void> {
+    try {
+      const r = await fetch(`sfx/made/${file}.mp3`),
+        raw = await r.arrayBuffer();
+      let b: AudioBuffer;
+      try {
+        // As it was made, not blown up to what the loudspeaker wants: that would take twice the room.
+        b = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(raw.slice(0));
+      } catch {
+        b = await this.ctx!.decodeAudioData(raw);
       }
-      if (jobs.length) setTimeout(run, 12);
-    };
-    run();
-  }
-  private put(k: string, a: Float32Array): void {
-    const b = this.ctx!.createBuffer(1, a.length, S.RATE);
-    b.copyToChannel(a as Float32Array<ArrayBuffer>, 0);
-    this.bufs.set(k, b);
+      // A tick at 50 ms tells how much silence the decoder has put in front.
+      const d = b.getChannelData(0),
+        n = Math.floor(b.sampleRate * 0.2);
+      let tick = 0;
+      for (let i = 0; i < n; i++) if (Math.abs(d[i]!) > Math.abs(d[tick]!)) tick = i;
+      const off = tick / b.sampleRate - 0.05;
+      for (const [k, [at, len]] of Object.entries(FILES[file]!))
+        this.bufs.set(k, { b, at: at / RATE + off, len: len / RATE });
+    } catch {
+      /* the show goes on without them */
+    }
   }
 
   private start(
@@ -251,11 +204,11 @@ export class Sound {
     delay = 0,
   ): AudioBufferSourceNode | null {
     const c = this.ctx,
-      b = this.bufs.get(key);
-    if (!c || !b || c.state !== 'running' || this.volume <= 0) return null;
+      q = this.bufs.get(key);
+    if (!c || !q || c.state !== 'running' || this.volume <= 0) return null;
     const s = c.createBufferSource(),
       g = c.createGain();
-    s.buffer = b;
+    s.buffer = q.b;
     s.playbackRate.value = rate * (0.55 + 0.45 * this.rate);
     g.gain.value = gain;
     s.connect(g);
@@ -273,7 +226,7 @@ export class Sound {
       end.connect(r);
       r.connect(this.room);
     }
-    s.start(c.currentTime + delay, this.skip.get(key) ?? 0);
+    s.start(c.currentTime + delay, q.at, q.len);
     return s;
   }
   /** The same sound twice at once is only noise. */
@@ -312,7 +265,7 @@ export class Sound {
     this.start(k, o.gain ?? 0.8, o.rate ?? 1, (o.x ?? 0) * 0.22, 0.6, o.delay);
   }
   /** Someone on the stage says something. Not everybody at once. */
-  say(c: Creature, w: S.Word, x = 0, gain = 0.8, small = false): void {
+  say(c: Creature, w: Word, x = 0, gain = 0.8, small = false): void {
     const now = performance.now();
     if (w !== 'fall' && w !== 'ouch' && now - this.talk < 160) return;
     if (this.soon(`${c}:${w}`, 140)) return;
@@ -326,21 +279,29 @@ export class Sound {
       0.9,
     );
   }
+  /** A sound that goes round and round, silent to begin with. */
+  private round(k: Made): { src: AudioBufferSourceNode; g: GainNode } {
+    const c = this.ctx!,
+      q = this.bufs.get(k)!,
+      src = c.createBufferSource(),
+      g = c.createGain();
+    src.buffer = q.b;
+    src.loop = true;
+    src.loopStart = q.at;
+    src.loopEnd = q.at + q.len;
+    g.gain.value = 0;
+    src.connect(g);
+    g.connect(this.out);
+    src.start(0, q.at + Math.random() * q.len);
+    return { src, g };
+  }
   /** Hands going, 0..1. */
   clap(k: number): void {
     const c = this.ctx;
     if (!c || !this.bufs.has('applause')) return;
     if (!this.claps) {
       if (k <= 0.02) return;
-      const s = c.createBufferSource(),
-        g = c.createGain();
-      s.buffer = this.bufs.get('applause')!;
-      s.loop = true;
-      g.gain.value = 0;
-      s.connect(g);
-      g.connect(this.out);
-      s.start(0, Math.random() * 2);
-      this.claps = { src: s, g };
+      this.claps = this.round('applause');
     }
     this.claps.g.gain.setTargetAtTime(k * 0.55, c.currentTime, k > 0.3 ? 0.08 : 0.5);
   }
@@ -350,15 +311,7 @@ export class Sound {
     if (!c || !this.bufs.has('wind')) return;
     if (!this.gale) {
       if (k <= 0.02) return;
-      const s = c.createBufferSource(),
-        g = c.createGain();
-      s.buffer = this.bufs.get('wind')!;
-      s.loop = true;
-      g.gain.value = 0;
-      s.connect(g);
-      g.connect(this.out);
-      s.start(0, Math.random() * 3);
-      this.gale = { src: s, g };
+      this.gale = this.round('wind');
     }
     const now = c.currentTime;
     this.gale.g.gain.setTargetAtTime(0.42 * k, now, 0.18);
@@ -381,6 +334,7 @@ export class Sound {
     this.songOn = on;
     const c = this.ctx;
     if (!c) return;
+    if (on && (!this.song || this.song.paused) && this.others()) on = false;
     if (on && !this.song && this.musicVolume > 0) {
       const a = new Audio('music/menu.mp3');
       a.loop = true;
@@ -412,6 +366,6 @@ export class Sound {
   rouse(): void {
     if (!this.ctx) return;
     void this.ctx.resume();
-    if (this.songOn && this.musicVolume > 0) void this.song?.play().catch(() => {});
+    if (this.songOn && this.musicVolume > 0 && !this.others()) void this.song?.play().catch(() => {});
   }
 }

@@ -72,7 +72,7 @@ brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og 
 | `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet, dukkeførerens bod og skyggen |
 | `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), lyset (`light.ts`), uværet, kulissene i malte lag, søl, røyk og kameraet |
 | `src/actors/` | Hvem som er hvem, og hvordan ansikt, armer og bein beveger seg |
-| `src/audio/` | Lyder: stemmene lages i farten, resten er korte klipp |
+| `src/audio/` | Lyder: stemmene og de lagde lydene ligger ferdige i `public/sfx/made/`, resten er korte opptak. Endrer du en av dem i `synth.ts` eller `made.ts`, lager `node tools/sounds.mjs` filene på nytt (krever ffmpeg) |
 | `src/ui/` | Meny, innstillinger, sidene om dagens utfordring, oppdrag og medaljer, og ordene på skjermen, på norsk og engelsk |
 | `art/` | Figurene og rekvisittene, skrevet som former i Python og bygd i Blender (se `art/README.md`) |
 | `android/` | Appen: én skjerm rundt siden, uten andre biblioteker |
@@ -100,8 +100,9 @@ npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, vrie
 | `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen. Fysikken holder det siktet lover. Hver sjef har sine egne tester |
 | `test/goals.ts` | Dagens utfordring er lik for alle på samme dag. Oppdragene låser seg aldri og rører ikke rundens terninger. Hver medalje kan vinnes, og bare når den er fortjent |
 | `test/words.ts` | Lagret fremgang tåler skadet innhold, og alt er skrevet på begge språk |
-| `test/sounds.ts` | Hver av de 75 lydene: ingen klipping, ingen klikk, stemmene like sterke |
-| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i sju deler: `run`, `lett`, `goals`, `dare`, `bosses`, `screens` og `colours`. `SLOW=6` foran gjør maskinen seks ganger tregere |
+| `test/sounds.ts` | Hver av de 200 lagde lydene: ingen klipping, ingen klikk, stemmene like sterke, og filene stemmer med koden |
+| `test/pace.ts` | Bildene: roligere tegning når telefonen sliter, tilbake til finere når den klarer det, og aldri mer enn omtrent 60 bilder i sekundet |
+| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i åtte deler: `run`, `lett`, `goals`, `dare`, `bosses`, `screens`, `colours` og `house` (lydene, kulissebyttet og at ingenting hoper seg opp i minnet). Alle delene passer også på at ingen skyggelegger lages mens noen spiller, for det gir rykk. `SLOW=6` foran gjør maskinen seks ganger tregere |
 | `test/colours.mjs` | Delen `colours`: hver drakt målt mot hver kulisse den brukes i, så ingen forsvinner i bakgrunnen |
 | `test/career.ts` | Ingen test, men en måling: hvor fort oppdrag, tepper og medaljer kommer for den som spiller runde etter runde |
 | `test/phone.sh` | Appen på en telefon (i CI: en simulert): installer, start, skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |

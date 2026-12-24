@@ -39,8 +39,8 @@ export interface Look {
   uHeat: { value: number };
   /** Black all over: struck by lightning. */ uSoot: { value: number };
   /** Splats on it: xyz where (in its rest pose), w how large. */
-  uSplat: { value: THREE.Vector4[] };
-  uSplatCol: { value: THREE.Color[] };
+  uSplat: { value: Float32Array };
+  uSplatCol: { value: Float32Array };
   uPattern: { value: THREE.Vector4 };
   /** How far in the card it is drawn on stands, how thick its line is, and in what ink. */
   uCard: { value: number };
@@ -62,8 +62,8 @@ export function makeLook(a: string, b: string, c: string, line = LINE): Look {
     uFrost: { value: 0 },
     uHeat: { value: 0 },
     uSoot: { value: 0 },
-    uSplat: { value: Array.from({ length: MAX_SPLATS }, () => new THREE.Vector4(0, 0, 0, 0)) },
-    uSplatCol: { value: Array.from({ length: MAX_SPLATS }, () => new THREE.Color('#d8261c')) },
+    uSplat: { value: new Float32Array(MAX_SPLATS * 4) },
+    uSplatCol: { value: new Float32Array(MAX_SPLATS * 3) },
     uPattern: { value: new THREE.Vector4(0, 0, 0, 0) },
     uCard: { value: LOOSE },
     uLine: { value: line },
@@ -99,6 +99,9 @@ attribute vec4 _tint, _mask, _ink, _lock;
 attribute vec3 color; varying vec3 vPaint;
 #endif
 uniform float uLine, uTime, uPop; uniform vec3 uSway;
+#ifdef PARTS
+attribute float part; uniform mat4 uPart[4]; uniform vec2 uPen[4]; uniform vec3 uGaze[2], uLid[2]; varying vec3 vEye, vGaze, vLid; varying float vBrow;
+#endif
 varying vec4 vTint, vMask, vLock; varying vec3 vRest, vN; varying vec2 vIn; varying float vInk;   // vIn: how far in it stands, and how much of the footlights reaches it
 ${CARD}
 void main() {
@@ -107,6 +110,13 @@ void main() {
   vPaint = color;
   #endif
   #include <beginnormal_vertex>
+  float line = uLine, pop = uPop;
+  #ifdef PARTS
+  // Several things in one drawing: each has its place, its line and how far it is lifted from what it sits on.
+  int nr = int(part + 0.5); mat4 own = uPart[nr]; mat3 turn = mat3(own); line = uPen[nr].x; pop = uPen[nr].y;
+  objectNormal = turn * (objectNormal / vec3(dot(turn[0], turn[0]), dot(turn[1], turn[1]), dot(turn[2], turn[2])));
+  vBrow = step(1.5, part); int eye = nr == 1 ? 1 : 0; vEye = normalize(position); vGaze = uGaze[eye]; vLid = uLid[eye];
+  #endif
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
   #include <defaultnormal_vertex>
@@ -114,6 +124,9 @@ void main() {
   #ifdef SHADE
   // From the hips down there is only a wisp of it.
   float low = smoothstep(-0.20, -0.62, position.y) * (1.0 - uFlat); transformed.x = mix(transformed.x, transformed.x * (0.30 - 0.28 * low) + 0.17 * low * sin(uTime * 4.1 + position.y * 6.0), low); transformed.y -= low * low * 0.50; transformed.z *= 1.0 - low * 0.7;
+  #endif
+  #ifdef PARTS
+  transformed = (own * vec4(transformed, 1.0)).xyz;
   #endif
   #include <skinning_vertex>
   #include <project_vertex>
@@ -130,14 +143,17 @@ void main() {
   #ifdef USE_INSTANCING
   at = (modelMatrix * instanceMatrix[3]).xyz; sw = mat3(instanceMatrix) * sw;
   #endif
+  #ifdef PARTS
+  at = (modelMatrix * own[3]).xyz; sw = turn * sw;
+  #endif
   vIn.x = at.y < 1.8 && at.z < 2.2 ? min(at.z, 1.0) : at.z;                 // what stands on the front edge of the stage still belongs to it
   vIn.y = smoothstep(-1.3, 1.0, vIn.x) * step(vIn.x, 1.24) * smoothstep(3.5, 0.3, mvPosition.y + cameraPosition.y);
-  float back = -uPop;
+  float back = -pop;
   if (_ink.w < 0.5) {
     // Thicker underneath and to the right, as a pen would have it, and never quite still.
     sw = (modelViewMatrix * vec4(sw, 0.0)).xyz; sw /= max(length(sw), 1e-4);
-    float w = uLine * (1.0 - 2.0 * _ink.w) * (1.0 + 0.42 * dot(sw.xy, vec2(0.45, -0.89))) * (1.0 + 0.13 * sin(position.x * 9.0 + position.y * 7.0 + floor(uTime * 7.0) * 2.4));
-    mvPosition.xy += sw.xy / max(length(sw.xy), 0.3) * w; back += uPop > 0.0 ? 0.03 : 0.13;
+    float w = line * (1.0 - 2.0 * _ink.w) * (1.0 + 0.42 * dot(sw.xy, vec2(0.45, -0.89))) * (1.0 + 0.13 * sin(position.x * 9.0 + position.y * 7.0 + floor(uTime * 7.0) * 2.4));
+    mvPosition.xy += sw.xy / max(length(sw.xy), 0.3) * w; back += pop > 0.0 ? 0.03 : 0.13;
   }
   gl_Position = card(mvPosition, at, back);
 }`;
@@ -262,6 +278,20 @@ void main() {
 
 const LIGHTS = (): Record<string, THREE.IUniform> =>
   THREE.UniformsUtils.clone(THREE.UniformsLib.lights) as Record<string, THREE.IUniform>;
+const juice = new THREE.Color();
+/** Something wet hit it here: in a free place, or instead of the faintest. */
+export function splat(L: Look, x: number, y: number, z: number, r: number, col: string): void {
+  const at = L.uSplat.value;
+  let k = 0;
+  for (let i = 0; i < MAX_SPLATS; i++) if (at[i * 4 + 3]! < at[k * 4 + 3]!) k = i;
+  at.set([x, y, z, r], k * 4);
+  juice.set(col).toArray(L.uSplatCol.value, k * 3);
+}
+/** They dry and shrink. */
+export function dry(L: Look, by: number): void {
+  const at = L.uSplat.value;
+  for (let i = 3; i < at.length; i += 4) if (at[i]! > 0) at[i] = Math.max(0, at[i]! - by);
+}
 export interface Ways {
   paint?: Paint;
   jelly?: boolean;
@@ -315,29 +345,29 @@ export function shadeMaterial(look: Look, u: Shade): THREE.ShaderMaterial {
 /** Jelly: one sees a little of what is behind it, and there are bubbles in it. */
 export const jellyMaterial = (look: Look): THREE.ShaderMaterial => inkMaterial(look, { jelly: true });
 
+/** See gfx/eyes.ts. */
 export interface EyeWays {
-  uGaze: { value: THREE.Vector3 };
+  uPart: { value: THREE.Matrix4[] };
+  /** Line and lift for each part. */ uPen: { value: Float32Array };
+  uGaze: { value: THREE.Vector3[] };
+  uLid: { value: THREE.Vector3[] };
   uPupil: { value: number };
   uIris: { value: THREE.Color };
   uDizzy: { value: number };
-  /** Upper lid, lower lid (radians) and how they slant. */ uLid: { value: THREE.Vector3 };
-  uPop: { value: number };
+  uBrow: { value: THREE.Color };
 }
 /** An eye, drawn: white, a big iris in two tones, a pupil, two lights that
  *  never go out, and the lids with a line along their edge. */
 export function eyeMaterial(look: Look, u: EyeWays, shade?: Shade): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    defines: shade ? { SHADE: '' } : {},
+    defines: { PARTS: '', ...(shade && { SHADE: '' }) },
     transparent: !!shade,
-    vertexShader: VERT.replace('vRest = position;', 'vRest = position; vEye = normalize(position);').replace(
-      'void main() {',
-      'varying vec3 vEye;\nvoid main() {',
-    ),
+    vertexShader: VERT,
     lights: true,
     fragmentShader: /* glsl */ `
 ${SHADOWS}
 ${COLOUR}
-varying vec3 vEye; uniform vec3 uGaze, uIris, uLid; uniform float uPupil, uDizzy;
+varying vec3 vEye, vGaze, vLid; varying float vBrow; uniform vec3 uIris, uBrow; uniform float uPupil, uDizzy;
 #ifdef SHADE
 uniform float uAlpha;
 #endif
@@ -345,7 +375,7 @@ void main() {
 #ifdef SHADE
   {
     // A shadow's: two lights with a slit in them. Where there is no eye yet there is nothing to see.
-    vec3 q = normalize(vEye), g = normalize(uGaze), side = normalize(cross(vec3(0.0, 1.0, 0.0), g)), top = cross(g, side); float ty = q.y + q.x * uLid.z, th = atan(ty, q.z), k = max(th - uLid.x, uLid.y - th); bool off = vInk < 0.5 || k > 0.0; if (off && uAlpha < 0.99) discard;
+    vec3 q = normalize(vEye), g = normalize(vGaze), side = normalize(cross(vec3(0.0, 1.0, 0.0), g)), top = cross(g, side); float ty = q.y + q.x * vLid.z, th = atan(ty, q.z), k = max(th - vLid.x, vLid.y - th); bool off = vInk < 0.5 || k > 0.0; if (off && uAlpha < 0.99) discard;
     vec3 c = mix(uIris * vec3(1.0, 0.52, 0.30), uIris, crisp(dot(q, top) + 0.30)); c = mix(c, vec3(1.0, 0.93, 0.62), crisp(0.40 - length(vec2(dot(q, side) + 0.42, dot(q, top) - 0.42)) * 2.0)); c = mix(c, uA, crisp(1.0 - length(vec2(dot(q, side) / mix(0.10, 0.34, uPupil), dot(q, top) / 0.60))));
     gl_FragColor = vec4(off ? uA : c, 1.0);
     #include <colorspace_fragment>
@@ -355,12 +385,15 @@ void main() {
   if (vInk < 0.5) { gl_FragColor = vec4(seen(weather(uInk)), 1.0);
     #include <colorspace_fragment>
     return; }
-  vec3 q = normalize(vEye), g = normalize(uGaze), side = normalize(cross(vec3(0.0, 1.0, 0.0), g)), top = cross(g, side), c;
-  float ty = q.y + q.x * uLid.z, th = atan(ty, q.z), k = max(th - uLid.x, uLid.y - th), sh = mix(0.35, 1.0, getShadowMask());
+  if (vBrow > 0.5) { gl_FragColor = vec4(seen(struck(weather(toon(uBrow, normalize(vN), 1.0, 0.0, 1.0 - vLock.w, mix(0.35, 1.0, getShadowMask()))), 1.0)), 1.0);
+    #include <colorspace_fragment>
+    return; }
+  vec3 q = normalize(vEye), g = normalize(vGaze), side = normalize(cross(vec3(0.0, 1.0, 0.0), g)), top = cross(g, side), c;
+  float ty = q.y + q.x * vLid.z, th = atan(ty, q.z), k = max(th - vLid.x, vLid.y - th), sh = mix(0.35, 1.0, getShadowMask());
   if (k > 0.0) { c = struck(toon(uA, normalize(vN), 0.86, 0.0, 0.0, sh), 1.0); c = mix(uInk, c, crisp(k - 0.11)); }
   else {
     float a = acos(clamp(dot(q, g), -1.0, 1.0)), an = atan(dot(q, top), dot(q, side)), ir = 0.66, pu = 0.27 + 0.27 * uPupil;
-    c = mix(vec3(0.70, 0.62, 0.80), vec3(1.0, 0.985, 0.95), crisp(uLid.x - th - 0.26)); if (uDizzy < 0.98) {
+    c = mix(vec3(0.70, 0.62, 0.80), vec3(1.0, 0.985, 0.95), crisp(vLid.x - th - 0.26)); if (uDizzy < 0.98) {
       vec3 iris = mix(uIris * 0.62, uIris * 1.18 + 0.03, crisp(-dot(q, top) * 2.0 + a * 0.4 - 0.10)); iris = mix(iris, uIris * 0.16, crisp(a - ir + 0.115)); c = mix(iris, c, crisp(a - ir)); c = mix(uInk * 0.45, c, crisp(a - pu)); }
     if (uDizzy > 0.0) c = mix(c, mix(vec3(1.0, 0.98, 0.94), uInk, crisp(sin(a * 13.0 - an - uTime * 11.0))), uDizzy * step(a, 1.5));   // round and round
     vec3 h1 = normalize(g + side * -0.33 + top * 0.35), h2 = normalize(g + side * 0.30 + top * -0.30);
@@ -370,6 +403,14 @@ void main() {
   c = weather(c); gl_FragColor = vec4(k > 0.0 ? seen(c) : max(seen(c), c * 0.80), 1.0);                       // open eyes are seen in the dark
   #include <colorspace_fragment>
 }`,
-    uniforms: { ...LIGHTS(), ...look, ...shared, ...lamps, ...u, ...(shade && { ...shade, uFlat: { value: 0 } }) },
+    uniforms: {
+      ...LIGHTS(),
+      ...look,
+      ...shared,
+      ...lamps,
+      uPop: { value: 0 },
+      ...u,
+      ...(shade && { ...shade, uFlat: { value: 0 } }),
+    },
   });
 }

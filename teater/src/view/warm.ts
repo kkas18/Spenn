@@ -1,9 +1,17 @@
 import * as THREE from 'three';
 import { CREATURES } from '../actors/models';
+import { drop } from '../gfx/keep';
+import { motes } from '../gfx/sets';
+import type { PerkId } from '../sim/types';
 import { World } from '../sim/world';
 import { ActorView } from './actor';
 import { foodMesh, propMesh } from './food';
+import { PERK_COLOUR, perkIcon, twistIcon } from './icons';
+import { ThingView } from './props';
+import { Strand } from './rope';
+import { Smear } from './smear';
 import type { Theatre } from './theatre';
+import { signStuff } from './title';
 import { UmbraView } from './umbra';
 
 /** Has the graphics card meet everybody before the doors open, so nothing
@@ -31,6 +39,28 @@ export async function warm(th: Theatre): Promise<void> {
   const p = propMesh('panne');
   p.position.set(1, 3, 0);
   g.add(p);
+  // What comes later: the motes in the air of each set, the signs between the acts, ropes.
+  const later: THREE.Object3D[] = [
+    ...motes(),
+    ...signStuff(),
+    new Strand('#fff', 0.01).mesh,
+    new Smear('#fff', 0.01).mesh,
+  ];
+  // What is cut out or modelled the first time somebody asks for it.
+  const things = (['sekk', 'pinata', 'gong', 'krone', 'lue'] as const).map(
+    (kind) =>
+      new ThingView(
+        { id: 0, kind, x: 0, y: 3, z: 0, vx: 0, vy: 0, vz: 0, r: 0.5, hp: 1, state: 'rest', t: 0, spin: 0, angle: 0 },
+        g,
+      ),
+  );
+  for (const k of Object.keys(PERK_COLOUR) as PerkId[]) later.push(perkIcon(k));
+  later.push(twistIcon(['dark', 'storm']));
+  for (const o of later) {
+    o.position.set(0, 3, 0);
+    o.visible = true;
+    g.add(o);
+  }
   const s = {
     bits: th.bits,
     interest: new THREE.Vector3(),
@@ -63,6 +93,8 @@ export async function warm(th: Theatre): Promise<void> {
   th.stage.curtain.open.set(0);
   for (const v of views) v.dispose();
   um.dispose();
+  for (const o of things) o.dispose();
+  for (const o of later) if (o instanceof THREE.Mesh) drop(o.material as THREE.Material);
   th.scene.remove(g);
   th.bits.clear();
   th.splats.clear();

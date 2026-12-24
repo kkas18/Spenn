@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Sound } from '../audio/sound';
 import { Puppet } from '../actors/puppet';
 import { clamp, damp, ease, fx, lerp } from '../core/math';
+import { keepFor } from '../gfx/keep';
 import { Bits, PARTY } from '../gfx/bits';
 import { Eye, VIEW } from '../gfx/camera';
 import { Lens } from '../gfx/lens';
@@ -101,6 +102,7 @@ export class Theatre {
     private snd: Sound,
     private pop: Popups,
   ) {
+    keepFor(r);
     this.scene.background = new THREE.Color('#12060f');
     this.stage = new Stage(this.scene, q);
     this.post = new Post(r);
