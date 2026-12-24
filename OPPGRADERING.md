@@ -1481,7 +1481,6 @@ Feil som ble funnet på veien, og som revisjonen ikke hadde sett:
 - **Et fall var nesten uten lyd på en telefon:** det meste lå dypere enn høyttaleren spiller. Nå er
   det omtrent 20 dB sterkere der.
 - **Lyden sprakk i showtime** i 6–10 % av tidelene. Nå aldri.
-- **Tipset i den vektløse akten** var for vanlige akter.
 
 ### Rettelser til revisjon 9
 

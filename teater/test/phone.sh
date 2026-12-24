@@ -18,6 +18,10 @@ why() {  # what the phone itself said about the app and its browser engine
   echo "--- the phone about the app"; grep -iE "$APP|webview|chromium|cr_|ANR in|Watchdog" "$OUT/logcat.txt" 2>/dev/null | cut -c1-220 | tail -40
   echo "--- running"; T=20 a shell ps -A -o PID,ETIME,RSS,NAME 2>/dev/null | grep -iE "$APP|webview"
 }
+covered() {  # what lies in front, and who has stopped answering
+  echo "--- in front"; T=20 a shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | sort -u | cut -c1-160
+  echo "--- the last that stopped answering"; T=20 a shell dumpsys activity lastanr 2>/dev/null | head -14 | cut -c1-200
+}
 mute() { ! grep -qE "/(Spenn|chromium) *\(" "$OUT/logcat.txt"; }  # neither the page nor the engine under it has said a word
 gone() {
   echo "FAIL  the simulated phone stopped answering $1" | tee "$OUT/gone"; machine; why
@@ -38,6 +42,9 @@ a logcat -c; adb logcat -v brief > "$OUT/logcat.txt" 2>/dev/null & LIVE=$!
 T=180 a install -r -g "$APK" && say ok installed || { there || gone "while installing"; say FAIL "not installed"; }
 a shell wm size; a shell getprop ro.build.version.release; a shell dumpsys package com.google.android.webview | grep -m1 versionName
 a shell settings put secure immersive_mode_confirmations confirmed
+# Another app that is slow, such as the home screen, is not to lay its own box over the game. (Ours is then ended by the phone if it stops
+# answering, and that is found below.)
+a shell settings put global hide_error_dialogs 1
 T=90 a shell am start -W -n "$APP/.MainActivity" | grep -E "TotalTime|Status"
 if await; then say ok "the page is ready after about $((i * 2)) s"; else
   mute && gone "when its browser engine was to start (200 s without a line from it)"
@@ -54,7 +61,7 @@ a shell am start -n "$APP/.MainActivity" > /dev/null; sleep 6; [ "$(front)" -ge 
 if [ "$(opened)" -gt "$was" ]; then await && say ok "the page was opened again, and is ready" || say FAIL "the page did not get ready again"; sleep 26; fi
 a shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 80 / 100)) 700
 for i in $(seq 1 20); do playing && break; sleep 2; done
-playing && say ok "a pull and a let go starts the game" || say FAIL "a pull and a let go did not start the game"
+playing && say ok "a pull and a let go starts the game" || { say FAIL "a pull and a let go did not start the game"; covered; why; }
 # A simulated phone draws few pictures a second, and the game waits for each of them.
 sleep 24; snap 2_act
 for i in 1 2 3; do a shell input swipe $((W / 2)) $((H * 60 / 100)) $((W * (40 + i * 5) / 100)) $((H * 84 / 100)) 500; sleep 4; done; snap 3_play
@@ -68,5 +75,6 @@ a shell dumpsys meminfo "$APP" | grep -m1 "TOTAL PSS"
 page > "$OUT/log.txt"; grep -E "FATAL|AndroidRuntime|chromium.*(ERROR|crash)|lowmemorykiller.*$APP" "$OUT/logcat.txt" | grep -v "D/AndroidRuntime" | tail -30 > "$OUT/errors.txt"
 grep -E "not in the app|SyntaxError|TypeError|ReferenceError|Uncaught|closed by the phone" "$OUT/log.txt" && say FAIL "the page reported something" || say ok "the page reported nothing wrong"
 grep -E "FATAL EXCEPTION" "$OUT/errors.txt" && say FAIL "it crashed" || say ok "no crash"
+grep "ANR in $APP" "$OUT/logcat.txt" && { say FAIL "it stopped answering the phone"; covered; }
 kill "$LIVE" 2>/dev/null
 echo "--- log"; tail -25 "$OUT/log.txt"; echo "--- errors"; tail -12 "$OUT/errors.txt"; ls -la "$OUT"; exit $bad
