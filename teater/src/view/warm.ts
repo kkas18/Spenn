@@ -31,7 +31,7 @@ export async function warm(th: Theatre): Promise<void> {
   }
   const um = new UmbraView(g, w, 1);
   um.show();
-  for (const f of ['tomat', 'pai', 'rakett'] as const) {
+  for (const f of ['tomat', 'pai', 'rakett', 'gull'] as const) {
     const m = foodMesh(f);
     m.position.set(0, 3, 0);
     g.add(m);

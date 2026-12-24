@@ -123,8 +123,9 @@ export class Popups {
     const q: Word = {
       x: room.offsetLeft,
       y: room.offsetTop,
-      w: room.offsetWidth / 2,
-      h: room.offsetHeight / 2,
+      // (It comes with a bounce, and is bigger than itself for a moment.)
+      w: room.offsetWidth * 0.55,
+      h: room.offsetHeight * 0.58,
       t: this.clock,
       life: s,
       kind: 'bam',

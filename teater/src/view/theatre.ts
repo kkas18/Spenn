@@ -15,6 +15,7 @@ import { Storm } from '../gfx/storm';
 import { WALL } from '../gfx/boxes';
 import { Stage } from '../gfx/stage';
 import type { Actor, Ev, Food, Rope, Scenery } from '../sim/types';
+import { SHOW } from '../sim/revue';
 import { BACK, PLATE, TOP, World } from '../sim/world';
 import type { Popups } from '../ui/popups';
 import { beaten, label, shout, t as T } from '../ui/text';
@@ -49,6 +50,8 @@ interface Fling {
 
 /** The whole performance: takes what the rules say has happened and makes it
  *  worth looking at. */
+/** The glitter of what is golden. */
+const GOLD = ['#ffe27a', '#fff6c8', '#ffb52e'];
 export class Theatre {
   readonly scene = new THREE.Scene();
   readonly stage: Stage;
@@ -77,6 +80,16 @@ export class Theatre {
   private hits = 0;
   time = 0;
   private flash = 0;
+  private glint = 0;
+  /** Seconds since something last lit up. */ private sinceLit = 9;
+  /** May something light up brightly just now? All that goes off within a tenth of a second is one flash, and
+   *  there are never as many as three of those in a second: more is hard on the eyes, and can make some people ill. */
+  private readonly bright = (): boolean => {
+    if (this.sinceLit < 0.1) return true;
+    if (this.sinceLit < 0.345) return false;
+    this.sinceLit = 0;
+    return true;
+  };
   private kick = 0;
   private clapT = 0;
   private cannon = 0;
@@ -103,6 +116,7 @@ export class Theatre {
     private pop: Popups,
   ) {
     keepFor(r);
+    Puppet.bright = this.bright;
     this.scene.background = new THREE.Color('#12060f');
     this.stage = new Stage(this.scene, q);
     this.post = new Post(r);
@@ -297,19 +311,25 @@ export class Theatre {
           D = DISH[e.food],
           p = v.set(e.x, e.y, e.z).clone();
         if (!a) return;
-        vw?.hit(e.x, e.y, e.dx, e.power, D.juice, D.splat * 0.62);
+        // (A rocket has no juice in it, and in showtime there is enough in the air as it is.)
+        const rocket = e.food === 'rakett';
+        vw?.hit(e.x, e.y, e.dx, e.power, D.juice, D.splat * 0.62, !rocket);
         d.set(e.dx, 0.3, 0.6);
-        bits.splash(p, d, e.ko ? 26 : 16, D.juice, e.food === 'melon' ? 1.5 : 1.1, e.food === 'melon' ? 0.1 : 0.075);
+        if (!rocket)
+          bits.splash(p, d, e.ko ? 26 : 16, D.juice, e.food === 'melon' ? 1.5 : 1.1, e.food === 'melon' ? 0.1 : 0.075);
         if (D.crumbs) bits.crumbs(p, 9, D.crumbs, 1, e.food === 'tomat' || e.food === 'cherry' ? 0.042 : 0.07);
-        if (vw && vw.p.ex.furIndex > 0 && (vw.p.ex.fur ?? 0) > 0.02) bits.tufts(p, e.ko ? 9 : 4, vw.colour, e.dx);
-        if (a.kind === 'gele') bits.splash(p, d, 10, vw?.colour ?? '#5fdc3a', 0.9, 0.09);
+        if (vw && vw.p.ex.furIndex > 0 && (vw.p.ex.fur ?? 0) > 0.02)
+          bits.tufts(p, rocket ? 3 : e.ko ? 9 : 4, vw.colour, e.dx);
+        if (a.kind === 'gele') bits.splash(p, d, rocket ? 5 : 10, vw?.colour ?? '#5fdc3a', 0.9, 0.09);
         // The bang shows behind whoever is hit: just now one wants to see the face. Only a boss has room for it in front.
         const R = Math.max(a.rx, a.ry),
+          lit = this.bright(),
           b = a.boss ? p : new THREE.Vector3(lerp(a.x, e.x, 0.35), lerp(a.y, e.y, 0.35), a.z - 0.5);
-        if (a.boss) bits.burst(b, 0.62, '#ffe98a', 0.2);
+        if (!lit) bits.stars(b, 2, 4, 0.14);
+        else if (a.boss) bits.burst(b, 0.62, '#ffe98a', 0.2);
         else bits.burst(b, R * (e.ko ? 2 : 1.6), e.ko ? '#ffd12e' : '#ffe98a', e.ko ? 0.28 : 0.2, 0.78);
-        bits.dashes(b, e.ko ? 9 : 5, '#fff4d0', R * 1.35, e.ko ? 9 : 6.5);
-        if (e.ko) bits.ring(b, R + 1.25, '#fff2d0', 0.34, 0.9, 0.62);
+        if (lit) bits.dashes(b, e.ko ? 9 : 5, '#fff4d0', R * 1.35, e.ko ? 9 : 6.5);
+        if (e.ko && lit) bits.ring(b, R + 1.25, '#fff2d0', 0.34, 0.9, 0.62);
         this.post.u.uAt.value.set(...this.inPicture(p));
         this.hits++;
         snd.play(e.food === 'chili' || e.food === 'rakett' ? 'squish' : 'splat', {
@@ -321,7 +341,7 @@ export class Theatre {
         snd.say(a.kind, e.ko ? 'fall' : 'ouch', a.x, 0.7, a.small);
         if (e.ko) snd.play('thud', { x: e.x, gain: 0.7 });
         this.hold(e.ko ? 0.062 : 0.036);
-        eye.bang(e.ko ? 0.3 : 0.16);
+        eye.bang((e.ko ? 0.3 : 0.16) * (wd.show > 0 ? 0.25 : lit ? 1 : 0.5));
         if (e.ko && fx.chance(0.35)) this.beside(a, e.dx, shout('splash'), 6);
         else if (!e.ko && fx.chance(0.4)) this.talk(a, 'ouch');
         this.look(p);
@@ -396,17 +416,18 @@ export class Theatre {
         const D = DISH[e.food],
           p = v.set(e.x, e.y, e.z).clone();
         if (e.food === 'rakett') {
+          // A firework: the three of a salvo open together, in colours of their own, and glow for a while.
           const c = fx.pick(PARTY);
-          stage.lights.flare(p, 2.7, c, 0.75, 0.34);
-          bits.burst(p, 1.05, c, 0.24);
-          bits.dashes(p, 12, c, 0.7, 10, 0.07);
-          bits.sparks(p, 12, '#fff4d0', 5, 0.05);
-          bits.stars(p, 4, 4, 0.13, PARTY);
-          bits.ring(p, 1.5, c, 0.35, 0.8);
-          bits.confetti(p, d.set(0, 0.5, 0.4), 6, 4, 1);
+          if (this.bright()) {
+            stage.lights.flare(p, 2.9, c, 0.55, 0.62);
+            bits.burst(p, 1.15, c, 0.26);
+            bits.dashes(p, 12, c, 0.7, 10, 0.07);
+            eye.bang(0.12);
+          }
+          bits.sparks(p, 10, c, 5.5, 0.06, 5);
+          bits.stars(p, 5, 4, 0.15, PARTY);
+          bits.ring(p, 1.6, c, 0.42, 0.8);
           snd.make('bang', { x: e.x, gain: 0.42, rate: fx.f(0.85, 1.3), gap: 90 });
-          eye.bang(0.14);
-          this.flash = Math.max(this.flash, 0.05);
         } else {
           stage.lights.flare(
             p,
@@ -415,9 +436,15 @@ export class Theatre {
             e.food === 'chili' ? 0.95 : 0.4,
             e.food === 'chili' ? 0.5 : 0.24,
           );
-          bits.burst(p, e.r * 0.85, '#fff6e0', 0.28);
+          const gilt = e.food === 'gull',
+            c = gilt ? '#ffe27a' : '#fff6e0';
+          bits.burst(p, e.r * (gilt ? 1.05 : 0.85), c, 0.28);
           bits.dashes(p, 12, '#fffaf0', e.r * 0.7, 10, 0.07);
-          bits.ring(p, e.r * 1.15, '#fff6e0', 0.42, 0.9);
+          bits.ring(p, e.r * 1.15, c, 0.42, 0.9);
+          if (gilt) {
+            bits.stars(p, 12, 6, 0.17, GOLD);
+            snd.make('ding', { x: e.x, gain: 0.45, rate: 1.25, gap: 0 });
+          }
           d.set(0, 0.3, 0.8);
           bits.splash(p, d, 34, D.juice, 1.6, 0.1);
           if (D.crumbs) bits.crumbs(p, 14, D.crumbs, 1.4);
@@ -435,15 +462,17 @@ export class Theatre {
         const p = V(a.x, a.y + a.ry * 0.6, a.z + 0.3);
         vw?.p.hitBy(d.set(fx.f(-0.7, 0.7), 0, 0), 1.2);
         vw?.p.shine();
-        bits.burst(p, 0.8, '#fff0b0', 0.22);
-        bits.dashes(p, 7, '#fff4d0', 0.6, 8);
+        if (this.bright()) {
+          bits.burst(p, 0.8, '#fff0b0', 0.22);
+          bits.dashes(p, 7, '#fff4d0', 0.6, 8);
+        }
         bits.stars(p, 5, 4.4, 0.15);
         if (vw && (vw.p.ex.fur ?? 0) > 0.02) bits.tufts(p, 5, vw.colour);
         snd.play('knock', { x: a.x, gain: 0.9 });
         snd.play('thud', { x: a.x, gain: 0.8 });
         snd.say(a.kind, 'ouch', a.x, 0.7, a.small);
         this.hold(0.045);
-        eye.bang(0.22 + 0.06 * e.chain);
+        eye.bang((0.22 + 0.06 * e.chain) * (wd.show > 0 ? 0.2 : 1));
         if (e.chain > 1) snd.play('harp', { take: Math.min(5, e.chain - 1), gain: 0.5, gap: 20, rate: 1 });
         if (e.chain >= 3) {
           this.drag(0.35, 0.4);
@@ -591,8 +620,25 @@ export class Theatre {
         break;
       }
       case 'miss':
+        this.sling.slow(wd.reload);
         if (fx.chance(0.25)) snd.make('aww', { gain: 0.14, gap: 5000 });
         break;
+      case 'dry':
+        this.sling.dry();
+        snd.play('wood', { gain: 0.22, rate: 1.9, gap: 140 });
+        break;
+      case 'gold': {
+        const p = this.sling.trayAt.clone();
+        bits.burst(p, 0.55, '#ffe27a', 0.3);
+        bits.stars(p, 14, 3.4, 0.1, GOLD);
+        bits.ring(p, 0.9, '#fff0b8', 0.4, 0.9);
+        this.word(v.set(p.x - 0.35, p.y + 0.95, p.z), shout('gold'), 46);
+        snd.play('harp', { take: 5, gain: 0.55, gap: 0 });
+        snd.make('ding', { gain: 0.5, rate: 1.5, delay: 0.09, gap: 0 });
+        stage.please(0.3);
+        this.buzz(24);
+        break;
+      }
       case 'streak':
         if (e.mult > 1) {
           snd.play('streak', { gain: 0.7, rate: 0.9 + e.mult * 0.08 });
@@ -1002,7 +1048,17 @@ export class Theatre {
           this.cannons(46);
           this.drag(0.3, 0.35);
           this.buzz(80);
-        } else snd.make('cymbal', { gain: 0.3 });
+        } else {
+          // The last chord: paper from both sides, and the house gets to its feet.
+          snd.make('grand', { gain: 0.7 });
+          snd.make('cymbal', { gain: 0.5, delay: 0.05 });
+          snd.make('cheer', { gain: 0.8, delay: 0.2, gap: 0 });
+          stage.please(1.5);
+          this.cannons(54);
+          bits.rain(90);
+          this.clapT = 2.4;
+          this.buzz(50);
+        }
         break;
       case 'clear':
         snd.make('grand', { gain: 0.75, delay: 0.1 });
@@ -1205,7 +1261,7 @@ export class Theatre {
     wd.eye.z = eye.z;
     wd.scenery = wd.lobby ? null : this.scenery;
     const party = (stage.party = damp(stage.party, wd.show > 0 ? 1 : 0, 6, dt));
-    stage.applause = wd.show > 0 ? clamp(wd.show / 6.5) : wd.applause;
+    stage.applause = wd.show > 0 ? clamp(wd.show / SHOW) : wd.applause;
     s.party = party;
     s.prey = this.sight.to;
     s.time = this.time;
@@ -1345,6 +1401,10 @@ export class Theatre {
         bits.sparks(m.position, 1.6, '#ffd27a', 1.6, 0.05, 2);
         bits.sparks(m.position, 0.6, fx.pick(PARTY), 1.6, 0.05, 2);
       } else {
+        if (q.food === 'gull') {
+          bits.sparks(m.position, 1.2, '#ffe27a', 1.4, 0.05, 2);
+          if (fx.chance(wdt * 22)) bits.stars(m.position, 1, 1.2, 0.1, GOLD);
+        }
         m.rotation.z -= wdt * (q.food === 'melon' ? 9 : q.food === 'pai' ? 7 : 13) * (q.vx < 0 ? -1 : 1);
         const J = DISH[q.food].juice;
         if (fx.chance(wdt * 40))
@@ -1493,6 +1553,16 @@ export class Theatre {
     // ---- the player
     this.sling.update(dt, wd, aim.pull, wd.aim.x, wd.aim.y, wd.show, eye.x);
     this.sight.update(dt, wd, this.sling.pouchAt, aim.on, wd.show > 0 ? 'rakett' : wd.next);
+    // A golden one glitters where it lies.
+    if (wd.show <= 0 && !wd.lobby && (this.glint -= dt) < 0) {
+      this.glint = fx.f(0.16, 0.34);
+      const s = this.sling,
+        where = [
+          ...(wd.next === 'gull' && wd.reload < 0.17 ? [s.pouchAt.clone().setY(s.pouchAt.y + 0.1)] : []),
+          ...(wd.after === 'gull' ? [s.trayAt.clone()] : []),
+        ];
+      for (const p of where) bits.stars(p.add(d.set(fx.f(-0.24, 0.24), fx.f(-0.12, 0.26), 0.2)), 1, 0.5, 0.075, GOLD);
+    }
     // ---- the house
     if (party > 0.4) {
       this.cannon -= dt;
@@ -1523,7 +1593,7 @@ export class Theatre {
     this.lens.update(dt);
     stage.update(dt);
     this.eye.calm = Puppet.calm = this.soft;
-    Puppet.glare = Math.min(3, Puppet.glare + 3 * dt);
+    this.sinceLit += dt;
     this.eye.aim(aim.on ? clamp(wd.aim.x / 3, -1, 1) : 0, aim.on ? clamp((wd.aim.y - 4.5) / 4, -1, 1) : 0);
     this.eye.update(dt);
     this.shine(dt, wd);

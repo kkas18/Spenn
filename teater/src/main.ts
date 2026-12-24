@@ -19,6 +19,7 @@ import {
   coming,
   dareName,
   getLang,
+  num,
   perkName,
   perkText,
   setLang,
@@ -44,6 +45,8 @@ interface Host {
 }
 const host = (window as unknown as { SpennHost?: Host }).SpennHost;
 type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'fallen' | 'over';
+/** Whoever has reached this act before knows how it is done: the first acts lose no time. */
+const KNOWN = 6;
 interface Finger {
   x: number;
   y: number;
@@ -326,6 +329,8 @@ class Game {
       n = run.act;
     } else {
       this.wd = day ? World.of(d, s.mode) : new World(Math.floor(Math.random() * 1e9) + 1, s.mode);
+      // Whoever has been this far before need not be shown the ropes again. (The show of the day is the same for everybody.)
+      this.wd.brisk = !day && s.best[s.mode].act >= KNOWN;
       this.wd.no = s.plays;
     }
     if (this.state === 'over') this.won = { done: [], feats: [], cloth: null };
@@ -1169,8 +1174,23 @@ class Game {
         break;
       }
       case 'show':
-        if (e.on) this.air.make(this.ui.card(t('show'), '', 1250, 'gold show'), 1.2);
+        if (e.on) this.air.make(this.ui.card(t('show'), t('showHow'), 1700, 'gold show'), 1.7);
+        else if (e.n > 0) this.air.make(this.ui.card(t('showEnd', { n: e.n }), `+${num(e.score)}`, 1700, 'gold'), 1.7);
         break;
+      case 'dry':
+      case 'gold': {
+        // The first time only: why nothing went, and what the shiny one is.
+        const k = e.t;
+        if (this.state !== 'act' || this.saved.seen.includes(k)) break;
+        this.saved.seen.push(k);
+        // (The word for the golden one goes up first, in the same place.)
+        this.later(k === 'dry' ? 0 : 0.85, () => {
+          if (this.state !== 'act') return;
+          this.ui.hint(t(k === 'dry' ? 'hintWait' : 'hintGold'), null, 'rail');
+          this.later(3, () => this.ui.hint(null));
+        });
+        break;
+      }
       default:
         break;
     }

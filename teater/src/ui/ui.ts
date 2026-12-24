@@ -203,7 +203,11 @@ export class UI {
     this.root.append(e);
     setTimeout(() => e.remove(), 2600);
   }
-  hint(text: string | null, finger: 'pull' | 'tap' | null = null, where: '' | 'low' | 'mid' | 'high' = ''): void {
+  hint(
+    text: string | null,
+    finger: 'pull' | 'tap' | null = null,
+    where: '' | 'low' | 'mid' | 'high' | 'rail' = '',
+  ): void {
     const k = `${text}|${finger}|${where}`;
     if (k === this.hintKey) return;
     this.hintKey = k;
@@ -523,7 +527,7 @@ export class UI {
         h(
           'ul',
           'fine',
-          ...(['how1', 'how8', 'how2', 'how3', 'how4', 'how9', 'how5', 'how6', 'how7'] as const).map((k) =>
+          ...(['how1', 'how10', 'how8', 'how2', 'how3', 'how4', 'how9', 'how5', 'how6', 'how7'] as const).map((k) =>
             h('li', '', t(k)),
           ),
         ),

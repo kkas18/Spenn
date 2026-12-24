@@ -63,6 +63,15 @@ export const DISH: Record<Food, Dish> = {
   },
   chili: { prop: 'chili', size: 1.0, pose: [0, 0], juice: '#ff7414', splat: 0.55, lens: '#ff7414' },
   rakett: { prop: 'tomat', size: 0.8, pose: [0, 0], juice: '#ffd23a', splat: 0.45, lens: '#ffd23a' },
+  gull: {
+    prop: 'tomat',
+    size: 1.14,
+    pose: [0.42, 0.4],
+    juice: '#ffc21f',
+    crumbs: ['#fff3b0', '#ffd84a', '#ff9d2e'],
+    splat: 0.8,
+    lens: '#ffc21f',
+  },
 };
 const paint = new Map<string, THREE.ShaderMaterial>();
 /** Everything that is not alive wears the same paint; what belongs to a figure is given its card. */
@@ -92,6 +101,24 @@ export function propMesh(p: Prop, shadow = true, of: Look | null = null, line = 
   return m;
 }
 
+/** The golden tomato: the same one, with everything that is red on it in gold. */
+let gold: THREE.BufferGeometry | null = null;
+function goldGeo(): THREE.BufferGeometry {
+  if (gold) return gold;
+  const src = model('tomat').geo,
+    g = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(src.attributes)) g.setAttribute(k, a);
+  g.setIndex(src.index);
+  g.boundingSphere = src.boundingSphere!.clone();
+  const t = src.getAttribute('_tint').clone() as THREE.BufferAttribute;
+  for (let i = 0; i < t.count; i++) {
+    const r = t.getX(i),
+      q = t.getY(i);
+    if (r > q * 1.25) t.setXYZ(i, Math.min(1, r * 1.08), Math.min(1, 0.52 * r + 0.42 * q + 0.16), t.getZ(i) * 0.55);
+  }
+  g.setAttribute('_tint', t);
+  return (gold = g);
+}
 /** The firework: a paper rocket with a star on its nose. */
 let rocket: THREE.BufferGeometry | null = null;
 function rocketGeo(): THREE.BufferGeometry {
@@ -111,6 +138,7 @@ export const rocketMesh = (of: Look | null = null): THREE.Mesh =>
 export function foodMesh(f: Food, of: Look | null = null): THREE.Mesh {
   const D = DISH[f],
     m = f === 'rakett' ? rocketMesh(of) : propMesh(D.prop, true, of);
+  if (f === 'gull') m.geometry = goldGeo();
   m.scale.setScalar(D.size);
   m.rotation.set(D.pose[0], D.pose[1], 0, 'ZXY');
   return m;

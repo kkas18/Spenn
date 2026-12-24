@@ -166,10 +166,11 @@ export class ActorView {
     this.pan = m;
   }
   /** Something hit it at this place on the stage. */
-  hit(x: number, y: number, dir: number, power: number, col: string, r: number): void {
+  hit(x: number, y: number, dir: number, power: number, col: string, r: number, wet = true): void {
     const { a, p } = this;
     p.hitBy(v1.set(dir, 0, 0), power);
     p.shine(a.boss ? 0.64 : 0.86);
+    if (!wet) return;
     const king = a.kind === 'kong';
     if (a.kind === 'gele' && a.small) r *= 1.2;
     if (king) r *= 1.45;

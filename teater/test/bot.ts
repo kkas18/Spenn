@@ -21,7 +21,26 @@ export const HANDS = {
   child: { think: 1.55, miss: 1.25, lead: 0, wise: 0, trim: 0.3, twig: 0.7 },
   casual: { think: 0.92, miss: 0.85, lead: 0.4, wise: 0.25, trim: 0.7, twig: 0.9 },
   keen: { think: 0.62, miss: 0.5, lead: 0.8, wise: 0.8, trim: 0.92, twig: 1 },
+  /** Takes the time of the casual one, and hits where it looks. */ sure: {
+    think: 0.92,
+    miss: 0.4,
+    lead: 0.4,
+    wise: 0.25,
+    trim: 0.7,
+    twig: 0.9,
+  },
+  /** Throws as fast as it can, and hopes for the best. */ hasty: {
+    think: 0.34,
+    miss: 1.25,
+    lead: 0,
+    wise: 0,
+    trim: 0.3,
+    twig: 0.7,
+  },
 } satisfies Record<string, Hand>;
+
+/** So much of the time between two shots the finger is on the glass; the rest goes to looking and to getting there. */
+const DOWN = 0.6;
 
 export class Bot {
   private wait = 0.6;
@@ -51,7 +70,7 @@ export class Bot {
         (a.phase === 'dive' ? 24 : 0) -
         a.y +
         (a.gag === 'shield' ? -8 : 0) +
-        (a.gag === 'puff' || a.gag === 'hold' ? 10 : 0) +
+        (a.gag === 'puff' || a.gag === 'hold' ? 10 : a.gag === 'inhale' ? 14 : 0) +
         (a.plot && a.plot.need > 0 && (a.plot.now === 'swing' || a.plot.now === 'sweep') ? 22 : 0) +
         (a.phase === 'dangle' ? 16 : 0) +
         (a.phase === 'bare' ? 14 : 0) +
@@ -156,7 +175,7 @@ export class Bot {
       this.light(w, g, dt);
       return;
     }
-    w.aim.on = !!g;
+    w.aim.on = !!g && (this.wait < DOWN * this.hand.think || w.show > 0);
     if (!g) return;
     this.aimT += dt;
     const t = 0.42 * this.hand.lead,
@@ -172,7 +191,8 @@ export class Bot {
     }
     w.aim.x = x * s + this.off[0] * (this.cut ? 0.5 : 1) - (w.sight.x - w.aim.x) * this.hand.trim;
     w.aim.y = EYE.y + (y - EYE.y) * s + this.off[1] * (this.cut ? 0.5 : 1);
-    if (this.wait <= 0 && this.aimT > 0.12) {
+    // It holds on until there is something in the sling, as anybody would.
+    if (this.wait <= 0 && this.aimT > 0.12 && w.reload < 0.2) {
       w.release();
       this.wait = this.hand.think * this.d.f(0.8, 1.25);
       this.goal = null;
@@ -207,7 +227,7 @@ export function play(
     let t = 0;
     while (w.state === 'play') {
       bot.step(w, 1 / 60);
-      w.update(1 / 60);
+      w.update((1 / 60) * w.calm); // as in main.ts
       t += 1 / 60;
       const e = w.drain();
       for (const x of e) out.events[x.t] = (out.events[x.t] ?? 0) + 1;

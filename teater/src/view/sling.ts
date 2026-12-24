@@ -3,8 +3,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, damp, ease, lerp, Spring } from '../core/math';
 import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
 import { disc, marks, stroke } from '../gfx/shapes';
+import { FROST, SPLASH } from '../sim/perks';
 import type { Food } from '../sim/types';
-import { EYE, flight, SLING, World } from '../sim/world';
+import { EYE, GILT, SLING, World } from '../sim/world';
 import { DISH, foodMesh, propMesh } from './food';
 import { Strand } from './rope';
 
@@ -112,6 +113,7 @@ export class Sling {
   private near = new Spring(0, 160, 16);
   private tray: { m: THREE.Mesh; kind: Food; pop: Spring } | null = null;
   private cushion = cushion();
+  /** The wait it began with, while what comes next is on its way over from the cushion (0: it is not). */ private trip = 0;
   private twang = 0;
   private t = 0;
   private side = 0;
@@ -147,6 +149,20 @@ export class Sling {
       this.load = null;
       this.loadKind = null;
     }
+  }
+  /** Nothing was hit: what comes next sets off from the cushion by itself, and is there when the wait is over. */
+  slow(wait: number): void {
+    this.trip = wait > READY + 0.12 ? wait : 0;
+  }
+  /** Let go with nothing in it: only the rubber says something. */
+  dry(): void {
+    this.twang = 0.7;
+    this.vel.y += 2.2;
+    this.tray?.pop.kick(-5);
+  }
+  /** Something fine has landed on the cushion. */
+  get trayAt(): THREE.Vector3 {
+    return this.from.set(this.cushion.position.x + this.side, 0.62, Z + 0.1);
   }
   /** `pull` 0..1, `aim` on the stage. It is held in the hand, so it comes along
    *  some of the way when the head (`ex`) leans: what is next stays in the picture. */
@@ -208,7 +224,15 @@ export class Sling {
     });
     // ---- what lies in it, and what comes next
     const now: Food = show > 0 ? 'rakett' : wd.next,
-      ready = wd.reload < 0.17;
+      ready = wd.reload < READY;
+    let own = 0.2;
+    if (this.trip && (ready || show > 0 || wd.lobby)) {
+      // It has come all the way: nothing pops up, it lands.
+      own = this.tray ? 0.86 : own;
+      this.tray?.m.removeFromParent();
+      this.tray = null;
+      this.trip = 0;
+    }
     if (this.load && this.loadKind !== now) {
       this.load.removeFromParent();
       this.load = null;
@@ -217,7 +241,7 @@ export class Sling {
       this.load = foodMesh(now);
       this.load.castShadow = false;
       this.loadKind = now;
-      this.pop.set(0.2);
+      this.pop.set(own);
       this.group.add(this.load);
     }
     if (this.load) {
@@ -247,12 +271,26 @@ export class Sling {
       this.tray.m.position.set(by, 0.36 + SITS[next] * 0.7 + 0.012 * Math.sin(this.t * 2.2), Z - 0.06);
       this.tray.m.scale.set(sz * p, sz * (2 - p) * clamp(p * 3), sz * p);
       this.tray.m.rotation.z = Math.sin(this.t * 1.1) * 0.05;
+      if (this.trip) {
+        // Over in an arc, a somersault on the way: how far it has come is how long there is left to wait.
+        const u = clamp(1 - (wd.reload - READY) / (this.trip - READY)),
+          m = this.tray.m,
+          k = ease.io(u);
+        m.position.x = lerp(m.position.x, this.at.x, k);
+        m.position.y = lerp(m.position.y, this.at.y + 0.075, k) + 0.62 * Math.sin(Math.PI * u) * (1 - 0.25 * u);
+        m.position.z = lerp(Z - 0.06, Z + 0.1, k);
+        m.scale.multiplyScalar(lerp(1, 1 / 0.7, k));
+        m.rotation.z += ROLLS.has(next) ? 6.283 * k : 0.35 * Math.sin(Math.PI * u);
+      }
     }
   }
   get pouchAt(): THREE.Vector3 {
     return this.from.set(this.at.x + this.side, this.at.y, this.at.z);
   }
 }
+/** So near the end of the wait it lies in the leather. */
+const READY = 0.17,
+  ROLLS = new Set<Food>(['tomat', 'cherry', 'gull', 'melon', 'pai']);
 const FRONT = V(0, 0, 1),
   SITS: Record<Food, number> = {
     tomat: 0.2,
@@ -262,6 +300,7 @@ const FRONT = V(0, 0, 1),
     melon: 0.3,
     chili: 0.24,
     rakett: 0.3,
+    gull: 0.22,
   };
 const foodSize = (f: Food): number => DISH[f].size * (f === 'melon' ? 0.72 : 1);
 
@@ -337,7 +376,7 @@ export class Sight3 {
       ax = food === 'rakett' ? 0 : wd.bend,
       a = id ? wd.find(id) : undefined,
       d = Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z),
-      T = flight(d),
+      T = wd.flight(d),
       vy = (ty - SLING.y) / T + (SHOT_G * T) / 2;
     this.lock = damp(this.lock, a || cut ? 1 : 0, 16, dt);
     if (show) this.at.set(tx, ty, tz);
@@ -358,7 +397,7 @@ export class Sight3 {
     this.a.setXYZW(DOTS, a ? lerp(tx, c.x, 0.7) : c.x, a ? lerp(ty, c.y, 0.7) : c.y, c.z, r);
     this.b.setXYZW(DOTS, 1, this.on * (1 - this.snip), this.lock, this.t * 0.9);
     const wide =
-      food === 'pai' ? [0, 1.25, 1.6, 2.0][wd.perks.pie]! : food === 'iskrem' ? [0, 1.2, 1.6, 2.1][wd.perks.ice]! : 0;
+      food === 'pai' ? SPLASH[wd.perks.pie]! : food === 'iskrem' ? FROST[wd.perks.ice]! : food === 'gull' ? GILT : 0;
     this.a.setXYZW(DOTS + 1, this.at.x, this.at.y, this.at.z, Math.max(wide, 0.001));
     this.b.setXYZW(DOTS + 1, 2, wide ? this.on : 0, 0, 0);
     this.a.setXYZW(DOTS + 2, this.at.x, this.at.y, this.at.z, 0.3 + 0.02 * Math.sin(this.t * 9));

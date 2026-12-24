@@ -1,8 +1,10 @@
 import { CAST } from '../src/actors/cast';
 import type { Creature } from '../src/actors/models';
 import { Dice } from '../src/core/math';
-import { bossOf, canDare, isBoss, LANES, ROWS, setOf, twistOf, twists, write } from '../src/sim/director';
+import { bossOf, canDare, isBoss, setOf, twistOf, twists, write } from '../src/sim/director';
+import { LANES, ROWS } from '../src/sim/place';
 import { PERK_IDS, PERKS } from '../src/sim/perks';
+import { SHOW, SINGED } from '../src/sim/revue';
 import type { Actor, Ev, Food, Mode, Shot, Twist } from '../src/sim/types';
 import { BACK, HILL, MASS, STEP, TOP, World } from '../src/sim/world';
 import { HANDS, play } from './bot';
@@ -129,12 +131,26 @@ it('three different things to choose from, never one that is full', () => {
     }
   }
 });
-it('streaks: six in a row for each step, and a miss ends it', () => {
+it('aim pays: whoever takes the time to hit gets further than whoever throws as fast as possible', () => {
+  const far = (h: keyof typeof HANDS): number =>
+    q(
+      Array.from({ length: 24 }, (_, i) => play(i + 201, HANDS[h], 'vanlig', 25).act),
+      0.5,
+    );
+  const sure = far('sure'),
+    casual = far('casual'),
+    hasty = far('hasty');
+  console.log(`      acts reached: accurate ${sure}, ordinary ${casual}, fast and wild ${hasty}`);
+  is(sure > casual, `accurate ${sure}, ordinary ${casual}`);
+  is(casual >= hasty, `ordinary ${casual}, fast and wild ${hasty}`);
+  is(sure >= hasty * 1.3, `accurate ${sure}, fast and wild ${hasty}`);
+});
+it('streaks: five in a row for each step, and a miss ends it', () => {
   const w = new World(3);
+  w.streak = 4;
+  same(w.mult, 1, 'at four');
   w.streak = 5;
-  same(w.mult, 1, 'at five');
-  w.streak = 6;
-  same(w.mult, 2, 'at six');
+  same(w.mult, 2, 'at five');
   w.streak = 90;
   same(w.mult, 5, 'at most');
   w.begin(1);
@@ -155,9 +171,6 @@ it('the wait between shots is felt, and gets shorter', () => {
   const a = w.wait;
   w.perks.quick = 3;
   is(w.wait < a * 0.65, `from ${a} to ${w.wait}`);
-  w.show = 4;
-  is(w.wait < 0.2, 'showtime');
-  w.show = 0;
   w.begin(1);
   w.release();
   is(!w.release(), 'two at once');
@@ -172,6 +185,7 @@ it('Lett is kinder: more buns, larger sight, slower', () => {
 // ---- the stage in depth: three rows, scenery between them, a hill to hide behind
 /** What a test may touch that a game may not. */
 interface Inside {
+  party(): void;
   enter(kind: Creature, x: number, n?: number, row?: number): void;
   hide(kind: Creature, x: number): void;
   pace(a: Actor): number;
@@ -226,6 +240,198 @@ const run = (w: World, secs: number): Ev[] => {
   }
   return out;
 };
+// ---- aim pays
+/** Throws `n` times, each as soon as the sling is ready and nothing is in the air, and says what was thrown. (Nobody swings meanwhile.) */
+const volley = (w: World, n: number, at: () => [number, number]): Food[] => {
+  const out: Food[] = [];
+  for (let t = 0; t < 60 && out.length < n; t += STEP) {
+    if (w.reload <= 0 && !w.shots.length) {
+      [w.aim.x, w.aim.y] = at();
+      const f = w.next;
+      if (w.release()) out.push(f);
+    }
+    for (const a of w.actors) if (a.rope) a.rope.th = a.rope.om = 0;
+    w.update(STEP);
+    w.drain();
+  }
+  return out;
+};
+/** Somebody who can be hit all evening, and does nothing. */
+const dummy = (): { w: World; a: Actor } => {
+  const { w, a } = stage([['klump', 0, 5, 0]]);
+  a[0]!.hp = a[0]!.max = 9999;
+  return { w, a: a[0]! };
+};
+const nobody = (): [number, number] => [-2.4, 3.2];
+it('a hit loads the sling at once; after a miss one waits, and pulling in vain says so', () => {
+  const { w, a } = dummy();
+  [w.aim.x, w.aim.y] = seen(w, a);
+  is(w.release(), 'nothing goes');
+  let t = 0,
+    hit = false;
+  for (; t < 1.5 && !hit; t += STEP) {
+    w.update(STEP);
+    hit = w.drain().some((e) => e.t === 'hit');
+  }
+  is(hit && t < w.wait * 0.75, `the hit comes after ${t.toFixed(2)} s`);
+  run(w, 0.05);
+  is(w.reload <= 0, `${w.reload} s left to wait after a hit`);
+  [w.aim.x, w.aim.y] = nobody();
+  is(w.release(), 'not ready');
+  run(w, 0.5);
+  is(!w.release() && w.drain().some((e) => e.t === 'dry'), 'an empty sling says nothing');
+  same(w.shotsFired, 2, 'something went all the same');
+  run(w, w.wait - 0.5 - 0.2);
+  is(!w.release() && !w.drain().some((e) => e.t === 'dry'), 'too early');
+  same(w.shotsFired, 2, 'before it is ready');
+  run(w, 0.3);
+  same(w.shotsFired, 3, 'what was asked for just before it was ready goes when it is');
+});
+it('pies, ice and the rest are brought by hits, not by shots', () => {
+  for (const k of PERK_IDS) {
+    const food = PERKS[k].food;
+    if (!food) continue;
+    const all = (at: 'hit' | 'miss'): number => {
+      const { w, a } = dummy();
+      w.perks[k] = 1;
+      return volley(w, 16, at === 'hit' ? () => seen(w, a) : nobody).filter((f) => f === food).length;
+    };
+    const good = all('hit'),
+      bad = all('miss');
+    is(good >= 3, `${k}: ${good} in sixteen hits`);
+    is(bad <= 1, `${k}: ${bad} in sixteen misses`);
+  }
+});
+it('ten in a row: a golden tomato comes next, and it takes everybody around with it', () => {
+  const { w, a } = dummy();
+  w.streak = 8;
+  volley(w, 1, () => seen(w, a));
+  run(w, 1);
+  same([w.streak, w.after, w.tally.gold], [9, 'tomat', 0], 'after nine');
+  [w.aim.x, w.aim.y] = seen(w, a);
+  w.release();
+  is(
+    run(w, 1).some((e) => e.t === 'gold'),
+    'nothing is said about it',
+  );
+  same([w.streak, w.after, w.tally.gold], [10, 'gull', 1], 'after ten');
+  const s = JSON.parse(JSON.stringify({ ...w.save(), gold: 2 })) as ReturnType<World['save']>;
+  same(World.load(s).save().gold, 2, 'what is owed is kept');
+  const { w: v, a: b } = stage([
+    ['lodden', -0.9, 5, 0],
+    ['lodden', 0, 5, 0],
+    ['lodden', 0.9, 5, 0],
+  ]);
+  v.next = 'gull';
+  [v.aim.x, v.aim.y] = seen(v, b[1]!);
+  v.release();
+  run(v, 0.8);
+  same(b.map((o) => o.ko).join(), 'true,true,true', 'who is off');
+});
+it('one on top: it finds somebody else by itself, and is nobody\u2019s miss', () => {
+  const { w, a } = stage([
+    ['klump', -1.4, 5, 0],
+    ['klump', 1.4, 5, 0],
+  ]);
+  for (const o of a) o.hp = o.max = 9999;
+  w.perks.twice = 3;
+  const [l, r] = a as [Actor, Actor];
+  volley(w, 12, () => seen(w, l));
+  run(w, 1);
+  is(9999 - r.hp >= 3, `the other one was hit ${9999 - r.hp} times`);
+  same([w.tally.aimed, w.tally.missed], [12, 0], 'aimed and missed');
+});
+it('showtime: a number after the other, nobody of them after the buns, and gone in a puff when it is over', () => {
+  for (let s = 1; s <= 6; s++) {
+    const w = new World(s, s % 2 ? 'vanlig' : 'lett');
+    w.begin(3 + s);
+    w.act.cues.length = 0;
+    const plate = w.plate,
+      extra = new Set<number>();
+    (w as unknown as Inside).party();
+    let most = 0,
+      clear = -1,
+      t = 0;
+    for (; t < SHOW + 4 && clear < 0; t += STEP) {
+      // Half of them with a finger that sweeps over the stage, half of them with nobody there.
+      w.aim = { on: s % 2 > 0, x: 2.2 * Math.sin(t * 2.1), y: 5.2 + 1.6 * Math.sin(t * 1.3) };
+      w.update(STEP);
+      for (const a of w.actors) if (a.extra) extra.add(a.id);
+      most = Math.max(most, w.actors.length);
+      if (w.drain().some((e) => e.t === 'clear')) clear = t;
+      if (t > SHOW + 1.2)
+        is(!w.actors.some((a) => extra.has(a.id)), `seed ${s}: one is still there ${(t - SHOW).toFixed(1)} s after`);
+    }
+    is(extra.size >= (s % 2 ? 26 : 12), `seed ${s}: only ${extra.size} on the stage`);
+    is(most <= 30, `seed ${s}: ${most} at once`);
+    same(w.plate, plate, `seed ${s}: buns`);
+    is(clear >= SHOW, `seed ${s}: the act was over after ${clear.toFixed(1)} s`);
+  }
+});
+it('showtime: rockets go three at a time, to different ones, and never as many as three salvos in a second', () => {
+  const w = new World(2);
+  w.begin(6);
+  w.act.cues.length = 0;
+  (w as unknown as Inside).party();
+  const at: number[] = [],
+    prey: number[][] = [];
+  for (let t = 0; t < SHOW - 0.1; t += STEP) {
+    w.aim = { on: true, x: 0.8 * Math.sin(t), y: 5.4 };
+    w.update(STEP);
+    const n = w.drain().filter((e) => e.t === 'shoot').length;
+    if (!n) continue;
+    same(n, 3, `after ${t.toFixed(2)} s`);
+    at.push(t);
+    prey.push(
+      w.shots
+        .slice(-3)
+        .map((s) => s.prey)
+        .filter(Boolean),
+    );
+  }
+  is(at.length > 20, `${at.length} salvos`);
+  for (let i = 3; i < at.length; i++)
+    is(at[i]! - at[i - 3]! > 1, `four salvos in ${(at[i]! - at[i - 3]!).toFixed(2)} s`);
+  for (const p of prey) same(new Set(p).size, p.length, 'two rockets for the same one');
+});
+it('showtime takes no more than a quarter of a boss, and the hits in it count for no streak', () => {
+  for (const n of [5, 10, 15]) {
+    const w = new World(4);
+    w.begin(n);
+    let t = 0;
+    while (t < 20 && !w.actors.some((a) => a.boss && w.solid(a))) {
+      w.update(STEP);
+      w.drain();
+      t += STEP;
+    }
+    const b = w.actors.find((a) => a.boss)!,
+      hp = b.hp;
+    w.streak = 7;
+    (w as unknown as Inside).party();
+    w.aim.on = true;
+    for (let k = 0; k < SHOW + 0.5; k += STEP) {
+      [w.aim.x, w.aim.y] = seen(w, b);
+      w.update(STEP);
+      w.drain();
+    }
+    is(hp - b.hp <= b.max * SINGED + 1e-6, `${b.kind}: ${hp} to ${b.hp} of ${b.max}`);
+    is(!b.ko, `${b.kind} is beaten by rockets alone`);
+    same(w.streak, 7, `${b.kind}: in a row`);
+  }
+});
+it('whoever has been far before gets the first acts without the waiting, and nobody in the show of the day', () => {
+  const w = new World(12);
+  w.brisk = true;
+  const secs = (b: boolean): number => {
+    let s = 0;
+    for (let n = 1; n <= 4; n++) s += write(n, new Dice(n), 'vanlig', [], false, b).cues.reduce((k, c) => k + c.gap, 0);
+    return s;
+  };
+  is(secs(true) < secs(false) * 0.6, `${secs(true).toFixed(0)} s of waiting against ${secs(false).toFixed(0)}`);
+  same(write(5, new Dice(5), 'vanlig', [], false, true), write(5, new Dice(5), 'vanlig'), 'from act five on');
+  is(World.load(JSON.parse(JSON.stringify(w.save())) as ReturnType<World['save']>).brisk, 'it is forgotten');
+  is(!World.of(20000, 'vanlig').brisk, 'the show of the day');
+});
 // ---- the tempo: no waiting for nothing
 it('the act is over as soon as nobody can do harm any more', () => {
   const { w, a } = stage([['lodden', 0, 5, 0]]);
@@ -846,7 +1052,7 @@ it('a jelly splits once, however much hits it at the same moment', () => {
       [w.aim.x, w.aim.y] = seen(w, g);
       w.aim.y += (i - 6) * 0.05;
       w.release();
-      const first = w.shots.find((s) => s.lead)!;
+      const first = w.shots.find((s) => s.prey) ?? w.shots[0]!;
       for (const s of w.shots) {
         s.vx = first.vx;
         s.vy = first.vy;

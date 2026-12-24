@@ -21,7 +21,7 @@ export const strength = (k: Boss, n: number, mode: Mode): number => {
   return first + more * Math.max(0, n / 5 - 1);
 };
 /** Points for each hit. */
-export const WORTH: Record<Mode, number> = { vanlig: 14, lett: 20 };
+export const WORTH: Record<Mode, number> = { vanlig: 28, lett: 40 };
 /** How much more a hit counts, when it is a good one. */
 export const prize = (a: Actor, mouth: boolean): number =>
   !a.boss || !mouth ? 1 : a.kind === 'snorre' ? 2 : a.kind === 'kong' && a.gag === 'inhale' ? 3 : 1;

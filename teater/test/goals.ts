@@ -546,7 +546,8 @@ it('somebody good wins all that can be won by shooting in a dozen runs', () => {
   const won: Partial<Record<FeatId, number>> = {},
     cast: string[] = [];
   for (let i = 1; i <= 12; i++)
-    play(i + 900, HANDS.keen, 'vanlig', 16, (w, e) => {
+    // (One who is quick, and one who takes the time: the quick one is done with the king before he can burp.)
+    play(i + 900, i % 2 ? HANDS.keen : HANDS.sure, 'vanlig', 16, (w, e) => {
       for (const k of w.felled) if (!cast.includes(k)) cast.push(k);
       w.felled.clear();
       for (const f of earned(

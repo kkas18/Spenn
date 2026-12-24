@@ -14,6 +14,11 @@ const is = (ok, what, more = '') => {
   );
 };
 const set = { lang: 'no', volume: 0.5, music: false, pull: 1, big: false, calm: false, buzz: true, gfx: 'auto' };
+/** Until what was thrown has landed, and the sling is loaded again whether it hit or not. */
+const land = async (g) => {
+  await g.pass(0.7);
+  await g.run(() => void (window.game.probe.wd.reload = 0));
+};
 const see = (g) =>
   g.run(() => {
     const p = window.game.probe,
@@ -144,7 +149,7 @@ if (part === 'run') {
     ['pointermove', 6, 'touch', 730, 1],
     ['pointerup', 6, 'touch', 730, 0],
   ]);
-  await g.pass(0.7);
+  await land(g);
   is(
     (await see(g)).shots === n1 + 1 && !(await see(g)).paused,
     'a finger nobody saw leave is not in the way of the next',
@@ -155,7 +160,7 @@ if (part === 'run') {
     ['pointermove', 1, 'mouse', 730, 1],
     ['pointermove', 1, 'mouse', 735, 0],
   ]);
-  await g.pass(0.7);
+  await land(g);
   is((await see(g)).shots === n1 + 2, 'a mouse button let go outside the page throws all the same', await see(g));
   await hand([
     ['pointerdown', 7, 'touch', 560, 1],
@@ -165,7 +170,7 @@ if (part === 'run') {
     const s = window.game.probe.wd.shots.at(-1);
     return s && { vy: s.vy, y: window.game.probe.wd.aim.y };
   });
-  await g.pass(0.7);
+  await land(g);
   is(
     (await see(g)).shots === n1 + 3 && quick?.y > 5,
     'a pull the phone only saw the ends of goes where it should',
@@ -201,7 +206,7 @@ if (part === 'run') {
   ]);
   is(await aims(), 'another finger, or the edge of a hand, does not take the aim away');
   await touch([['up', 11, 200, 730, 1]]);
-  await g.pass(0.7);
+  await land(g);
   is((await see(g)).shots === n2 + 1 && !(await see(g)).paused, 'and the first one throws', await see(g));
   await touch([['up', 13, 60, 860]]);
   await touch([['down', 14, 390, 840, 1]]);
@@ -211,7 +216,7 @@ if (part === 'run') {
     ['move', 15, 200, 640],
     ['up', 15, 200, 730],
   ]);
-  await g.pass(0.7);
+  await land(g);
   is((await see(g)).shots === n2 + 2 && !(await see(g)).paused, 'a hand that rests on the glass is not in the way', [
     n2,
     await see(g),
@@ -233,14 +238,15 @@ if (part === 'run') {
     ['up', 19, 260, 760],
     ['up', 18, 150, 600, 1],
   ]);
-  await g.pass(0.7);
+  await land(g);
   is(
     (await see(g)).shots === n2 + 3 && !(await see(g)).paused,
     'two that come down together, and one of them pulls: that is a throw',
     await see(g),
   );
-  // Children often pull upwards, towards the monster.
-  await g.pass(2.8);
+  // Children often pull upwards, towards the monster. (What is said about the buns may not come in between.)
+  await g.run(() => void window.game.saved.seen.push('bun'));
+  await g.pass(3.4);
   await pull(g, 206, 700, 230, 420);
   await g.pass(0.4);
   is(

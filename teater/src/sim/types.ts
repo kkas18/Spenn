@@ -4,7 +4,7 @@ import type { Creature } from '../actors/models';
 /** The rules of the play, without a picture. Lengths are metres on the
  *  stage, the floor is y 0, the slingshot stands at z 7 and the monsters come
  *  down in three rows further in, with painted scenery between them. */
-export type Food = 'tomat' | 'cherry' | 'pai' | 'iskrem' | 'melon' | 'chili' | 'rakett';
+export type Food = 'tomat' | 'cherry' | 'pai' | 'iskrem' | 'melon' | 'chili' | 'rakett' | 'gull';
 export type Mode = 'vanlig' | 'lett';
 /** What can go wrong with an act: the lamps go out, or there is a storm. */
 export type Twist = 'dark' | 'storm';
@@ -145,6 +145,7 @@ export interface Actor {
   bun: boolean;
   ko: boolean;
   small: boolean;
+  /** Only here to dance: gone when the show is over. */ extra: boolean;
   boss: boolean;
   rope: Rope | null;
   off: number;
@@ -152,6 +153,7 @@ export interface Actor {
   gag: Gag | null;
   gagT: number;
   nextGag: number;
+  /** What it does first of all (null: whatever comes to mind). */ debut: Gag | null;
   /** Tumbling through the air, and which way it faces (0 to the house). */
   angle: number;
   spin: number;
@@ -201,7 +203,10 @@ export interface Shot {
   home: number;
   prey: number;
   hit: number[];
-  lead: boolean;
+  /** Those thrown together: how many are still in the air, and has any of them hit something? (None: it cannot miss.) */ crew?: {
+    n: number;
+    hit: boolean;
+  };
   /** How the wind bends its way. */ ax: number;
   /** Where on the one aimed at the sight was (from its middle, in half widths and heights), when that is what counts and not where the food happens to land. */ lean?: [
     number,
@@ -293,6 +298,7 @@ export type Ev =
   | { t: 'gone'; id: number }
   | { t: 'score'; x: number; y: number; z: number; n: number; label?: Label; k?: number }
   | { t: 'miss' }
+  | { t: 'dry' } // let go of with nothing in the sling
   | { t: 'streak'; mult: number }
   | { t: 'grab'; id: number }
   | { t: 'stolen'; id: number }
@@ -331,7 +337,9 @@ export type Ev =
   | { t: 'peek'; id: number }
   | { t: 'laugh'; id: number }
   | { t: 'gag'; id: number; gag: Gag }
-  | { t: 'show'; on: boolean }
+  | { t: 'gold' } // so many hits in a row: a golden tomato is on its way
+  | { t: 'show'; on: true }
+  | { t: 'show'; on: false; n: number; score: number } // so many were sent off, for so many points
   | {
       t: 'clear';
       n: number;

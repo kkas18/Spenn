@@ -4,15 +4,57 @@ import type { Creature } from '../actors/models';
 import { boss, cast, doll, hangs, lower, perch, play, prize, strength, struck, sweep, WORTH } from './bosses';
 import { NEAR } from './lusken';
 import { HELP_LEVEL, kit, LEAD_LEVEL } from './day';
-import { Act, LANES, ROWS, setOf, twists, write } from './director';
-import { noPerks, PERK_IDS, PERKS } from './perks';
-import { BACK, BRIDGE, EDGE, EYE, HILL, PLATE, RUSH, SHOT_G, SIDE, SLING, STEP, tie, TOP, wide, WING } from './place';
+import { Act, setOf, twists, write } from './director';
+import { CALM, FANS, FROST, ICY, noPerks, PERK_IDS, PERKS, QUICK, REACH, SPLASH, TIGHT } from './perks';
+import {
+  BACK,
+  BRIDGE,
+  EDGE,
+  EYE,
+  HILL,
+  LANES,
+  PLATE,
+  ROWS,
+  RUSH,
+  SHOT_G,
+  SIDE,
+  SLING,
+  STEP,
+  tie,
+  TOP,
+  wide,
+  WING,
+} from './place';
+import { revue, room, SALVO, SHOW, SINGED, SPARK, Turn } from './revue';
 import type { Actor, Ev, Food, Gag, Label, Mode, PerkId, Rope, Scenery, Shot, Thing } from './types';
 
 export { BACK, EYE, HILL, PLATE, SLING, STEP, TOP };
 const G = 21,
   SWING = 17,
   BEHIND = HILL + 0.4;
+/** A hit has the sling ready the moment it lands. Without one it takes this long from the shot; and so near the end of
+ *  the wait a shot is remembered, and goes as soon as it can (seconds). */
+const LOAD = 1.15,
+  LOAD_EASY = 0.34,
+  KEEP = 0.35;
+/** So many hits in a row bring a golden tomato: it takes two, goes through what they hold up, and bursts over those
+ *  around (metres). */
+export const ROW = 10,
+  GILT = 1.3;
+/** So many in a row for each step up in what everything is worth, and the most it comes to. */
+const STAIR = 5,
+  TOPS = 5;
+/** What the audience gives for a hit: more for every one in a row, up to so many. What a miss costs. And how much more
+ *  easily it is pleased until it has seen a showtime (when a miss costs nothing either). */
+const CLAP = 0.6,
+  WARM = 0.1,
+  HOTTEST = 12,
+  SIGH = 0.035,
+  EAGER = 2.8;
+/** How much of its applause it has left so many acts after a showtime (in the same act: the first of these). */
+const REST = [0.15, 0.5, 1, 1.5];
+/** What some of them do before anything else. */
+const DEBUT: Partial<Record<Creature, Gag>> = { dusk: 'shield', klump: 'nap' };
 /** How near one that was knocked off must pass to be led into somebody, and how hard a push it takes to lose the grip. */
 const HELP = 0.4,
   LOSE = 3.6;
@@ -27,8 +69,6 @@ const CROWD = 32;
 const DRIFT = 1.8,
   BEND = 5,
   PULL = 4.6;
-/** How long food is in the air on its way to something this far off. */
-export const flight = (d: number): number => 0.3 + d * 0.0175;
 /** Where one can hide behind the hill and still be seen from the seats (the gong stands to the right). */
 const HIDES = [-2.35, -1.25, -0.15, 0.9];
 
@@ -72,6 +112,7 @@ export const FOOD: Record<Food, { r: number; dmg: number; kg: number }> = {
   melon: { r: 0.5, dmg: 2, kg: 3 },
   chili: { r: 0.18, dmg: 1, kg: 0.8 },
   rakett: { r: 0.2, dmg: 1, kg: 1.2 },
+  gull: { r: 0.27, dmg: 2, kg: 1.6 },
 };
 /** What they weigh, with Lodden as one. */
 export const MASS: Record<Creature, number> = {
@@ -125,6 +166,8 @@ export interface Snapshot {
   /** Since v9.1: which run it is (missions count from a run on), the day it belongs to (0: none), and what has been counted. */ no?: number;
   day?: number;
   tally?: Partial<Tally>;
+  /** Since v10: is it for somebody who has played before (a quicker beginning)? And golden tomatoes not thrown yet. */ brisk?: boolean;
+  gold?: number;
   /** Since v9.2: was the act to come asked for harder, and is there a sign to choose before it? */ dared?: boolean;
   pick?: boolean;
 }
@@ -146,6 +189,7 @@ export interface Tally {
   gulps: number;
   /** Shots that were aimed (not in showtime), and those of them that hit nothing. */ aimed: number;
   missed: number;
+  /** Golden tomatoes. */ gold: number;
 }
 export const noTally = (): Tally => ({
   far: 0,
@@ -163,6 +207,7 @@ export const noTally = (): Tally => ({
   gulps: 0,
   aimed: 0,
   missed: 0,
+  gold: 0,
 });
 
 export class World {
@@ -187,7 +232,12 @@ export class World {
   kos = 0;
   stolen = 0;
   shows = 0;
-  private showsNow = 0;
+  /** In which act the last one was. */ private showAt = 0;
+  /** The numbers still to come in this showtime, and what it has brought so far. */
+  private turns: Turn[] = [];
+  private bill = { n: 0, score: 0 };
+  /** What the rockets may still take from a boss in this showtime. */ private singe = 0;
+  /** Golden tomatoes that have been earned and not thrown yet. */ private gold = 0;
   /** For the missions and medals; which run this is, and the day it is the challenge of (0: an ordinary one). */
   tally = noTally();
   no = 0;
@@ -199,11 +249,13 @@ export class World {
   reload = 0;
   private wantShot = false;
   private since: Record<string, number> = {};
+  /** Did the last one that landed hit anything? */ private good = true;
   private twice = 0;
-  private echo: { t: number; x: number; y: number } | null = null;
+  private echo: { t: number; x: number; y: number; not: number } | null = null;
   next: Food = 'tomat';
   after: Food = 'tomat';
   /** The player asked to have the next act harder. */ dared = false;
+  /** Somebody who has played before: the first acts lose no time. */ brisk = false;
   /** How hard it blows (-1 .. 1, more than 0 to the right). In the dark the player holds the lamp: where it points on the play's own plane, and how wide it is. */
   wind = 0;
   readonly beam = { x: 0, y: 4.6, r: BEAM };
@@ -255,7 +307,7 @@ export class World {
     this.dice.seed(this.seed * 7919 + n * 104729);
     this.lobby = false;
     this.meets = null;
-    this.act = write(n, this.dice, this.mode, twists(n, this.seed, this.mode, this.dared), this.dared);
+    this.act = write(n, this.dice, this.mode, twists(n, this.seed, this.mode, this.dared), this.dared, this.brisk);
     this.wind = 0;
     this.black = this.gloom = false;
     this.held = 0;
@@ -274,7 +326,6 @@ export class World {
     this.actTime = 0;
     this.echo = null;
     this.reload = 0;
-    this.showsNow = 0;
     this.had = this.plate;
     for (const s of [1, -1]) this.things.push(this.thing('sekk', 2.28 * s, 6.12, -0.35, 0.44));
     this.things.push(this.thing('gong', 2.03, 1.21, -0.75, 0.54));
@@ -297,6 +348,7 @@ export class World {
     this.reload = 0;
     this.echo = null;
     this.show = 0;
+    this.gold += Number(this.next === 'gull') + Number(this.after === 'gull');
     this.next = this.after = 'tomat';
     this.aim.on = false;
   }
@@ -319,6 +371,8 @@ export class World {
       day: this.day,
       tally: { ...this.tally },
       ...(this.dared ? { dared: true } : {}),
+      ...(this.brisk ? { brisk: true } : {}),
+      ...(this.gold ? { gold: this.gold } : {}),
     };
   }
   static load(s: Snapshot): World {
@@ -338,6 +392,8 @@ export class World {
     w.tally = { ...noTally(), ...s.tally };
     w.shows = w.tally.shows;
     w.dared = s.dared === true;
+    w.brisk = s.brisk === true;
+    w.gold = clamp(Number(s.gold) || 0, 0, 2);
     return w;
   }
   /** Is every bun that was there when the act began there still? */
@@ -407,14 +463,20 @@ export class World {
   }
 
   get mult(): number {
-    return Math.min(5, 1 + Math.floor(this.streak / 6));
+    return Math.min(TOPS, 1 + Math.floor(this.streak / STAIR));
   }
+  /** How long until the sling is ready again if nothing is hit. (In Lett, and in front of the curtain, no longer than ever.) */
   get wait(): number {
-    return this.show > 0 ? 0.13 : (this.mode === 'lett' ? 0.34 : 0.4) * 0.84 ** this.perks.quick;
+    if (this.show > 0) return SALVO;
+    return (this.mode === 'lett' || this.lobby ? LOAD_EASY : LOAD) * QUICK ** this.perks.quick;
+  }
+  /** How long food is in the air on its way to something this far off. */
+  flight(d: number): number {
+    return (0.3 + d * 0.0175) * TIGHT ** this.perks.quick;
   }
   /** How slowly the world goes while somebody takes aim. */
   get calm(): number {
-    return this.aim.on && this.show <= 0 ? [1, 0.68, 0.46][this.perks.calm]! : 1;
+    return this.aim.on && this.show <= 0 ? CALM[this.perks.calm]! : 1;
   }
   /** (For the bosses too, as are the others below that are not private.) */
   ev(e: Ev): void {
@@ -627,7 +689,7 @@ export class World {
     const F = FOOD[this.next];
     if (a.hp - F.dmg - (a.frozen > 0 ? 1 : 0) > 0) return null;
     // Where it will be by the time the food is there.
-    const T = flight(Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z)),
+    const T = this.flight(Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z)),
       home = this.homing('tomat'),
       p = this.at(S.x, S.y, a.z),
       off = (at: number, v: number, r: number): number => (at - v * T * (1 - home)) / r;
@@ -644,7 +706,8 @@ export class World {
   release(): boolean {
     if (this.state !== 'play') return false;
     if (this.reload > 0) {
-      this.wantShot = this.reload < 0.24;
+      this.wantShot = this.reload < KEEP;
+      if (!this.wantShot) this.ev({ t: 'dry' });
       return false;
     }
     const S = this.sight;
@@ -652,28 +715,27 @@ export class World {
     this.fire(S.x, S.y);
     return true;
   }
-  private fire(x: number, y: number, again = false): void {
+  private fire(x: number, y: number): void {
     const [tx, ty, tz, prey, cut] = this.target(x, y),
-      food: Food = this.show > 0 ? 'rakett' : again ? 'tomat' : this.next,
-      vow = again ? null : this.omen();
-    if (!again) {
-      this.reload = this.wait;
-      this.shotsFired++;
-      this.wantShot = false;
-      if (this.show <= 0 && !this.lobby) this.tally.aimed++;
-      if (this.show <= 0) {
-        this.next = this.after;
-        this.after = this.draw();
-        const n = PERKS.twice.every![this.perks.twice - 1];
-        if (this.perks.twice && ++this.twice >= n!) {
-          this.twice = 0;
-          this.echo = { t: 0.13, x, y };
-        }
+      food: Food = this.show > 0 ? 'rakett' : this.next,
+      vow = this.omen();
+    this.reload = this.wait;
+    this.shotsFired++;
+    this.wantShot = false;
+    if (this.show <= 0) {
+      if (!this.lobby) this.tally.aimed++;
+      this.next = this.after;
+      this.after = this.draw();
+      const n = PERKS.twice.every![this.perks.twice - 1];
+      if (this.perks.twice && this.good && ++this.twice >= n!) {
+        this.twice = 0;
+        this.echo = { t: 0.13, x, y, not: prey || cut };
       }
     }
     const fan = food === 'cherry' ? (this.perks.cherry >= 3 ? [-2, -1, 0, 1, 2] : [-1, 0, 1]) : [0];
     const a = this.mode === 'lett' && prey ? this.find(prey) : undefined,
-      p = this.at(x, y, tz);
+      p = this.at(x, y, tz),
+      crew = { n: fan.length, hit: false };
     for (const f of fan) {
       const s = this.launch(
         food,
@@ -684,13 +746,31 @@ export class World {
         ty + (f ? 0.12 : 0),
         tz,
         f ? 0 : prey,
-        f === 0,
         prey > 0 || cut > 0,
       );
+      s.crew = crew;
       if (a && !f) s.lean = [clamp((p[0] - a.x) / a.rx, -1, 1), clamp((p[1] - a.y) / a.ry, -1, 1)];
       if (vow?.f.to && !f) s.vow = [vow.who.id, vow.f.to];
       if (cut && !f) s.cut = cut;
     }
+    if (food === 'rakett') this.salvo(x, y, prey);
+  }
+  /** A rocket never goes alone: one to each side of it, to somebody else if there is anybody. */
+  private salvo(x: number, y: number, prey: number): void {
+    const not = [prey, ...this.actors.filter((a) => a.boss).map((a) => a.id)];
+    for (const side of [-1, 1]) {
+      const o = this.nearest(clamp(x + side * 1.2, -2.6, 2.6), y, 0, 4.5, not),
+        [tx, ty, tz] = o ? [o.x, o.y, o.z] : [clamp(x + side * 1.3, -2.6, 2.6), y + 0.3, -1.5];
+      if (o) not.push(o.id);
+      this.launch('rakett', SLING.x, SLING.y, SLING.z, tx, ty, tz, o?.id ?? 0, !!o);
+    }
+  }
+  /** What the sling throws by itself: it goes for whoever is nearest to the one that was aimed at, and counts as no miss. */
+  private gift(x: number, y: number, not: number): void {
+    const o = this.lobby ? null : this.nearest(x, y, 0, 5, [not]),
+      [tx, ty, tz] = o ? [o.x, o.y, o.z] : this.target(x, y),
+      s = this.launch('tomat', SLING.x, SLING.y, SLING.z, tx, ty, tz, o?.id ?? 0, !!o);
+    if (o) s.home = 1;
   }
   private launch(
     food: Food,
@@ -701,10 +781,9 @@ export class World {
     ty: number,
     tz: number,
     prey: number,
-    lead: boolean,
     aimed: boolean,
   ): Shot {
-    const T = flight(Math.hypot(tx - x, ty - y, tz - z)) * (food === 'melon' ? 1.12 : 1),
+    const T = this.flight(Math.hypot(tx - x, ty - y, tz - z)) * (food === 'melon' ? 1.12 : 1),
       f = FOOD[food],
       p = this.perks,
       ax = food === 'rakett' ? 0 : this.bend;
@@ -726,7 +805,6 @@ export class World {
       home: this.homing(food),
       prey,
       hit: [],
-      lead,
       over: aimed ? tz + 0.9 : 99,
       to: aimed ? tz - 0.4 : tz + 0.05,
     };
@@ -734,15 +812,19 @@ export class World {
     this.ev({ t: 'shoot', id: s.id, food, tx, ty, tz });
     return s;
   }
-  /** The next in the crate: a special one if its turn has come. */
+  /** The next in the crate: a special one if its turn has come. It is hits that bring them: after a miss there is only more of the same. */
   private draw(): Food {
+    if (this.gold > 0) {
+      this.gold--;
+      return 'gull';
+    }
     let best: PerkId | null = null,
       over = -1;
     for (const k of ['melon', 'chili', 'ice', 'pie', 'cherry'] as const) {
       const lv = this.perks[k];
       if (!lv) continue;
       const n = PERKS[k].every![lv - 1]!,
-        c = (this.since[k] = (this.since[k] ?? n - 2) + 1);
+        c = (this.since[k] = (this.since[k] ?? n - 2) + (this.good ? 1 : 0));
       if (c >= n && c - n > over) {
         over = c - n;
         best = k;
@@ -771,15 +853,12 @@ export class World {
     if (this.echo && (this.echo.t -= h) <= 0) {
       const e = this.echo;
       this.echo = null;
-      if (this.state === 'play') this.fire(e.x, e.y, true);
+      if (this.state === 'play') this.gift(e.x, e.y, e.not);
     }
     if (this.show > 0) {
       this.show -= h;
-      if (this.show <= 0) {
-        this.show = 0;
-        this.applause = 0;
-        this.ev({ t: 'show', on: false });
-      }
+      if (this.show <= 0) this.curtsy();
+      else this.dance();
     } else if (this.state === 'play' && !this.lobby) this.applause = Math.max(0, this.applause - h * 0.006);
     if (!this.lobby) this.weather(h);
     const S = this.sight,
@@ -894,15 +973,13 @@ export class World {
       return;
     }
     // Over as soon as nobody is left who can do any harm: those already hit fall, see stars and are fetched while the applause begins.
-    const busy = this.act.cues.length > 0 || this.actors.some((a) => !a.ko || a.bun || (a.boss && a.phase !== 'exit'));
+    const busy =
+      this.show > 0 ||
+      this.act.cues.length > 0 ||
+      this.actors.some((a) => !a.ko || a.bun || (a.boss && a.phase !== 'exit'));
     this.quiet = busy ? 0 : this.quiet + h;
     if (this.quiet > 0.9) {
       this.state = 'clear';
-      if (this.show > 0) {
-        this.show = 0;
-        this.applause = 0;
-        this.ev({ t: 'show', on: false });
-      }
       const won = !this.act.dared || !this.whole ? null : this.full ? 'bonus' : 'bun';
       if (this.whole) this.tally.clean++;
       if (won === 'bun') {
@@ -926,17 +1003,67 @@ export class World {
       t.hp = 3;
       this.things.push(t);
     }
-    if (!act.cues.length) return;
-    const c = act.cues[0]!,
-      show = this.show > 0;
-    if ((on >= act.cap || this.actors.length > CROWD || (show && this.show < 0.8)) && !boss(c.kind)) return;
-    // An empty stage is filled at once, and in showtime everybody wants to be on.
-    this.cueT -= h * (show ? 9 : on === 0 ? 6 : on === 1 && !act.boss ? 1.7 : 1);
+    if (!act.cues.length || this.show > 0) return;
+    const c = act.cues[0]!;
+    if ((on >= act.cap || this.actors.length > CROWD) && !boss(c.kind)) return;
+    // An empty stage is filled at once.
+    this.cueT -= h * (on === 0 ? 6 : on === 1 && !act.boss ? 1.7 : 1);
     if (this.cueT > 0) return;
     act.cues.shift();
-    if (c.peek && !show) this.hide(c.kind, c.x);
+    if (c.peek) this.hide(c.kind, c.x);
     else this.enter(c.kind, c.x, c.n, c.row);
     if (act.cues.length) this.cueT = act.cues[0]!.gap;
+  }
+
+  /** All the lamps are lit. */
+  private party(): void {
+    this.show = SHOW;
+    this.shows++;
+    this.showAt = this.act.n;
+    this.tally.shows++;
+    this.turns = revue(this.seed + this.shows * 17, this.act.n);
+    this.bill = { n: 0, score: 0 };
+    this.singe = SINGED * (this.actors.find((a) => a.boss)?.max ?? 0);
+    this.ev({ t: 'show', on: true });
+    for (const a of this.actors) a.gag = null;
+  }
+  /** What showtime takes from a boss: a little at a time, by rockets or by those who tumble into him, and all in all no more than a part of him. */
+  private scorch(n: number): number {
+    const d = Math.min(n * SPARK, this.singe);
+    this.singe -= d;
+    return d;
+  }
+  /** The next number comes on when it is time, and rockets go for as long as one points. */
+  private dance(): void {
+    const q = this.turns[0];
+    if (q && q.t <= SHOW - this.show) {
+      const on = this.actors.filter((a) => !a.ko).length;
+      if (room(on, this.actors.length, q.n)) {
+        this.turns.shift();
+        this.enter(q.kind, q.x, q.n, q.row, q.y);
+      }
+    }
+    if (this.aim.on && this.reload <= 0 && this.state === 'play') {
+      const S = this.sight;
+      this.fire(S.x, S.y);
+    }
+  }
+  /** The show is over. Those who only came to dance are gone in a puff. */
+  private curtsy(): void {
+    this.show = 0;
+    this.applause = 0;
+    this.turns = [];
+    for (const a of this.actors) {
+      if (!a.extra || a.ko) continue;
+      a.ko = true;
+      a.phase = 'exit';
+      a.exit = 'poof';
+      a.rope = null;
+      a.t = 0;
+      a.vx = a.vy = a.vz = 0;
+      this.ev({ t: 'exit', id: a.id });
+    }
+    this.ev({ t: 'show', on: false, ...this.bill });
   }
 
   /** Behind the hill, waiting to pop up. */
@@ -957,7 +1084,8 @@ export class World {
     this.met.add(kind);
     this.ev({ t: 'enter', id: a.id, first });
   }
-  private enter(kind: Creature, x: number, n = 1, row = 0): void {
+  /** `down`: only to dance, and so far down (the middle of the uppermost). */
+  private enter(kind: Creature, x: number, n = 1, row = 0, down = 0): void {
     const rope: Rope | null =
       kind === 'flaks' || kind === 'dusk' || kind === 'snorre' || kind === 'lusken'
         ? null
@@ -970,14 +1098,19 @@ export class World {
               kind === 'slenga' ? 0.3 : boss(kind) ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.act.n, 8) * 0.012),
             tick: 0,
           };
-    const low = this.show > 0 ? this.dice.f(4.4, 7.2) : 0;
     for (let i = 0; i < n; i++) {
       const a = this.make(kind, x, row, false);
       if (i) a.z = this.actors[this.actors.length - 1]!.z;
       a.rope = rope;
       a.off = i * 0.98;
-      a.nextGag = this.dice.f(1.6, 3.6);
-      if (!a.boss) a.rush = this.show > 0 ? low : 8.3;
+      a.debut = DEBUT[kind] ?? null;
+      a.nextGag = a.debut ? this.dice.f(0.1, 0.7) : this.dice.f(1.6, 3.6);
+      if (!a.boss) a.rush = down || 8.3;
+      if (down) {
+        a.extra = true;
+        a.hp = a.max = 1;
+        a.pan = false;
+      }
       if (rope) {
         rope.len = Math.max(rope.len, 0.9);
         this.hangAt(a);
@@ -985,7 +1118,7 @@ export class World {
         a.phase = kind === 'flaks' ? 'fly' : 'float';
         a.y = 9.9;
         a.a = this.dice.f(6.28);
-        a.b = kind === 'flaks' ? (this.show > 0 ? Math.max(low, 5.4) : 8.6 - this.dice.f(1.4)) : x;
+        a.b = kind === 'flaks' ? 8.6 - this.dice.f(1.4) : x;
       }
       if (kind === 'flaks') a.x = a.vx = 0;
       if (kind === 'snorre') {
@@ -1000,8 +1133,8 @@ export class World {
         a.vx = 0;
       }
       this.actors.push(a);
-      const first = !this.met.has(kind);
-      this.met.add(kind);
+      const first = !down && !this.met.has(kind);
+      if (!down) this.met.add(kind);
       this.ev({ t: 'enter', id: a.id, first: first && i === 0 });
       if (kind === 'abra' && rope) {
         rope.len = this.dice.f(1.6, 3.4) + 0.6;
@@ -1047,6 +1180,7 @@ export class World {
       bun: false,
       ko: false,
       small,
+      extra: false,
       boss: chief,
       rope: null,
       off: 0,
@@ -1054,6 +1188,7 @@ export class World {
       gag: null,
       gagT: 0,
       nextGag: 3,
+      debut: null,
       angle: 0,
       spin: 0,
       yaw: 0,
@@ -1065,7 +1200,7 @@ export class World {
       hurt: 9,
       aimed: 0,
       lit: 0,
-      a: chief ? 4.5 : d.f(2.5, 5),
+      a: chief ? 4.5 : d.f(0.4, 1.4), // they show what they can as soon as they are seen
       b: 0,
       held: null,
       exit: d.pick(['trap', 'trap', 'hook', 'poof'] as const),
@@ -1104,7 +1239,9 @@ export class World {
     return (
       CAST[a.kind].pace *
       1.34 *
-      (1 + 0.1 * (n - 1) + 0.11 * late(5) + 0.05 * late(9) + 0.1 * late(18)) *
+      (1 + 0.1 * (n - 1) + 0.15 * late(5) + 0.07 * late(9) + 0.1 * late(18)) *
+      // (By now one has every upgrade there is, and they have no more to add but speed.)
+      (1 + 0.07 * late(22)) *
       (this.mode === 'lett' ? 0.62 : 1)
     );
   }
@@ -1136,7 +1273,7 @@ export class World {
     }
     if (this.still(a)) return;
     if (a.kind === 'blekk' && a.y < 8.4 && a.y > 1.6 && !a.gag && (a.a -= h) < 0) {
-      a.a = this.dice.f(6, 8.5);
+      a.a = this.dice.f(7, 10);
       this.setGag(a, 'puff', 1.25);
       a.face = 'angry';
       return;
@@ -1152,7 +1289,8 @@ export class World {
     }
     if (a.gag || (a.nextGag -= h) > 0 || a.y > 8.7 || a.y - a.foot < 1.4) return;
     a.nextGag = this.dice.f(2.6, 5.2);
-    const g = this.dice.pick(GAGS[a.kind]);
+    const g = a.debut ?? this.dice.pick(GAGS[a.kind]);
+    a.debut = null;
     this.setGag(a, g, g === 'nap' ? 2.6 : g === 'shield' ? 1.7 : g === 'swing' ? 2.4 : this.dice.f(1.2, 1.9));
     a.face =
       (
@@ -1612,7 +1750,7 @@ export class World {
     a.bun = false;
     this.plate++;
     this.tally.saved++;
-    const b = this.earn(25 * this.mult);
+    const b = this.earn(50 * this.mult);
     this.please(0.08);
     this.ev({ t: 'saved', id: a.id, x: a.x, y: a.y + a.ry, z: a.z });
     this.ev({ t: 'score', x: a.x, y: a.y + 1.2, z: a.z, n: b, label: 'saved' });
@@ -1912,16 +2050,29 @@ export class World {
     if (s.t > 3 || s.z > 9) this.miss(s);
   }
   private gone(s: Shot): void {
+    const c = s.id > 0 ? s.crew : undefined;
     s.id = -Math.abs(s.id);
+    if (c) {
+      c.n--;
+      c.hit ||= s.hit.length > 0;
+    }
     if (!s.hit.length) s.hit.push(0);
   }
+  /** It has landed on nobody. Those thrown together have missed when all of them have. */
   private miss(s: Shot): void {
-    const empty = !s.hit.length;
     if (s.food === 'rakett') this.ev({ t: 'boom', food: s.food, x: s.x, y: s.y, z: s.z, r: 1 });
     this.gone(s);
-    if (!empty || !s.lead || s.food === 'rakett' || this.show > 0) return;
-    if (this.streak >= 6) this.ev({ t: 'streak', mult: 1 });
+    const c = s.crew;
+    if (!c || c.hit || c.n > 0 || s.food === 'rakett' || this.show > 0) return;
+    // Somebody else was quicker with the one that was aimed at: that is nobody's fault.
+    if (s.prey && (this.find(s.prey)?.ko ?? true)) {
+      this.ready();
+      return;
+    }
+    if (this.mult > 1) this.ev({ t: 'streak', mult: 1 });
     this.streak = 0;
+    this.good = false;
+    if (this.mode === 'vanlig' && this.shows) this.applause = Math.max(0, this.applause - SIGH);
     if (!this.lobby) this.tally.missed++;
     this.ev({ t: 'miss' });
     // The nearest ones think that was very funny.
@@ -1985,7 +2136,7 @@ export class World {
       s.hit.push(-a.id);
       this.tally.rope++;
       this.ev({ t: 'cut', ids: l.map((o) => o.id), food: s.food, x, y: s.y, z: a.z });
-      this.hitOk(0.03);
+      this.hitOk(0.03, s.food);
       if (l.length > 1) this.tally.most = Math.max(this.tally.most, l.length);
       l.forEach((o, i) => {
         const vx = o.vx * 0.35;
@@ -2017,7 +2168,8 @@ export class World {
     const stop = (): void => {
       if (!s.pierce) this.gone(s);
     };
-    if (a.umbrella && a.gag === 'shield' && s.food !== 'melon' && s.food !== 'rakett' && a.phase === 'float') {
+    const gilt = s.food === 'gull';
+    if (a.umbrella && a.gag === 'shield' && s.food !== 'melon' && s.food !== 'rakett' && !gilt && a.phase === 'float') {
       this.ev({ t: 'block', id: a.id, food: s.food, x: s.x, y: s.y, z: s.z, by: 'umbrella' });
       this.gone(s);
       this.ev({ t: 'laugh', id: a.id });
@@ -2032,6 +2184,7 @@ export class World {
       a.a <= 0 &&
       !a.ko &&
       !s.pierce &&
+      !gilt &&
       a.gag !== 'laugh' &&
       a.gag !== 'tease'
     ) {
@@ -2043,7 +2196,7 @@ export class World {
       this.points(a, 'caught', 0);
       return;
     }
-    if (a.pan && s.food !== 'rakett') {
+    if (a.pan && s.food !== 'rakett' && !gilt) {
       a.pan = false;
       a.hurt = 0;
       const p = this.thing('panne', a.x, a.y + a.ry, a.z + 0.2, 0.42);
@@ -2054,7 +2207,7 @@ export class World {
       this.things.push(p);
       this.ev({ t: 'block', id: a.id, food: s.food, x: s.x, y: s.y, z: s.z, by: 'pan' });
       this.points(a, 'pan', 0.4);
-      this.hitOk(0.015);
+      this.hitOk(0.015, s.food);
       a.face = 'wow';
       a.gag = null;
       this.push(a, dir, 0.5 * kg);
@@ -2079,15 +2232,16 @@ export class World {
       mouth,
       s.vow?.[0] === a.id ? s.vow[1] : 0,
     );
-    if (s.food === 'pai') this.blast(s, [0, 1.25, 1.6, 2.0][this.perks.pie]!, a);
-    if (s.food === 'rakett') this.blast(s, 1.0, a);
+    if (s.food === 'pai') this.blast(s, SPLASH[this.perks.pie]!, a);
+    if (s.food === 'rakett') this.blast(s, 1.15, a);
+    if (gilt) this.blast(s, GILT, a);
     if (s.food === 'iskrem') {
-      const r = [0, 1.2, 1.6, 2.1][this.perks.ice]!;
+      const r = FROST[this.perks.ice]!;
       for (const o of this.actors)
         if ((o !== a || o.doll) && this.solid(o) && !o.ko && this.gap(o, s.x, s.y, s.z) < r + o.rx) this.chill(o);
     }
     if (s.bounce > 0 && s.id > 0) {
-      const n = this.nearest(s.x, s.y, s.z, 4.2, s.hit);
+      const n = this.nearest(s.x, s.y, s.z, REACH, s.hit);
       if (n) {
         s.bounce--;
         const d = Math.hypot(n.x - s.x, n.y - s.y, (n.z - s.z) * 0.6),
@@ -2122,7 +2276,13 @@ export class World {
   private blast(s: Shot, r: number, not: Actor | null): void {
     this.ev({ t: 'boom', food: s.food, x: s.x, y: s.y, z: s.z, r });
     for (const o of this.actors)
-      if (o !== not && this.solid(o) && !s.hit.includes(o.id) && this.gap(o, s.x, s.y, s.z) < r + o.rx * 0.6) {
+      if (
+        o !== not &&
+        this.solid(o) &&
+        !s.hit.includes(o.id) &&
+        !(o.ko && this.show > 0) && // (so many go off then: those that fall are left to fall)
+        this.gap(o, s.x, s.y, s.z) < r + o.rx * 0.6
+      ) {
         s.hit.push(o.id);
         this.strike(
           o,
@@ -2139,7 +2299,7 @@ export class World {
   }
   private chill(a: Actor): void {
     if (a.boss) return;
-    a.frozen = 2.6 + this.perks.ice * 0.4;
+    a.frozen = ICY[this.perks.ice]!;
     a.gag = null;
     a.held = null;
     this.ev({ t: 'freeze', id: a.id });
@@ -2183,13 +2343,13 @@ export class World {
       a.vx = clamp((-hx * 3.4 * kg) / mass(a) ** 0.5, -5, 5);
       a.spin = -a.spin * 1.2 || 6;
       this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: 1, ko: false, power: 0.8 });
-      this.points(a, 'air', 1 + a.air, a.air + 1);
-      this.hitOk(0.024);
+      this.points(a, 'air', this.show > 0 ? 1 : 1 + a.air, a.air + 1);
+      this.hitOk(0.024, food);
       return;
     }
     // A doll is of wood: that only sets it swinging. What is heavy enough tears it off, threads and all.
     if (a.doll) {
-      if (food !== 'melon' && food !== 'rakett') {
+      if (food !== 'melon' && food !== 'rakett' && food !== 'gull') {
         a.hurt = 0;
         a.doll.held = Math.max(a.doll.held, 0.35);
         this.push(a, dir, 0.6 * kg);
@@ -2215,6 +2375,7 @@ export class World {
       this.ev({ t: 'block', id: a.id, food, x, y, z, by: 'pan' });
     }
     if (mouth) this.tally.mouth++;
+    if (a.boss && food === 'rakett') dmg = this.scorch(dmg);
     a.hp -= dmg;
     a.hurt = 0;
     if (a.held) {
@@ -2234,14 +2395,14 @@ export class World {
       ko,
       power: (ko ? 1.2 : 1) * clamp((kg / mass(a)) ** 0.3, 0.7, 1.3),
     });
-    this.hitOk(mouth ? 0.045 : 0.024);
+    this.hitOk(mouth ? 0.045 : 0.024, food);
     if (a.boss) {
       this.ev({
         t: 'score',
         x,
         y: y + 0.6,
         z,
-        n: this.earn(WORTH[this.mode] * this.mult * dmg),
+        n: this.earn(Math.round(WORTH[this.mode] * this.mult * dmg)),
         ...(mouth && !ko ? { label: 'mouth' as Label } : {}),
       });
       struck(this, a, dmg, mouth, dir);
@@ -2291,6 +2452,7 @@ export class World {
   earn(n: number): number {
     const p = n * (this.act.dared ? 2 : 1);
     this.score += p;
+    if (this.show > 0) this.bill.score += p;
     return p;
   }
   /** Whoever hangs further in is worth more. */
@@ -2309,32 +2471,38 @@ export class World {
         ...(n ? { k: n } : {}),
       });
   }
-  private hitOk(clap: number): void {
+  /** A golden one: next in line at once, if there is only an ordinary one there. */
+  private gild(): void {
+    this.tally.gold++;
+    if (this.after === 'tomat') this.after = 'gull';
+    else this.gold = Math.min(2, this.gold + 1);
+    this.ev({ t: 'gold' });
+  }
+  /** The next one lies in the sling already. */
+  private ready(): void {
+    this.good = true;
+    // (Rockets keep time: see SALVO.)
+    if (this.show <= 0) this.reload = Math.min(this.reload, 0.02);
+  }
+  private hitOk(clap: number, food?: Food): void {
     const m = this.mult;
-    this.streak++;
     this.hits++;
+    // Rockets find their way by themselves: what one brings along into a showtime is what one takes out of it. (The last of them land when it is over.)
+    if (this.show > 0 || food === 'rakett') return;
+    this.ready();
+    this.streak++;
     this.bestStreak = Math.max(this.bestStreak, this.streak);
     if (this.mult > m) this.ev({ t: 'streak', mult: this.mult });
-    this.please(clap);
+    if (this.streak % ROW === 0 && !this.lobby) this.gild();
+    this.please(clap * (1 + WARM * Math.min(this.streak, HOTTEST)));
   }
   please(k: number): void {
     if (this.show > 0 || this.state !== 'play') return;
-    this.applause = Math.min(
-      1,
-      this.applause +
-        (k * (this.shows ? 1 : 1.7) * (1 + 0.28 * this.perks.fans) * (this.mode === 'lett' ? 1.15 : 1)) /
-          ((1 + 0.09 * (this.act.n - 1)) * (1 + 0.8 * this.showsNow)),
-    );
-    // All the lamps are lit: showtime, if there are enough left to make a show of. If not, it waits for the next act.
-    if (this.applause >= 1 && this.more >= 4) {
-      this.show = 6.5;
-      this.cueT = Math.min(this.cueT, 0.3);
-      this.shows++;
-      this.showsNow++;
-      this.tally.shows++;
-      this.ev({ t: 'show', on: true });
-      for (const a of this.actors) a.gag = null;
-    }
+    const since = this.shows ? REST[Math.min(REST.length - 1, this.act.n - this.showAt)]! : EAGER,
+      own = (1 + FANS * this.perks.fans) * (this.mode === 'lett' ? 1.15 : 1);
+    this.applause = Math.min(1, this.applause + (k * CLAP * since * own) / (1 + 0.09 * (this.act.n - 1)));
+    // All the lamps are lit: showtime. (If the act is as good as over, it waits for the next one.)
+    if (this.applause >= 1 && this.more >= 2) this.party();
   }
 
   /** Loses its grip, and sets off the way it was knocked. Whatever it had goes with it. */
@@ -2346,8 +2514,7 @@ export class World {
     a.chain = Math.max(a.chain, chain);
     a.gag = null;
     a.held = null;
-    this.kos++;
-    if (!CAST[a.kind].guest) this.felled.add(a.kind);
+    this.downed(a);
     if (a.boss) this.tally.kings++;
     a.vx = clamp(a.vx * 0.35, -2, 2) + dir * (wasHang ? 0.8 : 1.6);
     a.vy = a.boss ? 1.2 : wasHang ? 3.0 : 5.4;
@@ -2392,6 +2559,7 @@ export class World {
     for (const s of [1, -1]) {
       const b = this.make('gele', a.x + s * 0.3, 0, true);
       b.suit = a.suit;
+      b.extra = a.extra;
       b.y = a.y;
       b.z = a.z;
       b.hp = b.max = 1;
@@ -2404,7 +2572,11 @@ export class World {
       this.ev({ t: 'enter', id: b.id, first: false });
     }
     this.leave(a);
+    this.downed(a);
+  }
+  private downed(a: Actor): void {
     this.kos++;
+    if (this.show > 0) this.bill.n++;
     if (!CAST[a.kind].guest) this.felled.add(a.kind);
   }
 
@@ -2427,12 +2599,24 @@ export class World {
         a.took++;
         this.tally.knock++;
         this.tally.most = Math.max(this.tally.most, a.chain + 1);
-        o.hp -= heavy(a) || a.hot > 0 ? 3 : 1;
+        const n = heavy(a) || a.hot > 0 ? 3 : 1,
+          dmg = o.boss && (this.show > 0 || a.extra) ? this.scorch(n) : n;
+        o.hp -= dmg;
         o.pan = false;
         o.hurt = 0;
         this.ev({ t: 'knock', id: o.id, by: a.id, chain: a.chain });
         this.please(0.01 + 0.005 * a.chain);
-        this.points(o, 'chain', o.hp <= 0 ? 1 + a.chain * 0.5 : 0.5, a.chain + 1);
+        if (o.boss && o.hp > 0)
+          this.ev({
+            t: 'score',
+            x: o.x,
+            y: o.y + o.ry + 0.25,
+            z: o.z,
+            n: this.earn(Math.round(WORTH[this.mode] * this.mult * dmg)),
+            label: 'chain',
+            k: a.chain + 1,
+          });
+        else this.points(o, 'chain', o.hp <= 0 ? 1 + a.chain * 0.5 : 0.5, a.chain + 1);
         // What one of them loses the other gets, shared by what they weigh.
         const side = Math.sign(o.x - a.x) || 1,
           ma = mass(a),
@@ -2542,10 +2726,12 @@ export class World {
       t.state = 'fall';
       t.vy = 0;
       t.t = 0;
+      this.ready();
     }
     if (t.kind === 'gong') {
       t.t = 0;
       if (this.gongRest <= 0) {
+        this.ready();
         this.gongRest = 11;
         this.hush = 2.3;
         this.ev({ t: 'gong' });
@@ -2558,10 +2744,10 @@ export class World {
     }
     if (t.kind === 'pinata') {
       t.vx += clamp(t.x - s.x, -0.3, 0.3) * 6 + 0.8 * this.dice.sign();
-      this.hitOk(0.015);
+      this.hitOk(0.015, s.food);
       if ((t.hp -= s.dmg) <= 0) {
         this.please(0.14);
-        this.ev({ t: 'score', x: t.x, y: t.y + 0.5, z: t.z, n: this.earn(60 * this.mult) });
+        this.ev({ t: 'score', x: t.x, y: t.y + 0.5, z: t.z, n: this.earn(120 * this.mult) });
         this.ev({ t: 'thing', id: t.id, what: 'break', x: t.x, y: t.y, z: t.z });
         t.state = 'gone';
       }

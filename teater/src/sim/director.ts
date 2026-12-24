@@ -2,6 +2,7 @@ import { Dice } from '../core/math';
 import { CAST } from '../actors/cast';
 import type { Creature } from '../actors/models';
 import { bossOf, isBoss } from './bosses';
+import { LANES, ROWS } from './place';
 import type { Mode, Twist } from './types';
 export { bossOf, isBoss };
 
@@ -26,13 +27,6 @@ export interface Act {
   dared: boolean;
 }
 
-export const LANES = [-2.15, -1.1, 0, 1.1, 2.15];
-/** The rows: how far in, and how much wider apart they hang there (so the lanes look the same from the seats). */
-export const ROWS = [
-  { z: 0.3, wide: 0.98 },
-  { z: -1.9, wide: 1.09 },
-  { z: -4.6, wide: 1.26 },
-] as const;
 /** Those who like to hide behind the scenery. */
 export const PEEKERS: readonly Creature[] = ['lodden', 'klump', 'prikk', 'gele'];
 /** The set changes every other act; the king always has his castle, and Lusken comes at night. */
@@ -124,7 +118,9 @@ const COST: Partial<Record<Creature, number>> = {
   abra: 2.6,
 };
 
-export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = [], dared = false): Act {
+/** How much of the waiting in the first acts is left for somebody who knows them. */
+const BRISK = 0.5;
+export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = [], dared = false, brisk = false): Act {
   const easy = mode === 'lett',
     cap = Math.min(easy ? 5 : 11, (easy ? 2 : 4) + Math.floor(n / 2));
   const cue = (kind: Creature, gap: number, lane: number, row: number, k = 1): Cue => {
@@ -161,7 +157,7 @@ export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = 
   };
   if (FIRST[n])
     return act(
-      FIRST[n]!.map(([k, g, l, r, m]) => cue(k, g * 1.2, l, r, m)),
+      FIRST[n]!.map(([k, g, l, r, m]) => cue(k, g * (brisk ? BRISK : 1.2), l, r, m)),
       false,
       n >= 2,
     );

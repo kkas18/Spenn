@@ -32,3 +32,11 @@ export const BACK = -7.5,
 export const RUSH = 8;
 /** Things look smaller further in: how much wider the stage is there than at z 0. */
 export const wide = (z: number): number => (EYE.z - z) / EYE.z;
+/** Where they hang, from left to right. */
+export const LANES = [-2.15, -1.1, 0, 1.1, 2.15];
+/** The rows: how far in, and how much wider apart they hang there (so the lanes look the same from the seats). */
+export const ROWS = [
+  { z: 0.3, wide: 0.98 },
+  { z: -1.9, wide: 1.09 },
+  { z: -4.6, wide: 1.26 },
+] as const;

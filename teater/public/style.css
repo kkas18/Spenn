@@ -342,6 +342,10 @@ p {
 .hint.mid {
   bottom: calc(var(--bottom) + 37.5%);
 }
+/* Between the stage and the slingshot, for what is about the food: it must not lie on top of it. */
+.hint.rail {
+  bottom: calc(var(--bottom) + 20.6%);
+}
 .hint.high {
   bottom: auto;
   top: 30%;

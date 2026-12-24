@@ -45,6 +45,8 @@ const W = {
   choose: ['Skyt på skiltet du vil ha', 'Shoot the sign you want'],
   chooseEasy: ['Trykk på skiltet du vil ha', 'Tap the sign you want'],
   show: ['Showtime!', 'Showtime!'],
+  showHow: ['Hold fingeren på scenen!', 'Keep your finger on the stage!'],
+  showEnd: ['{n} monstre!', '{n} monsters!'],
   wipe: ['Tørk av med fingeren!', 'Wipe it off with your finger!'],
   fresh: ['Ny på scenen', 'New on stage'],
   stolen: ['Stjålet!', 'Stolen!'],
@@ -66,6 +68,8 @@ const W = {
   ],
   hintPull: ['Dra ned og slipp', 'Pull down and let go'],
   hintTap: ['Trykk på monsteret', 'Tap the monster'],
+  hintWait: ['Bom! Vent til maten ligger i spretterten.', 'Missed! Wait until the food is in the sling.'],
+  hintGold: ['Ti på rad! Gulltomaten sprenger alle rundt.', 'Ten in a row! The golden tomato blasts everyone around.'],
   hintBun: ['Pass på bollene! Treff tyven før den rekker ut.', 'Mind the buns! Hit the thief before it gets out.'],
   language: ['Språk', 'Language'],
   sound: ['Lyd', 'Sound'],
@@ -94,8 +98,12 @@ const W = {
     'Monsters that reach the floor go for the buns. Hit them before they leave the stage and the bun comes back.',
   ],
   how3: [
-    'Treff på rad gir flere poeng. Lampene nederst viser applausen: når alle lyser, er det showtime.',
-    'Hits in a row score more. The lamps in front show the applause: when all are lit, it is showtime.',
+    'Lampene nederst viser applausen: når alle lyser, er det showtime. Hold fingeren på scenen, så går det raketter av seg selv.',
+    'The lamps in front show the applause: when all are lit, it is showtime. Keep a finger on the stage and rockets go by themselves.',
+  ],
+  how10: [
+    'Treffer du, er spretterten klar med en gang. Bommer du, må du vente litt. Treff på rad gir flere poeng, og ti på rad gir en gulltomat.',
+    'Hit, and the slingshot is ready at once. Miss, and you wait a little. Hits in a row score more, and ten in a row bring a golden tomato.',
   ],
   how4: [
     'Prøv alt på scenen: sandsekker, gong, måne og teppe.',
@@ -243,39 +251,50 @@ const PERK: Record<PerkId, { name: [string, string]; text: (l: number) => [strin
     name: ['Cherrytomater', 'Cherry tomatoes'],
     text: (l) =>
       l === 1
-        ? ['Hvert tredje skudd er tre på én gang', 'Every third shot is three at once']
+        ? ['Hvert tredje treff gir tre på én gang', 'Every third hit brings three at once']
         : l === 2
-          ? ['Annethvert skudd er tre på én gang', 'Every other shot is three at once']
+          ? ['Annethvert treff gir tre på én gang', 'Every other hit brings three at once']
           : ['Fem tomater på én gang', 'Five tomatoes at once'],
   },
   pie: {
     name: ['Kremkake', 'Cream pie'],
     text: (l) =>
       l === 1
-        ? ['Hvert fjerde skudd treffer alle i nærheten', 'Every fourth shot hits everyone nearby']
+        ? [
+            'Hvert tredje treff gir en kake som når alle rundt',
+            'Every third hit brings a pie that hits everyone nearby',
+          ]
         : l === 2
-          ? ['Kremen spruter lenger', 'The cream splashes further']
-          : ['Enda mer krem, og oftere', 'More cream still, and more often'],
+          ? ['Kommer oftere, og kremen spruter lenger', 'Comes more often, and splashes further']
+          : ['Kremen spruter enda lenger', 'The cream splashes further still'],
   },
   ice: {
     name: ['Iskrem', 'Ice cream'],
     text: (l) =>
       l === 1
-        ? ['Hvert femte skudd fryser dem du treffer', 'Every fifth shot freezes those it hits']
-        : ['Fryser flere, lenger og oftere', 'Freezes more of them, longer and more often'],
+        ? ['Hvert tredje treff gir is som fryser alle rundt', 'Every third hit brings ice that freezes all nearby']
+        : l === 2
+          ? ['Fryser flere, og lenger', 'Freezes more of them, for longer']
+          : ['Kommer oftere, og fryser enda flere', 'Comes more often, and freezes even more'],
   },
   melon: {
     name: ['Vannmelon', 'Watermelon'],
     text: (l) =>
       l === 1
-        ? ['Hvert sjette skudd ruller tvers igjennom alle', 'Every sixth shot ploughs through everyone']
+        ? [
+            'Hvert fjerde treff gir en som ruller tvers igjennom',
+            'Every fourth hit brings one that ploughs right through',
+          ]
         : ['Kommer oftere', 'Comes more often'],
   },
   chili: {
     name: ['Chili', 'Chilli'],
     text: (l) =>
       l === 1
-        ? ['Hvert sjette skudd gjør monsteret til en rakett', 'Every sixth shot turns the monster into a rocket']
+        ? [
+            'Hvert fjerde treff gir chili: monsteret blir en rakett',
+            'Every fourth hit, chilli makes a monster a rocket',
+          ]
         : ['Oftere, og raketten flyr lenger', 'More often, and the rocket flies longer'],
   },
   bounce: {
@@ -286,8 +305,11 @@ const PERK: Record<PerkId, { name: [string, string]; text: (l: number) => [strin
         : [`Spretter videre til ${l} monstre`, `Bounces on to ${l} monsters`],
   },
   quick: {
-    name: ['Raske fingre', 'Quick fingers'],
-    text: () => ['Spretterten er klar mye før', 'The slingshot is ready much sooner'],
+    name: ['Stram strikk', 'Tight rubber'],
+    text: () => [
+      'Maten flyr raskere, og du venter kortere etter en bom',
+      'Food flies faster, and you wait less after a miss',
+    ],
   },
   calm: {
     name: ['Rolig hånd', 'Steady hand'],
@@ -314,8 +336,8 @@ const PERK: Record<PerkId, { name: [string, string]; text: (l: number) => [strin
   twice: {
     name: ['Dobbeltskudd', 'Double shot'],
     text: (l) => [
-      `Hvert ${['femte', 'fjerde', 'tredje'][l - 1]} skudd får en tomat på kjøpet`,
-      `Every ${['fifth', 'fourth', 'third'][l - 1]} shot brings a second tomato`,
+      `Hvert ${['femte', 'fjerde', 'tredje'][l - 1]} treff gir en ekstra tomat som sikter selv`,
+      `Every ${['fifth', 'fourth', 'third'][l - 1]} hit brings a tomato that aims by itself`,
     ],
   },
 };
@@ -451,7 +473,7 @@ export const dayName = (day: number, short = false): string => {
   return s[0]!.toUpperCase() + s.slice(1);
 };
 /** What is shouted. */
-export const SHOUT: Record<'laugh' | 'tease' | 'ouch' | 'moon' | 'splash', [string[], string[]]> = {
+export const SHOUT: Record<'laugh' | 'tease' | 'ouch' | 'moon' | 'splash' | 'gold', [string[], string[]]> = {
   laugh: [
     ['HA HA!', 'HI HI!', 'HÆ HÆ!'],
     ['HA HA!', 'HEE HEE!', 'HEH!'],
@@ -472,6 +494,7 @@ export const SHOUT: Record<'laugh' | 'tease' | 'ouch' | 'moon' | 'splash', [stri
     ['SPLASJ!', 'SMASK!', 'KLASK!'],
     ['SPLAT!', 'SQUISH!', 'SMACK!'],
   ],
+  gold: [['GULLTOMAT!'], ['GOLDEN TOMATO!']],
 };
 export const shout = (k: keyof typeof SHOUT): string => {
   const l = SHOUT[k][lang === 'no' ? 0 : 1];
