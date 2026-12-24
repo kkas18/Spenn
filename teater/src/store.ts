@@ -254,6 +254,14 @@ export function mend(x: unknown): Saved {
     d.look = { gpu: l.gpu.slice(0, 300), tier, scale: n(l.scale, 0.5, 1, 1), wait: n(l.wait, 20, 6000, 20) };
   return d;
 }
+/** Where things are kept, if the browser lets us keep anything. */
+export function store(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
 export function read(): Saved {
   try {
     return mend(JSON.parse(localStorage.getItem(KEY) ?? 'null'));

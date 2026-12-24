@@ -104,18 +104,24 @@ npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, vrie
 | `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen. Fysikken holder det siktet lover. Hver sjef har sine egne tester |
 | `test/goals.ts` | Dagens utfordring er lik for alle på samme dag. Oppdragene låser seg aldri og rører ikke rundens terninger. Hver medalje kan vinnes, og bare når den er fortjent |
 | `test/words.ts` | Lagret fremgang tåler skadet innhold, og alt er skrevet på begge språk |
-| `test/sounds.ts` | Hver av de 200 lagde lydene: ingen klipping, ingen klikk, stemmene like sterke, og filene stemmer med koden |
+| `test/faults.ts` | Feilloggen i innstillingene: hva som skrives ned, at det aldri blir mye, og at skadet innhold ikke stopper noe |
+| `test/sounds.ts` | Hver av de 250 lagde lydene: ingen klipping, ingen klikk, stemmene like sterke, og filene stemmer med koden |
 | `test/pace.ts` | Bildene: roligere tegning når telefonen sliter, tilbake til finere når den klarer det, og aldri mer enn omtrent 60 bilder i sekundet |
-| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i åtte deler: `run`, `lett`, `goals`, `dare`, `bosses`, `screens`, `colours` og `house` (lydene, kulissebyttet og at ingenting hoper seg opp i minnet). Alle delene passer også på at ingen skyggelegger lages mens noen spiller, for det gir rykk. `SLOW=6` foran gjør maskinen seks ganger tregere |
+| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i åtte deler: `run`, `lett`, `goals`, `dare`, `bosses`, `screens`, `colours` og `house` (lydene, kulissebyttet, at ingenting hoper seg opp i minnet, og hva som skjer når noe går galt). Alle delene passer også på at ingen skyggelegger lages mens noen spiller, for det gir rykk. `SLOW=6` foran gjør maskinen seks ganger tregere |
 | `test/colours.mjs` | Delen `colours`: hver drakt målt mot hver kulisse den brukes i, så ingen forsvinner i bakgrunnen |
 | `test/career.ts` | Ingen test, men en måling: hvor fort oppdrag, tepper og medaljer kommer for den som spiller runde etter runde |
-| `test/phone.sh` | Appen på en telefon (i CI: en simulert): installer, start, skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |
+| `test/phone.sh` | Appen på en telefon (i CI: to simulerte, med Android 14 og 16): installer, start, skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |
 
 `.github/workflows/teater.yml` kjører alt dette ved hver endring, bygger appen og legger
 den ut som `spenn-teater` når alt har bestått.
 
 ## Appen
 
-`android/build.sh <ut.apk>` pakker `dist/` i en app. Den trenger Android SDK i
+`android/build.sh <ut.apk> [ut.aab]` pakker `dist/` i en app. Den trenger Android SDK i
 `ANDROID_SDK_ROOT` og signeringsnøkkelen i `KEYSTORE`, `KEY_ALIAS` og `KEY_PASS`. I CI
 brukes samme nøkkel som for den vanlige appen, så nye bygg kan installeres over gamle.
+
+Appen går på Android 7 og nyere, og er laget for Android 16 (API 36). Med `ut.aab` lages også
+pakken Google Play vil ha. Den trenger [bundletool](https://github.com/google/bundletool)
+i `BUNDLETOOL`. Skriptet lager så den appen en telefon ville fått fra butikken, sjekker at
+hver fil er med, og CI prøver nettopp den på Android 16.

@@ -20,10 +20,22 @@ await build({
   minify: !dev,
   sourcemap: dev ? 'inline' : false,
   legalComments: 'none',
-  define: { LINK: String(link) },
+  define: { LINK: String(link), VERSION: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version) },
 });
 cpSync('public', OUT, { recursive: true });
 if (existsSync('index.html')) cpSync('index.html', `${OUT}/index.html`);
+// What the ones we have borrowed from ask us to pass on, word for word. The game shows it under Settings.
+const own = (f) => readFileSync(f, 'utf8').trim(),
+  rule = '\n\n' + '-'.repeat(32) + '\n\n';
+writeFileSync(
+  `${OUT}/licenses.txt`,
+  [
+    own('tools/licenses.txt'),
+    `three.js (threejs.org)\n\n${own('node_modules/three/LICENSE')}`,
+    `Gluten\n\n${own('public/fonts/Gluten-OFL.txt')}`,
+    `Nunito\n\n${own('public/fonts/Nunito-OFL.txt')}`,
+  ].join(rule) + '\n',
+);
 if (link)
   for (const f of readdirSync(`${OUT}/models`).filter((f) => f.endsWith('.glb'))) {
     writeFileSync(

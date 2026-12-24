@@ -1604,6 +1604,24 @@ input[type='range']::-moz-range-thumb {
 .page .fine p + p {
   margin-top: 0.5rem;
 }
+.page .fine .try {
+  margin-top: 0.7rem;
+}
+/* What is there to be copied, or is somebody else's own words. */
+.page pre {
+  margin: 0.6rem 0 0;
+  padding: 0.6rem 0.7rem;
+  border-radius: 0.6rem;
+  background: #4a0d1c12;
+  font:
+    0.74rem/1.4 ui-monospace,
+    'Roboto Mono',
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
 
 /* ---- lighting the lamps */
 #boot {

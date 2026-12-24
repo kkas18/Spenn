@@ -40,6 +40,8 @@ export interface Acts {
   daily(on: boolean): void;
   hang(i: number): void;
   save(): void;
+  /** What there is to say about this phone, and what has gone wrong on it. */ report(): string;
+  copy(text: string): Promise<boolean>;
   /** Good news comes up on the screen: a mission, or a medal. */ told(medal: boolean): void;
 }
 
@@ -119,6 +121,12 @@ export class UI {
   }
   private ticket(k: Key, f: () => void, main = false, o = {}): HTMLButtonElement {
     const b = h('button', `ticket${main ? ' main' : ''}`, t(k, o));
+    this.tap(b, f);
+    return b;
+  }
+  /** A smaller button, in the middle of something to read. */
+  private link(k: Key, f: () => void): HTMLButtonElement {
+    const b = h('button', 'try', t(k));
     this.tap(b, f);
     return b;
   }
@@ -558,6 +566,12 @@ export class UI {
     this.tap(b, () => this.acts.other(m));
     return h('div', 'tip', h('p', '', t(m === 'lett' ? 'tipEasy' : m === 'vrien' ? 'tipTough' : 'tipNormal')), b);
   }
+  /** What the ones we have borrowed from ask us to pass on. */
+  private async licences(): Promise<void> {
+    const r = await fetch('licenses.txt').catch(() => null),
+      s = r?.ok ? await r.text() : '';
+    this.page(() => sheet('', [h('h2', '', t('licences')), h('pre', '', s)], [this.ticket('close', this.close, true)]));
+  }
   settings(): void {
     this.page(() => {
       const s: Settings = this.saved.set,
@@ -623,6 +637,17 @@ export class UI {
           h('p', '', 'three.js, MIT'),
         ),
       );
+      cr.lastElementChild!.append(this.link('licences', () => void this.licences()));
+      const what = h('pre'),
+        copy = this.link(
+          'copy',
+          () => void this.acts.copy(what.textContent).then((ok) => (copy.textContent = t(ok ? 'copied' : 'copyNot'))),
+        ),
+        wrong = h('details', '', h('summary', '', t('wrong')), h('div', 'fine', h('p', '', t('wrongWhy')), what, copy));
+      wrong.ontoggle = () => {
+        what.textContent = this.acts.report();
+        copy.textContent = t('copy');
+      };
       return sheet(
         '',
         [
@@ -682,6 +707,13 @@ export class UI {
             ),
           ),
           how,
+          wrong,
+          h(
+            'details',
+            '',
+            h('summary', '', t('privacy')),
+            h('div', 'fine', h('p', '', t('privacyWhat')), h('p', '', t('privacyMore'))),
+          ),
           cr,
         ],
         [this.ticket('close', this.close, true)],

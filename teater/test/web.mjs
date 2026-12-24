@@ -1588,6 +1588,109 @@ if (part === 'screens') {
     await g.close();
   }
 }
+/** What goes wrong is written down, and can be read and copied; one picture that comes to nothing is not the end, and none at all is a
+ *  new beginning. */
+async function trouble() {
+  const run = {
+      v: 1,
+      mode: 'vanlig',
+      act: 4,
+      score: 900,
+      plate: 3,
+      perks: {},
+      seed: 5,
+      hits: 9,
+      shots: 13,
+      kos: 7,
+      bestStreak: 3,
+      time: 90,
+    },
+    g = await lab({
+      w: 360,
+      h: 640,
+      q: 'low',
+      save: { v: 1, set: { ...set, lang: 'en' }, seen: ['vanlig', 'bun'], runs: { vanlig: run } },
+    }),
+    boot = () => words(g, '#boot:not(.done) .say, #boot:not(.done) button');
+  await g.p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  // From here on the page has its own clock, as when somebody plays.
+  const go = () =>
+    g.run(() => {
+      window.__lab = false;
+      window.game.frame(performance.now());
+    });
+  await go();
+  await g.run(() => {
+    const G = window.game,
+      step = G.step;
+    let n = 0;
+    G.step = function (...a) {
+      if (++n === 4) throw new TypeError('one bad picture');
+      return step.apply(this, a);
+    };
+  });
+  const t = await g.run(() => window.game.t);
+  await g.p.waitForFunction((t) => window.game.t > t + 0.5, t, { timeout: 20000 });
+  is(await g.run(() => window.game.failed === 0 && !!window.ready), 'one bad picture, and the game goes on');
+  await g.p.click('.gear');
+  await g.p.click('.page summary:has-text("not working")');
+  const told = (await words(g, '.page pre'))[0] ?? '';
+  is(
+    /^Spenn Teater \d+\.\d+\.\d+ · 20/.test(told) &&
+      /low ×/.test(told) &&
+      /menu\n  TypeError: one bad picture\n  \S/.test(told),
+    'and it is written down, with the phone it was on',
+    told,
+  );
+  is(!/https?:|127\.0\.0/.test(told), 'but not where the page lies', told);
+  await g.p.click('.page button:has-text("Copy")');
+  await g.p.waitForSelector('.page button:has-text("Copied!")', { timeout: 5000 });
+  is((await g.run(() => navigator.clipboard.readText())) === told, 'one tap copies it');
+  await g.p.click('.page summary:has-text("Privacy")');
+  is((await words(g, '.page')).join().includes('collects nothing about you'), 'what is kept about whom');
+  await g.p.click('.page summary:has-text("Credits")');
+  await g.p.click('.page button:has-text("Licences")');
+  await g.p.waitForSelector('.page h2:has-text("Licences")');
+  const law = (await words(g, '.page pre'))[0] ?? '';
+  is(
+    [
+      'three.js authors',
+      'Permission is hereby granted, free of charge',
+      'SIL OPEN FONT LICENSE',
+      'Kevin MacLeod',
+    ].every((s) => law.includes(s)),
+    'the licences, word for word',
+    law.slice(0, 300),
+  );
+  // Now nothing works any more.
+  const never = () =>
+    g.run(() => {
+      window.old = true;
+      window.game.step = () => {
+        throw new Error('for ever');
+      };
+    });
+  await never();
+  await g.p.waitForFunction(() => !window.old && window.ready === true, null, { timeout: 60000 });
+  is(
+    (await g.run(() => window.game.probe.state)) === 'menu' && /for ever/.test(await g.run(() => window.game.report())),
+    'when nothing comes any more, it begins again',
+  );
+  await go();
+  await never();
+  await g.p.waitForSelector('#boot:not(.done) button', { timeout: 20000 });
+  is(
+    (await boot()).join() === 'Something went wrong. Your run is saved.,Try again',
+    'and if that was no help, it says so',
+    await boot(),
+  );
+  await g.p.click('#boot button');
+  await g.p.waitForFunction(() => !window.old && window.ready === true, null, { timeout: 60000 });
+  is(true, 'and one can try again');
+  const other = g.errors.filter((e) => !/KHR_parallel|one bad picture|for ever/.test(e));
+  is(!other.length, 'nothing else went wrong', other);
+  await g.close();
+}
 if (part === 'house') {
   const { readdirSync, readFileSync } = await import('node:fs'),
     index = JSON.parse(readFileSync('src/audio/made.json', 'utf8')),
@@ -1704,6 +1807,7 @@ if (part === 'house') {
   is(held[1] === held[2], 'nothing piles up on the graphics card', held);
   await calm(g);
   await g.close();
+  await trouble();
 }
 console.log(
   `${part}: ${bad ? `${bad} of ${n} failed` : `${n} checks passed`} (${((Date.now() - t0) / 1000).toFixed(0)} s)`,

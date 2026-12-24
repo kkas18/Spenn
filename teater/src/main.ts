@@ -3,6 +3,7 @@ import { CREATURES, HOUSE, loadModels, PROPS, setDetail } from './actors/models'
 import type { Member } from './actors/cast';
 import { Sound } from './audio/sound';
 import { clamp } from './core/math';
+import { Faults, phoneOf } from './faults';
 import { Beat, Governor, guess, Quality, TIERS } from './gfx/quality';
 import { initShared } from './gfx/skin';
 import type { SetName } from './gfx/sets';
@@ -13,7 +14,7 @@ import { cloths, Done, earned, FeatId, mark, missions, nearest, owed, reach } fr
 import { isTreat } from './sim/perks';
 import type { Ev, Mode, Offer, PerkId, Shot } from './sim/types';
 import { Snapshot, World } from './sim/world';
-import { Best, face, met, read, Runs, Saved, tough, turn, unlock, waits, write } from './store';
+import { Best, face, met, read, Runs, Saved, store, tough, turn, unlock, waits, write } from './store';
 import {
   bossHint,
   clothName,
@@ -45,6 +46,9 @@ interface Host {
   ready?(): void;
   awake?(on: boolean): void;
   music?(): boolean;
+  copy?(text: string): void;
+  /** Why the phone closed the page the last time, if it did. Said once. */ gone?(): string;
+  /** Is there anything to go back from? */ back?(any: boolean): void;
 }
 const host = (window as unknown as { SpennHost?: Host }).SpennHost;
 type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'fallen' | 'over';
@@ -76,6 +80,10 @@ class Game {
   private t = 0;
   private last = 0;
   private saved: Saved = read();
+  private faults = new Faults(store());
+  /** So many pictures in a row have come to nothing. */ private failed = 0;
+  /** Seconds from the page was asked for until the doors opened. */ private opened = 0;
+  /** What the phone was last told about there being anything to go back from. */ private held: boolean | null = null;
   private gov!: Governor;
   private beat = new Beat();
   /** When the screen last asked for a picture. */ private asked = 0;
@@ -107,6 +115,7 @@ class Game {
   private wiping = false;
 
   async boot(): Promise<void> {
+    this.heed();
     setLang(this.saved.set.lang);
     document.documentElement.lang = getLang();
     UI.lamps(0);
@@ -119,7 +128,8 @@ class Game {
         powerPreference: 'high-performance',
         stencil: false,
       });
-    } catch {
+    } catch (e) {
+      this.faults.note(e);
       UI.bootFail('failed', false);
       return;
     }
@@ -141,7 +151,8 @@ class Game {
         document.fonts?.load('800 40px Gluten').catch(() => {}),
         document.fonts?.load('700 40px Nunito').catch(() => {}),
       ]);
-    } catch {
+    } catch (e) {
+      this.faults.note(e);
       UI.bootFail('lost', true);
       return;
     }
@@ -180,6 +191,8 @@ class Game {
         daily: (on) => this.start(on, true),
         hang: (i) => this.dress(i),
         save: () => write(this.saved),
+        report: () => this.report(),
+        copy: (s) => this.copy(s),
         told: (medal) => {
           this.snd.play(medal ? 'harp' : 'reveal', { gain: medal ? 0.9 : 0.8 });
           this.th.stage.please(0.5);
@@ -207,9 +220,84 @@ class Game {
     setTimeout(() => {
       UI.bootDone();
       host?.ready?.();
+      this.opened = performance.now() / 1000;
     }, 120);
     (window as unknown as { ready: boolean; game: Game }).ready = true;
     (window as unknown as { game: Game }).game = this;
+  }
+
+  // ------------------------------------------------------------ when something goes wrong
+
+  /** From now on it is written down. */
+  private heed(): void {
+    const f = this.faults;
+    f.on = () =>
+      this.state === 'boot' || this.state === 'menu' ? this.state : `${this.wd.mode} ${this.wd.act.n} ${this.state}`;
+    addEventListener(
+      'error',
+      (e) => {
+        const from = e.target as HTMLImageElement | HTMLScriptElement | null;
+        if (e instanceof ErrorEvent) f.note(e.error ?? `${e.message} (${e.filename}:${e.lineno}:${e.colno})`);
+        else if (from?.src) f.note(`not loaded: ${from.src}`);
+      },
+      true,
+    );
+    addEventListener('unhandledrejection', (e) => f.note(e.reason));
+    const why = host?.gone?.();
+    if (why) f.note(`the phone closed the page: ${why}`);
+  }
+  /** A picture came to nothing. One is only noted. When none comes any more, the page begins again, from the act that is saved; and if
+   *  that has just been tried, it says so. */
+  private broke(e: unknown): void {
+    setTimeout(() => {
+      throw e;
+    }); // so that everybody who listens for errors hears of it
+    if (++this.failed !== 40) return;
+    write(this.saved);
+    const k = 'spenn.teater.again',
+      now = Date.now();
+    let was = 0;
+    try {
+      was = Number(sessionStorage.getItem(k));
+      sessionStorage.setItem(k, String(now));
+    } catch {
+      was = now;
+    }
+    if (now - was > 60000) location.reload();
+    else UI.bootFail('broke', true);
+  }
+  /** What there is to say about this phone and this game. */
+  private report(): string {
+    const { tier, scale, pinned } = this.gov,
+      s = this.saved;
+    return this.faults.report([
+      `${phoneOf(navigator.userAgent)}${host ? ' · app' : ''}`,
+      `${innerWidth}×${innerHeight} ×${(devicePixelRatio || 1).toFixed(2)} · ${this.gpu}`,
+      `${tier} ×${scale.toFixed(2)}${pinned ? ' (!)' : ''} · ${this.opened.toFixed(1)} s`,
+      `${s.plays} · ${Object.values(s.best)
+        .map((b) => b.act)
+        .join('/')}`,
+    ]);
+  }
+  /** To the clipboard. The app can always do it; a browser may refuse. */
+  private async copy(s: string): Promise<boolean> {
+    if (host?.copy) {
+      host.copy(s);
+      return true;
+    }
+    try {
+      await navigator.clipboard.writeText(s);
+      return true;
+    } catch {
+      const a = document.createElement('textarea');
+      a.value = s;
+      a.style.cssText = 'position:fixed;opacity:0;user-select:text;-webkit-user-select:text';
+      document.body.append(a);
+      a.select();
+      const ok = document.execCommand('copy');
+      a.remove();
+      return ok;
+    }
   }
 
   // ------------------------------------------------------------ the course of the evening
@@ -831,6 +919,7 @@ class Game {
       this.pause(true);
       this.snd.sleep();
       write(this.saved);
+      this.faults.save();
     } else {
       if (this.lost) {
         location.reload();
@@ -873,6 +962,7 @@ class Game {
     });
     // The phone may take the graphics card away while the app is in the background. The act is saved, so begin again from there.
     c.addEventListener('webglcontextlost', (e) => {
+      this.faults.note('the phone took the graphics card away');
       e.preventDefault();
       this.lost = true;
       this.pause(true);
@@ -1098,12 +1188,20 @@ class Game {
       }
     }
     const from = performance.now();
-    this.step(clamp(ms / 1000, 0, 0.05));
-    if (!this.paused || this.dirty) {
-      this.dirty = false;
-      this.th.draw();
+    if (!this.paused && state === 'act') this.faults.picture(ms);
+    try {
+      this.step(clamp(ms / 1000, 0, 0.05));
+      if (!this.paused || this.dirty) {
+        this.dirty = false;
+        this.th.draw();
+      }
+      this.failed = 0;
+    } catch (e) {
+      this.broke(e);
     }
     this.work = performance.now() - from;
+    const any = this.ui.open || this.state !== 'menu';
+    if (any !== this.held) host?.back?.((this.held = any));
   }
   /** One moment of everything. */
   step(dt: number): void {

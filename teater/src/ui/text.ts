@@ -191,6 +191,25 @@ const W = {
     'Siktet viser hvor monsteret flyr. Treff det på siden, så tar det med seg en annen. Du kan også skyte av tauet rett over hendene.',
     'The sight shows where the monster will fly. Hit it on the side and it takes another with it. You can also shoot off the rope just above the hands.',
   ],
+  privacy: ['Personvern', 'Privacy'],
+  privacyWhat: [
+    'Spillet samler ikke inn noe om deg, og sender ingenting. Rekorder, oppdrag og innstillinger ligger på telefonen din, og forsvinner når du sletter spillet.',
+    'The game collects nothing about you and sends nothing. Records, missions and settings are kept on your phone, and go when you delete the game.',
+  ],
+  privacyMore: [
+    'Har du slått på sikkerhetskopi på telefonen, følger de med i den. Det er ingen reklame, ingen kjøp og ingen konto.',
+    'If you have turned on backup on the phone, they are part of that. There are no ads, no purchases and no account.',
+  ],
+  wrong: ['Er det noe som ikke virker?', 'Is something not working?'],
+  wrongWhy: [
+    'Dette blir på telefonen, og spillet sender det aldri av seg selv. Kopier det, og gi det til den som lager spillet.',
+    'This stays on the phone, and the game never sends it by itself. Copy it, and give it to whoever makes the game.',
+  ],
+  copy: ['Kopier', 'Copy'],
+  copied: ['Kopiert!', 'Copied!'],
+  copyNot: ['Hold på teksten og kopier den', 'Hold the text and copy it'],
+  licences: ['Lisenser', 'Licences'],
+  broke: ['Noe gikk galt. Runden din er lagret.', 'Something went wrong. Your run is saved.'],
   loading: ['Skrur på lampene', 'Lighting the lamps'],
   failed: [
     'Spillet trenger WebGL for å vise scenen, og det er ikke tilgjengelig her. Prøv en annen nettleser.',

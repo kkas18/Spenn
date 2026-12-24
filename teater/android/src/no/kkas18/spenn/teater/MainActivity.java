@@ -1,7 +1,10 @@
 package no.kkas18.spenn.teater;
 
 import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -26,6 +29,8 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Collections;
@@ -60,6 +65,10 @@ public class MainActivity extends Activity {
     private long backAt;
     /** Somebody else is playing music. Asked before the game itself makes a sound: afterwards nobody can tell. */
     private volatile boolean music;
+    /** Why the phone closed the page the last time, until the page has been told. */
+    private volatile String gone = "";
+    /** Wants to hear of "back" (from Android 13 the phone has to be told so beforehand). */
+    private Object back;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -155,16 +164,37 @@ public class MainActivity extends Activity {
         hideBars();
     }
 
+    /** While there is something on the screen to go back from, "back" is ours. When there is not, the phone does what it always does
+     *  with it, and can show where it leads while the finger is still on its way. */
+    @TargetApi(33)
+    private void holdBack(boolean on) {
+        if (Build.VERSION.SDK_INT < 33 || on == (back != null)) return;
+        OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
+        if (on) {
+            OnBackInvokedCallback c = this::goBack;
+            d.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, c);
+            back = c;
+        } else {
+            d.unregisterOnBackInvokedCallback((OnBackInvokedCallback) back);
+            back = null;
+        }
+    }
+
     @Override
     protected void onDestroy() {
         if (web != null) web.destroy();
         super.onDestroy();
     }
 
-    /** The game says whether there was anything to go back from; if not, the app steps aside. */
+    /** Up to Android 12. */
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        goBack();
+    }
+
+    /** The game says whether there was anything to go back from; if not, the app steps aside. */
+    private void goBack() {
         long now = System.currentTimeMillis();
         if (now - backAt < 120) return;
         backAt = now;
@@ -204,6 +234,8 @@ public class MainActivity extends Activity {
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail d) {
             Log.w(TAG, "the page was closed by the phone, opening it again");
+            gone = d.didCrash() ? "it crashed" : "to free memory";
+            holdBack(false);
             ((ViewGroup) view.getParent()).removeView(view);
             view.destroy();
             open();
@@ -249,6 +281,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean music() {
             return c.music;
+        }
+
+        @JavascriptInterface
+        public void back(boolean any) {
+            c.runOnUiThread(() -> c.holdBack(any));
+        }
+
+        @JavascriptInterface
+        public String gone() {
+            String g = c.gone;
+            c.gone = "";
+            return g;
+        }
+
+        @JavascriptInterface
+        public void copy(String text) {
+            c.runOnUiThread(() -> {
+                ClipboardManager m = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (m != null) m.setPrimaryClip(ClipData.newPlainText("Spenn", text));
+            });
         }
 
         @JavascriptInterface

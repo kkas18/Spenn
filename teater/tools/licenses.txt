@@ -1,0 +1,17 @@
+Spenn Teater uses work by others. Thank you!
+
+MUSIC
+«Dreamy Flashback» by Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changed: the end is faded into the beginning so that it can go round, and the file is made smaller.
+
+SOUNDS
+Kenney (kenney.nl): Interface Sounds, Impact Sounds, Music Jingles, RPG Audio. CC0 1.0
+freesound.org, CC0 1.0:
+«Slime Squish» by qubodup (442772)
+«Gel Splats.wav» by mincedbeats (593984)
+«Slime slapping» by greenlinker (794272)
+«Cartoon Splat», «Cartoon - Splat!» and «Step on a slug (Splat!) 1» by Breviceps (445117, 445118, 447929)
+
+Below are the licences of the program library and the typefaces, word for word.

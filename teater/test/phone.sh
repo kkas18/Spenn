@@ -45,6 +45,9 @@ fi
 machine; sleep 26; snap 1_menu  # the title is let down first, and there is about one picture a second
 read -r W H < <(a shell wm size | tail -1 | sed 's/.*: //; s/x/ /'); [ -n "${H:-}" ] || gone "when asked for its size"
 playing && say FAIL "it started by itself"
+# In the menu there is nothing to go back from: there "back" is the phone's own.
+a shell input keyevent 4; sleep 4; [ "$(front)" = 0 ] && say ok "back in the menu leaves the game" || say FAIL "back in the menu did not leave the game"
+a shell am start -n "$APP/.MainActivity" > /dev/null; sleep 6; [ "$(front)" -ge 1 ] && say ok "and one can return to it" || say FAIL "it did not return"
 a shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 80 / 100)) 700
 for i in $(seq 1 20); do playing && break; sleep 2; done
 playing && say ok "a pull and a let go starts the game" || say FAIL "a pull and a let go did not start the game"

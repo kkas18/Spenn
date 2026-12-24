@@ -4,6 +4,19 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v9.9 – Tåler mer, og klar for Android 16
+
+- **Går noe galt, fortsetter spillet.** Ett bilde som ikke lar seg tegne, stopper ikke runden. Kommer det
+  ingen bilder i det hele tatt, starter spillet på nytt fra akten du var i.
+- **«Er det noe som ikke virker?» i innstillingene** viser hvilken telefon det er, hvor jevnt spillet har
+  gått, og hva som har gått galt. Ett trykk kopierer det. Det ligger bare på telefonen, og sendes aldri av
+  seg selv.
+- **«Personvern» i innstillingene** sier hva spillet lagrer (rekorder, oppdrag og innstillinger, på
+  telefonen) og hva det sender (ingenting). Under «Takk til» ligger alle lisensene.
+- **Laget for Android 16.** Tilbake-bevegelsen følger det telefonen selv gjør: i menyen ser du hvor du
+  kommer før du slipper.
+- Bygget lager nå også pakken Google Play vil ha, og prøver den på en simulert telefon med Android 16.
+
 ## v9.8 – For barn og voksne: «Vrien»
 
 - **En ny måte å spille på: «Vrien».** Flere monstre om gangen, høyere tempo, tøffere sjefer, og
