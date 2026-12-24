@@ -150,7 +150,7 @@ export class Lights {
   strike(): void {
     this.bolt = this.calm ? 0.25 : 1;
   }
-  /** The lamps go: they flicker once or twice first. */
+  /** The lamps go: they flicker once first. */
   fail(): void {
     this.failing = 0;
   }
@@ -160,11 +160,10 @@ export class Lights {
       o = clamp((open - 0.24) / 0.62);
     this.failing += dt;
     this.bolt = Math.max(0, this.bolt - dt * (this.bolt > 0.5 ? 5 : 1.6));
-    // Out, on, out, on, out (or, for those who want it calm, slowly down).
+    // They sink, come up once more, and are gone (or, for those who want it calm, slowly down). Never quick on and off.
     const t = this.failing,
-      blink = t < 0.1 || (t > 0.24 && t < 0.36) || (t > 0.62 && t < 0.8);
-    this.off =
-      this.calm || t > 0.95 ? damp(this.off, this.dark, this.calm ? 3 : 14, dt) : this.dark * (blink ? 1 : 0.15);
+      up = !this.calm && t > 0.16 && t < 0.62;
+    this.off = damp(this.off, this.dark * (up ? 0.3 : 1), this.calm ? 3 : up ? 9 : 16, dt);
     const d = this.off,
       s = this.storm * (1 - d),
       b = this.bolt * 0.75,

@@ -14,7 +14,8 @@ export class Eye {
   private to = new THREE.Vector2();
   private a = 0.5;
   private half = VIEW.tan;
-  private shake = 0;
+  /** How far the picture has been knocked aside. It swings back once, like a head that is startled: a picture that trembles only flickers. */ private knock =
+    [new Spring(0, 1100, 30), new Spring(0, 1100, 30)] as const;
   private t = 0;
   readonly push = new Spring(0, 60, 9);
   readonly roll = new Spring(0, 90, 9);
@@ -54,25 +55,32 @@ export class Eye {
   aim(x: number, y: number): void {
     this.to.set(x, y);
   }
+  /** A blow of this weight (0..1), from any side. Many at once do not add up to more than one hard one. */
   bang(k: number): void {
-    this.shake = Math.min(1, this.shake + k);
-    this.roll.kick((Math.random() - 0.5) * k * 0.9);
+    const a = Math.random() * Math.PI * 2,
+      [x, y] = this.knock,
+      v = 8.5 * k;
+    x.kick(Math.cos(a) * v);
+    y.kick(Math.sin(a) * v);
+    const most = 8.5 / Math.max(8.5, Math.hypot(x.v, y.v));
+    x.v *= most;
+    y.v *= most;
+    this.roll.kick((Math.random() - 0.5) * k * 0.7);
   }
   update(dt: number): void {
     this.t += dt;
     this.lean.x = damp(this.lean.x, this.to.x, 6, dt);
     this.lean.y = damp(this.lean.y, this.to.y, 6, dt);
-    this.shake = Math.max(0, this.shake - dt * 2.6);
-    const k = this.calm ? 0 : this.shake * this.shake,
-      t = this.t,
-      sway = this.calm ? 0 : 1;
+    const t = this.t,
+      sway = this.calm ? 0 : 1,
+      [x, y] = this.knock;
     this.cam.position.set(
       this.lean.x * (this.calm ? 0.7 : 1.5) + Math.sin(t * 0.42) * 0.34 * sway,
       VIEW.camY + this.lean.y * 0.22,
       VIEW.camZ - this.push.step(dt, 0),
     );
-    this.cam.rotation.set(0, 0, sway * (this.roll.step(dt, 0) * 0.05 + k * 0.012 * Math.sin(t * 47)));
+    this.cam.rotation.set(0, 0, sway * this.roll.step(dt, 0) * 0.05);
     this.cam.updateMatrixWorld();
-    this.lens(k * 0.3 * Math.sin(t * 61), k * 0.3 * Math.sin(t * 73 + 1));
+    this.lens(x.step(dt, 0) * sway, y.step(dt, 0) * sway);
   }
 }

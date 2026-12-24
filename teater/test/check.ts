@@ -1,7 +1,9 @@
-/** A small set of tests: `it` runs one, `done` says how it went. */
+/** A small set of tests: `it` runs one, `done` says how it went. ONLY=words: just those with these words in their names. */
 let good = 0;
-const bad: string[] = [];
+const bad: string[] = [],
+  only = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 export function it(name: string, f: () => void): void {
+  if (only && !only.test(name)) return;
   const t = performance.now();
   try {
     f();

@@ -279,9 +279,14 @@ export class Puppet {
     this.hatUp.kick(3.4 * power);
   }
 
+  /** How many of them may still light up brightly just now: three in a second, all together. More than that
+   *  is hard on the eyes, and can make some people ill. */
+  static glare = 3;
   /** White for a moment, as when a blow lands in a cartoon. */
   shine(amount = 0.86, s = 0.07): void {
-    this.look.uFlash.value = amount * (Puppet.calm ? 0.35 : 1);
+    const bright = !Puppet.calm && Puppet.glare >= 1;
+    if (bright) Puppet.glare--;
+    this.look.uFlash.value = amount * (bright ? 1 : 0.35);
     this.lit = s;
   }
 

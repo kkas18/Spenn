@@ -2,7 +2,7 @@ import { kit, today } from '../sim/day';
 import type { Done, FeatId, Slot } from '../sim/goals';
 import type { Mode } from '../sim/types';
 import type { World } from '../sim/world';
-import type { Best, Saved, Settings } from '../store';
+import { Best, Saved, Settings, waits } from '../store';
 import { PERK_COLOUR } from '../view/icons';
 import { CROSS, CROWN, featPic, FINGER, GEAR, h, perkPic, poster, questPic, sample, SHADOW, svg } from './dom';
 import { featsPage, got, missionsPage, posterPage, Press, sheet, task } from './programme';
@@ -26,6 +26,7 @@ export interface Result {
 export interface Acts {
   press(): void;
   goOn(): void;
+  /** Another run, though one is waiting. */ anew(): void;
   mode(m: Mode): void;
   resume(): void;
   again(): void;
@@ -36,6 +37,7 @@ export interface Acts {
   daily(on: boolean): void;
   hang(i: number): void;
   save(): void;
+  /** Good news comes up on the screen: a mission, or a medal. */ told(medal: boolean): void;
 }
 
 /** Everything on the screen that is print rather than play. */
@@ -58,7 +60,9 @@ export class UI {
   private to = 0;
   private m = 1;
   private hintKey = '';
-  private told: HTMLElement[] = [];
+  private news: { e: HTMLElement; medal: boolean }[] = [];
+  private telling = false;
+  /** While an act is played nobody has time to read: good news waits. */ private busy = false;
   private press: Press = { ticket: (k, f, main, o) => this.ticket(k, f, main, o), tap: (b, f) => this.tap(b, f) };
   constructor(
     private root: HTMLElement,
@@ -215,34 +219,44 @@ export class UI {
     }
     this.root.append(this.hintEl);
   }
-  /** Good news while the play goes on: a ticket from above, one at a time. */
+  /** Good news: a ticket from above, one at a time, between the acts. */
   done(d: Done): void {
-    this.news(questPic(d.id), t('questDone'), questText(d.id, d.goal));
+    this.tell(questPic(d.id), t('questDone'), questText(d.id, d.goal), false);
   }
   won(id: FeatId): void {
-    this.news(featPic(id), t('featNew'), featName(id));
+    this.tell(featPic(id), t('featNew'), featName(id), true);
   }
-  private news(pic: HTMLElement, small: string, text: string): void {
+  private tell(pic: HTMLElement, small: string, text: string, medal: boolean): void {
     const e = h('div', 'toast', pic, h('div', '', h('small', '', small), h('b', '', text)));
     e.setAttribute('role', 'status');
-    this.told.push(e);
-    if (this.told.length === 1) this.tell();
+    this.news.push({ e, medal });
+    this.next();
   }
-  private tell(): void {
-    const e = this.told[0];
-    if (!e) return;
-    this.root.append(e);
+  private next(): void {
+    const n = this.news[0];
+    if (!n || this.busy || this.telling) return;
+    this.news.shift();
+    this.telling = true;
+    const ms = this.news.length ? 1900 : 2600;
+    n.e.style.setProperty('--ms', `${ms}ms`);
+    this.root.append(n.e);
+    this.acts.told(n.medal);
     setTimeout(() => {
-      e.remove();
-      if (this.told[0] === e) {
-        this.told.shift();
-        this.tell();
-      }
-    }, 2600);
+      n.e.remove();
+      this.telling = false;
+      this.next();
+    }, ms);
   }
+  /** An act begins (`on`), or it is over. */
+  playing(on: boolean): void {
+    this.busy = on;
+    this.next();
+  }
+  /** What nobody has read is told elsewhere: the result page and the menu. */
   hush(): void {
-    for (const e of this.told) e.remove();
-    this.told = [];
+    this.news = [];
+    this.busy = false;
+    this.root.querySelectorAll('.toast').forEach((e) => e.remove());
   }
 
   // ---- before the curtain
@@ -255,13 +269,15 @@ export class UI {
       s = this.saved,
       m = s.mode,
       best = s.best[m],
-      run = s.run?.mode === m ? s.run : null;
+      run = waits(s.runs[m]);
     M.classList.toggle('away', !on);
     M.inert = !on;
     if (!on) return;
     M.replaceChildren();
     if (best.score > 0)
       M.append(h('div', 'best', t('best'), h('b', '', num(best.score)), t('act', { n: best.act }).toLowerCase()));
+    // The first time, before there is a record to show: a word to those who are troubled by pictures that move.
+    else if (!s.plays) M.append(this.still());
     const g = h('button', 'round gear');
     g.setAttribute('aria-label', t('settings'));
     g.append(svg(GEAR));
@@ -271,7 +287,7 @@ export class UI {
       h(
         'div',
         'prompt',
-        h('p', '', t(m === 'lett' ? 'startEasy' : 'start')),
+        h('p', '', t(run ? (m === 'lett' ? 'onEasy' : 'on') : m === 'lett' ? 'startEasy' : 'start')),
         m === 'lett' ? h('small', '', t('easyWhy')) : null,
       ),
     );
@@ -285,6 +301,7 @@ export class UI {
         `go${run ? ' two' : ''}`,
         run ? this.ticket('goOn', () => this.acts.goOn(), true, { n: run.act }) : null,
         d,
+        run ? this.ticket('newRun', () => this.ask(run.act, () => this.acts.anew())) : null,
       ),
     );
     const nook = (side: string, pic: HTMLElement, k: Key, news: number, f: () => void): void => {
@@ -311,6 +328,20 @@ export class UI {
         ),
       ),
     );
+  }
+
+  private still(): HTMLElement {
+    const s = this.saved.set,
+      b = h('button', 'still', h('i'), h('span', '', t('calm')));
+    b.setAttribute('role', 'switch');
+    const show = (): void => b.setAttribute('aria-checked', String(s.calm));
+    show();
+    this.tap(b, () => {
+      s.calm = !s.calm;
+      show();
+      this.acts.change();
+    });
+    return b;
   }
 
   // ---- the programme
@@ -363,8 +394,25 @@ export class UI {
     this.acts.save();
     if (!this.menuEl.classList.contains('away')) this.menu(true);
   }
+  /** Before a run is thrown away: a finger may have slipped. */
+  private ask(act: number, yes: () => void): void {
+    this.page(() =>
+      sheet(
+        'ask',
+        [h('h2', '', t('askNew')), h('p', 'lead', t('askLost', { n: act }))],
+        [this.ticket('askKeep', this.close, true), this.ticket('anew', yes)],
+      ),
+    );
+  }
   poster(): void {
-    this.page(() => posterPage(this.saved, this.press, (on) => this.acts.daily(on), this.close));
+    this.page(() =>
+      posterPage(
+        this.saved,
+        this.press,
+        (on, lost) => (lost ? this.ask(lost, () => this.acts.daily(on)) : this.acts.daily(on)),
+        this.close,
+      ),
+    );
   }
   missions(): void {
     this.page(() =>
@@ -400,7 +448,7 @@ export class UI {
           h(
             'div',
             'pair',
-            this.ticket('anew', () => this.acts.again()),
+            this.ticket('anew', () => (w.act.n > 1 ? this.ask(w.act.n, () => this.acts.again()) : this.acts.again())),
             this.ticket('menu', () => this.acts.menu()),
           ),
         ],
@@ -443,7 +491,7 @@ export class UI {
           k,
           this.seg<boolean>(
             [
-              [true, t('on')],
+              [true, t('yes')],
               [false, t('off')],
             ],
             now,

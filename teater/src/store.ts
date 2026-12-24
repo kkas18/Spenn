@@ -21,11 +21,13 @@ export interface Best {
   score: number;
   act: number;
 }
-/** The challenge of the day: which day the records and the unfinished run belong to, on how many days it has been played, and the last of them. */
+/** An unfinished run for each way of playing. */
+export type Runs = Record<Mode, Snapshot | null>;
+/** The challenge of the day: which day the records and the unfinished runs belong to, on how many days it has been played, and the last of them. */
 export interface Daily {
   on: number;
   best: Record<Mode, Best>;
-  run: Snapshot | null;
+  runs: Runs;
   days: number;
   last: number;
 }
@@ -34,7 +36,7 @@ export interface Saved {
   set: Settings;
   mode: Mode;
   best: Record<Mode, Best>;
-  run: Snapshot | null;
+  runs: Runs;
   seen: string[];
   plays: number;
   day: Daily;
@@ -48,7 +50,10 @@ const KEY = 'spenn.teater.v1',
   MODES = ['vanlig', 'lett'] as const;
 /** The phone's own app knows how large its owner likes the print. */
 const phone = globalThis as { SpennHost?: { scale?(): number } };
-const none = (): Record<Mode, Best> => ({ vanlig: { score: 0, act: 0 }, lett: { score: 0, act: 0 } });
+const none = (): Record<Mode, Best> => ({ vanlig: { score: 0, act: 0 }, lett: { score: 0, act: 0 } }),
+  noRuns = (): Runs => ({ vanlig: null, lett: null });
+/** A run worth going on with: one that has come further than the first act. */
+export const waits = (r: Snapshot | null): Snapshot | null => (r && r.act > 1 ? r : null);
 export const fresh = (): Saved => ({
   v: 1,
   set: {
@@ -63,10 +68,10 @@ export const fresh = (): Saved => ({
   },
   mode: 'vanlig',
   best: none(),
-  run: null,
+  runs: noRuns(),
   seen: [],
   plays: 0,
-  day: { on: 0, best: none(), run: null, days: 0, last: 0 },
+  day: { on: 0, best: none(), runs: noRuns(), days: 0, last: 0 },
   quests: { vanlig: newQuests(), lett: newQuests() },
   won: {},
   cast: [],
@@ -125,6 +130,15 @@ function run(x: unknown): Snapshot | null {
     tally,
   };
 }
+/** The unfinished runs that belong to `day` (0: the ordinary ones). There was room for one only (`old`) before version 10. */
+function runs(x: unknown, old: unknown, day: number): Runs {
+  const d = noRuns();
+  for (const y of [...Object.values(obj(x)), old]) {
+    const r = run(y);
+    if (r && r.day === day) d[r.mode] ??= r;
+  }
+  return d;
+}
 /** The three missions; any that cannot be right is replaced by another. */
 function quests(x: unknown, plays: number): Quests {
   const q: Quests = { slots: [], done: {}, far: 0 },
@@ -178,17 +192,15 @@ export function mend(x: unknown): Saved {
   d.best = best(s.best);
   d.seen = list(s.seen)
     .filter((q): q is string => typeof q === 'string')
-    .slice(0, 60);
+    .slice(0, 120);
   d.plays = int(s.plays);
-  d.run = run(s.run);
-  if (d.run?.day) d.run = null;
+  d.runs = runs(s.runs, obj(x).run, 0);
   const y = obj(s.day),
-    on = isDay(y.on) ? y.on : 0,
-    r = run(y.run);
+    on = isDay(y.on) ? y.on : 0;
   d.day = {
     on,
     best: on ? best(y.best) : none(),
-    run: r && on && r.day === on ? r : null,
+    runs: on ? runs(y.runs, y.run, on) : noRuns(),
     days: int(y.days, 1e5),
     last: isDay(y.last) ? y.last : 0,
   };
@@ -220,10 +232,10 @@ export function write(s: Saved): void {
     /* private window: play on without */
   }
 }
-/** The records of the day and its unfinished run are for that day only. */
+/** The records of the day and its unfinished runs are for that day only. */
 export function turn(s: Saved, day: number): void {
   if (s.day.on === day) return;
   s.day.on = day;
   s.day.best = none();
-  s.day.run = null;
+  s.day.runs = noRuns();
 }

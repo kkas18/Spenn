@@ -119,6 +119,9 @@ export class Splats {
     run = 0.55,
     by: THREE.Object3D | null = null,
   ): void {
+    // On the floor no stain reaches the footlights.
+    if (flat) r = Math.min(r, 2.3 - z);
+    if (r < 0.05) return;
     const i = this.at;
     this.at = (this.at + 1) % MAX;
     const s = this.list[i]!,

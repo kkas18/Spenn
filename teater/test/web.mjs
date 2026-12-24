@@ -30,7 +30,9 @@ const see = (g) =>
       saved: JSON.parse(localStorage.getItem('spenn.teater.v1')),
     };
   });
-const words = (g, q) => g.p.$$eval(q, (l) => l.filter((e) => e.getClientRects().length).map((e) => e.textContent));
+/** What is written there. (Without the soft hyphens: they are only seen where a name is broken.) */
+const words = (g, q) =>
+  g.p.$$eval(q, (l) => l.filter((e) => e.getClientRects().length).map((e) => e.textContent.replaceAll('\u00ad', '')));
 const until = async (g, state, most, how = (s) => g.pass(s)) => {
   for (let t = 0; t < most; t += 0.5) {
     if ((await see(g)).state === state) return true;
@@ -89,7 +91,14 @@ if (part === 'run') {
   is(s.state === 'menu', 'starts in the menu', s);
   is(soon < 0.1 && (await clear()) > 0.95, 'the words wait until the title hangs still', [soon, await clear()]);
   is((await words(g, '.menu .prompt'))[0] === 'Dra og slipp for å starte', 'says what to do');
-  is((await words(g, '.menu .go .main')).length === 0, 'nothing to go on with the first time');
+  is((await words(g, '.menu .go .ticket')).join() === 'Dagens utfordring', 'nothing to go on with the first time');
+  const calm = () =>
+    g.run(() => [document.querySelector('.still')?.getAttribute('aria-checked'), window.game.th.soft].join());
+  is((await calm()) === 'false,false', 'a camera that keeps still is offered', await calm());
+  await g.p.click('.menu .still');
+  is((await calm()) === 'true,true' && (await see(g)).saved.set.calm, 'at a press it does', await calm());
+  await g.p.click('.menu .still');
+  is((await calm()) === 'false,false', 'at another it does not', await calm());
   await pull(g, 206, 600, 206, 720);
   await g.pass(0.6);
   is(await until(g, 'act', 6), 'the first throw lifts the curtain');
@@ -156,12 +165,80 @@ if (part === 'run') {
     'a pull the phone only saw the ends of goes where it should',
     quick,
   );
+  // More than one finger. The first one aims, whatever the rest of the hand does.
+  const touch = (l) =>
+      g.run((l) => {
+        for (const [t, id, x, y, first] of l)
+          document.getElementById('stage').dispatchEvent(
+            new PointerEvent(`pointer${t}`, {
+              pointerId: id,
+              pointerType: 'touch',
+              isPrimary: !!first,
+              button: 0,
+              buttons: t === 'up' ? 0 : 1,
+              clientX: x,
+              clientY: y,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+      }, l),
+    n2 = (await see(g)).shots,
+    aims = () => g.run(() => window.game.probe.wd.aim.on);
+  await touch([
+    ['down', 11, 200, 560, 1],
+    ['move', 11, 200, 640, 1],
+    ['down', 12, 380, 800],
+    ['up', 12, 380, 800],
+    ['down', 13, 30, 820],
+    ['move', 13, 60, 860],
+  ]);
+  is(await aims(), 'another finger, or the edge of a hand, does not take the aim away');
+  await touch([['up', 11, 200, 730, 1]]);
+  await g.pass(0.7);
+  is((await see(g)).shots === n2 + 1 && !(await see(g)).paused, 'and the first one throws', await see(g));
+  await touch([['up', 13, 60, 860]]);
+  await touch([['down', 14, 390, 840, 1]]);
+  await g.p.waitForTimeout(220);
+  await touch([
+    ['down', 15, 200, 560],
+    ['move', 15, 200, 640],
+    ['up', 15, 200, 730],
+  ]);
+  await g.pass(0.7);
+  is((await see(g)).shots === n2 + 2 && !(await see(g)).paused, 'a hand that rests on the glass is not in the way', [
+    n2,
+    await see(g),
+  ]);
+  await touch([['up', 14, 390, 840]]);
+  await touch([
+    ['down', 16, 150, 600, 1],
+    ['down', 17, 260, 600],
+    ['up', 16, 150, 600, 1],
+    ['up', 17, 260, 600],
+  ]);
+  await g.pass(0.1);
+  is((await see(g)).paused && (await see(g)).shots === n2 + 2, 'a tap with two fingers pauses', await see(g));
+  await g.run(() => window.spennBack());
+  await touch([
+    ['down', 18, 150, 600, 1],
+    ['down', 19, 260, 600],
+    ['move', 19, 260, 700],
+    ['up', 19, 260, 760],
+    ['up', 18, 150, 600, 1],
+  ]);
+  await g.pass(0.7);
+  is(
+    (await see(g)).shots === n2 + 3 && !(await see(g)).paused,
+    'two that come down together, and one of them pulls: that is a throw',
+    await see(g),
+  );
   // Children often pull upwards, towards the monster.
   await g.pass(2.8);
   await pull(g, 206, 700, 230, 420);
   await g.pass(0.4);
   is(
-    (await see(g)).shots === n1 + 3 && (await words(g, '.hint'))[0] === 'Dra ned og slipp',
+    (await see(g)).shots === n2 + 3 && (await words(g, '.hint'))[0] === 'Dra ned og slipp',
     'a pull upwards throws nothing, but says how',
     [await see(g), await words(g, '.hint')],
   );
@@ -206,7 +283,7 @@ if (part === 'run') {
   }
   is(gap > 0.02, 'the signs never pass through each other on the way down', gap);
   s = await see(g);
-  is(s.saved.run?.act === 2, 'the run is saved at act 2', s.saved.run);
+  is(s.saved.runs.vanlig?.act === 2, 'the run is saved at act 2', s.saved.runs);
   const sign = await g.run(() => window.game.probe.signs[2]);
   await pull(g, sign.x, sign.y, sign.x + 16, sign.y + 14);
   is(await until(g, 'act', 8), 'choosing a sign starts the next act, also with a finger that slips');
@@ -246,10 +323,40 @@ if (part === 'run') {
   });
   await g.pass(1.2);
   is((await words(g, '.menu .go .main'))[0] === 'Continue from act 2', 'also after the page was closed');
-  await g.p.click('.menu .go .main');
-  is(await until(g, 'act', 6), 'and goes on');
+  is(!(await words(g, '.menu .still')).length, 'the switch for the camera was for the first time only');
+  is((await words(g, '.menu .prompt p'))[0] === 'Pull and let go to continue', 'a pull does the same');
+  await pull(g, 206, 600, 206, 720);
+  is(await until(g, 'act', 7), 'and goes on');
   s = await see(g);
   is(s.act === 2 && s.perks === 1, 'where it stopped', s);
+  // Nothing throws it away without a question.
+  await g.run(() => window.spennBack());
+  await g.p.click('.page .pair .ticket:nth-child(1)');
+  is(
+    (await words(g, '.page h2, .page .lead')).join() === 'Start over?,Your run in act 2 will be lost.' &&
+      (await see(g)).saved.runs.vanlig.act === 2,
+    'over again from the pause: one is asked first',
+    await words(g, '.page *'),
+  );
+  await g.p.click('.page .main');
+  is((await words(g, '.page h2'))[0] === 'Paused', 'no: back to the pause', await words(g, '.page h2'));
+  await g.p.click('.page .pair .ticket:nth-child(2)');
+  await g.pass(1.2);
+  await g.p.click('.menu .go .ticket:last-child');
+  is((await words(g, '.page h2'))[0] === 'Start over?', 'and from the menu', await words(g, '.page *'));
+  await g.run(() => window.spennBack());
+  is(
+    (await see(g)).state === 'menu' && !(await words(g, '.page')).length && (await see(g)).saved.runs.vanlig.act === 2,
+    'where one may think again',
+  );
+  // The other way of playing has a run of its own.
+  await g.p.click('.modes button:nth-child(2)');
+  is(!(await words(g, '.menu .go .main')).length, 'in Easy no run waits', await words(g, '.menu .go *'));
+  await g.p.click('.modes button:nth-child(1)');
+  is((await words(g, '.menu .go .main'))[0] === 'Continue from act 2', 'in Normal it still does');
+  await g.p.click('.menu .go .main');
+  is(await until(g, 'act', 7), 'the ticket goes on with it too');
+  is((await see(g)).act === 2, 'from the same act', await see(g));
   await g.run(() => {
     const w = window.game.probe.wd;
     w.plate = 1;
@@ -259,7 +366,7 @@ if (part === 'run') {
   await g.pass(0.5);
   is((await words(g, '.page h2'))[0] === 'The buns are gone!', 'the result');
   s = await see(g);
-  is(s.saved.run === null && s.saved.best.vanlig.score >= 999, 'the best is kept, the run is gone', s.saved);
+  is(s.saved.runs.vanlig === null && s.saved.best.vanlig.score >= 999, 'the best is kept, the run is gone', s.saved);
   await g.p.click('.page .ticket.main');
   is(await until(g, 'act', 6), 'play again');
   s = await see(g);
@@ -267,7 +374,7 @@ if (part === 'run') {
   await twice(g, 200, 500);
   await g.pass(0.1);
   await g.p.click('.page .pair .ticket:nth-child(1)');
-  is(await until(g, 'act', 6), 'start over from the pause');
+  is(await until(g, 'act', 6), 'start over from the pause: in the first act there is nothing to ask about');
   is(!(await see(g)).paused, 'and it runs');
   is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, 'no errors on the way', g.errors);
   await g.close();
@@ -479,11 +586,11 @@ if (part === 'goals') {
     'with the day and two things to help',
     one,
   );
-  is(s.day.run?.act === 1 && s.run === null, 'it waits in a place of its own', [s.day.run, s.run]);
+  is(s.day.runs.vanlig?.act === 1 && s.runs.vanlig === null, 'it waits in a place of its own', [s.day.runs, s.runs]);
   await end({ score: 777 });
   s = await S();
   is(
-    s.day.best.vanlig.score === 777 && s.best.vanlig.score === 0 && s.day.run === null && s.day.days === 1,
+    s.day.best.vanlig.score === 777 && s.best.vanlig.score === 0 && !s.day.runs.vanlig && s.day.days === 1,
     'a record of the day, and none of the other kind',
     [s.day, s.best],
   );
@@ -508,10 +615,20 @@ if (part === 'goals') {
   await click('.page .pair .ticket:nth-child(2)', 1.2);
   is(!(await words(g, '.menu .go .main')).length, 'the menu has no ordinary run to go on with');
   await click('.daily', 0.4);
-  is((await words(g, '.page .main'))[0] === 'Fortsett fra akt 1', 'the poster has', await words(g, '.page .ticket'));
+  is((await words(g, '.page .main'))[0] === 'Start', 'in the first act there is none yet', await words(g, '.page *'));
+  await g.run(() => {
+    const s = window.game.saved.day.runs;
+    s.vanlig.act = 2;
+    window.spennBack();
+  });
+  await click('.daily', 0.4);
+  is((await words(g, '.page .main'))[0] === 'Fortsett fra akt 2', 'the poster has', await words(g, '.page .ticket'));
+  await click('.page .pair .ticket:nth-child(1)');
+  is((await words(g, '.page .lead'))[0] === 'Runden din i akt 2 blir borte.', 'and asks before it goes');
+  await click('.page .main');
   await click('.page .main');
   is(await until(g, 'act', 7), 'and goes on with it');
-  is((await show()).no === two.no, 'as the same run');
+  is((await show()).no === two.no && (await see(g)).act === 2, 'as the same run', await show());
   // Past midnight: the run counts for the day it began. Then there is another show.
   await on('2026-12-24T00:05:00');
   await end({ score: 900 });
@@ -550,18 +667,14 @@ if (part === 'goals') {
   is(before === 'kos,mouth,act', 'the first three missions', before);
   await pull(g, 206, 600, 206, 720);
   is(await until(g, 'act', 7), 'an ordinary run');
-  is((await S()).run?.act === 1 && (await show()).day === 0, 'in the ordinary place');
+  is((await S()).runs.vanlig?.act === 1 && (await show()).day === 0, 'in the ordinary place');
   await g.run(() => {
     const w = window.game.probe.wd;
     w.kos = 20;
     w.tally.mouth = 2;
   });
   await g.pass(0.5);
-  let l = await words(g, '.toast');
-  is(l.length === 1 && l[0] === 'Oppdrag fullførtFå 20 monstre av scenen', 'a mission done is said at once', l);
-  await g.pass(2.6);
-  l = await words(g, '.toast');
-  is(l[0] === 'Oppdrag fullførtTreff 2 monstre midt i munnen', 'and then the next', l);
+  is(!(await words(g, '.toast')).length, 'nothing is said while the act is played', await words(g, '.toast'));
   s = await S();
   is(
     s.quests.vanlig.done.kos === 1 &&
@@ -588,14 +701,24 @@ if (part === 'goals') {
   });
   is(await until(g, 'clear', 9), 'the act is cleared', await see(g));
   let seen = false;
+  const news = [];
   for (let i = 0; i < 16 && (await see(g)).state === 'clear'; i++) {
     await g.pass(0.25);
     seen ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') === 'Nytt teppeStjernenatt';
+    const l = await words(g, '.toast');
+    is(l.length < 2, 'one thing at a time', l);
+    if (l[0] && news.at(-1) !== l[0]) news.push(l[0]);
   }
+  is(
+    news[0] === 'Oppdrag fullførtFå 20 monstre av scenen' &&
+      news[1] === 'Oppdrag fullførtTreff 2 monstre midt i munnen',
+    'then one is told what was done, one thing after the other',
+    news,
+  );
   is(seen && (await show()).cloth === 1, 'the new curtain comes down over the old one');
   is(await until(g, 'choose', 5), 'and then the signs');
   s = await S();
-  is(s.won.first && s.run.act === 2, 'the first medal of all', s.won);
+  is(s.won.first && s.runs.vanlig.act === 2, 'the first medal of all', s.won);
   await g.pass(1);
   await g.run(() => window.spennBack());
   await click('.page .pair .ticket:nth-child(2)', 1.4);
@@ -699,7 +822,7 @@ if (part === 'dare') {
           act: { n: w.act.n, dared: w.act.dared, twist: [...w.act.twist], cues: w.act.cues.length },
           plate: w.plate,
           score: w.score,
-          run: JSON.parse(localStorage.getItem('spenn.teater.v1'))?.run,
+          run: JSON.parse(localStorage.getItem('spenn.teater.v1'))?.runs.vanlig,
         };
       }),
     end = (n, plate = 3) =>
@@ -1119,7 +1242,7 @@ if (part === 'screens') {
         news: ['c3', 'king'],
         cloth: 3,
         run: {
-          v: 1,
+          v: 1, // as version 9 kept it: it is taken along
           mode: 'vanlig',
           act: 27,
           score: 987650,
@@ -1164,7 +1287,7 @@ if (part === 'screens') {
           .filter(
             (e) =>
               e.getClientRects().length &&
-              Math.min(e.getBoundingClientRect().height, e.getBoundingClientRect().width) < 38,
+              Math.min(e.getBoundingClientRect().height, e.getBoundingClientRect().width) < 47.5,
           )
           .map(
             (e) =>
@@ -1211,7 +1334,16 @@ if (part === 'screens') {
       w.tally.knock = 25;
       w.tally.clean = 11;
     });
-    await g.pass(1.2);
+    await g.pass(0.4);
+    await g.run(() => {
+      const w = window.game.probe.wd;
+      w.actors = [];
+      w.act.cues = [];
+      w.shots = [];
+      w.quiet = 0.89;
+    });
+    is(await until(g, 'clear', 9), `${name}: the act is cleared`, await see(g));
+    await g.pass(1.3);
     await page('the news of a mission');
     is((await words(g, '.toast')).length === 1, `${name}: which is there`);
     await g.run(() => window.spennBack());

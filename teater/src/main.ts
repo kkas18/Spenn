@@ -12,7 +12,7 @@ import { bossOf } from './sim/plot';
 import { cloths, Done, earned, FeatId, mark, missions, nearest, owed, reach } from './sim/goals';
 import type { Ev, Mode, PerkId, Shot } from './sim/types';
 import { Snapshot, World } from './sim/world';
-import { Best, read, Saved, turn, write } from './store';
+import { Best, read, Runs, Saved, turn, waits, write } from './store';
 import {
   bossHint,
   clothName,
@@ -43,6 +43,11 @@ interface Host {
 }
 const host = (window as unknown as { SpennHost?: Host }).SpennHost;
 type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'fallen' | 'over';
+interface Finger {
+  x: number;
+  y: number;
+  t: number;
+}
 
 class Game {
   /** The red sign that dares one to a harder act. */ private dare: Dare | null = null;
@@ -83,8 +88,9 @@ class Game {
   private aim = { on: false, pull: 0, x: 0, y: 0 };
   private ptr: { id: number; x: number; y: number; far: number; up: boolean; told: boolean } | null = null;
   private lastTap = 0;
-  private fingers = new Set<number>();
-  private twoAt = 0;
+  /** Every finger on the glass, and where and when it came down. */ private fingers = new Map<number, Finger>();
+  /** Two that came down together: a tap with both pauses. */ private two: { ids: Set<number>; t: number } | null =
+    null;
   private wiping = false;
 
   async boot(): Promise<void> {
@@ -150,6 +156,7 @@ class Game {
           this.snd.play('click', { gain: 0.6 });
         },
         goOn: () => this.start(true),
+        anew: () => this.start(false),
         mode: (m) => this.setMode(m),
         resume: () => this.pause(false),
         again: () => this.again(),
@@ -160,6 +167,10 @@ class Game {
         daily: (on) => this.start(on, true),
         hang: (i) => this.dress(i),
         save: () => write(this.saved),
+        told: (medal) => {
+          this.snd.play(medal ? 'harp' : 'reveal', { gain: medal ? 0.9 : 0.8 });
+          this.th.stage.please(0.5);
+        },
       },
       this.saved,
     );
@@ -286,15 +297,15 @@ class Game {
     this.snd.play('splat', { x: s.x });
     this.buzz(20);
   }
-  /** The first throw lifts the curtain. */
+  /** The first throw lifts the curtain, on the run that waits if there is one. */
   private go(): void {
     if (this.state === 'menu' && !this.acted) {
       this.acted = true;
-      this.later(0.32, () => this.start(false));
+      this.later(0.32, () => this.start(true));
     }
   }
 
-  /** `on`: from where it was left. `day`: the challenge of the day, which has a run and records of its own. */
+  /** `on`: from where it was left, if it was. `day`: the challenge of the day, which has runs and records of its own. */
   private start(on: boolean, day = false): void {
     if (this.state !== 'menu' && this.state !== 'over') return;
     const s = this.saved,
@@ -306,10 +317,10 @@ class Game {
     } // midnight has passed: there is another one now
     this.snd.wake();
     this.snd.tune(false);
-    const run = day ? s.day.run : s.run;
+    const run = on ? waits((day ? s.day : s).runs[s.mode]) : null;
     let n = 1;
     s.plays++;
-    if (on && run) {
+    if (run) {
       this.wd = World.load(run);
       n = run.act;
     } else {
@@ -324,7 +335,7 @@ class Game {
     this.ui.points(this.wd.score, true);
     this.ui.streak(1);
     // Left while the signs were hanging there: they are still there.
-    if (on && run?.pick && n > 1) {
+    if (run?.pick) {
       this.wd.act.n = n - 1;
       this.ui.hudOn(true);
       this.ui.act(n - 1, 0);
@@ -373,15 +384,18 @@ class Game {
     });
     this.later(boss ? 1.8 : 0.95, () => this.play(n));
   }
-  /** Where an unfinished run waits: the ordinary one, or that of the day. */
+  /** The unfinished runs of this kind: the ordinary ones, or those of the day. */
+  private get runs(): Runs {
+    return (this.wd.day ? this.saved.day : this.saved).runs;
+  }
   private park(r: Snapshot | null): void {
-    if (this.wd.day) this.saved.day.run = r;
-    else this.saved.run = r;
+    this.runs[this.wd.mode] = r;
   }
   private play(n: number): void {
     this.th.empty();
     this.wd.begin(n);
     this.state = 'act';
+    this.ui.playing(true);
     this.total = this.wd.act.cues.reduce((s, c) => s + c.n, 0) || 1;
     this.hurt = this.wd.plate;
     this.helped = 0;
@@ -419,6 +433,7 @@ class Game {
     this.note(false);
     write(this.saved);
     this.later(0.15, () => this.ui.card(t('clear'), sub, 1850, 'gold'));
+    this.later(0.7, () => this.ui.playing(false));
     this.later(1.15, () => {
       this.th.stage.curtain.open.to = 0;
       this.snd.make('drape', { gain: 0.6 });
@@ -482,10 +497,10 @@ class Game {
         {
           title: dareName(w),
           yes: t('dareYes'),
-          lines: [t('dareWhat'), t(wd.full ? 'dareFull' : 'darePrize')],
+          text: `${t('dareWhat')} ${t(wd.full ? 'dareFull' : 'darePrize')}`,
           icon: twistIcon(w),
         },
-        2.24,
+        2.21,
         0.75,
       );
       if (wd.dared) this.dare.turn(true);
@@ -635,8 +650,6 @@ class Game {
       s.cloth = this.won.cloth = has - 1;
       for (let i = had; i < has; i++) s.news.push(`c${i}`);
     }
-    this.snd.play('reveal', { gain: 0.8 });
-    this.th.stage.please(0.5);
     write(s);
   }
   private award(id: FeatId): void {
@@ -644,8 +657,6 @@ class Game {
     this.saved.news.push(id);
     this.won.feats.push(id);
     this.ui.won(id);
-    this.snd.play('harp', { gain: 0.9 });
-    this.th.stage.please(0.6);
     write(this.saved);
   }
   /** Remembers how near the missions came. */
@@ -696,6 +707,11 @@ class Game {
   private apply(): void {
     const s = this.saved.set;
     document.documentElement.classList.toggle('big', s.big);
+    if (Sign.big !== s.big) {
+      Sign.big = s.big;
+      for (const q of this.signs) q.repaint();
+      this.dare?.repaint();
+    }
     this.snd.setVolume(s.volume);
     this.snd.setMusic(s.music ? 0.7 : 0);
     this.th.soft = s.calm;
@@ -738,7 +754,7 @@ class Game {
       return;
     this.paused = on;
     this.dirty = true;
-    this.drop();
+    this.forget();
     if (on) {
       this.snd.play('pause', { gain: 0.7 });
       this.snd.clap(0);
@@ -768,9 +784,7 @@ class Game {
   private away(h: boolean): void {
     this.hidden = h;
     if (h) {
-      this.fingers.clear();
-      this.twoAt = 0;
-      this.drop();
+      this.forget();
       this.pause(true);
       this.snd.sleep();
       write(this.saved);
@@ -794,6 +808,7 @@ class Game {
     addEventListener('pointerup', (e) => this.up(e));
     addEventListener('pointercancel', (e) => {
       this.fingers.delete(e.pointerId);
+      if (this.two?.ids.has(e.pointerId)) this.two = null;
       if (this.ptr?.id === e.pointerId) this.drop();
     });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -829,34 +844,46 @@ class Game {
   }
   private down(e: PointerEvent): void {
     // The first finger on the glass: whatever was there before is gone, also if nobody told us so.
-    if (e.isPrimary) {
-      this.fingers.clear();
-      this.twoAt = 0;
-      if (this.ptr) this.drop();
-    }
+    if (e.isPrimary) this.forget();
     this.snd.wake();
     if (this.state === 'menu') this.snd.tune(true);
-    this.fingers.add(e.pointerId);
-    if (this.fingers.size === 2) {
-      this.twoAt = this.when(e);
-      this.drop();
-      return;
-    }
-    if (this.paused || this.ptr || this.state === 'boot' || this.state === 'over') return;
+    const f: Finger = { x: e.clientX, y: e.clientY, t: this.when(e) },
+      last = [...this.fingers].pop();
+    this.fingers.set(e.pointerId, f);
     try {
       this.r.domElement.setPointerCapture(e.pointerId);
     } catch {
       /* a quick tap is over already, and counts all the same */
     }
-    this.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, up: false, told: false };
+    // One of them aims: another finger, or the edge of a hand, changes nothing.
+    if (this.aim.on || this.state === 'boot' || this.state === 'over') return;
+    // Two at once: perhaps a tap with both. One that has lain there for a while is a hand at rest, and not in the way.
+    if (last && f.t - last[1].t < 150) {
+      this.two = { ids: new Set([last[0], e.pointerId]), t: f.t };
+      this.drop();
+      return;
+    }
+    if (!this.paused) this.take(e.pointerId, f);
+  }
+  /** This is the finger that plays now. */
+  private take(id: number, f: Finger): NonNullable<typeof this.ptr> {
+    this.two = null;
+    this.ptr = { id, x: f.x, y: f.y, far: 0, up: false, told: false };
     this.wiping = false;
     if (this.th.lens.on) {
-      this.th.wipe(e.clientX, e.clientY, true);
+      this.th.wipe(f.x, f.y, true);
       this.wiping = true;
     }
+    return this.ptr;
   }
   private move(e: PointerEvent): void {
-    const p = this.ptr;
+    let p = this.ptr;
+    if (!p && !this.paused) {
+      // One that was down already, and starts to pull.
+      const f = this.fingers.get(e.pointerId);
+      if (f && this.state !== 'over' && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 14)
+        p = this.take(e.pointerId, f);
+    }
     if (!p || e.pointerId !== p.id) return;
     if (e.pointerType === 'mouse' && e.buttons === 0) {
       this.up(e, true);
@@ -908,10 +935,10 @@ class Game {
   }
   private up(e: PointerEvent, late = false): void {
     this.fingers.delete(e.pointerId);
-    if (this.twoAt && this.fingers.size === 0) {
-      const q = this.when(e) - this.twoAt;
-      this.twoAt = 0;
-      if (q < 350) this.pause(!this.paused);
+    if (this.two?.ids.delete(e.pointerId) && !this.two.ids.size) {
+      const quick = this.when(e) - this.two.t < 350;
+      this.two = null;
+      if (quick) this.pause(!this.paused);
       return;
     }
     const p = this.ptr;
@@ -974,6 +1001,12 @@ class Game {
       this.saved.seen.push(this.wd.mode);
       this.ui.hint(null);
     }
+  }
+  /** As if no finger were there. */
+  private forget(): void {
+    this.fingers.clear();
+    this.two = null;
+    this.drop();
   }
   /** Lets go without throwing. */
   private drop(): void {

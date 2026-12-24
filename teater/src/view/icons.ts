@@ -24,7 +24,13 @@ export const PERK_COLOUR: Record<PerkId, string> = {
   twice: '#c23e88',
 };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const flat = (cuts: Cut[]): THREE.Mesh => new THREE.Mesh(mergeGeometries(cuts.map(saw)), paintMaterial());
+/** Each drawing is cut out once, and shared by all the signs it ever hangs on. */
+const cut = new Map<string, THREE.BufferGeometry>();
+const flat = (name: string, cuts: () => Cut[]): THREE.Mesh => {
+  let geo = cut.get(name);
+  if (!geo) cut.set(name, (geo = mergeGeometries(cuts().map(saw))));
+  return new THREE.Mesh(geo, paintMaterial());
+};
 /** A drop of slime with a face, a shell with its lamp, the moon asleep. */
 const blob = (x: number, y: number, r: number, a: string, b: string, z: number): Cut[] => [
   { shape: disc(r, x, y, 30), top: a, low: b, z },
@@ -206,14 +212,14 @@ export function twistIcon(l: readonly Twist[]): THREE.Object3D {
     storm = l.includes('storm'),
     both = dark && storm;
   if (dark) {
-    const m = flat(bulb);
+    const m = flat('bulb', () => bulb);
     m.scale.setScalar(both ? 0.72 : 0.92);
     m.position.set(both ? -0.24 : 0, both ? -0.1 : -0.06, 0.05);
     m.rotation.z = 0.14;
     g.add(m);
   }
   if (storm) {
-    const m = flat(cloud);
+    const m = flat('cloud', () => cloud);
     m.scale.setScalar(both ? 0.72 : 0.96);
     m.position.set(both ? 0.2 : 0, both ? 0.12 : 0.05, 0);
     g.add(m);
@@ -257,7 +263,7 @@ export function perkIcon(k: PerkId): THREE.Object3D {
       break;
     case 'quick': {
       put(
-        flat([
+        flat(k, () => [
           {
             shape: soft(
               [
@@ -305,11 +311,11 @@ export function perkIcon(k: PerkId): THREE.Object3D {
       break;
     }
     case 'fans':
-      put(flat(lamp()), 1.05, 0, 0.02);
+      put(flat(k, lamp), 1.05, 0, 0.02);
       break;
     case 'bounce':
       put(
-        flat([
+        flat(k, () => [
           ...blob(0.25, 0.2, 0.2, '#ff9ab0', '#e0486a', 0),
           ...blob(-0.13, -0.1, 0.33, '#a4f06a', '#3fae34', 0.03),
         ]),
@@ -317,7 +323,7 @@ export function perkIcon(k: PerkId): THREE.Object3D {
       );
       break;
     case 'calm':
-      put(flat(moon()), 1.02, -0.05, -0.05);
+      put(flat(k, moon), 1.02, -0.05, -0.05);
       break;
     case 'nose':
     case 'twice': {
@@ -350,7 +356,14 @@ export function perkIcon(k: PerkId): THREE.Object3D {
           m.position.set(0.125 * e, 0.05, 0.4);
           g.add(m);
         }
-      else put(flat([{ shape: star(0.15, 0.3, -0.27), top: '#ffe04a', low: '#ffa52a', line: 0.022 }]), 1, 0, 0, 0.2);
+      else
+        put(
+          flat(k, () => [{ shape: star(0.15, 0.3, -0.27), top: '#ffe04a', low: '#ffa52a', line: 0.022 }]),
+          1,
+          0,
+          0,
+          0.2,
+        );
       break;
     }
   }

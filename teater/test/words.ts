@@ -1,6 +1,6 @@
 import { done, is, it, same } from './check';
 Object.assign(globalThis, { matchMedia: undefined });
-import { fresh, mend, Saved, turn } from '../src/store';
+import { fresh, mend, Saved, turn, waits } from '../src/store';
 import { CLOTHS, FEATS, newQuests, QUEST_IDS, QUESTS } from '../src/sim/goals';
 import { noPerks, PERK_IDS, PERKS } from '../src/sim/perks';
 import { noTally } from '../src/sim/world';
@@ -12,7 +12,7 @@ import {
   dayName,
   featHow,
   featName,
-  Key,
+  KEYS,
   label,
   num,
   perkName,
@@ -37,9 +37,13 @@ it('anything odd in what was saved is replaced', () => {
     true,
     { v: 9 },
     { set: null },
-    { set: 'x', best: 3, seen: {}, run: 'nei' },
+    { set: 'x', best: 3, seen: {}, run: 'nei', runs: 'tull', day: { on: 20261223, runs: [3] } },
   ])
-    same(JSON.parse(JSON.stringify(mend(x))), JSON.parse(d), `from ${JSON.stringify(x)}`);
+    same(
+      JSON.parse(JSON.stringify({ ...mend(x), day: null })),
+      { ...JSON.parse(d), day: null },
+      `from ${JSON.stringify(x)}`,
+    );
   const m = mend({
     set: { volume: 7, pull: 9, lang: 'sv', big: 'ja', gfx: 'ultra', calm: true, music: false },
     mode: 'umulig',
@@ -66,7 +70,7 @@ it('what is sound is kept, to the letter', () => {
   s.best.lett = { score: 1234, act: 9 };
   s.seen = ['bun'];
   s.plays = 12;
-  s.run = {
+  s.runs.lett = {
     v: 1,
     mode: 'lett',
     act: 4,
@@ -83,10 +87,11 @@ it('what is sound is kept, to the letter', () => {
     day: 0,
     tally: { ...noTally(), far: 3, most: 4 },
   };
+  s.runs.vanlig = { ...s.runs.lett, mode: 'vanlig', act: 9, no: 10 };
   s.day = {
     on: 20261223,
     best: { vanlig: { score: 900, act: 5 }, lett: { score: 0, act: 0 } },
-    run: { ...s.run, mode: 'vanlig', no: 12, day: 20261223, seed: 20261223 },
+    runs: { vanlig: { ...s.runs.vanlig, no: 12, day: 20261223, seed: 20261223 }, lett: null },
     days: 4,
     last: 20261223,
   };
@@ -134,7 +139,18 @@ it('what was saved by an earlier version is taken along, and the new things star
     },
     m = mend(JSON.parse(JSON.stringify(old)));
   same([m.best, m.seen, m.plays], [old.best, old.seen, 9], 'what there was');
-  same(m.run, { ...old.run, no: 0, day: 0, tally: noTally() }, 'the unfinished run');
+  same(
+    m.runs,
+    { vanlig: { ...old.run, no: 0, day: 0, tally: noTally() }, lett: null },
+    'the unfinished run, in its own place',
+  );
+  is(!('run' in m), 'and nowhere else');
+  const today = { ...old.run, mode: 'lett', day: 20261223 };
+  same(
+    mend(JSON.parse(JSON.stringify({ ...old, day: { on: 20261223, run: today } }))).day.runs.lett?.act,
+    6,
+    'that of the day too',
+  );
   same([m.day, m.quests, m.won, m.cast, m.cloth, m.news], [fresh().day, fresh().quests, {}, [], 0, []], 'what is new');
 });
 it('nothing in the new parts can be made up or broken', () => {
@@ -179,12 +195,16 @@ it('nothing in the new parts can be made up or broken', () => {
     bestStreak: 1,
     time: 1,
   };
-  same(bad({ run: { ...run, day: 20261223 } }).run, null, 'a run of the day is no ordinary run');
-  same(bad({ day: { on: 20261223, run } }).day.run, null, 'nor the other way round');
-  same(bad({ day: { on: 20261223, run: { ...run, day: 20261222 } } }).day.run, null, 'yesterday is over');
-  is(bad({ day: { on: 20261223, run: { ...run, day: 20261223 } } }).day.run, 'today is not');
+  const nobody = { vanlig: null, lett: null },
+    day = (d: number) => ({ day: { on: 20261223, runs: { vanlig: { ...run, day: d } } } });
+  same(bad({ runs: { vanlig: { ...run, day: 20261223 } } }).runs, nobody, 'a run of the day is no ordinary run');
+  same(bad(day(0)).day.runs, nobody, 'nor the other way round');
+  same(bad(day(20261222)).day.runs, nobody, 'yesterday is over');
+  is(bad(day(20261223)).day.runs.vanlig, 'today is not');
+  const mixed = bad({ runs: { vanlig: { ...run, mode: 'lett' }, lett: { ...run, mode: 'lett', act: 7 } } }).runs;
+  same([mixed.vanlig, mixed.lett?.act], [null, 4], 'a run waits where it belongs');
   same(
-    bad({ run: { ...run, tally: { far: -4, mouth: 'x', most: 2.9, tull: 3 } } }).run!.tally,
+    bad({ runs: { vanlig: { ...run, tally: { far: -4, mouth: 'x', most: 2.9, tull: 3 } } } }).runs.vanlig!.tally,
     { ...noTally(), most: 2 },
     'counts',
   );
@@ -194,17 +214,17 @@ it('a new day puts away the records and the unfinished run of the one before, an
   s.day = {
     on: 20261222,
     best: { vanlig: { score: 900, act: 5 }, lett: { score: 3, act: 1 } },
-    run: {} as never,
+    runs: { vanlig: {} as never, lett: {} as never },
     days: 4,
     last: 20261222,
   };
   const keep = JSON.stringify([s.best, s.quests, s.plays]);
   turn(s, 20261222);
-  is(s.day.run && s.day.best.vanlig.act === 5, 'the same day');
+  is(s.day.runs.vanlig && s.day.best.vanlig.act === 5, 'the same day');
   turn(s, 20261223);
   same(
-    [s.day.on, s.day.best, s.day.run, s.day.days, s.day.last],
-    [20261223, fresh().day.best, null, 4, 20261222],
+    [s.day.on, s.day.best, s.day.runs, s.day.days, s.day.last],
+    [20261223, fresh().day.best, { vanlig: null, lett: null }, 4, 20261222],
     'the day after',
   );
   same(JSON.stringify([s.best, s.quests, s.plays]), keep, 'the rest');
@@ -224,7 +244,9 @@ it('a run that cannot be right is dropped, not played', () => {
     bestStreak: 1,
     time: 1,
   };
-  is(mend({ run: ok }).run, 'a good one');
+  is(mend({ runs: { vanlig: ok } }).runs.vanlig, 'a good one');
+  same([waits(null), waits({ ...ok, act: 1 } as never)], [null, null], 'nothing to go on with in the first act');
+  is(waits(ok as never), 'later there is');
   for (const x of [
     { act: 0 },
     { act: 2.5 },
@@ -239,97 +261,13 @@ it('a run that cannot be right is dropped, not played', () => {
     { perks: { pie: -1 } },
     { perks: { pie: 'mye' } },
   ])
-    same(mend({ run: { ...ok, ...x } }).run, null, JSON.stringify(x));
+    same(mend({ runs: { vanlig: { ...ok, ...x } } }).runs.vanlig, null, JSON.stringify(x));
 });
 it('everything is said in both languages', () => {
-  const keys: Key[] = [
-    'start',
-    'startEasy',
-    'goOn',
-    'anew',
-    'normal',
-    'easy',
-    'easyWhy',
-    'best',
-    'act',
-    'pause',
-    'resume',
-    'again',
-    'menu',
-    'settings',
-    'close',
-    'over',
-    'overWhy',
-    'record',
-    'hits',
-    'felled',
-    'streak',
-    'clear',
-    'perfect',
-    'choose',
-    'chooseEasy',
-    'show',
-    'wipe',
-    'fresh',
-    'hintPull',
-    'hintTap',
-    'hintBun',
-    'language',
-    'sound',
-    'music',
-    'pull',
-    'short',
-    'mid',
-    'long',
-    'big',
-    'calm',
-    'shake',
-    'gfx',
-    'auto',
-    'low',
-    'high',
-    'on',
-    'off',
-    'how',
-    'credits',
-    'how1',
-    'how2',
-    'how3',
-    'how4',
-    'how5',
-    'how6',
-    'how7',
-    'day',
-    'dayBest',
-    'dayWhy',
-    'dayKit',
-    'dayGo',
-    'quests',
-    'questsWhy',
-    'questDone',
-    'questNext',
-    'questNear',
-    'ofGoal',
-    'bestTry',
-    'cloths',
-    'clothNew',
-    'clothIn',
-    'clothOne',
-    'clothAll',
-    'clothAt',
-    'feats',
-    'featNew',
-    'featOn',
-    'unseen',
-    'loading',
-    'failed',
-    'retry',
-    'lost',
-  ];
   for (const l of ['no', 'en'] as const) {
     setLang(l);
-    for (const k of keys) {
-      const s = t(k, { n: 7 });
+    for (const k of KEYS) {
+      const s = t(k, { n: 7, m: 9, d: 'x', w: 'y' });
       is(s.trim().length > 0 && !/[{}]|undefined/.test(s), `${l} ${k}: «${s}»`);
     }
     for (const k of PERK_IDS) {

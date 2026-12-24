@@ -117,6 +117,7 @@ export class Sling {
   private side = 0;
   private from = V();
   shown = new Spring(1, 60, 11);
+  /** Half the width that is seen at this distance. */ private half = 2;
   constructor(scene: THREE.Object3D) {
     this.branch = propMesh('sprettert');
     this.branch.position.set(0, 0.55, Z);
@@ -130,6 +131,10 @@ export class Sling {
       this.group.add(b.mesh);
     }
     scene.add(this.group);
+  }
+  /** `half`: half the width that is seen, for each unit away. */
+  fit(half: number): void {
+    this.half = half * (EYE.z - Z);
   }
   /** Lets fly. */
   snap(): void {
@@ -223,7 +228,10 @@ export class Sling {
       this.load.rotation.z = turn + (now === 'rakett' ? 0 : Math.sin(this.t * 1.3) * 0.06);
     }
     const next: Food | null = show > 0 || wd.lobby ? null : ready ? wd.after : wd.next;
+    // The cushion keeps clear of the edge of the screen, whichever way the head leans.
+    const by = Math.min(1.02, this.half + (ex * Z) / EYE.z - side - 0.5);
     this.cushion.visible = !!next;
+    this.cushion.position.x = by;
     if (this.tray && this.tray.kind !== next) {
       this.tray.m.removeFromParent();
       this.tray = null;
@@ -236,7 +244,7 @@ export class Sling {
     if (this.tray && next) {
       const p = this.tray.pop.step(dt, 1),
         sz = foodSize(next) * 0.7;
-      this.tray.m.position.set(1.02, 0.36 + SITS[next] * 0.7 + 0.012 * Math.sin(this.t * 2.2), Z - 0.06);
+      this.tray.m.position.set(by, 0.36 + SITS[next] * 0.7 + 0.012 * Math.sin(this.t * 2.2), Z - 0.06);
       this.tray.m.scale.set(sz * p, sz * (2 - p) * clamp(p * 3), sz * p);
       this.tray.m.rotation.z = Math.sin(this.t * 1.1) * 0.05;
     }

@@ -187,7 +187,92 @@ export interface Offer {
   colour: string;
   icon: THREE.Object3D;
 }
+/** Words broken into lines no wider than this, in the font that is set. */
+const lines = (g: CanvasRenderingContext2D, text: string, wide: number): string[] => {
+  const out: string[] = [];
+  let l = '';
+  for (const w of text.split(' ')) {
+    const n = l ? `${l} ${w}` : w;
+    if (l && g.measureText(n).width > wide) {
+      out.push(l);
+      l = w;
+    } else l = n;
+  }
+  out.push(l);
+  return out;
+};
+/** A heading and what it says, set in the middle of the height and as large as there is room for. Returns where the
+ *  heading stands. `beside`: what is kept free to the right of the heading. */
+const words = (
+  g: CanvasRenderingContext2D,
+  o: {
+    head: string;
+    text: string;
+    x: number;
+    mid: number;
+    wide: number;
+    tall: number;
+    beside?: number;
+    colours: [string, string];
+    rim?: number;
+  },
+): number => {
+  const big = Sign.big,
+    title = (f: number): string => `800 ${f}px Gluten, sans-serif`,
+    body = (f: number): string => `${o.rim ? 800 : 700} ${f}px Nunito, sans-serif`;
+  let T = big ? 90 : 80;
+  while (((g.font = title(T)), g.measureText(o.head).width > o.wide - (o.beside ?? 0)) && T > 40) T -= 2;
+  let f = big ? 62 : 50,
+    ls: string[] = [];
+  const gap = 20,
+    high = (): number => T * 0.7 + gap + ls.length * f * 1.14 - f * 0.2;
+  for (; ; f -= 2) {
+    g.font = body(f);
+    ls = lines(g, o.text, o.wide);
+    if (
+      f <= 30 ||
+      (ls.length <= (big ? 3 : 2) && high() <= o.tall && ls.every((l) => g.measureText(l).width <= o.wide))
+    )
+      break;
+  }
+  // Lines about as long as each other, not one word left alone on the last of them.
+  for (let w = o.wide - 16; w > o.wide * 0.4; w -= 16) {
+    const even = lines(g, o.text, w);
+    if (even.length > ls.length || even.some((l) => g.measureText(l).width > w)) break;
+    ls = even;
+  }
+  const at = o.mid - high() / 2 + T * 0.7;
+  g.textBaseline = 'alphabetic';
+  g.lineJoin = 'round';
+  g.font = title(T);
+  if (o.rim) {
+    g.strokeStyle = '#3a0626';
+    g.lineWidth = o.rim;
+    g.strokeText(o.head, o.x, at);
+  }
+  g.fillStyle = o.colours[0];
+  g.fillText(o.head, o.x, at);
+  g.font = body(f);
+  g.fillStyle = o.colours[1];
+  ls.forEach((l, i) => g.fillText(l, o.x, at + gap + f * 0.8 + i * f * 1.14));
+  return at;
+};
+const print = (cv: HTMLCanvasElement): THREE.CanvasTexture => {
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+};
+/** What a sign has on the graphics card. (Not its materials: the next signs would then have to wait for new shaders.) */
+const scrap = (g: THREE.Object3D): void =>
+  g.traverse((o) => {
+    if (o instanceof THREE.InstancedMesh) o.dispose();
+    if (o instanceof THREE.Mesh) o.geometry.dispose();
+  });
+
 export class Sign {
+  /** Larger letters, for those who have asked for it. */
+  static big = false;
   readonly group = new THREE.Group();
   private ropes: RopeView[];
   private drop: Spring;
@@ -200,6 +285,7 @@ export class Sign {
   private pick = -1;
   private glow = 0;
   private tex: THREE.CanvasTexture;
+  private face: THREE.MeshBasicMaterial;
   static readonly W = 5.05;
   static readonly H = 1.42;
   /** Smaller on a narrow screen (half the width that can be seen). */
@@ -237,10 +323,8 @@ export class Sign {
     wood.castShadow = true;
     this.group.add(wood);
     this.tex = this.paint();
-    const face = new THREE.Mesh(
-      new THREE.PlaneGeometry(W, H),
-      new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false }),
-    );
+    this.face = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false });
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.face);
     face.position.z = 0.02;
     this.group.add(face);
     this.icon = o.icon;
@@ -309,51 +393,33 @@ export class Sign {
     g.fill();
     g.restore();
     g.restore();
-    const x0 = 0.31 * W,
-      wide = W - x0 - 62;
-    let size = 78;
-    g.fillStyle = '#5a1022';
-    g.textBaseline = 'alphabetic';
-    do {
-      g.font = `800 ${size}px Gluten, sans-serif`;
-      size -= 3;
-    } while (g.measureText(o.title).width > wide - (o.level ? 140 : 0) && size > 40);
-    g.fillText(o.title, x0, 122);
-    if (o.level) {
+    g.font = '800 40px Gluten, sans-serif';
+    const x = 0.31 * W,
+      star = o.level ? g.measureText(o.level).width + 40 : 0,
+      at = words(g, {
+        head: o.title,
+        text: o.text,
+        x,
+        mid: H / 2,
+        wide: W - x - 56,
+        tall: H - 72,
+        beside: star && star + 24,
+        colours: ['#5a1022', '#6e3a3a'],
+      });
+    if (star) {
       g.font = '800 40px Gluten, sans-serif';
-      const w = g.measureText(o.level).width + 40;
-      round(W - 56 - w, 66, w, 60, 30);
-      g.fillStyle = o.colour;
+      round(W - 56 - star, at - 56, star, 60, 30);
+      g.fillStyle = mix(o.colour, '#2a0828', 0.2);
       g.fill();
       g.fillStyle = '#fff';
-      g.fillText(o.level, W - 56 - w + 20, 110);
+      g.fillText(o.level, W - 36 - star, at - 12);
     }
-    g.fillStyle = '#6e3a3a';
-    let fs = 50;
-    const lines = (): string[] => {
-      g.font = `700 ${fs}px Nunito, sans-serif`;
-      const out: string[] = [];
-      let l = '';
-      for (const wd of o.text.split(' ')) {
-        const n = l ? `${l} ${wd}` : wd;
-        if (g.measureText(n).width > wide && l) {
-          out.push(l);
-          l = wd;
-        } else l = n;
-      }
-      out.push(l);
-      return out;
-    };
-    let ls = lines();
-    while (ls.length > 2 && fs > 32) {
-      fs -= 2;
-      ls = lines();
-    }
-    ls.forEach((l, k) => g.fillText(l, x0, (ls.length > 1 ? 188 : 200) + k * (fs * 1.16)));
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
+    return print(cv);
+  }
+  /** The size of the letters was changed while it hung here. */
+  repaint(): void {
+    this.tex.dispose();
+    this.tex = this.face.map = this.paint();
   }
   /** Is this point (at the sign's depth) on it? */
   has(x: number, y: number): boolean {
@@ -435,6 +501,8 @@ export class Sign {
   }
   dispose(): void {
     this.group.removeFromParent();
+    this.icon.removeFromParent();
+    scrap(this.group);
     this.ropes.forEach((r) => r.dispose());
     this.tex.dispose();
   }
@@ -444,7 +512,7 @@ export class Sign {
 export interface Wager {
   title: string;
   yes: string;
-  lines: string[];
+  text: string;
   icon: THREE.Object3D;
 }
 /** The red sign: a switch. Shoot it and its lamps come on, and the next act will be harder; shoot it again and they go out. */
@@ -466,7 +534,7 @@ export class Dare {
   private shade: THREE.MeshBasicMaterial;
   on = false;
   /** Three cherries at once are one answer, not three. */ private rest = 0;
-  static readonly H = 1.26;
+  static readonly H = Sign.H;
   constructor(
     scene: THREE.Object3D,
     readonly o: Wager,
@@ -530,26 +598,23 @@ export class Dare {
     cv.width = W;
     cv.height = H;
     const g = cv.getContext('2d')!,
-      x = 0.315 * W,
-      wide = W - x - 64;
-    g.textBaseline = 'alphabetic';
-    g.lineJoin = 'round';
-    const say = (s: string, size: number, font: string, y: number, fill: string, line: number): void => {
-      let f = size;
-      do g.font = `800 ${f}px ${font}`;
-      while (g.measureText(s).width > wide && (f -= 2) > 24);
-      g.strokeStyle = '#3a0626';
-      g.lineWidth = line;
-      if (line) g.strokeText(s, x, y);
-      g.fillStyle = fill;
-      g.fillText(s, x, y);
-    };
-    say(on ? this.o.yes : this.o.title, 84, 'Gluten, sans-serif', 122, on ? '#ffe14a' : '#ffd9a0', 16);
-    this.o.lines.forEach((l, i) => say(l, 41, 'Nunito, sans-serif', 180 + i * 50, on ? '#fff4dc' : '#ffdfd0', 0));
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
+      x = 0.3 * W;
+    words(g, {
+      head: on ? this.o.yes : this.o.title,
+      text: this.o.text,
+      x,
+      mid: H / 2,
+      wide: W - x - 64,
+      tall: H - 96,
+      colours: on ? ['#ffe14a', '#fff4dc'] : ['#ffd9a0', '#ffdfd0'],
+      rim: 16,
+    });
+    return print(cv);
+  }
+  repaint(): void {
+    this.tex.forEach((q) => q.dispose());
+    this.tex = [this.paint(false), this.paint(true)];
+    this.face.map = this.tex[this.on ? 1 : 0];
   }
   has(x: number, y: number): boolean {
     return (
@@ -615,6 +680,8 @@ export class Dare {
   }
   dispose(): void {
     this.group.removeFromParent();
+    this.o.icon.removeFromParent();
+    scrap(this.group);
     this.ropes.forEach((r) => r.dispose());
     this.tex.forEach((q) => q.dispose());
   }

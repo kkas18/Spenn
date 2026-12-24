@@ -1410,4 +1410,68 @@ it('Lett: whoever is tapped gets hit, also on the move', () => {
     is(!w.offer().includes('nose'), 'nothing is offered that Lett has already');
   }
 });
+/** Somebody on a rope in the middle, alone, with nothing else to come. */
+const alone = (kind: Creature, act = 7): [World, Actor] => {
+  const w = new World(3);
+  w.begin(act);
+  w.act.cues = [];
+  w.actors = [];
+  const a = w.make(kind, 0, 1);
+  a.pan = false;
+  a.y = 5;
+  a.rope = { ax: 0, len: TOP - a.y - w.grip(a), th: 0, om: 0, drive: 0, tick: 0 };
+  w.actors.push(a);
+  return [w, a];
+};
+/** Time passes with the sight held on somebody, or on nobody. The one on the rope comes no nearer. */
+const wait = (w: World, a: Actor, secs: number, held: boolean): Ev[] => {
+  const ev: Ev[] = [],
+    len = a.rope!.len;
+  for (let t = 0; t < secs; t += STEP) {
+    if (a.rope) a.rope.len = len;
+    a.nextGag = 9;
+    w.aim.on = held;
+    if (held) {
+      const s = 16 / (16 - a.z);
+      w.aim.x = w.eye.x + (a.x - w.eye.x) * s;
+      w.aim.y = w.eye.y + (a.y - w.eye.y) * s;
+    }
+    w.update(STEP);
+    ev.push(...w.drain());
+  }
+  return ev;
+};
+it('Slenga catches what is thrown, once in a while, and throws it back', () => {
+  let caught = 0;
+  for (let s = 0; s < 12; s++) {
+    const [w, a] = alone('slenga');
+    a.hp = a.max = 9;
+    wait(w, a, 5.5, false);
+    is(a.phase === 'hang' && a.a <= 0, `ready after a while: ${a.phase}, ${a.a.toFixed(1)}`);
+    a.gag = null;
+    a.nextGag = 9;
+    const ev = [...shoot(w, a.x, a.y, a.z, 0.7), ...wait(w, a, 1.3, false)];
+    if (ev.some((e) => e.t === 'caught') && ev.some((e) => e.t === 'throw')) caught++;
+    is(a.a > 0, 'and then not for a while');
+  }
+  same(caught, 12, 'times caught and thrown back');
+});
+it('Abra does not wait for a sight that hangs on him too long', () => {
+  let gone = 0,
+    left = 0;
+  for (let s = 0; s < 40; s++) {
+    const w0 = alone('abra'),
+      [w, a] = w0;
+    w.dice.seed(s * 7 + 1);
+    a.hp = a.max = 2;
+    wait(w, a, 5.2, false);
+    is(a.a <= 0, 'he is ready');
+    if (wait(w, a, 0.9, true).some((e) => e.t === 'puff')) gone++;
+    const [v, b] = alone('abra');
+    v.dice.seed(s * 7 + 1);
+    if (wait(v, b, 6, false).some((e) => e.t === 'puff')) left++;
+  }
+  is(gone >= 14 && gone <= 34, `gone in ${gone} of 40`);
+  same(left, 0, 'and he stays while nobody aims');
+});
 done();

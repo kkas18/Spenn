@@ -1141,7 +1141,9 @@ export class World {
       a.face = 'angry';
       return;
     }
-    if (a.kind === 'abra' && a.aimed > 0.55 && a.hp > 0 && (a.a -= h) < 0 && !a.gag) {
+    // How long until these two do their trick again: counted whether they are aimed at or not.
+    if (a.kind === 'slenga' || a.kind === 'abra') a.a -= h;
+    if (a.kind === 'abra' && a.aimed > 0.55 && a.hp > 0 && a.a < 0 && !a.gag) {
       a.a = this.dice.f(4, 6);
       if (this.dice.chance(0.6)) {
         this.vanish(a);

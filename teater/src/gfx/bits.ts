@@ -111,6 +111,8 @@ void main() {
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const col = new THREE.Color();
+/** Where the boards end, for what falls on them: in front of this stand the footlights. */
+const RIM = 2;
 export const PARTY = ['#ff4f6d', '#ffc93a', '#3fc7e8', '#7be04a', '#b06bff', '#ff8a2e'];
 
 export class Bits {
@@ -440,8 +442,9 @@ export class Bits {
       );
     }
   }
-  ring(p: THREE.Vector3, size: number, c: string, life = 0.4, alpha = 0.8): void {
-    this.add(K.ring, p.x, p.y, p.z + 0.2, 0, 0, 0, size, life, c, { alpha, grow: 0.25 });
+  /** `from`: how large it is to begin with, as a part of its size. */
+  ring(p: THREE.Vector3, size: number, c: string, life = 0.4, alpha = 0.8, from = 0.25): void {
+    this.add(K.ring, p.x, p.y, p.z + 0.2, 0, 0, 0, size, life, c, { alpha, grow: from });
   }
   sweets(p: THREE.Vector3, n: number): void {
     for (let i = n; i > 0; i--) {
@@ -482,8 +485,8 @@ export class Bits {
     }
   }
   /** The flash of a blow, and dashes that shoot out of it. */
-  burst(p: THREE.Vector3, size: number, c: string, life = 0.24): void {
-    this.add(K.burst, p.x, p.y, p.z + 0.25, 0, 0, 0, size, life, c, { grow: 0.45, turn: fx.f(TAU) });
+  burst(p: THREE.Vector3, size: number, c: string, life = 0.24, from = 0.45): void {
+    this.add(K.burst, p.x, p.y, p.z + 0.25, 0, 0, 0, size, life, c, { grow: from, turn: fx.f(TAU) });
   }
   dashes(p: THREE.Vector3, n: number, c: string, from = 0.5, speed = 9, size = 0.055): void {
     const o = fx.f(TAU);
@@ -552,8 +555,9 @@ export class Bits {
         k = 1 - age / this.life[i]!,
         j = i * 3;
       const kind = a[i * 4 + 2]!;
+      // Down on the boards; what comes further out goes past the lamps and into the hall.
       const floor =
-        p[j + 1]! < 0.03 && v[j + 1]! < 0 && p[j + 2]! < 2.6 && kind !== K.puff && kind !== K.ring && kind !== K.dash;
+        p[j + 1]! < 0.03 && v[j + 1]! < 0 && p[j + 2]! < RIM && kind !== K.puff && kind !== K.ring && kind !== K.dash;
       if (floor) {
         if (kind === K.drop) {
           if (this.onFloor && a[i * 4]! > 0.05 && fx.chance(0.35))

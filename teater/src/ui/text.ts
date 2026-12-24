@@ -14,8 +14,14 @@ export const getLang = (): Lang => lang;
 const W = {
   start: ['Dra og slipp for å starte', 'Pull and let go to start'],
   startEasy: ['Trykk for å starte', 'Tap to start'],
+  on: ['Dra og slipp for å fortsette', 'Pull and let go to continue'],
+  onEasy: ['Trykk for å fortsette', 'Tap to continue'],
   goOn: ['Fortsett fra akt {n}', 'Continue from act {n}'],
+  newRun: ['Ny runde', 'New run'],
   anew: ['Start på nytt', 'Start over'],
+  askNew: ['Starte på nytt?', 'Start over?'],
+  askLost: ['Runden din i akt {n} blir borte.', 'Your run in act {n} will be lost.'],
+  askKeep: ['Behold runden', 'Keep my run'],
   normal: ['Vanlig', 'Normal'],
   easy: ['Lett', 'Easy'],
   easyWhy: ['For de minste: trykk på monsteret, så flyr maten', 'For the little ones: tap a monster to throw'],
@@ -43,10 +49,10 @@ const W = {
   fresh: ['Ny på scenen', 'New on stage'],
   stolen: ['Stjålet!', 'Stolen!'],
   dareYes: ['Du våger!', 'You dare!'],
-  dareWhat: ['Flere monstre og dobbel poengsum.', 'More monsters and double points.'],
-  darePrize: ['Mister du ingen boller, får du en til.', 'Lose no bun and you win one more.'],
+  dareWhat: ['Flere monstre, doble poeng.', 'More monsters, double points.'],
+  darePrize: ['Mist ingen boller, få én til.', 'Lose no bun, win one more.'],
   dared: ['Du våger: {w}', 'You dare: {w}'],
-  dareFull: ['Mister du ingen boller, får du en bonus.', 'Lose no bun and you win a bonus.'],
+  dareFull: ['Mist ingen boller, få bonus.', 'Lose no bun, win a bonus.'],
   dareWon: ['Våget og vunnet: en bolle til', 'Dared and won: one more bun'],
   dareBonus: ['Våget og vunnet!', 'Dared and won!'],
   chooseDare: [
@@ -75,7 +81,7 @@ const W = {
   auto: ['Auto', 'Auto'],
   low: ['Lav', 'Low'],
   high: ['Høy', 'High'],
-  on: ['På', 'On'],
+  yes: ['På', 'On'],
   off: ['Av', 'Off'],
   how: ['Slik spiller du', 'How to play'],
   credits: ['Takk til', 'Credits'],
@@ -152,6 +158,8 @@ const W = {
   ],
 } as const satisfies Record<string, readonly [string, string]>;
 export type Key = keyof typeof W;
+/** For the tests: everything there is to say. */
+export const KEYS = Object.keys(W) as Key[];
 export const t = (k: Key, o: Record<string, string | number> = {}): string =>
   W[k][lang === 'no' ? 0 : 1].replace(/\{(\w+)\}/g, (_, q: string) => String(o[q] ?? ''));
 
@@ -422,15 +430,16 @@ const FEAT_SAYS: Record<FeatId, { name: [string, string]; how: [string, string] 
 export const featName = (id: FeatId): string => two(FEAT_SAYS[id].name);
 export const featHow = (id: FeatId): string => two(FEAT_SAYS[id].how);
 
+/** (A long name may be broken at the soft hyphen: there is not much room under each of them.) */
 const CLOTH: [string, string][] = [
   ['Rød fløyel', 'Red velvet'],
-  ['Stjernenatt', 'Starry night'],
-  ['Sukkertøy', 'Candy stripes'],
+  ['Stjerne\u00adnatt', 'Starry night'],
+  ['Sukker\u00adtøy', 'Candy stripes'],
   ['Harlekin', 'Harlequin'],
   ['Havets dyp', 'The deep sea'],
   ['Tigeren', 'The tiger'],
-  ['Lappeteppet', 'Patchwork'],
-  ['Gullteppet', 'Cloth of gold'],
+  ['Lappe\u00adteppet', 'Patch\u00adwork'],
+  ['Gull\u00adteppet', 'Cloth of gold'],
 ];
 export const clothName = (i: number): string => two(CLOTH[i] ?? CLOTH[0]!);
 /** A day as it is written: «Onsdag 23. desember», or short: «23. des.» */

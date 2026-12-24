@@ -20,6 +20,10 @@
   --gold-low: #e58a1c;
   --red: #d0203c;
   --teal: #0f8f8a;
+  /* The same three as letters: dark enough to be read on the paper (4.5 : 1). */
+  --red-ink: #b3152f;
+  --teal-ink: #0a6a66;
+  --gold-ink: #95500a;
   --night: #1a0712;
   --top: env(safe-area-inset-top, 0px);
   --right: env(safe-area-inset-right, 0px);
@@ -505,10 +509,50 @@ p {
   color: var(--gold);
   font-weight: 800;
 }
+/* The first time only, where the record will stand: a switch for a camera that keeps still. */
+.menu .still {
+  position: absolute;
+  left: 0.8rem;
+  top: 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 48px;
+  padding: 0 1rem 0 0.7rem;
+  border-radius: 2rem;
+  background: #2a0610e8;
+  font-family: Gluten;
+  font-weight: 800;
+  font-size: 1rem;
+  line-height: 1;
+}
+.still i {
+  width: 2.5rem;
+  height: 1.45rem;
+  padding: 0.18rem;
+  border-radius: 1rem;
+  background: #7c4348;
+  transition: background 0.15s;
+}
+.still i::before {
+  content: '';
+  display: block;
+  width: 1.09rem;
+  height: 1.09rem;
+  border-radius: 50%;
+  background: #fff1d8;
+  transition: transform 0.15s;
+}
+.still[aria-checked='true'] i {
+  background: var(--gold-low);
+}
+.still[aria-checked='true'] i::before {
+  transform: translateX(1.05rem);
+}
 .round {
   position: absolute;
-  width: 3.1rem;
-  height: 3.1rem;
+  width: max(3.1rem, 48px);
+  height: max(3.1rem, 48px);
   border-radius: 50%;
   background: linear-gradient(#fff7e6, var(--paper-low));
   display: grid;
@@ -542,12 +586,28 @@ p {
   padding-inline: 1.7rem;
   text-wrap: balance;
 }
+/* A run waits: on with it, and above that ticket, away from the middle of the stage, a small one for another. */
+.menu .go.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem 0.7rem;
+}
 .menu .go.two .ticket {
-  flex: 1 1 0;
+  grid-area: 2 / 1;
   min-width: 0;
   font-size: min(1.3rem, 5.4vw);
   padding-inline: 1.2rem;
   min-height: 4rem;
+}
+.menu .go.two .daily {
+  grid-area: 2 / 2;
+}
+.menu .go.two .ticket:last-child {
+  grid-area: 1 / 1;
+  justify-self: start;
+  font-size: min(1.08rem, 4.6vw);
+  padding-inline: 1.35rem;
+  min-height: max(2.7rem, 48px);
 }
 /* The day's own dish, stuck on the corner of the ticket. */
 .menu .daily .medal {
@@ -650,7 +710,7 @@ p {
   border-radius: 2rem;
   color: #f0c9a8;
   min-width: 3.4rem;
-  min-height: max(2.5rem, 40px);
+  min-height: 48px;
 }
 .seg button[aria-checked='true'] {
   background: linear-gradient(#ffdc7a, var(--gold-low));
@@ -727,7 +787,7 @@ p {
   box-shadow:
     0 0 0 0.13rem var(--ink),
     0 0.24rem 0 0.13rem #2a0610a0;
-  animation: toast 2.6s both;
+  animation: toast var(--ms, 2600ms) both;
 }
 .toast .medal {
   --d: 2.7rem;
@@ -741,7 +801,7 @@ p {
   font-size: 0.8rem;
   font-weight: 900;
   line-height: 1.15;
-  color: var(--red);
+  color: var(--red-ink);
 }
 .toast b {
   display: block;
@@ -861,7 +921,7 @@ p {
   text-align: center;
   font-weight: 900;
   font-size: 0.92rem;
-  color: var(--red);
+  color: var(--red-ink);
   margin-bottom: -0.1rem;
 }
 .page h3 {
@@ -942,7 +1002,7 @@ p {
 }
 .task.got small {
   display: block;
-  color: var(--teal);
+  color: var(--teal-ink);
   font-weight: 900;
 }
 .seal {
@@ -969,7 +1029,7 @@ p {
 .near > small {
   font-weight: 900;
   font-size: 0.8rem;
-  color: var(--red);
+  color: var(--red-ink);
 }
 .cloths {
   display: grid;
@@ -989,7 +1049,8 @@ p {
   text-align: center;
 }
 .cloth span:not(.tick) {
-  overflow-wrap: anywhere;
+  hyphens: manual;
+  max-width: 100%;
 }
 .sample {
   display: block;
@@ -1077,7 +1138,7 @@ p {
   display: block;
   font-size: 0.8rem;
   font-weight: 900;
-  color: var(--red);
+  color: var(--red-ink);
 }
 .thing {
   display: flex;
@@ -1097,7 +1158,7 @@ p {
 }
 .thing b i {
   font-style: normal;
-  color: #c9741a;
+  color: var(--gold-ink);
 }
 .thing p {
   font-size: 0.9rem;
@@ -1149,7 +1210,7 @@ p {
 .feat small {
   font-size: 0.8rem;
   font-weight: 800;
-  color: var(--teal);
+  color: var(--teal-ink);
 }
 .feat .far {
   margin-top: 0.3rem;
@@ -1193,7 +1254,7 @@ p {
   font-size: 0.95rem;
   padding: 0.62rem 0.66rem;
   color: var(--ink);
-  min-width: max(2.8rem, 42px);
+  min-width: max(2.8rem, 48px);
 }
 .row .seg button[aria-checked='true'] {
   background: var(--ink);
@@ -1203,7 +1264,7 @@ input[type='range'] {
   appearance: none;
   -webkit-appearance: none;
   width: 9.5rem;
-  height: 2.6rem;
+  height: max(2.6rem, 48px);
   background: none;
   pointer-events: auto;
   touch-action: none;
@@ -1246,8 +1307,8 @@ input[type='range']::-moz-range-thumb {
 }
 .page summary {
   font-weight: 900;
-  padding: max(0.5rem, 9px) 0;
-  min-height: 40px;
+  padding: max(0.75rem, 13px) 0;
+  min-height: 48px;
   box-sizing: border-box;
   cursor: pointer;
   pointer-events: auto;
@@ -1513,13 +1574,12 @@ input[type='range']::-moz-range-thumb {
   }
   .modes .seg button {
     padding-block: 0.5rem 0.56rem;
-    min-height: 40px;
   }
 }
 /* Little height: lower buttons on the pages, and beside each other when the phone lies on its side. */
 @media (max-height: 660px) {
   .page .ticket {
-    min-height: 2.8rem;
+    min-height: max(2.8rem, 48px);
     font-size: 1.25rem;
   }
   .page .ticket.main {
@@ -1549,7 +1609,7 @@ input[type='range']::-moz-range-thumb {
   }
   .page .ticket.main {
     font-size: 1.25rem;
-    min-height: 2.8rem;
+    min-height: max(2.8rem, 48px);
   }
   .day .bill img {
     max-height: 36vh;

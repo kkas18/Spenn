@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Sound } from '../audio/sound';
 import { Puppet } from '../actors/puppet';
-import { clamp, damp, ease, fx } from '../core/math';
+import { clamp, damp, ease, fx, lerp } from '../core/math';
 import { Bits, PARTY } from '../gfx/bits';
 import { Eye, VIEW } from '../gfx/camera';
 import { Lens } from '../gfx/lens';
@@ -140,6 +140,7 @@ export class Theatre {
     this.H = h;
     this.eye.resize(wd, h);
     this.stage.fit(((VIEW.camZ - WALL) * this.eye.tan * wd) / h);
+    this.sling.fit((this.eye.tan * wd) / h);
     this.post.resize(wd, h);
   }
   /** `easy` has fewer clouds to hide behind. */
@@ -232,6 +233,12 @@ export class Theatre {
     const [x, y] = this.onScreen(p);
     this.pop.bam(x, y, text, hue);
   }
+  /** A word beside somebody, not on the face: on the side they do not fly to, if there is room for it there. */
+  private beside(a: Actor, dx: number, text: string, hue?: number): void {
+    const off = Math.max(a.rx, a.ry) + 1.25,
+      x = a.x - (Math.sign(dx) || 1) * off;
+    this.word(v.set(Math.abs(x) < 2.1 ? x : 2 * a.x - x, a.y + a.ry * 0.7, a.z), text, hue);
+  }
   private talk(a: Actor, k: 'laugh' | 'tease' | 'ouch'): void {
     const vw = this.actors.get(a.id);
     if (!vw) return;
@@ -294,9 +301,13 @@ export class Theatre {
         if (D.crumbs) bits.crumbs(p, 9, D.crumbs, 1, e.food === 'tomat' || e.food === 'cherry' ? 0.042 : 0.07);
         if (vw && vw.p.ex.furIndex > 0 && (vw.p.ex.fur ?? 0) > 0.02) bits.tufts(p, e.ko ? 9 : 4, vw.colour, e.dx);
         if (a.kind === 'gele') bits.splash(p, d, 10, vw?.colour ?? '#5fdc3a', 0.9, 0.09);
-        bits.burst(p, e.ko ? 0.98 : 0.62, e.ko ? '#ffd12e' : '#ffe98a', e.ko ? 0.26 : 0.2);
-        bits.dashes(p, e.ko ? 9 : 5, '#fff4d0', e.ko ? 0.85 : 0.55, e.ko ? 9 : 6.5);
-        if (e.ko) bits.ring(p, 1.7, '#fff2d0', 0.34, 0.9);
+        // The bang shows behind whoever is hit: just now one wants to see the face. Only a boss has room for it in front.
+        const R = Math.max(a.rx, a.ry),
+          b = a.boss ? p : new THREE.Vector3(lerp(a.x, e.x, 0.35), lerp(a.y, e.y, 0.35), a.z - 0.5);
+        if (a.boss) bits.burst(b, 0.62, '#ffe98a', 0.2);
+        else bits.burst(b, R * (e.ko ? 2 : 1.6), e.ko ? '#ffd12e' : '#ffe98a', e.ko ? 0.28 : 0.2, 0.78);
+        bits.dashes(b, e.ko ? 9 : 5, '#fff4d0', R * 1.35, e.ko ? 9 : 6.5);
+        if (e.ko) bits.ring(b, R + 1.25, '#fff2d0', 0.34, 0.9, 0.62);
         this.post.u.uAt.value.set(...this.inPicture(p));
         this.hits++;
         snd.play(e.food === 'chili' || e.food === 'rakett' ? 'squish' : 'splat', {
@@ -309,7 +320,7 @@ export class Theatre {
         if (e.ko) snd.play('thud', { x: e.x, gain: 0.7 });
         this.hold(e.ko ? 0.062 : 0.036);
         eye.bang(e.ko ? 0.3 : 0.16);
-        if (e.ko && fx.chance(0.35)) this.word(v.set(e.x + (e.x > 0 ? -0.6 : 0.6), e.y + 0.3, e.z), shout('splash'), 6);
+        if (e.ko && fx.chance(0.35)) this.beside(a, e.dx, shout('splash'), 6);
         else if (!e.ko && fx.chance(0.4)) this.talk(a, 'ouch');
         this.look(p);
         this.buzz(e.ko ? 26 : 14);
@@ -556,7 +567,9 @@ export class Theatre {
         const lu = wd.actors.find((a) => a.phase === 'bare' && Math.abs(a.x - e.x) < 0.8 && Math.abs(a.y - e.y) < 0.8),
           up = lu ? (e.label === 'lit' ? 1.35 : 2.15) : 0,
           [x, y] = this.onScreen(
-            e.label === 'tangle' ? v.set(e.x > 0 ? -1.45 : 1.45, 5.0, 0) : v.set(e.x, Math.min(e.y + up, 8.1), e.z),
+            e.label === 'tangle'
+              ? v.set(e.x > 0 ? -1.45 : 1.45, 5.0, 0)
+              : v.set(e.x, Math.min(e.y + 0.3 + up, 8.1), e.z),
           ); // (not on top of one who can be hit just now)
         const often = e.label === 'mouth' || e.label === 'far',
           now = this.time,
@@ -856,8 +869,7 @@ export class Theatre {
           this.bridge?.pluck(a.id, fx.f(2, 4) * (fx.chance(0.5) ? 1 : -1));
           bits.burst(p, 0.55, '#fff0c8', 0.18);
           bits.crumbs(p, 6, ['#dba05e', '#fff0c8'], 0.8, 0.035);
-          if (fx.chance(0.6))
-            this.word(v.set(e.x + (e.x > 0 ? -0.5 : 0.5), e.y + 0.45, e.z), label('pan').toUpperCase(), 40);
+          if (fx.chance(0.6)) this.beside(a, a.x - e.x, label('pan').toUpperCase(), 40);
           snd.say('dukke', 'ouch', e.x, 0.45);
           this.hold(0.03);
         } else {
@@ -1509,6 +1521,7 @@ export class Theatre {
     this.lens.update(dt);
     stage.update(dt);
     this.eye.calm = Puppet.calm = this.soft;
+    Puppet.glare = Math.min(3, Puppet.glare + 3 * dt);
     this.eye.aim(aim.on ? clamp(wd.aim.x / 3, -1, 1) : 0, aim.on ? clamp((wd.aim.y - 4.5) / 4, -1, 1) : 0);
     this.eye.update(dt);
     this.shine(dt, wd);

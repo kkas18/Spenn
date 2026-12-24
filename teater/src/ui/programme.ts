@@ -1,7 +1,7 @@
 import { HELP_LEVEL, kit, LEAD_LEVEL } from '../sim/day';
 import { CLOTHS, cloths, counts, FeatId, FEATS, missions, part, QUESTS, Slot } from '../sim/goals';
 import type { World } from '../sim/world';
-import type { Saved } from '../store';
+import { Saved, waits } from '../store';
 import { PERK_COLOUR } from '../view/icons';
 import { bar, featPic, h, Kid, perkPic, poster, questPic, sample, tick } from './dom';
 import { clothName, dayName, featHow, featName, Key, num, perkName, perkText, questText, t } from './text';
@@ -122,12 +122,17 @@ export function featsPage(s: Saved, b: Press, close: () => void): HTMLElement {
   );
 }
 
-/** The poster of the day. */
-export function posterPage(s: Saved, b: Press, go: (on: boolean) => void, close: () => void): HTMLElement {
+/** The poster of the day. `go`: on with the run that waits, or from the beginning, and then the act that is lost by it. */
+export function posterPage(
+  s: Saved,
+  b: Press,
+  go: (on: boolean, lost?: number) => void,
+  close: () => void,
+): HTMLElement {
   const d = s.day,
     k = kit(d.on),
     best = d.best[s.mode],
-    run = d.run?.mode === s.mode ? d.run : null,
+    run = waits(d.runs[s.mode]),
     art = h('img');
   art.src = `img/${poster(d.on)}.webp`;
   art.alt = '';
@@ -163,7 +168,7 @@ export function posterPage(s: Saved, b: Press, go: (on: boolean) => void, close:
           h(
             'div',
             'pair',
-            b.ticket('anew', () => go(false)),
+            b.ticket('anew', () => go(false, run.act)),
             b.ticket('close', close),
           ),
         ]
