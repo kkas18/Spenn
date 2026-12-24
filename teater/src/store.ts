@@ -1,5 +1,5 @@
 import { Member, TROUPE } from './actors/cast';
-import type { Look } from './gfx/quality';
+import { STEPS, type Look } from './gfx/quality';
 import { isDay } from './sim/day';
 import { CLOTHS, cloths, FeatId, FEATS, fill, missions, newQuests, QUEST_IDS, Quests, Sent, SLOTS } from './sim/goals';
 import { Mode, MODES } from './sim/types';
@@ -250,8 +250,14 @@ export function mend(x: unknown): Saved {
   if (d.mode === 'vrien' && !tough(d)) d.mode = 'vanlig';
   const l = obj(s.look),
     tier = one(l.tier, ['low', 'mid', 'high'] as const, null as never);
-  if (typeof l.gpu === 'string' && tier)
-    d.look = { gpu: l.gpu.slice(0, 300), tier, scale: n(l.scale, 0.5, 1, 1), wait: n(l.wait, 20, 6000, 20) };
+  if (l.v === STEPS && typeof l.gpu === 'string' && tier)
+    d.look = {
+      v: STEPS,
+      gpu: l.gpu.slice(0, 300),
+      tier,
+      scale: n(l.scale, 0.5, 1, 1),
+      wait: n(l.wait, 20, 6000, 20),
+    };
   return d;
 }
 /** Where things are kept, if the browser lets us keep anything. */

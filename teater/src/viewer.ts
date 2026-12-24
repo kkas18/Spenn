@@ -3,8 +3,9 @@
  *  ?grid=4x2&dt=.1  a strip of moments   ?do=hang|walk|wave|fly|fall
  *  ?out=1&lid=1&bend=.3&crank=1  whoever is in a box   ?neck=1  a high note */
 import * as THREE from 'three';
-import { initShared, shared, skinMaterial, makeLook } from './gfx/skin';
-import { CREATURES, loadModels, model, PROPS, setDetail, Creature } from './actors/models';
+import { initShared, shared } from './gfx/skin';
+import { CREATURES, loadModels, PROPS, setDetail, Creature } from './actors/models';
+import { propMesh } from './view/food';
 import { FaceName, Puppet } from './actors/puppet';
 import { CAST } from './actors/cast';
 
@@ -53,12 +54,8 @@ initShared();
   names.forEach((n, i) => {
     const x = (i - (names.length - 1) / 2) * num('g', 2.6);
     if ((PROPS as readonly string[]).includes(n)) {
-      const m = model(n as 'tomat'),
-        look = makeLook('#e8375e', '#fff3e6', '#7a3d1f'),
-        o = m.root.clone();
-      const mesh = o.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
-      mesh.material = skinMaterial(look);
-      mesh.castShadow = true;
+      const o = new THREE.Group();
+      o.add(propMesh(n as 'tomat'));
       o.position.set(x, num('py', 0), 0);
       o.rotation.set(num('rx', 0), num('r', 0), 0);
       scene.add(o);

@@ -41,7 +41,7 @@ uniform vec3 uHaze, uGlow; uniform vec4 uSunAt; uniform float uAir, uTime;
 vec3 airy(vec3 c, vec2 at, float k, float line, float n) {
   vec2 d = at - uSunAt.xy; float g = exp(-dot(d, d) / uSunAt.z) * uSunAt.w, deep = k / 0.68;
   float foot = smoothstep(mix(1.1, 3.6, deep), mix(-0.2, 1.3, deep), at.y + (n - 0.5) * 0.9);
-  k *= uAir; k = clamp(k * (1.0 + 0.7 * g) + 0.42 * k * foot, 0.0, 0.86); k = mix(k, 1.0 - pow(1.0 - k, 2.3), line);
+  k *= uAir; k = clamp(k * (1.0 + 0.7 * g) + 0.42 * k * foot, 0.0, 0.82); k = mix(k, 1.0 - pow(1.0 - k, 1.5), line);
   return mix(c, mix(uHaze, uGlow, clamp(g, 0.0, 1.0)), k);
 }
 `;
@@ -50,10 +50,12 @@ ${SHADOWS}
 ${LAMP}
 ${AIR}
 varying vec4 vPaint; varying vec2 vAt, vOn; varying float vAir, vZ; uniform sampler2D tNoise; uniform vec3 uShadow; uniform float uDim;
+float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
 void main() {
   // vPaint.a: 1 paint, 0.5 a line, 0 lit from within.
   vec3 c = vPaint.rgb; float own = step(0.25, vPaint.a);
-  if (vPaint.a > 0.75) { vec4 b = texture2D(tNoise, vAt * vec2(0.34, 0.10)), d = texture2D(tNoise, vAt * vec2(0.13, 0.62) + 0.4); c *= 1.0 + (1.0 - vAir) * (0.10 * (smoothstep(0.46, 0.54, b.z) - 0.5) + 0.07 * (smoothstep(0.44, 0.56, d.w) - 0.5)); }
+  // The marks of the brush, along and across, each with a clean edge.
+  if (vPaint.a > 0.75) { float b = texture2D(tNoise, vAt * vec2(0.68, 0.20)).y, d = texture2D(tNoise, vAt * vec2(0.26, 1.24) + 0.4).z; c *= 1.0 + (1.0 - vAir) * (0.085 * (crisp(b - 0.5) - 0.5) + 0.06 * (crisp(d - 0.5) - 0.5)); }
   float sh = smoothstep(0.30, 0.70, getShadowMask()); c = mix(c, c * mix(uShadow, vec3(1.0), 0.30 + 0.56 * vAir), (1.0 - sh) * own);
   if (vAir > 0.0 && own > 0.5) c = airy(c, vOn, vAir, step(vPaint.a, 0.75), texture2D(tNoise, vOn * vec2(0.055, 0.16) + vec2(uTime * 0.0045, 0.0)).x);
   c *= mix(1.0, uDim, own); vec3 l = lamp(c, vZ); gl_FragColor = vec4(own > 0.5 || vZ > 1.24 ? l : mix(c, l, 0.45), 1.0);
@@ -137,7 +139,7 @@ function stack(sheets: THREE.Mesh[], shaded: boolean): THREE.Mesh {
 }
 
 /** A closed line drawn softly through the points. */
-export function soft(pts: P2[], n = 6): THREE.Shape {
+export function soft(pts: P2[], n = 9): THREE.Shape {
   const out: THREE.Vector2[] = [],
     L = pts.length;
   for (let i = 0; i < L; i++) {
@@ -161,7 +163,7 @@ export function soft(pts: P2[], n = 6): THREE.Shape {
 export const hard = (pts: P2[]): THREE.Shape => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
 
 /** The outline of a heap of circles (clouds, bushes, crowns of trees). */
-export function heap(c: [number, number, number][], n = 96, flat = -Infinity): THREE.Shape {
+export function heap(c: [number, number, number][], n = 144, flat = -Infinity): THREE.Shape {
   const mx = c.reduce((s, q) => s + q[0] * q[2], 0) / c.reduce((s, q) => s + q[2], 0),
     my = c.reduce((s, q) => s + q[1] * q[2], 0) / c.reduce((s, q) => s + q[2], 0);
   const out: THREE.Vector2[] = [];
@@ -209,7 +211,7 @@ export function lightFrom(side: number): void {
 /** Cuts a sheet out and paints it from `top` down to `low`. */
 export function saw(c: Cut): THREE.BufferGeometry {
   if (Array.isArray(c.shape)) return mergeGeometries(c.shape.map((shape) => saw({ ...c, shape })));
-  const { shape, holes } = c.shape.extractPoints(10);
+  const { shape, holes } = c.shape.extractPoints(18);
   const clean = (l: THREE.Vector2[], ccw: boolean): THREE.Vector2[] => {
     const o = l.filter((p, i) => p.distanceTo(l[(i + 1) % l.length]!) > 1e-4);
     return THREE.ShapeUtils.isClockWise(o) === ccw ? o.reverse() : o;

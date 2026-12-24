@@ -85,7 +85,7 @@ export class Eyes {
     // Both are there even if there is only one eye.
     const two = [this.eyes[0]!, this.eyes[1] ?? this.eyes[0]!];
     this.mesh = new THREE.Mesh(
-      shape(at.length, sides.length, o.fine ?? 20),
+      shape(at.length, sides.length, o.fine ?? 28),
       eyeMaterial(
         look,
         {

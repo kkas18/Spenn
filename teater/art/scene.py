@@ -33,7 +33,7 @@ def kam():
         f.add(torus(p * A(0.846, 1, 1), (0, 0, 0.10), 0.66, 0.075) * 0.9, 0.02, g)
         for i in range(22):
             a = 2 * np.pi * i / 22
-            f.add(sphere(p, (0.665 * np.cos(a), 0.56 * np.sin(a), 0.16), 0.032), 0.01, g)
+            f.add(sphere(p, (0.665 * np.cos(a), 0.56 * np.sin(a), 0.16), 0.032), 0.01, g, line=1)
         for s in (1, -1):
             scroll(f, 1.10 * s, 0.02, s, 0.36, start=np.pi * 0.95)
             scroll(f, 1.62 * s, -0.17, s, 0.22, start=np.pi * 0.9, th=0.055)
@@ -91,7 +91,7 @@ def maane():
         f.cut(cav, 0.05, S('#7a3a18', gloss=0.3))
         f.add(ell(p, (0, -0.10, 0.99), (0.13, 0.12, 0.13)), 0.05, S(SKIN, mask=P1, gloss=0.25))
         for s in (1, -1):
-            f.paint((1 - step(0.55, 1.05, ln((p - A(0.60 * s, -0.24, 0.84)) / A(0.21, 0.16, 0.25)))) * 0.75, S(SKIN, mask=P2, gloss=0.25))
+            f.paint((1 - step(0.55, 1.05, ln((p - A(0.60 * s, -0.24, 0.84)) / A(0.21, 0.16, 0.25)))), S(SKIN, mask=P2, gloss=0.25), k=0.75)
         sockets(f, eyes, '#a8702a')
     return {'bones': [('root', None, (0, 0, 0)), ('head', 'root', (0, 0, 0))], 'parts': [{'fn': fn, 'lo': (-1.3, -1.3, -1.02), 'hi': (1.3, 1.3, 1.2), 'res': 120, 'tris': 4600}],
             'extras': {'eyes': eyes, 'brow': [0.36, 0.52, 0.98, 0.20, 0.055], 'radius': 1.2}}
@@ -114,7 +114,7 @@ def head(kind):
             elif kind == 'fugl':
                 for i in range(3):
                     f.add(cone(p, (0, 0.36, 0.02 * i), (0.10 * (i - 1) * s, 0.64 + 0.05 * (i == 1), -0.05), 0.07, 0.02), 0.04, fur)
-    return {'bones': R, 'parts': [{'fn': fn, 'lo': (-.74, -.95, -.5), 'hi': (.74, 1.0, .5), 'res': 80, 'tris': 1300, 'uv': True}], 'extras': {'fur': 0.07}}
+    return {'bones': R, 'parts': [{'fn': fn, 'lo': (-.74, -.95, -.5), 'hi': (.74, 1.0, .5), 'res': 80, 'tris': 1300}], 'extras': {'fur': 0.07}}
 
 
 def pear(p, *es, k=0.25):
@@ -159,7 +159,7 @@ def title():
         bones.append((bone, 'root', (mid, 1.0, 0)))
         for k, (v, n, t) in enumerate((rim, face)):
             v = v + [cx, y0, 0]; m = len(v)
-            parts.append({'v': v, 'n': n, 'uv': np.zeros((m, 2)), 'f': t,
+            parts.append({'v': v, 'n': n, 'f': t,
                           'col': np.tile(lin(GOLD if k == 0 else '#ffffff'), (m, 1)), 'mask': np.tile([0, 0, 0] if k == 0 else [1, 0, 0], (m, 1)).astype(float),
                           'fur': np.full(m, METAL if k == 0 else 0.0), 'gloss': np.full(m, 0.42 if k == 0 else 0.55), 'bone': bone, 'ao': np.ones(m)})
         # The bulbs follow the middle of each stroke.

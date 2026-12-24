@@ -12,6 +12,8 @@ export interface Extras {
   fur?: number;
   foot?: number;
   furIndex: number;
+  /** The lines that lie on it: which point they begin with, and how many indices they are (the last ones). */
+  line?: [number, number];
   jelly?: number;
   tentacles?: number;
   hat?: [number, number, number];
@@ -80,11 +82,12 @@ async function file(name: string): Promise<ArrayBuffer> {
     : r.arrayBuffer();
 }
 
-/** Shadows are cast by the shape itself, not by the line round it. */
+/** Shadows are cast by the shape itself, not by the lines round it and on it. */
 export function shadowOnly(m: THREE.Mesh): void {
-  const g = m.geometry;
+  const g = m.geometry,
+    lines = (g.userData.lines as number | undefined) ?? 0;
   m.onBeforeShadow = () => {
-    g.setDrawRange(0, g.index!.count / 2);
+    g.setDrawRange(0, (g.index!.count - lines) / 2);
   };
   m.onAfterShadow = () => {
     g.setDrawRange(0, Infinity);
@@ -103,10 +106,13 @@ export async function loadModels(names: readonly string[], step: (k: number) => 
       const mesh = g.scene.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh,
         src = mesh.geometry;
       const li = ex.low ? ((await g.parser.getDependency('accessor', ex.low.index)) as THREE.BufferAttribute) : null;
-      const { geo, lists } = inked(src, li ? [src.index!.array, li.array] : [src.index!.array], {
-        index: ex.furIndex,
-        len: ex.fur ?? 0,
-      });
+      const { geo, lists } = inked(
+        src,
+        li ? [src.index!.array, li.array] : [src.index!.array],
+        { index: ex.furIndex, len: ex.fur ?? 0 },
+        ex.line,
+      );
+      geo.userData.lines = ex.line?.[1] ?? 0;
       mesh.geometry = geo;
       src.dispose();
       // Whether it is in the picture: measured once, with room for any way of standing and stretching. (Left to itself

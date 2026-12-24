@@ -261,8 +261,22 @@ const words = (
 const print = (cv: HTMLCanvasElement): THREE.CanvasTexture => {
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  // Dot for dot on the screen (see `sheet`): a smaller copy for afar would only blur it.
+  t.minFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
   return t;
+};
+/** How wide a sign is in the painter's own measure. */
+const WIDE = 1200;
+/** A sheet to write on, `high` in that measure, with as many dots as it will have in the picture. */
+const sheet = (high: number): [HTMLCanvasElement, CanvasRenderingContext2D] => {
+  const cv = document.createElement('canvas'),
+    k = Sign.dots / WIDE;
+  cv.width = Sign.dots;
+  cv.height = Math.round(high * k);
+  const g = cv.getContext('2d')!;
+  g.scale(k, k);
+  return [cv, g];
 };
 /** What the words stand on, and the shadow over a sign that is off. */
 const letters = (map: THREE.Texture): THREE.MeshBasicMaterial =>
@@ -311,8 +325,10 @@ export class Sign {
   static readonly H = 1.42;
   /** Smaller on a narrow screen (half the width that can be seen). */
   static k = 1;
-  static fit(half: number): void {
+  /** How many dots of the picture it is wide. */ static dots = WIDE;
+  static fit(half: number, across: number): void {
     Sign.k = Math.min(1, (half * 2 * 0.93) / Sign.W);
+    Sign.dots = Math.round(Math.max(300, Math.min(2000, (across * Sign.W * Sign.k) / (half * 2))));
   }
   constructor(
     scene: THREE.Object3D,
@@ -360,12 +376,9 @@ export class Sign {
     });
   }
   private paint(): THREE.CanvasTexture {
-    const W = 1200,
+    const W = WIDE,
       H = Math.round((W * Sign.H) / Sign.W),
-      cv = document.createElement('canvas');
-    cv.width = W;
-    cv.height = H;
-    const g = cv.getContext('2d')!,
+      [cv, g] = sheet(H),
       o = this.o;
     const round = (x: number, y: number, w: number, h: number, r: number): void => {
       g.beginPath();
@@ -614,12 +627,9 @@ export class Dare {
     });
   }
   private paint(on: boolean): THREE.CanvasTexture {
-    const W = 1200,
+    const W = WIDE,
       H = Math.round((W * Dare.H) / Sign.W),
-      cv = document.createElement('canvas');
-    cv.width = W;
-    cv.height = H;
-    const g = cv.getContext('2d')!,
+      [cv, g] = sheet(H),
       x = 0.3 * W;
     words(g, {
       head: on ? this.o.yes : this.o.title,

@@ -161,7 +161,7 @@ void main() {
     // Thicker underneath and to the right, as a pen would have it, and never quite still.
     sw = (modelViewMatrix * vec4(sw, 0.0)).xyz; sw /= max(length(sw), 1e-4);
     float w = line * (1.0 - 2.0 * _ink.w) * (1.0 + 0.42 * dot(sw.xy, vec2(0.45, -0.89))) * (1.0 + 0.13 * sin(position.x * 9.0 + position.y * 7.0 + floor(uTime * 7.0) * 2.4));
-    mvPosition.xy += sw.xy / max(length(sw.xy), 0.3) * w; back += pop > 0.0 ? 0.03 : 0.13;
+    mvPosition.xy += sw.xy / max(length(sw.xy), 0.3) * w; back = _ink.w > 0.4 ? -pop - 0.05 : back + (pop > 0.0 ? 0.03 : 0.13);   // (the first: a line that lies on it)
   }
   gl_Position = card(mvPosition, at, back);
 }`;
@@ -173,17 +173,32 @@ uniform vec4 uSplat[${MAX_SPLATS}]; uniform vec3 uSplatCol[${MAX_SPLATS}]; unifo
 varying vec4 vTint, vMask, vLock; varying vec3 vRest, vN; varying vec2 vIn; varying float vInk;
 float gWet = 0.0, gThroat = 0.0;
 float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
+/** Lines along a forked branch, thick and thin and broken off, that part round a knot. */
+float grain() {
+  vec2 p = vec2(abs(vRest.x), vRest.y), a = vec2(0.0, -1.3), b = vec2(0.0), at = a; float along = 0.0, off = 0.0, best = 9.0, run = 0.0;
+  for (int i = 0; i < 4; i++) {
+    a = i == 0 ? vec2(0.0, -1.3) : i == 1 ? vec2(0.0, -0.02) : i == 2 ? vec2(0.27, 0.18) : vec2(0.48, 0.50); b = i == 0 ? vec2(0.0, -0.02) : i == 1 ? vec2(0.27, 0.18) : i == 2 ? vec2(0.48, 0.50) : vec2(0.555, 1.2);
+    vec2 d = b - a, q = p - a; float l = length(d), t = dot(q, d) / (l * l), far = length(q - d * clamp(t, 0.0, 1.0));
+    if (far < best) { best = far; along = run + clamp(t, 0.0, 1.0) * l; off = (q.x * d.y - q.y * d.x) / l; } run += l;
+  }
+  if (vRest.y < -0.02) off = vRest.x;
+  vec2 k = (vRest.xy - vec2(-0.045, -0.24)) * vec2(1.0, 0.62); float r = length(k), eye = crisp(0.016 - abs(r - 0.034)) + crisp(0.012 - r);
+  off += sign(k.x) * 0.045 * exp(-r * r * 180.0) + 0.012 * sin(along * 7.0 + 1.7 * sign(vRest.x));
+  float u = off * 21.0 + 0.5, id = floor(u); vec4 n = texture2D(tNoise, vec2(along * 0.42 + id * 0.37 + sign(vRest.x) * 0.11, id * 0.173));
+  return max(crisp((n.x - 0.44) * 0.62 - abs(u - id - 0.5)) * step(0.052, r), min(eye, 1.0));
+}
 vec3 creatureColour() {
   vec4 n = texture2D(tNoise, vRest.xy * 0.9 + vRest.z * 0.37);
   float m = clamp(vMask.x + vMask.y + vMask.z, 0.0, 1.0);
   vec3 a = uA, b = uB;
   // A print in the third colour. x: 1 spots, 2 stripes, 3 hearts, 4 a melon's
-  // rind, 5 the seams of an umbrella, 6 a sailor's shirt and the trousers under it, 7 the panels of a ball; y: how strong;
-  // z: scale; w: on the first (0) or the second colour (1).
+  // rind, 5 the seams of an umbrella, 6 a sailor's shirt and the trousers under it, 7 the panels of a ball, 8 the grain in
+  // the slingshot's wood; y: how strong; z: scale; w: on the first (0) or the second colour (1).
   if (uPattern.y > 0.0) {
     vec2 q = vec2(atan(vRest.x, vRest.z) * 0.95, vRest.y) * uPattern.z; q.x += floor(q.y) * 0.5; vec2 g = fract(q) - 0.5; float k;
     if (uPattern.x < 1.5) k = crisp(0.30 - length(g + (n.xy - 0.5) * 0.35));
     else if (uPattern.x < 2.5) k = crisp(sin(vRest.y * 3.6 * uPattern.z + n.x * 5.0 + abs(vRest.x) * 2.5) - 0.35);
+    else if (uPattern.x > 7.5) k = grain();
     else if (uPattern.x > 6.5) { float an = atan(vRest.x, vRest.z), p = cos(3.0 * an - 0.534 * sin(an)); a = mix(a, uB, crisp(p)); a *= mix(0.30, 1.0, crisp(abs(p) * length(vRest.xz) - 0.030)); k = 0.0; }
     else if (uPattern.x > 5.5) { float body = crisp(sin(vRest.y * uPattern.z) - 0.25), arm = crisp(sin(vRest.x * uPattern.z) * sign(vRest.x) - 0.25); b = mix(b, vec3(0.019, 0.030, 0.114), max(mix(body, arm, step(0.36, abs(vRest.x))), crisp(-0.605 - vRest.y))); k = 0.0; }
     else if (uPattern.x > 4.5) { float r = length(vRest.xz), seam = crisp(0.016 - abs(sin(atan(vRest.x, vRest.z) * 4.0)) * r * 0.25); k = max(seam * 0.8, crisp(r - 0.74) * 0.9); b = mix(b, uC, k); }
@@ -193,7 +208,7 @@ vec3 creatureColour() {
   }
   // Where one colour ends the next begins: the soft edges of the model are drawn sharp.
   vec4 s = vec4(vMask.xyz, 1.0 - m); float hi = max(max(s.x, s.y), max(s.z, s.w)); s = smoothstep(vec4(hi) - 0.03 - fwidth(hi) * 1.5, vec4(hi), s); s /= dot(s, vec4(1.0));
-  vec3 c = vTint.rgb * vTint.rgb * s.w + a * s.x + b * s.y + uC * s.z; gThroat = s.w * step(c.g, 0.05) * step(0.06, c.r);
+  vec3 c = vTint.rgb * vTint.rgb * s.w + a * s.x + b * s.y + uC * s.z; gThroat = s.w * step(c.g, 0.05) * step(0.06, c.r) * step(c.r, 0.3);
   // Food on the coat: juicy blots with a ragged edge that run downwards.
   for (int i = 0; i < ${MAX_SPLATS}; i++) {
     vec4 o = uSplat[i]; if (o.w <= 0.0) continue; vec3 d = vRest - o.xyz;
@@ -271,6 +286,7 @@ void main() {
   vec3 n = normalize(vN);
   float sh = mix(0.35, 1.0, getShadowMask()); if (vLock.x > 0.0) { ao = 1.0; gloss = 0.0; }
   vec3 c = toon(base, n, ao, max(gloss, gWet), 1.0 - vLock.w, sh); float a = 1.0;
+  c = mix(c, base * mix(uShadow, vec3(1.0), 0.5), gThroat);                 // no light from outside reaches down a throat
   // A stroke here and there along a lock of hair.
   if (vLock.z > 0.5) c = mix(c, c * mix(uShadow, vec3(1.0), 0.25), crisp(vLock.x - 0.42) * crisp(vLock.y - 0.05));
   #ifdef JELLY

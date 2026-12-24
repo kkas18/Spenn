@@ -4,7 +4,7 @@ import type { Member } from './actors/cast';
 import { Sound } from './audio/sound';
 import { clamp } from './core/math';
 import { Faults, phoneOf } from './faults';
-import { Beat, Governor, guess, Quality, TIERS } from './gfx/quality';
+import { Beat, dots, Governor, guess, Quality, STEPS, TIERS } from './gfx/quality';
 import { initShared } from './gfx/skin';
 import type { SetName } from './gfx/sets';
 import { today } from './sim/day';
@@ -96,7 +96,11 @@ class Game {
   private hurt = 0;
   private helped = 0;
   private gpu = '';
-  private dpr = 1;
+  /** The canvas in the screen's own dots, as the browser has measured it; and how many of them are drawn. */ private glass: [
+    number,
+    number,
+  ] = [0, 0];
+  private drawn: [number, number] = [1, 1];
   private after: { t: number; f: () => void }[] = [];
   private mounted = '';
   private acted = false;
@@ -272,7 +276,7 @@ class Game {
       s = this.saved;
     return this.faults.report([
       `${phoneOf(navigator.userAgent)}${host ? ' · app' : ''}`,
-      `${innerWidth}×${innerHeight} ×${(devicePixelRatio || 1).toFixed(2)} · ${this.gpu}`,
+      `${innerWidth}×${innerHeight} ×${(devicePixelRatio || 1).toFixed(2)} → ${this.drawn.join('×')} · ${this.gpu}`,
       `${tier} ×${scale.toFixed(2)}${pinned ? ' (!)' : ''} · ${this.opened.toFixed(1)} s`,
       `${s.plays} · ${Object.values(s.best)
         .map((b) => b.act)
@@ -953,6 +957,17 @@ class Game {
     );
     document.addEventListener('dblclick', (e) => e.preventDefault());
     addEventListener('resize', () => this.size());
+    // A page is seldom a whole number of dots wide (411.43 × 2.625): only the browser knows how many there really are.
+    try {
+      new ResizeObserver(([e]) => {
+        const s = e?.devicePixelContentBoxSize?.[0];
+        if (!s || (s.inlineSize === this.glass[0] && s.blockSize === this.glass[1])) return;
+        this.glass = [s.inlineSize, s.blockSize];
+        this.size();
+      }).observe(c, { box: 'device-pixel-content-box' });
+    } catch {
+      /* it will have to be near enough */
+    }
     document.addEventListener('visibilitychange', () => this.away(document.hidden));
     addEventListener('keydown', (e) => {
       if (e.key === 'Escape' || e.key === 'p') {
@@ -1154,14 +1169,22 @@ class Game {
   private size(): void {
     const w = innerWidth,
       h = innerHeight,
-      q = TIERS[this.gov.tier];
-    this.dpr = Math.min(devicePixelRatio || 1, q.maxDpr) * this.gov.scale;
-    this.r.setPixelRatio(this.dpr);
-    this.r.setSize(w, h, false);
+      k = devicePixelRatio || 1,
+      [gw, gh] = this.glass,
+      known = Math.abs(gw - w * k) < 2 && Math.abs(gh - h * k) < 2;
+    this.drawn = dots(
+      known ? gw : Math.round(w * k),
+      known ? gh : Math.round(h * k),
+      k,
+      TIERS[this.gov.tier],
+      this.gov.scale,
+    );
+    this.r.setPixelRatio(1);
+    this.r.setSize(...this.drawn, false);
     this.th.resize(w, h);
     const half = this.th.eye.tan * (w / h);
     this.title.fit((16 - this.title.z) * half);
-    Sign.fit((16 - 2.2) * half);
+    Sign.fit((16 - 2.2) * half, this.drawn[0]);
     this.dirty = true;
   }
   private frame(now: number): void {
@@ -1183,7 +1206,7 @@ class Game {
       this.retune();
       const { tier, scale, wait, pinned } = this.gov;
       if (!pinned) {
-        this.saved.look = { gpu: this.gpu, tier, scale, wait };
+        this.saved.look = { v: STEPS, gpu: this.gpu, tier, scale, wait };
         write(this.saved);
       }
     }

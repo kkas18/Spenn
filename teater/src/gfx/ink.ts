@@ -3,7 +3,8 @@ import { rng } from '../core/rng';
 
 /** What turns a modelled shape into a drawn one: locks of hair in its outline
  *  and, behind everything, the same shape once more turned inside out, which
- *  is swelled a little when it is drawn and becomes the line round it. All of
+ *  is swelled a little when it is drawn and becomes the line round it. The
+ *  lines between two colours lie on the shape and come with the model. All of
  *  it is one shape in the end, and so one draw call. */
 
 type Attr = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
@@ -12,38 +13,53 @@ export interface Fur {
   /** How long the hair is. */ len: number;
 }
 
+/** What is written on the points, as plain numbers: asking a point at a time takes far longer than reading them in a row. */
+function plain(a: Attr, w: number): Float64Array {
+  const n = a.count,
+    out = new Float64Array(n * w);
+  if (!('isInterleavedBufferAttribute' in a) && !a.normalized) {
+    const s = a.array,
+      m = a.itemSize;
+    for (let i = 0; i < n; i++) for (let c = 0; c < w; c++) out[i * w + c] = s[i * m + c]!;
+    return out;
+  }
+  for (let i = 0; i < n; i++) for (let c = 0; c < w; c++) out[i * w + c] = a.getComponent(i, c);
+  return out;
+}
+
 /** The way each point swells: the mean of the normals of everything that
  *  meets there, so the line does not tear at sharp edges. */
-function swell(pos: Attr, nor: Attr): Float32Array {
-  const n = pos.count,
-    out = new Float32Array(n * 3),
-    at = new Map<string, number[]>();
+function swell(P: Float64Array, N: Float64Array, n: number): Float64Array {
+  const out = new Float64Array(n * 3),
+    // The first point in each place speaks for all of them.
+    one = new Int32Array(n);
+  let size = 16;
+  while (size < n * 2) size *= 2;
+  const table = new Int32Array(size).fill(-1),
+    at = new Int32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) at[i] = Math.round(P[i]! * 4000);
   for (let i = 0; i < n; i++) {
-    const k = `${Math.round(pos.getX(i) * 4000)},${Math.round(pos.getY(i) * 4000)},${Math.round(pos.getZ(i) * 4000)}`,
-      l = at.get(k);
-    if (l) l.push(i);
-    else at.set(k, [i]);
+    const x = at[i * 3]!,
+      y = at[i * 3 + 1]!,
+      z = at[i * 3 + 2]!;
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (size - 1),
+      j = table[h]!;
+    while (j >= 0 && (at[j * 3] !== x || at[j * 3 + 1] !== y || at[j * 3 + 2] !== z)) {
+      h = (h + 1) & (size - 1);
+      j = table[h]!;
+    }
+    if (j < 0) table[h] = j = i;
+    one[i] = j;
+    out[j * 3]! += N[i * 3]!;
+    out[j * 3 + 1]! += N[i * 3 + 1]!;
+    out[j * 3 + 2]! += N[i * 3 + 2]!;
   }
-  for (const l of at.values()) {
-    let x = 0,
-      y = 0,
-      z = 0;
-    for (const i of l) {
-      x += nor.getX(i);
-      y += nor.getY(i);
-      z += nor.getZ(i);
-    }
-    const d = Math.hypot(x, y, z);
-    if (d < 1e-3) {
-      x = nor.getX(l[0]!);
-      y = nor.getY(l[0]!);
-      z = nor.getZ(l[0]!);
-    } else {
-      x /= d;
-      y /= d;
-      z /= d;
-    }
-    for (const i of l) out.set([x, y, z], i * 3);
+  for (let i = 0; i < n; i++) {
+    const j = one[i]!;
+    if (j === i) {
+      const d = Math.hypot(out[i * 3]!, out[i * 3 + 1]!, out[i * 3 + 2]!);
+      for (let c = 0; c < 3; c++) out[i * 3 + c] = d < 1e-3 ? N[i * 3 + c]! : out[i * 3 + c]! / d;
+    } else for (let c = 0; c < 3; c++) out[i * 3 + c] = out[j * 3 + c]!;
   }
   return out;
 }
@@ -59,11 +75,8 @@ interface Lock {
 /** Locks of hair, evenly strewn over the furry part, combed down and out. Each
  *  is a four-sided thorn that takes its light from the skin it grows on, so a
  *  shadow's edge comes out as ragged as the coat. */
-function locks(geo: THREE.BufferGeometry, idx: ArrayLike<number>, fur: Fur): Lock[] {
-  const P = geo.attributes.position as Attr,
-    N = geo.attributes.normal as Attr,
-    F = geo.attributes._fur as Attr | undefined,
-    r = rng(11),
+function locks(P: Float64Array, N: Float64Array, F: Float64Array | null, idx: ArrayLike<number>, fur: Fur): Lock[] {
+  const r = rng(11),
     out: Lock[] = [];
   const a = new THREE.Vector3(),
     b = new THREE.Vector3(),
@@ -79,17 +92,18 @@ function locks(geo: THREE.BufferGeometry, idx: ArrayLike<number>, fur: Fur): Loc
   const tri = fur.index / 3,
     sum = new Float32Array(tri + 1);
   for (let t = 0; t < tri; t++) {
-    a.fromBufferAttribute(P, idx[t * 3]!);
-    b.fromBufferAttribute(P, idx[t * 3 + 1]!);
-    c.fromBufferAttribute(P, idx[t * 3 + 2]!);
+    a.fromArray(P, idx[t * 3]! * 3);
+    b.fromArray(P, idx[t * 3 + 1]! * 3);
+    c.fromArray(P, idx[t * 3 + 2]! * 3);
     sum[t + 1] = sum[t]! + ab.subVectors(b, a).cross(ac.subVectors(c, a)).length() / 2;
   }
   const area = sum[tri]!,
     L0 = 0.055 + fur.len * 1.05,
     gap = L0 * 0.74,
     want = Math.min(MOST, Math.round((area / (gap * gap)) * 5)),
-    kept: number[][] = [];
-  for (let m = 0; m < want * 3 && kept.length < MOST; m++) {
+    kept = new Float64Array(MOST * 3);
+  let held = 0;
+  draw: for (let m = 0; m < want * 3 && held < MOST; m++) {
     const h = r() * area;
     let lo = 0,
       hi = tri;
@@ -106,20 +120,25 @@ function locks(geo: THREE.BufferGeometry, idx: ArrayLike<number>, fur: Fur): Loc
     const wa = 1 - s,
       wb = s * (1 - v),
       wc = s * v;
-    const len = F ? F.getX(i) * wa + F.getX(j) * wb + F.getX(k) * wc : 1;
+    const len = F ? F[i]! * wa + F[j]! * wb + F[k]! * wc : 1;
     if (len < 0.35) continue;
     p.set(0, 0, 0)
-      .addScaledVector(a.fromBufferAttribute(P, i), wa)
-      .addScaledVector(b.fromBufferAttribute(P, j), wb)
-      .addScaledVector(c.fromBufferAttribute(P, k), wc);
+      .addScaledVector(a.fromArray(P, i * 3), wa)
+      .addScaledVector(b.fromArray(P, j * 3), wb)
+      .addScaledVector(c.fromArray(P, k * 3), wc);
     const ell = L0 * len * (0.86 + 0.28 * r()),
       near = gap * (0.75 + 0.25 * len);
-    if (kept.some((o) => (o[0]! - p.x) ** 2 + (o[1]! - p.y) ** 2 + (o[2]! - p.z) ** 2 < near * near)) continue;
-    kept.push([p.x, p.y, p.z]);
+    for (let q = 0; q < held * 3; q += 3) {
+      const x = kept[q]! - p.x,
+        y = kept[q + 1]! - p.y,
+        z = kept[q + 2]! - p.z;
+      if (x * x + y * y + z * z < near * near) continue draw;
+    }
+    p.toArray(kept, held++ * 3);
     n.set(0, 0, 0)
-      .addScaledVector(a.fromBufferAttribute(N, i), wa)
-      .addScaledVector(b.fromBufferAttribute(N, j), wb)
-      .addScaledVector(c.fromBufferAttribute(N, k), wc)
+      .addScaledVector(a.fromArray(N, i * 3), wa)
+      .addScaledVector(b.fromArray(N, j * 3), wb)
+      .addScaledVector(c.fromArray(N, k * 3), wc)
       .normalize();
     // Down along the skin, a little to one side.
     d.set((r() - 0.5) * 0.35 + p.x * 0.25, -1, (r() - 0.5) * 0.2);
@@ -179,30 +198,54 @@ export interface Inked {
 }
 
 /** `lists` are sets of triangles over the same points (all of them, and the
- *  lighter set); each comes back with its hair and its line. */
-export function inked(src: THREE.BufferGeometry, lists: ArrayLike<number>[], fur?: Fur): Inked {
-  const P = src.attributes.position as Attr,
-    N = src.attributes.normal as Attr,
-    F = src.attributes._fur as Attr | undefined,
-    nv = P.count,
-    sw = swell(P, N),
-    hair = fur && fur.index > 0 && fur.len > 0 ? locks(src, lists[0]!, fur) : [],
+ *  lighter set); each comes back with its hair and its line. `drawn`: which
+ *  point the lines that lie on it begin with, and how many indices they are at
+ *  the end of each set. */
+export function inked(
+  src: THREE.BufferGeometry,
+  lists: ArrayLike<number>[],
+  fur?: Fur,
+  drawn: readonly [number, number] = [src.attributes.position!.count, 0],
+): Inked {
+  const P = plain(src.attributes.position as Attr, 3),
+    N = plain(src.attributes.normal as Attr, 3),
+    F = src.attributes._fur ? plain(src.attributes._fur as Attr, 1) : null,
+    nv = drawn[0],
+    nd = P.length / 3 - nv,
+    sw = swell(P, N, nv),
+    hair = fur && fur.index > 0 && fur.len > 0 ? locks(P, N, F, lists[0]!, fur) : [],
     nh = hair.length * 9,
     half = nv + nh,
-    all = half * 2;
+    all = half * 2 + nd;
   const g = new THREE.BufferGeometry(),
     pos = new Float32Array(all * 3),
     nor = new Int8Array(all * 4),
     ink = new Int8Array(all * 4),
     lock = new Int8Array(all * 4),
     b = (x: number) => Math.max(-127, Math.min(127, Math.round(x * 127)));
-  for (let i = 0; i < nv; i++)
-    for (const o of [0, half]) {
-      pos.set([P.getX(i), P.getY(i), P.getZ(i)], (i + o) * 3);
-      nor.set([b(N.getX(i)), b(N.getY(i)), b(N.getZ(i))], (i + o) * 4);
-      ink.set([b(sw[i * 3]!), b(sw[i * 3 + 1]!), b(sw[i * 3 + 2]!), o ? 0 : 127], (i + o) * 4);
-      lock.set([0, 0, 0, F && F.getX(i) < -0.5 ? 0 : 127], (i + o) * 4);
+  for (let i = 0; i < nv; i++) {
+    const k = F && F[i]! < -0.5 ? 0 : 127;
+    for (let o = i; o < all - nd; o += half) {
+      for (let c = 0; c < 3; c++) {
+        pos[o * 3 + c] = P[i * 3 + c]!;
+        nor[o * 4 + c] = b(N[i * 3 + c]!);
+        ink[o * 4 + c] = b(sw[i * 3 + c]!);
+      }
+      ink[o * 4 + 3] = o === i ? 127 : 0;
+      lock[o * 4 + 3] = k;
     }
+  }
+  // (Just under a half: ink, but not swelled.)
+  for (let i = 0; i < nd; i++) {
+    const s = nv + i,
+      d = half * 2 + i;
+    for (let c = 0; c < 3; c++) {
+      pos[d * 3 + c] = P[s * 3 + c]!;
+      nor[d * 4 + c] = b(N[s * 3 + c]!);
+    }
+    ink[d * 4 + 3] = 62;
+    lock[d * 4 + 3] = 127;
+  }
   hair.forEach((l, h) => {
     for (let e = 0; e < 9; e++)
       for (const o of [0, half]) {
@@ -230,16 +273,15 @@ export function inked(src: THREE.BufferGeometry, lists: ArrayLike<number>[], fur
     const A = s.array.constructor as new (n: number) => Float32Array,
       d = new A(all * w),
       t = new THREE.BufferAttribute(d, w, s.normalized);
-    const put = (to: number, from: number): void => {
-      t.setX(to, s.getX(from));
-      t.setY(to, s.getY(from));
-      t.setZ(to, s.getZ(from));
-      if (w > 3) t.setW(to, s.getW(from));
-    };
+    const [step, off] = 'isInterleavedBufferAttribute' in s ? [s.data.stride, s.offset] : [s.itemSize, 0],
+      put = (to: number, from: number): void => {
+        for (let c = 0; c < w; c++) d[to * w + c] = s.array[from * step + off + c]!;
+      };
     for (let i = 0; i < nv; i++) {
       put(i, i);
       put(i + half, i);
     }
+    for (let i = 0; i < nd; i++) put(half * 2 + i, nv + i);
     hair.forEach((l, h) => {
       for (let e = 0; e < 9; e++) {
         put(nv + h * 9 + e, l.from);
@@ -251,10 +293,12 @@ export function inked(src: THREE.BufferGeometry, lists: ArrayLike<number>[], fur
   const C = all > 65535 ? Uint32Array : Uint16Array;
   const out = lists.map((l, q) => {
     const some = q ? hair.length >> 1 : hair.length,
-      m = l.length + some * 36,
-      x = new C(m * 2);
-    x.set(l as ArrayLike<number>);
-    for (let h = 0; h < some; h++) for (let e = 0; e < 36; e++) x[l.length + h * 36 + e] = nv + h * 9 + THORN[e]!;
+      body = l.length - drawn[1],
+      m = body + some * 36,
+      x = new C(m * 2 + drawn[1]);
+    for (let i = 0; i < body; i++) x[i] = l[i]!;
+    for (let h = 0; h < some; h++) for (let e = 0; e < 36; e++) x[body + h * 36 + e] = nv + h * 9 + THORN[e]!;
+    for (let i = 0; i < drawn[1]; i++) x[m * 2 + i] = l[body + i]! - nv + half * 2;
     for (let i = 0; i < m; i += 3) {
       x[m + i] = x[i]! + half;
       x[m + i + 1] = x[i + 2]! + half;

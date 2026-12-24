@@ -105,11 +105,15 @@ for (const f of readdirSync(DIR).filter((f) => f.endsWith('.glb') && (!only.leng
     ]);
     return Uint16Array.from(r);
   };
-  const a = thin(idx.subarray(0, fur)),
-    b = thin(idx.subarray(fur)),
-    l = new Uint16Array(a.length + b.length);
+  // (The lines on it, last, are kept as they are.)
+  const end = idx.length - (j.extras.line?.[1] ?? 0),
+    a = thin(idx.subarray(0, fur)),
+    b = thin(idx.subarray(fur, end)),
+    c = idx.subarray(end),
+    l = new Uint16Array(a.length + b.length + c.length);
   l.set(a);
   l.set(b, a.length);
+  l.set(c, a.length + b.length);
   full += idx.length / 3;
   low += l.length / 3;
   const li = put(l, { componentType: USHORT, count: l.length, type: 'SCALAR' }, 34963);

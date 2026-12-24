@@ -6,7 +6,7 @@ import { Cut, hard, heap, P2, rng, soft } from './boards';
  *  comes as a list of sheets, standing on the floor at x 0 unless told
  *  otherwise. */
 
-export const disc = (r: number, x = 0, y = 0, n = 32): THREE.Shape =>
+export const disc = (r: number, x = 0, y = 0, n = 48): THREE.Shape =>
   hard(Array.from({ length: n }, (_, i): P2 => [x + r * Math.cos((i / n) * TAU), y + r * Math.sin((i / n) * TAU)]));
 export const rect = (w: number, h: number, x = 0, y = 0): THREE.Shape =>
   hard([
@@ -29,8 +29,8 @@ export function stroke(x: number, y: number, w: number, h: number, turn = 0, ben
     lo: P2[] = [],
     c = Math.cos(turn),
     s = Math.sin(turn);
-  for (let i = 0; i <= 6; i++) {
-    const t = i / 6,
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8,
       a = (t - 0.5) * w,
       m = bend * w * (1 - (2 * t - 1) ** 2),
       k = (h / 2) * Math.sin(Math.PI * t) ** 0.7;
@@ -65,7 +65,7 @@ export function hills(w: number, h: number, amp: number, seed: number, top: stri
     z = o.z ?? 0,
     k = o.tufts ?? 0;
   let next = -w / 2 + r() * 0.6;
-  for (let x = -w / 2; x <= w / 2; x += 0.14) {
+  for (let x = -w / 2; x <= w / 2; x += 0.1) {
     pts.push([x, f(x)]);
     if (k && x > next) {
       const q = k * (0.8 + 0.5 * r()),
@@ -87,7 +87,7 @@ export function hills(w: number, h: number, amp: number, seed: number, top: stri
   const out: Cut[] = [{ shape: hard([...pts, [w / 2, -0.3], [-w / 2, -0.3]]), top, low, z }];
   if (o.band) {
     const l: P2[] = [];
-    for (let x = -w / 2; x <= w / 2; x += 0.16)
+    for (let x = -w / 2; x <= w / 2; x += 0.1)
       l.push([x, f(x) - 0.2 - h * 0.1 - amp * 0.4 * (1 + Math.sin(x * 1.3 + b)) - 0.03 * Math.sin(x * 7 + a)]);
     out.push({ shape: hard([...l, [w / 2, -0.3], [-w / 2, -0.3]]), top: o.band, low, z: z + 0.01, line: 0, lit: 0 });
   }
@@ -191,13 +191,13 @@ export function cloud(w: number, seed: number, dark: string, mid: string, light:
     {
       shape: heap(
         c.map(([a, b, q]) => [a, b, q * 1.12]),
-        84,
+        128,
       ),
       top: mid,
       low: dark,
       z,
     },
-    { shape: heap(at(0.9, 0.03, 0.86), 72), top: light, low: mix(light, mid, 0.55), z: z + 0.012, line: 0, lit: 0 },
+    { shape: heap(at(0.9, 0.03, 0.86), 112), top: light, low: mix(light, mid, 0.55), z: z + 0.012, line: 0, lit: 0 },
     marks(
       Array.from({ length: 4 }, (_, i) => {
         const [a, b, q] = c[1 + i]!;

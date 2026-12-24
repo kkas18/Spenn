@@ -69,6 +69,9 @@ interface Limb {
   twist: number;
 }
 
+/** Where the lower lid is (radians): out of sight until it has something to do, or there would be two lines under the eye. */
+const under = (squint: number): number =>
+  squint < 0.3 ? lerp(-1.6, -0.965, clamp((squint - 0.1) / 0.2)) : lerp(-1.25, -0.3, squint);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const t1 = V(),
   t2 = V(),
@@ -316,7 +319,7 @@ export class Puppet {
         e.gaze.set(this.gz.x - e.s * 0.1, this.gz.y, Math.max(0.35, this.gz.z)).normalize();
         e.lid.set(
           lerp(-0.3, 1.05, clamp(f.lid * bl, 0, 1.15)),
-          lerp(-1.25, -0.3, f.squint),
+          under(f.squint),
           (e.s || 1) * f.mood * (e.s ? 0.42 : 0.0),
         );
       }

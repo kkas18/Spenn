@@ -4,7 +4,9 @@
 export interface Quality {
   name: 'low' | 'mid' | 'high';
   shadow: number;
-  maxDpr: number;
+  /** How sharp it is drawn: so many dots for each of the page's, and never more than this in all. */ maxDpr: number;
+  most: number;
+  /** How much of that one begins with. */ from: number;
   beams: boolean;
   bits: number;
   /** The figures with fewer triangles (no difference to be seen on a phone). */ light: boolean;
@@ -12,10 +14,49 @@ export interface Quality {
 }
 
 export const TIERS: Record<Quality['name'], Quality> = {
-  low: { name: 'low', shadow: 1024, maxDpr: 1.25, beams: false, bits: 0.4, light: true, half: true },
-  mid: { name: 'mid', shadow: 1536, maxDpr: 1.75, beams: true, bits: 0.75, light: true, half: true },
-  high: { name: 'high', shadow: 2048, maxDpr: 2.5, beams: true, bits: 1, light: false, half: false },
+  low: {
+    name: 'low',
+    shadow: 1024,
+    maxDpr: 1.5,
+    most: 1.2e6,
+    from: 1,
+    beams: false,
+    bits: 0.4,
+    light: true,
+    half: true,
+  },
+  // Every dot the screen has, from here on: this one works its way up to it. (The largest screens have more of them
+  // than anybody can see.)
+  mid: {
+    name: 'mid',
+    shadow: 1536,
+    maxDpr: 9,
+    most: 2.7e6,
+    from: 0.7,
+    beams: true,
+    bits: 0.75,
+    light: true,
+    half: true,
+  },
+  high: {
+    name: 'high',
+    shadow: 2048,
+    maxDpr: 9,
+    most: 3.8e6,
+    from: 1,
+    beams: true,
+    bits: 1,
+    light: false,
+    half: false,
+  },
 };
+
+/** With how many dots the picture is drawn on a screen that has w × h of its own, `dpr` of them for each of the page's.
+ *  Exactly as many as there are, if it can be: then nothing is smeared out over its neighbours. */
+export function dots(w: number, h: number, dpr: number, q: Quality, scale = 1): [number, number] {
+  const k = Math.min(1, q.maxDpr / dpr, Math.sqrt(q.most / Math.max(1, w * h))) * scale;
+  return k > 0.97 ? [w, h] : [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
+}
 
 export function guess(gpu: string, cores: number, mem: number): Quality['name'] {
   const g = gpu.toLowerCase();
@@ -39,16 +80,19 @@ const ORDER: Quality['name'][] = ['low', 'mid', 'high'],
   /** Pictures between each time it makes up its mind. */ WINDOW = 60;
 /** What was found out about this phone, for the next visit. */
 export interface Look {
+  /** Which steps it is about (STEPS). */ v: number;
   gpu: string;
   tier: Quality['name'];
   scale: number;
   /** How many good spells it wants to see before it tries more. */ wait: number;
 }
+/** What the steps are is changed now and then, and what was found out about the old ones is then worth nothing. */
+export const STEPS = 2;
 
 /** Watches how long the pictures take, and turns the sharpness (and if that is not enough, the whole step) down or up.
  *  One stumble means nothing; it is slow to raise, and slower still where it has already failed, so it never saws. */
 export class Governor {
-  scale = 1;
+  scale: number;
   wait = 20;
   private l: number[] = [];
   private work = 0;
@@ -67,9 +111,8 @@ export class Governor {
     public pinned = false,
     known: Look | null = null,
   ) {
-    if (!known) return;
-    this.scale = known.scale;
-    this.wait = known.wait;
+    this.scale = known?.scale ?? TIERS[tier].from;
+    this.wait = known?.wait ?? this.wait;
   }
   /** A picture took so long, `work` of it ours. Good times count in an act only, for that is where it matters; and the
    *  picture is made better only when it is `still` enough for nobody to notice. True when the renderer should be set
@@ -109,7 +152,7 @@ export class Governor {
     const up = ORDER[ORDER.indexOf(tier) + 1];
     if (!up || this.pinned || ours > 9 || this.good < this.wait) return false;
     this.tried = { tier, scale };
-    return this.set(up, 1);
+    return this.set(up, TIERS[up].from);
   }
   private lower(avg: number, ours: number): boolean {
     this.good = 0;
@@ -124,7 +167,7 @@ export class Governor {
     this.was ??= { tier: this.tier, scale: this.scale, ms: avg };
     const at = ORDER.indexOf(this.tier);
     if (this.scale > 0.72) return this.set(this.tier, Math.max(0.7, this.scale - (avg > 30 ? 0.2 : 0.1)));
-    if (at > 0 && !this.pinned) return this.set(ORDER[at - 1]!, 0.9);
+    if (at > 0 && !this.pinned) return this.set(ORDER[at - 1]!, Math.min(0.9, TIERS[ORDER[at - 1]!].from));
     if (this.scale > 0.5) return this.set(this.tier, 0.5);
     // As low as it goes. If that has not helped at all, it was never the picture's fault.
     if (ours < 10 && avg > this.was.ms * 0.96 && this.was.scale > 0.5) {
