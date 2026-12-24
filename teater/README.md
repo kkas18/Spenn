@@ -44,6 +44,9 @@ Hver femte akt kommer en sjef, og de tre bytter på:
 | Dukkeføreren Snorre | 10, 25, 40 … | Skyt av trådene til tredukkene. Når den siste er borte, faller han og kan treffes |
 | Skyggen Lusken | 15, 30, 45 … | Hold lyset på skyggen til den sprekker. Da kan han treffes til han har fått den på igjen |
 
+Fra akt 20 kommer de igjen med noe nytt: Kong Rap har spist chili, Snorre har fått resten av ensemblet
+i trådene, og Lusken skjuler seg blant skygger av de andre.
+
 ### Noe å gå etter
 
 - **Dagens utfordring:** den samme forestillingen for alle på samme dag, med to ting å starte
@@ -51,6 +54,8 @@ Hver femte akt kommer en sjef, og de tre bytter på:
 - **Oppdrag:** tre om gangen, og hvert gjelder én runde. De gir nye tepper til scenen, åtte i
   alt. På oppdragssiden velger du hvilket som skal henge der.
 - **Prestasjoner:** femten medaljer du beholder.
+- **Ensemblet:** portrett av alle seksten, hva man gjør med dem, og tre stjerner hver. Den du ikke
+  har møtt, er en skygge.
 
 Fremgangen lagres på telefonen og sendes ingen steder.
 
@@ -96,13 +101,13 @@ seg hver for seg, og det er det som gir dybden.
 
 ```bash
 npm run check         # typene
-npm run test:rules    # reglene, lagringen, tekstene og lydene, ca. 15 sekunder
+npm run test:rules    # reglene, lagringen, tekstene og lydene, noen minutter: botene spiller hele kvelder
 npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, vrier, sjefer, oppdrag, fem skjermformer og fargene
 ```
 
 | Test | Hva den passer på |
 |---|---|
-| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen. Fysikken holder det siktet lover. Hver sjef har sine egne tester |
+| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig, og den som sikter, kommer lenger enn den som bare skyter fort. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen. Fysikken holder det siktet lover. Hver sjef har sine egne tester |
 | `test/goals.ts` | Dagens utfordring er lik for alle på samme dag. Oppdragene låser seg aldri og rører ikke rundens terninger. Hver medalje kan vinnes, og bare når den er fortjent |
 | `test/words.ts` | Lagret fremgang tåler skadet innhold, og alt er skrevet på begge språk |
 | `test/faults.ts` | Feilloggen i innstillingene: hva som skrives ned, at det aldri blir mye, og at skadet innhold ikke stopper noe |

@@ -677,11 +677,14 @@ if (part === 'goals') {
     'the poster of the day, with what one starts with',
     await words(g, '.page *'),
   );
+  // The picture is fetched when the page opens, and takes the time it takes.
   is(
-    await g.run(() => {
-      const i = document.querySelector('.bill img');
-      return i.complete && i.naturalWidth === 960;
-    }),
+    await g.p
+      .waitForFunction(() => document.querySelector('.bill img')?.naturalWidth === 960, null, { timeout: 15000 })
+      .then(
+        () => true,
+        () => false,
+      ),
     'and its picture',
   );
   await click('.page .main');
