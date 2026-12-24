@@ -16,9 +16,10 @@ const G = 21,
 /** How near one that was knocked off must pass to be led into somebody, and how hard a push it takes to lose the grip. */
 const HELP = 0.4,
   LOSE = 3.6;
-/** So long the lamps are on before they go out; the most buns there is room for on the plate as a prize; and how wide a light the player has in the dark. */
+/** So long the lamps are on before they go out, and the most buns there is room for on the plate as a prize. */
 const DARK_AT = 1.1,
   FULL = 6;
+/** How wide a light the player has in the dark. */
 export const BEAM = 1.7;
 /** With so many about, those who fall and lie there included, the rest wait in the wings: a phone has to draw them all. */
 const CROWD = 32;

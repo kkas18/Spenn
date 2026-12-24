@@ -263,10 +263,6 @@ export class Puppet {
   toBody(p: THREE.Vector3): THREE.Vector3 {
     return p.sub(this.rest.body!);
   }
-  /** A point on the stage, in the space of the body bone (as it stands now). */
-  worldToBody(p: THREE.Vector3): THREE.Vector3 {
-    return this.bones.body!.worldToLocal(p);
-  }
 
   feel(f: FaceName | Face): void {
     this.want = typeof f === 'string' ? FACES[f] : f;
@@ -299,11 +295,6 @@ export class Puppet {
       } else if (L.uSplat.value[i]!.w < L.uSplat.value[k]!.w) k = i;
     L.uSplat.value[k]!.set(at.x, at.y, at.z, r);
     L.uSplatCol.value[k]!.set(col);
-  }
-
-  /** Where the head is now, on the stage. */
-  headAt(out = V()): THREE.Vector3 {
-    return this.bones.head!.getWorldPosition(out);
   }
 
   update(dt: number, real = dt): void {

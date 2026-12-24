@@ -1110,10 +1110,6 @@ export class ActorView {
     }
     return [x, y, z, rot, sc];
   }
-  get hookX(): number | null {
-    const a = this.a;
-    return a.phase === 'exit' && a.exit === 'hook' && !a.boss ? this.p.group.position.x : null;
-  }
   get left(): number {
     return this.gone;
   }

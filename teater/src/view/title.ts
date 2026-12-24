@@ -365,9 +365,6 @@ export class Sign {
       Math.abs(y - this.group.position.y) < (Sign.H / 2) * Sign.k + 0.14
     );
   }
-  get settled(): boolean {
-    return this.wait <= 0 && this.drop.x < 0.05;
-  }
   nudge(x: number): void {
     this.swing.kick((x > this.group.position.x ? -1 : 1) * 2);
     this.tip.kick(-4);

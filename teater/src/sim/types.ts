@@ -335,7 +335,6 @@ export type Ev =
   | {
       t: 'clear';
       n: number;
-      /** Dared, and lost nothing. */ /** What daring brought: a bun, or points if the plate is full. */ won:
-        'bun' | 'bonus' | null;
+      /** What daring brought (nothing was lost): a bun, or points if the plate is full. */ won: 'bun' | 'bonus' | null;
     }
   | { t: 'over' };
