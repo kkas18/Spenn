@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, Spring, TAU } from '../core/math';
 import { body, shadowOnly } from '../actors/models';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Cut, Flat, halo, hard, heap, lightFrom, P2, rng, soft } from './boards';
+import { Cut, Flat, halo, hard, heap, lightFrom, P2, pile, rng, soft } from './boards';
 import { grade } from './grade';
 import { drop } from './keep';
 import { LAMP, lamps, LIGHT } from './light';
@@ -126,8 +126,6 @@ export class Lamp {
           glow: true,
         })),
         V(0, 0, -0.32),
-        false,
-        false,
       );
       this.group.add(this.rays.group);
     }
@@ -453,6 +451,7 @@ export class StageSet {
     lightFrom(-1);
     this.flats.sort((a, b) => b.at.z - a.at.z);
     grade(this.group, name);
+    pile(this.group);
     this.group.add(new Shades(this.shades).mesh);
     this.shades = [];
     if (rays && this.lamp) this.group.add(new Rays(this.lamp.at, this.mood.glow, this.mood.rays, -2.4).mesh);
@@ -473,7 +472,6 @@ export class StageSet {
       [...strings, ...c].map((q) => ({ ...q, pen: pen(z) })),
       V(x, y, z),
       hang > 0,
-      z > -4,
     );
     this.flats.push(f);
     this.group.add(f.group);
@@ -491,7 +489,7 @@ export class StageSet {
   /** In the corners nearest to us, left and right. */
   private frame(make: (side: number) => Cut[], z: number = LAYER.over, sway = 0.05): void {
     for (const s of [1, -1]) {
-      const f = new Flat(make(s), V(0, 0, z), true, false);
+      const f = new Flat(make(s), V(0, 0, z), true);
       this.near.push(f);
       this.group.add(f.group);
       if (sway) this.sway(f, sway, 0.7, 0.02, s);

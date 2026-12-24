@@ -187,7 +187,6 @@ class Rig {
       scene.add(s.mesh);
       return s;
     });
-    this.cross.castShadow = false;
     scene.add(this.cross);
   }
   pluck(k: number): void {
@@ -302,7 +301,6 @@ export class BridgeView {
   /** The doll he is busy with. */ busy: Actor | null = null;
   constructor(private scene: THREE.Object3D) {
     const m = new THREE.Mesh((booth ??= boothShape()), paintMaterial());
-    m.castShadow = true;
     m.receiveShadow = true;
     this.group.add(m);
     scene.add(this.group);

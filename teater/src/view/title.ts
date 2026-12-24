@@ -343,7 +343,6 @@ export class Sign {
     let geo = boards.get(k);
     if (!geo) boards.set(k, (geo = mergeGeometries(board().map(saw))));
     const wood = new THREE.Mesh(geo, paintMaterial());
-    wood.castShadow = true;
     this.group.add(wood);
     this.face = letters(blank());
     const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.face);
@@ -577,7 +576,6 @@ export class Dare {
         ),
         paintMaterial(),
       );
-    wood.castShadow = true;
     this.group.add(wood);
     this.tex = [this.paint(false), this.paint(true)];
     this.face = letters(this.tex[0]);

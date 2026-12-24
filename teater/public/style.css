@@ -162,6 +162,9 @@ p {
 .points b.hop {
   animation: hop 0.22s;
 }
+.points b.hop2 {
+  animation: hop2 0.22s;
+}
 .mult {
   font-size: 1.6rem;
   color: var(--gold);
@@ -1678,6 +1681,11 @@ input[type='range']::-moz-range-thumb {
 }
 
 @keyframes hop {
+  40% {
+    transform: scale(1.16);
+  }
+}
+@keyframes hop2 {
   40% {
     transform: scale(1.16);
   }

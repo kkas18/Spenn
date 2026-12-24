@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dress } from '../actors/dress';
-import { model } from '../actors/models';
+import { fasten, model } from '../actors/models';
 import { Colours, FaceName, FACES, Puppet } from '../actors/puppet';
 import { clamp, damp, ease, fx, hump, lerp, smooth, Spring, TAU } from '../core/math';
 import { drop } from '../gfx/keep';
@@ -189,7 +189,6 @@ export class ActorView {
     }
     if (a.kind === 'kong') {
       this.seat = new THREE.Mesh((seatGeo ??= seatShape()), paintMaterial());
-      this.seat.castShadow = true;
       scene.add(this.seat);
     }
   }
@@ -198,7 +197,7 @@ export class ActorView {
       ex = this.p.ex,
       r = (ex.radius ?? 0.6) / 0.8;
     if (this.p.bones.hat) {
-      this.p.bones.hat.add(m);
+      fasten(this.p.bones.hat, m);
       m.position.set(0, 0.1, 0);
       m.rotation.set(0.05, 0.5, 0.08, 'XYZ');
     } else {
@@ -207,7 +206,7 @@ export class ActorView {
       m.scale.setScalar(0.82 * r + 0.2);
       m.position.set(0, y - this.p.restOf('head').y, 0.02);
       m.rotation.set(-0.06, 0.6, 0.12, 'XYZ');
-      h.add(m);
+      fasten(h, m);
     }
     this.pan = m;
   }
@@ -1319,7 +1318,7 @@ export class ActorView {
     }
     if (a.bun && !this.bun) {
       this.bun = propMesh('bolle', true, p.look);
-      (STANDS[a.kind] === undefined ? p.group : p.bones.body!).add(this.bun);
+      fasten(STANDS[a.kind] === undefined ? p.group : p.bones.body!, this.bun);
       p.squash.kick(5);
     } else if (!a.bun && this.bun) {
       this.bun.removeFromParent();

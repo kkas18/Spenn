@@ -3,7 +3,7 @@ import { clamp, fx, lerp, Spring, TAU } from '../core/math';
 import { drop } from '../gfx/keep';
 import { Eyes } from '../gfx/eyes';
 import { dry, jellyMaterial, LINE, Look, makeLook, Shade, shadeMaterial, skinMaterial, splat } from '../gfx/skin';
-import { body, Creature, Extras, shadowOnly } from './models';
+import { body, Creature, Extras, fasten, shadowOnly } from './models';
 
 export interface Face {
   /** Mouth: 0 shut .. 1 as modelled .. 1.6 roaring. */ open: number;
@@ -214,7 +214,7 @@ export class Puppet {
       });
       if (this.ex.jelly) this.eyes.mesh.renderOrder = 3;
       if (shade) this.eyes.mesh.renderOrder = 0.1;
-      head.add(this.eyes.mesh);
+      fasten(head, this.eyes.mesh);
     }
   }
 

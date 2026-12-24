@@ -166,11 +166,9 @@ export class UI {
     if (!on) this.bar.hidden = true;
   }
   points(n: number, now = false): void {
-    if (n !== this.to && n > this.to && !now) {
-      this.pts.classList.remove('hop');
-      void this.pts.offsetWidth;
-      this.pts.classList.add('hop');
-    }
+    // (Two hops that look the same, by turns: the browser starts the other one by itself. To have the same one start again
+    // it would have to work out where everything on the page is, in the middle of a picture.)
+    if (n > this.to && !now) this.pts.className = this.pts.className === 'hop' ? 'hop2' : 'hop';
     this.to = n;
     if (now) {
       this.shown = n;

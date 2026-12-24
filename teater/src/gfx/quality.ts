@@ -13,7 +13,7 @@ export interface Quality {
 
 export const TIERS: Record<Quality['name'], Quality> = {
   low: { name: 'low', shadow: 1024, maxDpr: 1.25, beams: false, bits: 0.4, light: true, half: true },
-  mid: { name: 'mid', shadow: 1536, maxDpr: 1.75, beams: true, bits: 0.75, light: true, half: false },
+  mid: { name: 'mid', shadow: 1536, maxDpr: 1.75, beams: true, bits: 0.75, light: true, half: true },
   high: { name: 'high', shadow: 2048, maxDpr: 2.5, beams: true, bits: 1, light: false, half: false },
 };
 

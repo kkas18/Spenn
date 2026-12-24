@@ -4,6 +4,15 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v10.0.1 – Lettere for telefonen
+
+- **Kulissene, publikum og alt som er malt på flak, tegnes samlet** i stedet for flak for flak. Bildet er
+  det samme, men telefonen får 35–45 % færre tegneordrer enn i v9.2, og et bilde koster 13–18 % mindre,
+  selv med flere figurer på scenen.
+- Skyggene regnes ut annethvert bilde også på middels grafikk, og ingenting regner seg gjennom knokler
+  som ikke bærer noe.
+- Poengtallet hopper uten at hele siden må regnes ut på nytt.
+
 ## v10.0 – Klar for butikken
 
 Med denne er alle funnene fra den fullstendige revisjonen av v9.2 gjort noe med. Hva som er målt før og

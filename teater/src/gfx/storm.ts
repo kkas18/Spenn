@@ -115,7 +115,7 @@ export class Storm {
       const cuts: Cut[] = l.flatMap(([x, y, w, s]) =>
           cloud(w, s, a, b, c).map((q) => ({ ...q, x: (q.x ?? 0) + x, y: (q.y ?? 0) + y })),
         ),
-        k = new Flat(cuts, V(0, 0, z), true, false);
+        k = new Flat(cuts, V(0, 0, z), true);
       this.banks.push(k);
       this.group.add(k.group);
     };

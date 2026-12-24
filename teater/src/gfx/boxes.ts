@@ -218,10 +218,8 @@ export class Boxes {
             ...lamp,
           ],
           V(0),
-          false,
-          false,
         ),
-        new Flat(front, V(0.42), false, false),
+        new Flat(front, V(0.42)),
       ];
     for (const q of f) this.group.add(q.group);
     const glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.8, 2.8), glowDisc('#ff9a4a', 0.16), spots.length),

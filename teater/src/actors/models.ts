@@ -141,7 +141,14 @@ export function body(name: Creature | House): { root: THREE.Object3D; mesh: THRE
     root = clone(m.root),
     mesh = root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
   mesh.customDepthMaterial = depth;
+  // There is nothing to draw on the bones, so nobody has to go through them all sixty times a second to find that out.
+  for (const b of mesh.skeleton.bones) b.visible = false;
   return { root, mesh, model: m };
+}
+/** Something for a bone to carry. (Nothing is seen that hangs on a bone in any other way.) */
+export function fasten(bone: THREE.Object3D, it: THREE.Object3D): void {
+  bone.add(it);
+  for (let p: THREE.Object3D | null = bone; p instanceof THREE.Bone; p = p.parent) p.visible = true;
 }
 /** What their shadows are drawn with. (three.js has one for everything, which then has to change program back and forth
  *  between what has bones and what has not.) */

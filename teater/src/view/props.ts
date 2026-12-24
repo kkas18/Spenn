@@ -480,7 +480,6 @@ export class Hooks {
       );
     for (let i = 0; i < 3; i++) {
       const m = new THREE.Mesh(geo, paintMaterial());
-      m.castShadow = true;
       m.visible = false;
       scene.add(m);
       this.list.push({ m, t: 0, on: false, side: 1, x: 0 });

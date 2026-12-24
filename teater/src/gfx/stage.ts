@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, fx, Spring, TAU } from '../core/math';
 import { model, shadowOnly } from '../actors/models';
-import { AIR, Cut, Flat, paintMaterial } from './boards';
+import { AIR, Cut, Flat, paintMaterial, pile } from './boards';
 import { Boxes, BOXES, face, WALL } from './boxes';
 import { Curtain, pelmet } from './curtain';
 import { raised, SEATED, seated } from './guests';
@@ -297,9 +297,10 @@ export class Stage {
     this.spot.renderOrder = 1;
     g.add(this.spot);
     this.seat();
+    pile(g);
   }
   private sheet(cuts: Cut[], z: number): Flat {
-    const f = new Flat(cuts, V(0, 0, z), false, false);
+    const f = new Flat(cuts, V(0, 0, z));
     this.group.add(f.group);
     return f;
   }

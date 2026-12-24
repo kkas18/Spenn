@@ -95,7 +95,8 @@ likevel tegnet: `src/gfx/skin.ts` maler hver figur i to–tre flate farger med r
 skyggekanter, `src/gfx/ink.ts` legger strek rundt og tuster av pels på, og hver figur
 flates ut til en skive på sin egen dybde. Kulissene er flate tegninger (`shapes.ts`,
 `boards.ts`, `sets.ts`) på opptil tolv forskjellige avstander. Når du sikter, flytter lagene
-seg hver for seg, og det er det som gir dybden.
+seg hver for seg, og det er det som gir dybden. Flakene tegnes i bunker (`pile` i `boards.ts`):
+hvert flak vet hvor det henger, men telefonen får én ordre i stedet for tretti.
 
 ## Tester
 

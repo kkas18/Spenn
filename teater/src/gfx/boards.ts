@@ -15,12 +15,20 @@ const VERT = /* glsl */ `
 #include <common>
 #include <shadowmap_pars_vertex>
 attribute vec4 paint; varying vec4 vPaint; varying vec2 vAt, vOn; varying float vAir, vZ;
+#ifdef PILE
+attribute float sheet; uniform mat4 uSheets[PILE];
+#define modelMatrix uSheets[int(sheet + 0.5)]
+#endif
 void main() {
   vPaint = paint; vAt = position.xy + modelMatrix[3].xy * 0.37; vOn = (modelMatrix * vec4(position, 1.0)).xy; vec3 transformed = position;
 #ifdef USE_INSTANCING_COLOR
   vPaint.rgb *= instanceColor;
 #endif
+#ifdef PILE
+  vec4 mvPosition = viewMatrix * (modelMatrix * vec4(transformed, 1.0)); gl_Position = projectionMatrix * mvPosition;
+#else
   #include <project_vertex>
+#endif
   #include <worldpos_vertex>
   #include <shadowmap_vertex>
   vZ = mvPosition.z + cameraPosition.z; vAir = clamp((-vZ - 2.6) * 0.155, 0.0, 0.68);     // the picture is only ever moved sideways, so this is where it stands
@@ -51,14 +59,14 @@ void main() {
   c *= mix(1.0, uDim, own); vec3 l = lamp(c, vZ); gl_FragColor = vec4(own > 0.5 || vZ > 1.24 ? l : mix(c, l, 0.45), 1.0);
   #include <colorspace_fragment>
 }`;
-const paint: Partial<Record<'one' | 'many', THREE.ShaderMaterial>> = {};
-/** One paint for all of it. `many`: for what is drawn many times over at once (it is another program, and a paint that
- *  has to change program for every other thing is slow). */
-export function paintMaterial(many = false): THREE.ShaderMaterial {
-  return (paint[many ? 'many' : 'one'] ??= new THREE.ShaderMaterial({
+/** So many sheets go in one pile. (Each takes four of the 256 rows of numbers that every phone has room for.) */
+const PILE = 32;
+const mixed = (places?: Float32Array): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
     lights: true,
+    ...(places && { defines: { PILE } }),
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       tNoise: shared.tNoise,
@@ -67,8 +75,65 @@ export function paintMaterial(many = false): THREE.ShaderMaterial {
       uShadow: shared.uShadow,
       uDim: shared.uDim,
       ...lamps,
+      ...(places && { uSheets: { value: places } }),
     },
-  }));
+  });
+const paint: Partial<Record<'one' | 'many', THREE.ShaderMaterial>> = {};
+/** One paint for all of it. `many`: for what is drawn many times over at once (it is another program, and a paint that
+ *  has to change program for every other thing is slow). */
+export function paintMaterial(many = false): THREE.ShaderMaterial {
+  return (paint[many ? 'many' : 'one'] ??= mixed());
+}
+
+const NONE = new THREE.BufferGeometry();
+/** Has all the painted sheets in there drawn in one go, or a few. They still stand, lean and swing each on its own: every
+ *  point knows which sheet it is on, and the card is told where they are just before it draws them. (A phone spends its
+ *  time on how many things it is asked to draw, and hardly any on how large they are.) */
+export function pile(root: THREE.Object3D): void {
+  const all: THREE.Mesh[] = [],
+    deep = (m: THREE.Mesh): number => m.matrixWorld.elements[14]!;
+  root.updateMatrixWorld();
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material === paint.one) all.push(o);
+  });
+  // The nearest first, so that nobody paints what is going to be covered.
+  all.sort((a, b) => deep(b) - deep(a));
+  for (const shaded of [true, false]) {
+    const l = all.filter((m) => m.receiveShadow === shaded);
+    for (let i = 0; i < l.length; i += PILE) root.add(stack(l.slice(i, i + PILE), shaded));
+  }
+}
+function stack(sheets: THREE.Mesh[], shaded: boolean): THREE.Mesh {
+  const places = new Float32Array(PILE * 16),
+    parts = sheets.map((m, i) => {
+      const g = new THREE.BufferGeometry(),
+        at = m.geometry.getAttribute('position'),
+        ix = Array.from(m.geometry.index!.array);
+      // (What hangs the other way round would be seen from behind.)
+      if (m.matrixWorld.determinant() < 0) ix.reverse();
+      g.setIndex(ix);
+      g.setAttribute('position', at);
+      g.setAttribute('paint', m.geometry.getAttribute('paint'));
+      g.setAttribute('sheet', new THREE.Float32BufferAttribute(new Float32Array(at.count).fill(i), 1));
+      return g;
+    }),
+    all = new THREE.Mesh(mergeGeometries(parts), mixed(places));
+  // They are only there to say where they are.
+  for (const m of sheets) {
+    m.geometry = NONE;
+    m.visible = false;
+  }
+  all.receiveShadow = shaded;
+  all.frustumCulled = false;
+  all.onBeforeRender = () => {
+    sheets.forEach((m, i) => {
+      let on = true;
+      for (let p = m.parent; p && on; p = p.parent) on = p.visible;
+      if (on) m.matrixWorld.toArray(places, i * 16);
+      else places.fill(0, i * 16, i * 16 + 16);
+    });
+  };
+  return all;
 }
 
 /** A closed line drawn softly through the points. */
@@ -319,10 +384,9 @@ export class Flat {
     readonly cuts: Cut[],
     readonly at: THREE.Vector3,
     readonly hang = false,
-    cast = true,
   ) {
+    // (A sheet has no back to throw a shadow with. The one that is seen behind it is painted: `halo`.)
     const m = new THREE.Mesh(mergeGeometries(cuts.map(saw)), paintMaterial());
-    m.castShadow = cast;
     m.receiveShadow = true;
     this.group.add(m);
     this.group.position.copy(at);
