@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CAST } from '../src/actors/cast';
 import { loadModels, setDetail } from '../src/actors/models';
 import { FaceName, Puppet } from '../src/actors/puppet';
+import { lamps } from '../src/gfx/light';
 import { initShared, shared } from '../src/gfx/skin';
 import { propMesh } from '../src/view/food';
 
@@ -31,6 +32,7 @@ async function front(): Promise<string> {
   key.shadow.normalBias = 0.03;
   scene.add(key);
   initShared();
+  lamps.uKeyC.value.set('#fff4dc');
   await loadModels(['lodden', 'bolle'], () => {});
   setDetail(false);
   const p = new Puppet('lodden', CAST.lodden.suits[Number(ask.get('suit') ?? 0)]!, 1);
@@ -38,6 +40,8 @@ async function front(): Promise<string> {
   p.group.position.set(0, -0.1, 0);
   p.group.scale.setScalar(1.04);
   p.look.uLine.value *= 1.5;
+  // Without the moon's edge of light, which makes the fur pale in a picture as small as this.
+  p.look.uOwn.value = 1;
   scene.add(p.group);
   p.dangle = 0;
   const bun = propMesh('bolle', false, p.look);

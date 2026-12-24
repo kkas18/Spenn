@@ -1333,7 +1333,9 @@ function inked(d: ImageData): [number, number, number, number] {
   return [x0, y0, x1, y1];
 }
 void (async () => {
+  // ?png: not as webp. ?big: how large the ensemble is. ?only=troupe: nothing but them.
   const ask = new URLSearchParams(location.search),
+    all = !ask.has('only'),
     CELL = Number(ask.get('cell') ?? 176),
     COLS = ACROSS,
     ROWS = Math.ceil(SHEET.length / COLS);
@@ -1351,7 +1353,7 @@ void (async () => {
   sheet.width = COLS * CELL;
   sheet.height = ROWS * CELL;
   c.imageSmoothingQuality = 'high';
-  for (const [i, n] of SHEET.entries()) {
+  for (const [i, n] of all ? SHEET.entries() : []) {
     const scene = new THREE.Scene(),
       g = new THREE.Group(),
       cam = new THREE.PerspectiveCamera(16, 1, 0.1, 60);
@@ -1427,7 +1429,7 @@ void (async () => {
   cloth.height = H;
   d.imageSmoothingQuality = 'high';
   r.setSize(W * 3, H * 3);
-  {
+  if (all) {
     const scene = new THREE.Scene(),
       cu = new Curtain(),
       wide = 1.62,
@@ -1448,7 +1450,7 @@ void (async () => {
     PH = 600,
     bills: Record<string, string> = {};
   r.setSize(PW * 2, PH * 2);
-  for (const k of LEADS) {
+  for (const k of all ? LEADS : []) {
     const scene = new THREE.Scene(),
       g = new THREE.Group(),
       cam = new THREE.PerspectiveCamera(16, PW / PH, 0.1, 60);

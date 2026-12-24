@@ -16,6 +16,7 @@ changed in the source and built again.
 | `textures.py` | the sheet of splats |
 | `icon.ts` | the app's icon, drawn by the game (`npm run icon`) |
 | `pictures.ts` | the medals, the samples of the curtains and the posters of the day, drawn by the game (`npm run pictures`) |
+| `shop.mjs` | the pictures for Google Play, taken in the game itself (`node art/shop.mjs`, after `npm run build`; needs ffmpeg) |
 | `build.py` | mesh, occlusion, bone weights, and the GLB file |
 | `pack.mjs` | makes the files smaller and adds a lighter set of triangles for weak phones |
 

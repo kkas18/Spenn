@@ -106,12 +106,16 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: android/build.sh "$RUNNER_TEMP/app/spenn-teater.apk" "$RUNNER_TEMP/app/spenn-teater.aab"
 
+      # What the shop's page says and shows, in one file (see store/README.md).
+      - run: cd store && zip -qr "$RUNNER_TEMP/app/spenn-teater-butikk.zip" . && unzip -l "$RUNNER_TEMP/app/spenn-teater-butikk.zip"
+
       - uses: actions/upload-artifact@v4
         with:
           name: spenn-teater
           path: |
             ${{ runner.temp }}/app/*.apk
             ${{ runner.temp }}/app/*.aab
+            ${{ runner.temp }}/app/*.zip
           if-no-files-found: error
 
   phone:
@@ -213,7 +217,7 @@ jobs:
               PICS="$PICS <img width=\"230\" src=\"https://github.com/$GH_REPO/releases/download/$TAG/telefon-$n.png\">"
             fi
           done
-          NOTES="Spenn Teater, tegnet i 2D med dybde. Siste bygg: ${GITHUB_SHA::7} fra ${GITHUB_REF_NAME}. Last ned spenn-teater.apk og åpne den på telefonen. Den legger seg ved siden av den vanlige Spenn-appen og rører den ikke. (spenn-teater.aab er den samme appen slik Google Play vil ha den. Den kan ikke åpnes på en telefon.)
+          NOTES="Spenn Teater, tegnet i 2D med dybde. Siste bygg: ${GITHUB_SHA::7} fra ${GITHUB_REF_NAME}. Last ned spenn-teater.apk og åpne den på telefonen. Den legger seg ved siden av den vanlige Spenn-appen og rører den ikke. (spenn-teater.aab er den samme appen slik Google Play vil ha den. Den kan ikke åpnes på en telefon. spenn-teater-butikk.zip er tekstene og bildene til siden i butikken.)
 
           $PICS
 
@@ -223,4 +227,4 @@ jobs:
           else
             gh release edit "$TAG" --notes "$NOTES"
           fi
-          gh release upload "$TAG" spenn-teater.apk spenn-teater.aab telefon-*.png --clobber
+          gh release upload "$TAG" spenn-teater.apk spenn-teater.aab spenn-teater-butikk.zip telefon-*.png --clobber

@@ -72,14 +72,18 @@ await put(
   ],
   true,
 );
-await put(
-  '../out/icon/big.png',
-  512,
-  [
-    ['back', 1.2],
-    ['front', 1.42],
-  ],
-  true,
-);
+// The shop's own: with its corners, which the shop rounds off itself.
+for (const l of ['no-NO', 'en-GB']) {
+  mkdirSync(at(`../store/${l}/images`), { recursive: true });
+  await put(
+    `../store/${l}/images/icon.png`,
+    512,
+    [
+      ['back', 1.2],
+      ['front', 1.42],
+    ],
+    false,
+  );
+}
 await b.close();
 s.close();

@@ -1247,6 +1247,7 @@ p {
 .thing p {
   font-size: 0.9rem;
   line-height: 1.2;
+  text-wrap: balance;
 }
 .day .record {
   text-align: center;

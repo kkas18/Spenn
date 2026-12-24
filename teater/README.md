@@ -80,6 +80,7 @@ brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og 
 | `src/ui/` | Meny, innstillinger, sidene om dagens utfordring, oppdrag og medaljer, og ordene på skjermen, på norsk og engelsk |
 | `art/` | Figurene og rekvisittene, skrevet som former i Python og bygd i Blender (se `art/README.md`) |
 | `android/` | Appen: én skjerm rundt siden, uten andre biblioteker |
+| `store/` | Siden i Google Play: tekster og bilder på norsk og engelsk, personvernerklæringen, og [veien dit steg for steg](store/README.md) |
 | `test/` | Testene |
 
 ## Slik blir det en tegning
@@ -109,6 +110,7 @@ npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, vrie
 | `test/pace.ts` | Bildene: roligere tegning når telefonen sliter, tilbake til finere når den klarer det, og aldri mer enn omtrent 60 bilder i sekundet |
 | `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i åtte deler: `run`, `lett`, `goals`, `dare`, `bosses`, `screens`, `colours` og `house` (lydene, kulissebyttet, at ingenting hoper seg opp i minnet, og hva som skjer når noe går galt). Alle delene passer også på at ingen skyggelegger lages mens noen spiller, for det gir rykk. `SLOW=6` foran gjør maskinen seks ganger tregere |
 | `test/colours.mjs` | Delen `colours`: hver drakt målt mot hver kulisse den brukes i, så ingen forsvinner i bakgrunnen |
+| `test/store.ts` | Siden i Google Play: at tekstene får plass, at bildene har riktig størrelse, og at det som står om spillet, stemmer |
 | `test/career.ts` | Ingen test, men en måling: hvor fort oppdrag, tepper og medaljer kommer for den som spiller runde etter runde |
 | `test/phone.sh` | Appen på en telefon (i CI: to simulerte, med Android 14 og 16): installer, start, skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |
 
@@ -125,3 +127,5 @@ Appen går på Android 7 og nyere, og er laget for Android 16 (API 36). Med `ut.
 pakken Google Play vil ha. Den trenger [bundletool](https://github.com/google/bundletool)
 i `BUNDLETOOL`. Skriptet lager så den appen en telefon ville fått fra butikken, sjekker at
 hver fil er med, og CI prøver nettopp den på Android 16.
+
+Vil du legge spillet i Google Play, står alt du trenger i [store/README.md](store/README.md).

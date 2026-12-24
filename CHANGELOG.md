@@ -4,6 +4,16 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v10.0 – Klar for butikken
+
+Med denne er alle funnene fra den fullstendige revisjonen av v9.2 gjort noe med. Hva som er målt før og
+etter, står i [OPPGRADERING.md](OPPGRADERING.md).
+
+- **Alt til siden i Google Play ligger klart:** tekster og bilder på norsk og engelsk, ikon,
+  personvernerklæring, svar på skjemaene og [en veiledning steg for steg](teater/store/README.md).
+- **Splæsjet på glasset er tegnet på nytt**, med stråler, dråper og frø. Du ser mer av scenen bak, og det
+  er rundt på alle skjermer.
+
 ## v9.9 – Tåler mer, og klar for Android 16
 
 - **Går noe galt, fortsetter spillet.** Ett bilde som ikke lar seg tegne, stopper ikke runden. Kommer det

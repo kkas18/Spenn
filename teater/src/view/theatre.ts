@@ -164,6 +164,7 @@ export class Theatre {
     this.stage.fit(((VIEW.camZ - WALL) * this.eye.tan * wd) / h);
     this.sling.fit((this.eye.tan * wd) / h);
     this.post.resize(wd, h);
+    this.lens.fit(wd / h);
   }
   /** `easy` has fewer clouds to hide behind. */
   mount(name: SetName, easy = false): void {
@@ -791,7 +792,7 @@ export class Theatre {
             this.lens.throwAt(
               clamp(x / this.W + fx.f(-0.22, 0.22), 0.15, 0.85),
               clamp((y / this.H) * 0.6 + 0.2 + fx.f(-0.14, 0.14), 0.15, 0.7),
-              fx.f(0.17, 0.27),
+              fx.f(0.22, 0.32),
               '#2a1250',
               5.2,
             );
@@ -1585,7 +1586,8 @@ export class Theatre {
       f.m.rotation.z += dt * 12;
       if (k >= 1) {
         f.m.removeFromParent();
-        this.lens.throwAt(fx.f(0.32, 0.68), fx.f(0.3, 0.55), 0.34, DISH[f.food].lens, 4.6);
+        const { juice, crumbs } = DISH[f.food];
+        this.lens.throwAt(fx.f(0.32, 0.68), fx.f(0.3, 0.5), 0.34, juice, 4.6, crumbs?.[0] ?? '#ffd98a');
         this.snd.play('splat', { gain: 1.2, rate: 0.8 });
         this.eye.bang(0.6);
         this.buzz(50);

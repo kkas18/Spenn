@@ -13,7 +13,6 @@ export interface Dish {
   juice: string;
   crumbs?: string[];
   splat: number;
-  lens: string;
 }
 export const DISH: Record<Food, Dish> = {
   tomat: {
@@ -23,7 +22,6 @@ export const DISH: Record<Food, Dish> = {
     juice: '#ff4a2a',
     crumbs: ['#ffd98a', '#ff8a4a', '#5fb83a'],
     splat: 0.62,
-    lens: '#ff4a2a',
   },
   cherry: {
     prop: 'tomat',
@@ -32,7 +30,6 @@ export const DISH: Record<Food, Dish> = {
     juice: '#ff4a2a',
     crumbs: ['#ffd98a', '#ff8a4a'],
     splat: 0.4,
-    lens: '#ff4a2a',
   },
   pai: {
     prop: 'pai',
@@ -41,7 +38,6 @@ export const DISH: Record<Food, Dish> = {
     juice: '#fff0d2',
     crumbs: ['#d99a4a', '#b9742c', '#f2c98a'],
     splat: 0.86,
-    lens: '#fff0d2',
   },
   iskrem: {
     prop: 'iskrem',
@@ -50,7 +46,6 @@ export const DISH: Record<Food, Dish> = {
     juice: '#ff9fce',
     crumbs: ['#e0a85a', '#c98a3c'],
     splat: 0.62,
-    lens: '#ff9fce',
   },
   melon: {
     prop: 'melon',
@@ -59,10 +54,9 @@ export const DISH: Record<Food, Dish> = {
     juice: '#ff4a5a',
     crumbs: ['#2f8f3a', '#1c1420', '#9be06a'],
     splat: 0.95,
-    lens: '#ff4a5a',
   },
-  chili: { prop: 'chili', size: 1.0, pose: [0, 0], juice: '#ff7414', splat: 0.55, lens: '#ff7414' },
-  rakett: { prop: 'tomat', size: 0.8, pose: [0, 0], juice: '#ffd23a', splat: 0.45, lens: '#ffd23a' },
+  chili: { prop: 'chili', size: 1.0, pose: [0, 0], juice: '#ff7414', splat: 0.55 },
+  rakett: { prop: 'tomat', size: 0.8, pose: [0, 0], juice: '#ffd23a', splat: 0.45 },
   gull: {
     prop: 'tomat',
     size: 1.14,
@@ -70,7 +64,6 @@ export const DISH: Record<Food, Dish> = {
     juice: '#ffc21f',
     crumbs: ['#fff3b0', '#ffd84a', '#ff9d2e'],
     splat: 0.8,
-    lens: '#ffc21f',
   },
 };
 const paint = new Map<string, THREE.ShaderMaterial>();
