@@ -27,7 +27,9 @@ gone() {
 snap() { a exec-out screencap -p > "$OUT/$1.png" || there || gone "at picture $1"; }
 front() { a shell dumpsys activity activities | grep -E "ResumedActivity" | grep -c "$APP"; }
 page() { grep "/Spenn " "$OUT/logcat.txt"; }
-ready() { [ "$(page | grep -c " ready")" -ge 1 ]; }
+opened() { page | grep -c " opens the page"; }
+ready() { local n; n=$(page | grep -c " ready"); [ "$n" -ge 1 ] && [ "$n" -ge "$(opened)" ]; }  # every page that was opened has got ready
+await() { for i in $(seq 1 100); do ready && break; [ $((i % 10)) = 0 ] && { there || gone "while the page was loading"; }; sleep 2; done; ready; }
 playing() { page | grep -E "stays lit|may go dark" | tail -1 | grep -q "stays lit"; }  # the screen stays lit during an act, and only then
 
 date > "$OUT/began"
@@ -37,17 +39,19 @@ T=180 a install -r -g "$APK" && say ok installed || { there || gone "while insta
 a shell wm size; a shell getprop ro.build.version.release; a shell dumpsys package com.google.android.webview | grep -m1 versionName
 a shell settings put secure immersive_mode_confirmations confirmed
 T=90 a shell am start -W -n "$APP/.MainActivity" | grep -E "TotalTime|Status"
-for i in $(seq 1 100); do ready && break; [ $((i % 10)) = 0 ] && { there || gone "while the page was loading"; }; sleep 2; done
-if ready; then say ok "the page is ready after about $((i * 2)) s"; else
+if await; then say ok "the page is ready after about $((i * 2)) s"; else
   mute && gone "when its browser engine was to start (200 s without a line from it)"
   say FAIL "the page never got ready"; why
 fi
 machine; sleep 26; snap 1_menu  # the title is let down first, and there is about one picture a second
 read -r W H < <(a shell wm size | tail -1 | sed 's/.*: //; s/x/ /'); [ -n "${H:-}" ] || gone "when asked for its size"
 playing && say FAIL "it started by itself"
-# In the menu there is nothing to go back from: there "back" is the phone's own.
+# In the menu there is nothing to go back from: there "back" is the phone's own. A game that was started from the home screen it keeps, this
+# one was not: then the page has to be fetched once more, and the title let down.
+was=$(opened)
 a shell input keyevent 4; sleep 4; [ "$(front)" = 0 ] && say ok "back in the menu leaves the game" || say FAIL "back in the menu did not leave the game"
 a shell am start -n "$APP/.MainActivity" > /dev/null; sleep 6; [ "$(front)" -ge 1 ] && say ok "and one can return to it" || say FAIL "it did not return"
+if [ "$(opened)" -gt "$was" ]; then await && say ok "the page was opened again, and is ready" || say FAIL "the page did not get ready again"; sleep 26; fi
 a shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 80 / 100)) 700
 for i in $(seq 1 20); do playing && break; sleep 2; done
 playing && say ok "a pull and a let go starts the game" || say FAIL "a pull and a let go did not start the game"

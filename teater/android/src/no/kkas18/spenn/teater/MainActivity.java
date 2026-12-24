@@ -95,6 +95,7 @@ public class MainActivity extends Activity {
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private void open() {
+        Log.i(TAG, "opens the page"); // test/phone.sh reads this, and waits for "ready"
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(18, 6, 15));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
