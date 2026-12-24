@@ -18,6 +18,14 @@ export const shared = {
   uHaze: { value: new THREE.Color('#6f8cff') },
   uDim: { value: 1 },
 };
+/** The air on the stage: what it does is in boards.ts (AIR). */
+export const airs = {
+  uHaze: shared.uHaze,
+  /** The colour of it round the moon or the sun; where that is (x, y), how far it reaches (squared), and how much. */
+  uGlow: { value: new THREE.Color('#ffffff') },
+  uSunAt: { value: new THREE.Vector4(0, 7, 9, 1) },
+  /** How thick it is in this set (1: as usual). */ uAir: { value: 1 },
+};
 export function initShared(): void {
   shared.tNoise.value = noiseTexture();
 }

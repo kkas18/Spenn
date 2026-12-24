@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { damp, Spring, TAU } from '../core/math';
+import { clamp, damp, Spring, TAU } from '../core/math';
 import { body, shadowOnly } from '../actors/models';
-import { Cut, Flat, hard, heap, lightFrom, P2, rng, soft } from './boards';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Cut, Flat, halo, hard, heap, lightFrom, P2, rng, soft } from './boards';
 import { grade } from './grade';
 import { drop } from './keep';
 import { LAMP, lamps, LIGHT } from './light';
@@ -41,6 +42,10 @@ export interface Mood {
   b: string;
   /** What a shadow does to a colour, and the colour of the air. */ shadow: [number, number, number];
   haze: string;
+  /** What the air shines with round the moon or the sun, how far (metres), and how thick it is (1 as usual). */ glow: string;
+  reach: number;
+  air: number;
+  /** How strong the rays are that come in between the sheets. */ rays: number;
   /** The floor: light boards, dark boards, seams, and the ground behind the last boards. */ wood: [
     string,
     string,
@@ -66,6 +71,8 @@ export const LAYER = {
 } as const;
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+/** What is far away is drawn with a thinner pen. */
+const pen = (z: number): number => clamp(1.14 + (z + 3) * 0.17, 0.42, 1.14);
 
 // ---------------------------------------------------------------- the lamp with a face (moon, sun, doughnut)
 
@@ -203,7 +210,7 @@ function sky(
         vec3 c = mix(wash((b - 1.0) / 6.0), wash(b / 6.0), smoothstep(0.0, e * 1.6, f));
         c = mix(c, c * 1.10 + 0.012, (1.0 - crisp(f - 0.10)) * smoothstep(0.0, e * 1.6, f) * 0.55);        // a lighter line where one wash ends
         float d = length(vP - uLamp) + (n2.y - 0.5) * 0.16;
-        c = mix(c, uGlow, 0.13 * (1.0 - crisp(d - 3.55)) + 0.17 * (1.0 - crisp(d - 2.55)) + 0.24 * (1.0 - crisp(d - 1.72)));
+        c = mix(c, uGlow, 0.46 * exp(-d * d * 0.085) + 0.10 * (1.0 - crisp(d - 2.55)) + 0.16 * (1.0 - crisp(d - 1.72)));
         if (uRays > 0.0) { vec2 q = vP - uLamp; float a = atan(q.y, q.x); c = mix(c, uGlow, uRays * crisp(sin(a * 11.0 + uTime * 0.10)) * (1.0 - 0.5 * crisp(d - 5.2)) * crisp(d - 1.72)); }
         c *= 1.0 + 0.05 * (smoothstep(0.42, 0.58, texture2D(tNoise, vP * vec2(0.10, 0.85) + 0.3).w) - 0.5);
         if (uStars > 0.0) {
@@ -326,6 +333,87 @@ class Drift {
   }
 }
 
+// ---------------------------------------------------------------- the room between the sheets
+
+/** All the shadows the sheets throw on the air behind them, in one drawing, those furthest in first. */
+class Shades {
+  readonly mesh: THREE.Mesh;
+  constructor(l: THREE.BufferGeometry[]) {
+    this.mesh = new THREE.Mesh(
+      l.length ? mergeGeometries(l) : new THREE.BufferGeometry(),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uShadow: shared.uShadow, ...lamps },
+        vertexShader:
+          'attribute float dark; varying float vK; void main() { vK = dark; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader:
+          'varying float vK; uniform vec3 uShadow; void main() { gl_FragColor = vec4(uShadow * uShadow * 0.16, vK * vK);\n#include <colorspace_fragment>\n}',
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -2;
+  }
+}
+/** Light from the moon or the sun that comes in between the sheets: a fan of rays that sway a little, each by itself. */
+class Rays {
+  readonly mesh: THREE.Mesh;
+  constructor(at: THREE.Vector3, glow: string, gain: number, z: number) {
+    const N = 15,
+      LONG = 6,
+      ray: number[] = [],
+      way: number[] = [],
+      ix: number[] = [],
+      r = rng(7);
+    for (let i = 0; i < N; i++) {
+      const a = ((i + 0.5) / N) * 3.0 - 1.5 + (r() - 0.5) * 0.12,
+        w = 0.035 + 0.075 * r(),
+        k = 0.55 + 0.45 * r();
+      for (let j = 0; j <= LONG; j++)
+        for (const s of [-1, 0, 1]) {
+          ray.push(a, w, i * 2.4, k);
+          way.push(s, 0.7 + (9.3 * j) / LONG, 0);
+        }
+      for (let j = 0; j < LONG; j++)
+        for (const s of [0, 1]) {
+          const o = i * (LONG + 1) * 3 + j * 3 + s;
+          ix.push(o, o + 3, o + 1, o + 1, o + 3, o + 4);
+        }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(way, 3));
+    g.setAttribute('ray', new THREE.Float32BufferAttribute(ray, 4));
+    g.setIndex(ix);
+    this.mesh = new THREE.Mesh(
+      g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uAt: { value: at.clone().setZ(z) },
+          uGlow: { value: new THREE.Color(glow).multiplyScalar(gain) },
+          uTime: shared.uTime,
+          ...lamps,
+        },
+        vertexShader: /* glsl */ `
+          attribute vec4 ray; varying float vK; uniform vec3 uAt, uOut; uniform float uTime;
+          void main() {
+            float r = position.y, a = ray.x + 0.05 * sin(uTime * 0.23 + ray.z) + position.x * ray.y * (0.75 + 0.25 * sin(uTime * 0.31 + ray.z * 1.7));
+            vec3 p = uAt + vec3(sin(a), -cos(a), 0.0) * r;
+            vK = (1.0 - abs(position.x)) * ray.w * uOut.r * smoothstep(0.7, 2.6, r) * exp(-r * 0.17) * smoothstep(-0.4, 1.6, p.y);
+            gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          }`,
+        fragmentShader:
+          'varying float vK; uniform vec3 uGlow; void main() { gl_FragColor = vec4(uGlow * vK * (2.0 - vK), 1.0); }',
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -1;
+  }
+}
+
 /** One of each, for the shaders to be made ready (view/warm.ts). */
 export const motes = (): THREE.Object3D[] =>
   (['fly', 'leaf', 'stick', 'ember', 'bubble'] as const).map((k) => new Drift(k, ['#fff'], 1, 0, 0.01).mesh);
@@ -352,6 +440,7 @@ export class StageSet {
     readonly name: SetName,
     bits = 1,
     readonly easy = false,
+    rays = true,
   ) {
     lightFrom(LIGHT[name].sun[0]);
     ({
@@ -364,8 +453,12 @@ export class StageSet {
     lightFrom(-1);
     this.flats.sort((a, b) => b.at.z - a.at.z);
     grade(this.group, name);
+    this.group.add(new Shades(this.shades).mesh);
+    this.shades = [];
+    if (rays && this.lamp) this.group.add(new Rays(this.lamp.at, this.mood.glow, this.mood.rays, -2.4).mesh);
   }
 
+  private shades: THREE.BufferGeometry[] = [];
   private put(c: Cut[], x: number, y: number, z: number, hang = 0): Flat {
     const strings: Cut[] = hang
       ? [-0.28, 0.28].map((k): Cut => ({
@@ -376,9 +469,23 @@ export class StageSet {
           z: -0.01,
         }))
       : [];
-    const f = new Flat([...strings, ...c], V(x, y, z), hang > 0, z > -4);
+    const f = new Flat(
+      [...strings, ...c].map((q) => ({ ...q, pen: pen(z) })),
+      V(x, y, z),
+      hang > 0,
+      z > -4,
+    );
     this.flats.push(f);
     this.group.add(f.group);
+    if (z > LAYER.far && z < 0 && !c[0]?.glow) {
+      const near = clamp((z + 7) / 5),
+        s = halo(c, hang ? V(0, 0, 0) : V(x, y, z), 0.16 + 0.2 * near, 0.3 + 0.32 * near);
+      if (s) {
+        // (Clouds drift, and take theirs along; the others stand still.)
+        if (hang) f.group.add(new Shades([s]).mesh);
+        else this.shades.unshift(s);
+      }
+    }
     return f;
   }
   /** In the corners nearest to us, left and right. */
@@ -491,12 +598,16 @@ export class StageSet {
       a: '#8fd0ff',
       b: '#c58bff',
       shadow: [0.58, 0.5, 0.84],
-      haze: '#7f9af4',
-      wood: ['#a8787a', '#94666e', '#4c2a48'],
-      back: '#1c6f7c',
+      haze: '#7590ea',
+      glow: '#fff0c8',
+      reach: 2.6,
+      air: 0.92,
+      rays: 0.12,
+      wood: ['#a5809a', '#8f6a88', '#452a50'],
+      back: '#2a7f92',
       shade: '#160f4a',
     };
-    this.group.add(sky(['#10124a', '#23308c', '#4660c8', '#93aef6'], '#c8d6ff', [-1.95, 7.35], 1));
+    this.group.add(sky(['#0b0f45', '#1b2b86', '#3859c2', '#7fa0f2'], '#cfdcff', [-1.95, 7.35], 1));
     const y = rise(1.8, 0.3, 8);
     this.lamp = new Lamp(V(-1.95, 7.35, LAYER.lamp), 1.16, '#ffe594', '#ffb06a', '#3f8fd8', 0.5);
     this.group.add(this.lamp.group);
@@ -509,9 +620,9 @@ export class StageSet {
           [2.7, 3.5, 2.0],
           [-0.3, 2.7, 1.7],
         ],
-        '#6c86de',
-        '#4256b0',
-        '#eaf1ff',
+        '#6f8ce2',
+        '#3b52b0',
+        '#f2f6ff',
         5,
       ),
       0,
@@ -525,19 +636,19 @@ export class StageSet {
         [4.0, 5.6, 1.6, 33],
       ],
       LAYER.air,
-      '#5a72d4',
-      '#7d98ea',
-      '#b3c6ff',
+      '#5470d0',
+      '#7b97ea',
+      '#b9ccff',
       true,
     );
     this.put(
       [
-        ...hills(12, 1.8, 0.3, 8, '#3b8fbe', '#23609c', { band: '#2f7bb0', dots: '#7fc4dc' }),
-        ...house(0.66, 0.62, '#ffdcb4', '#c8456a', 1.65, y(1.65) - 0.12, 0.05),
-        ...house(0.52, 0.5, '#d5e1ff', '#6f50c0', 2.48, y(2.48) - 0.08, 0.06),
-        ...house(0.6, 0.64, '#ffe0ba', '#e8823a', -2.65, y(-2.65) - 0.1, 0.05),
-        ...house(0.5, 0.46, '#ffd2ea', '#b8406a', -3.42, y(-3.42) - 0.1, 0.06),
-        ...house(0.5, 0.5, '#cfeaff', '#4868b8', 4.3, y(4.3) - 0.1, 0.05),
+        ...hills(12, 1.8, 0.3, 8, '#3a90c0', '#1c5898', { band: '#2e7cb0', dots: '#7fc8e0' }),
+        ...house(0.66, 0.62, '#ffe2bc', '#e2506c', 1.65, y(1.65) - 0.12, 0.05),
+        ...house(0.52, 0.5, '#ffe2bc', '#5b5fcc', 2.48, y(2.48) - 0.08, 0.06),
+        ...house(0.6, 0.64, '#ffe2bc', '#5b5fcc', -2.65, y(-2.65) - 0.1, 0.05),
+        ...house(0.5, 0.46, '#ffe2bc', '#e2506c', -3.42, y(-3.42) - 0.1, 0.06),
+        ...house(0.5, 0.5, '#ffe2bc', '#e2506c', 4.3, y(4.3) - 0.1, 0.05),
       ],
       0,
       0,
@@ -545,7 +656,7 @@ export class StageSet {
     );
     this.put(
       [-4.3, -3.5, -2.2, -1.4, -0.5, 0.6, 1.3, 2.2, 3.1, 3.9, 4.6].flatMap((x, i) =>
-        pine(0.95 + (0.45 * ((i * 7) % 5)) / 4, '#1d5f86', '#3389a4', x, (i % 3) * 0.06, '#33304f', i),
+        pine(0.95 + (0.45 * ((i * 7) % 5)) / 4, '#1a6592', '#3597b4', x, (i % 3) * 0.06, '#33304f', i),
       ),
       0,
       0,
@@ -559,9 +670,9 @@ export class StageSet {
       [-4.0, 2.7, 2],
       [4.1, 2.9, 2],
     ] as const)
-      this.put(pine(h, '#146070', '#36b096', 0, 0, '#4a2c40', Math.round(h * 10)), x, 0, LAYER.wood + k * 0.1);
+      this.put(pine(h, '#0f5670', '#2fb098', 0, 0, '#43294a', Math.round(h * 10)), x, 0, LAYER.wood + k * 0.1);
     this.put(
-      hills(11, 0.52, 0.12, 12, '#2fae94', '#146a6c', { tufts: 0.16, band: '#23968a', dots: '#7fe0b4' }),
+      hills(11, 0.52, 0.12, 12, '#2bb09a', '#0f6470', { tufts: 0.16, band: '#1f978e', dots: '#7fe6bc' }),
       0,
       0,
       LAYER.near,
@@ -643,16 +754,20 @@ export class StageSet {
       a: '#ffb06a',
       b: '#a98bff',
       shadow: [0.66, 0.42, 0.62],
-      haze: '#ffb27a',
+      haze: '#f3a873',
+      glow: '#fff0b4',
+      reach: 3.4,
+      air: 0.84,
+      rays: 0.165,
       wood: ['#c98f5c', '#b57b4e', '#6e3728'],
-      back: '#8c4a38',
+      back: '#b4603e',
       shade: '#3a1440',
     };
-    this.group.add(sky(['#6b3a86', '#c25a78', '#f58d58', '#ffd488'], '#ffe6a0', [1.75, 5.7], 0, 0.1));
+    this.group.add(sky(['#4e2a84', '#b84876', '#f27f50', '#ffc978'], '#ffe6a0', [1.75, 5.7], 0, 0.1));
     const y = rise(1.6, 0.3, 17);
     this.lamp = new Lamp(V(1.75, 5.7, LAYER.lamp), 1.06, '#ffc23e', '#ff7f3e', '#5a3fc0', 0.62, ['#ffd85a', '#ff9a3a']);
     this.group.add(this.lamp.group);
-    this.put(hills(12, 2.55, 0.55, 21, '#d9657a', '#a8446e', { band: '#c65674' }), 0, 0, LAYER.far);
+    this.put(hills(12, 2.55, 0.55, 21, '#e8707c', '#b04874', { band: '#d45f78' }), 0, 0, LAYER.far);
     this.clouds(
       [
         [-1.9, 7.3, 1.9, 41],
@@ -830,15 +945,19 @@ export class StageSet {
       a: '#ff8fc4',
       b: '#8b9bff',
       shadow: [0.62, 0.44, 0.78],
-      haze: '#9cc4d8',
-      wood: ['#a98a86', '#957876', '#4a3348'],
-      back: '#34607a',
+      haze: '#bfa6d6',
+      glow: '#fff0dc',
+      reach: 3.0,
+      air: 0.8,
+      rays: 0.12,
+      wood: ['#b08a92', '#9a7480', '#4c304e'],
+      back: '#8f7fb4',
       shade: '#2a0a4a',
     };
-    this.group.add(sky(['#152a56', '#2b5a80', '#6a93a0', '#ffc9a0'], '#ffe6c8', [1.62, 7.4], 0.9));
+    this.group.add(sky(['#212c74', '#5160b4', '#a890cc', '#ffc7a6'], '#ffe8d0', [1.62, 7.4], 0.9));
     this.lamp = new Lamp(V(1.62, 7.4, LAYER.lamp), 0.98, '#ffdcc0', '#ff94a0', '#7a3fc0', 0.75);
     this.group.add(this.lamp.group);
-    this.put(hills(12, 2.3, 0.45, 33, '#8a4ab4', '#5f3290', { band: '#7a42a6' }), 0, 0, LAYER.far);
+    this.put(hills(12, 2.3, 0.45, 33, '#8f8ad6', '#6a62b4', { band: '#7f79c8' }), 0, 0, LAYER.far);
     this.clouds(
       [
         [-1.9, 8.2, 1.8, 51],
@@ -846,9 +965,9 @@ export class StageSet {
         [-3.6, 5.8, 1.4, 53],
       ],
       LAYER.air,
-      '#8a4ab8',
-      '#c07ad8',
-      '#f0b8ec',
+      '#a79be0',
+      '#cdbcec',
+      '#fff0f4',
       true,
     );
     const wall = (w: number, h: number, n: number, x = 0): P2[] => {
@@ -867,15 +986,15 @@ export class StageSet {
       r = rng(77);
     this.put(
       [
-        ...tower(0.95, 4.4, '#a070d8', '#6a409c', '#e0406e', -2.05, 0),
-        ...tower(1.25, 5.5, '#b080e4', '#7446a8', '#f04e72', 0, -0.05, 3),
-        ...tower(0.95, 4.0, '#a070d8', '#6a409c', '#e0406e', 2.05, 0),
-        ...tower(0.8, 3.2, '#9464cc', '#603a92', '#c83668', -3.5, -0.03, 1),
-        ...tower(0.8, 3.4, '#9464cc', '#603a92', '#c83668', 3.5, -0.03, 1),
-        { shape: hard(wall(5.6, 2.5, 9)), top: '#bf92ec', low: '#7a4cac', z: 0.07 },
+        ...tower(0.95, 4.4, '#efcfae', '#a488b8', '#d8506c', -2.05, 0),
+        ...tower(1.25, 5.5, '#f6d9b8', '#ab8cbc', '#e4586f', 0, -0.05, 3),
+        ...tower(0.95, 4.0, '#efcfae', '#a488b8', '#d8506c', 2.05, 0),
+        ...tower(0.8, 3.2, '#e2bfa8', '#957cb0', '#c8486a', -3.5, -0.03, 1),
+        ...tower(0.8, 3.4, '#e2bfa8', '#957cb0', '#c8486a', 3.5, -0.03, 1),
+        { shape: hard(wall(5.6, 2.5, 9)), top: '#fbe2c2', low: '#b497c0', z: 0.07 },
         marks(
           Array.from({ length: 34 }, () => stroke((r() - 0.5) * 5.0, 0.4 + r() * 2.0, 0.2 + 0.12 * r(), 0.034, 0, 0)),
-          '#8f60c4',
+          '#cfa892',
           0.08,
         ),
         {
@@ -891,8 +1010,8 @@ export class StageSet {
             ],
             4,
           ),
-          top: '#5a2a66',
-          low: '#34164a',
+          top: '#7a4a78',
+          low: '#4c2c64',
           z: 0.09,
         },
         marks(
@@ -908,11 +1027,11 @@ export class StageSet {
       LAYER.town,
     );
     for (const s of [1, -1]) {
-      this.put(tower(1.2, 5.0, '#8452bc', '#4f2c7c', '#c22f68', 0, 0, 3), 3.72 * s, 0, LAYER.wood);
+      this.put(tower(1.2, 5.0, '#c79aa8', '#6f5490', '#b83a62', 0, 0, 3), 3.72 * s, 0, LAYER.wood);
       this.put(
         [
-          ...bush(1.5, '#3a2a78', '#6a4fc0', 14 + s),
-          ...bush(1.0, '#45318a', '#7c5fd4', 18 + s, -0.6 * s, 0.05, '#ff8fc0'),
+          ...bush(1.5, '#2c6478', '#4fa8a0', 14 + s),
+          ...bush(1.0, '#347084', '#62bcae', 18 + s, -0.6 * s, 0.05, '#ff8fa8'),
         ],
         2.65 * s,
         0,
@@ -961,10 +1080,10 @@ export class StageSet {
     // A battlement instead of a hill, for them to climb over.
     this.put(
       [
-        { shape: hard(wall(11, 0.44, 22)), top: '#9a6ed0', low: '#5c3890' },
+        { shape: hard(wall(11, 0.44, 22)), top: '#b98fae', low: '#6c4f8c' },
         marks(
           Array.from({ length: 40 }, () => stroke((r() - 0.5) * 10, 0.08 + r() * 0.5, 0.22 + 0.1 * r(), 0.03, 0, 0)),
-          '#7a50b0',
+          '#93709c',
           0.01,
         ),
         marks(
@@ -977,7 +1096,7 @@ export class StageSet {
       0,
       LAYER.near,
     );
-    if (!this.easy) this.clouds([[-0.9, 5.9, 1.9, 7]], LAYER.cloud - 0.1, '#9a5ac8', '#d49ae6', '#ffe0fa', false);
+    if (!this.easy) this.clouds([[-0.9, 5.9, 1.9, 7]], LAYER.cloud - 0.1, '#a596dc', '#d9c8f2', '#fff6f4', false);
     for (const s of [1, -1])
       this.put(
         [
@@ -1006,8 +1125,8 @@ export class StageSet {
               ],
               60,
             ),
-            top: '#6a4fc0',
-            low: '#3f2f8a',
+            top: '#58b2a6',
+            low: '#2c6878',
             z: -0.01,
           },
           {
@@ -1017,8 +1136,8 @@ export class StageSet {
               disc(0.09, 0.32, 0.88, 12),
               disc(0.08, 0.04, 0.82, 12),
             ],
-            top: '#ff8fc0',
-            low: '#e04a8a',
+            top: '#ff8fa8',
+            low: '#e04a72',
             z: 0.01,
             line: 0.014,
           },
@@ -1039,8 +1158,8 @@ export class StageSet {
                 [x + 0.17, h + 0.02],
                 [x, h - 0.42],
               ]),
-              top: ['#f0425a', '#5f7bff', '#ffc53a', '#58c890'][i % 4]!,
-              low: ['#b01c48', '#3a4ac0', '#f08a2e', '#2f8a70'][i % 4]!,
+              top: ['#f0425a', '#fff0dc', '#ffc53a', '#8f7fe0'][i % 4]!,
+              low: ['#b01c48', '#d9b8c8', '#f08a2e', '#5a4ab0'][i % 4]!,
               z: 0.01,
             },
           ],
@@ -1059,12 +1178,16 @@ export class StageSet {
       a: '#7fe8ff',
       b: '#ffc79a',
       shadow: [0.54, 0.6, 0.84],
-      haze: '#9fe6ff',
+      haze: '#93d6ee',
+      glow: '#fffbe4',
+      reach: 3.2,
+      air: 0.7,
+      rays: 0.13,
       wood: ['#d3a26c', '#bf8d5a', '#7c4c36'],
       back: '#1787bc',
       shade: '#082f5a',
     };
-    this.group.add(sky(['#2478c4', '#45a8dc', '#93dce8', '#ffedc4'], '#fff6cc', [-1.95, 7.3], 0, 0.12));
+    this.group.add(sky(['#155cb4', '#3497dc', '#82d2e8', '#ffe9b8'], '#fff6cc', [-1.95, 7.3], 0, 0.12));
     this.lamp = new Lamp(V(-1.95, 7.3, LAYER.lamp), 1.0, '#ffd94a', '#ff9a44', '#2f8fd8', 0.85, ['#ffe888', '#ffb83a']);
     this.group.add(this.lamp.group);
     this.put(wave(13, 2.05, 1.0, '#46bede', '#2a9ccc', '#d8f8ff'), 0, 0, LAYER.far);
@@ -1188,10 +1311,10 @@ export class StageSet {
               ],
               4,
             ),
-            top: '#a08aa0',
-            low: '#6a5478',
+            top: '#8f9ab8',
+            low: '#4f5a88',
           },
-          marks([stroke(-0.25, 0.42, 0.34, 0.04, 0.3), stroke(0.35, 0.28, 0.3, 0.04, -0.3)], '#c9b4c4', 0.01),
+          marks([stroke(-0.25, 0.42, 0.34, 0.04, 0.3), stroke(0.35, 0.28, 0.3, 0.04, -0.3)], '#c2cce0', 0.01),
           { shape: star(0.21, q > 0 ? -0.3 : 0.3, 0.42, 0.3, 5, 0.52), top: '#ff8a4a', low: '#e8552f', z: 0.02 },
           {
             shape: soft(
@@ -1326,12 +1449,16 @@ export class StageSet {
       a: '#ffb0de',
       b: '#9fecff',
       shadow: [0.74, 0.52, 0.78],
-      haze: '#ffc4e6',
+      haze: '#f7b2d6',
+      glow: '#fff6e0',
+      reach: 3.0,
+      air: 0.8,
+      rays: 0.12,
       wood: ['#dfa684', '#cd9078', '#824656'],
       back: '#ea86b4',
       shade: '#5a1850',
     };
-    this.group.add(sky(['#9c56c4', '#dc78c0', '#ffaccc', '#ffeacc'], '#fff0e0', [-1.85, 7.35], 0, 0.14));
+    this.group.add(sky(['#7440bc', '#cc62b4', '#fb9cc4', '#ffe0b8'], '#fff0dc', [-1.85, 7.35], 0, 0.14));
     this.lamp = new Lamp(V(-1.85, 7.35, LAYER.lamp), 1.08, '#ffa8d8', '#ffd76a', '#38b0a0', 0.7);
     this.group.add(this.lamp.group);
     this.put(
@@ -1365,7 +1492,7 @@ export class StageSet {
           lolly(
             1.7 + 0.3 * (i % 2),
             0.34,
-            ['#ff7aa0', '#5fd0c4', '#ffc04a', '#a07af4'][i]!,
+            ['#ff7aa0', '#5fd6c8', '#ff7aa0', '#5fd6c8'][i]!,
             '#fff8f0',
             x,
             0.03 + i * 0.03,
@@ -1380,8 +1507,8 @@ export class StageSet {
       [
         [-3.0, 2.6, 0.78, 0, '#ff5f8a', '#fff3ee'],
         [3.1, 3.0, 0.86, 0, '#35c4b4', '#f2fff8'],
-        [-2.15, 1.45, 0.5, 1, '#ffb02e', '#fff6dc'],
-        [2.2, 1.5, 0.5, 1, '#8a5cf0', '#f6ecff'],
+        [-2.15, 1.45, 0.5, 1, '#35c4b4', '#f2fff8'],
+        [2.2, 1.5, 0.5, 1, '#ff5f8a', '#fff3ee'],
         [4.3, 2.3, 0.7, 1, '#ff5f8a', '#fff3ee'],
         [-4.2, 2.9, 0.8, 1, '#35c4b4', '#f2fff8'],
       ] as const
@@ -1397,15 +1524,15 @@ export class StageSet {
       [
         1,
         [
-          ['#ff5a5a', '#b8203a', 0.0],
-          ['#5fb8ff', '#2f6ac0', 0.52],
+          ['#ff6a86', '#c02a5a', 0.0],
+          ['#ffd23a', '#d98a1a', 0.52],
         ],
       ],
       [
         -1,
         [
-          ['#5fe06a', '#2f9a4a', 0.0],
-          ['#ffd23a', '#d98a1a', 0.52],
+          ['#46d0bc', '#1f8a86', 0.0],
+          ['#ff6a86', '#c02a5a', 0.52],
         ],
       ],
     ] as const)
@@ -1438,7 +1565,7 @@ export class StageSet {
     this.frame(
       (s) =>
         garland(s, '#fff6ee', (x, h, i) => {
-          const c = ['#ff5f8a', '#5fd0ff', '#ffd23a', '#8a5cf0'][i % 4]!,
+          const c = ['#ff5f8a', '#4fd2c0', '#ffd23a'][i % 3]!,
             y = h - 0.22;
           return [
             {
@@ -1466,7 +1593,7 @@ export class StageSet {
     );
     this.drift = new Drift(
       'stick',
-      ['#ff5f8a', '#ffd23a', '#5fd0ff', '#8affa0', '#ffffff'],
+      ['#ff5f8a', '#ffd23a', '#4fd2c0', '#ffffff'],
       Math.round(22 * bits) + 6,
       0.42,
       0.085,

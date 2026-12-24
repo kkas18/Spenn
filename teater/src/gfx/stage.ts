@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, fx, Spring, TAU } from '../core/math';
 import { model, shadowOnly } from '../actors/models';
-import { Cut, Flat, paintMaterial } from './boards';
+import { AIR, Cut, Flat, paintMaterial } from './boards';
 import { Boxes, BOXES, face, WALL } from './boxes';
 import { Curtain, pelmet } from './curtain';
 import { raised, SEATED, seated } from './guests';
@@ -9,7 +9,7 @@ import { LAMP, lamps, Lights, LIGHT } from './light';
 import type { Quality } from './quality';
 import { Mood, SetName, StageSet } from './sets';
 import { disc, marks, rect, stroke } from './shapes';
-import { makeLook, SHADOWS, shared, skinMaterial } from './skin';
+import { airs, makeLook, SHADOWS, shared, skinMaterial } from './skin';
 
 /** Footlights: they are also the applause meter. */
 export const BULBS = 11;
@@ -22,6 +22,7 @@ const FLOOR_VERT =
 const FLOOR_FRAG = /* glsl */ `
 ${SHADOWS}
 ${LAMP}
+${AIR}
 varying vec3 vP; uniform vec3 uW[3], uBack, uShadow, uPool; uniform float uDim; uniform sampler2D tNoise;
 float crisp(float x) { float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(-w, w, x); }
 float hash(float p) { return fract(sin(p * 41.3 + 7.1) * 43758.5); }
@@ -32,8 +33,8 @@ void main() {
   float ex = min(u, 1.0 - u) * W, ey = min(v, 1.0 - v) * L, wx = max(fwidth(p.x), 1e-4), wy = max(fwidth(p.y), 1e-4);
   float line = max(1.0 - smoothstep(0.011, 0.011 + wx * 1.4, ex), 1.0 - smoothstep(0.018, 0.018 + wy * 1.2, ey));
   line = max(line, 1.0 - smoothstep(0.020, 0.020 + wy, length(vec2(abs(u - 0.5) * W - W * 0.30, (ey - 0.13) * 0.8))));
-  c = mix(c, c * 1.18 + 0.03, crisp(1.0 - length(vec2(p.x / 2.75, (p.y - 0.35) / 1.55))) * uPool.x); c = mix(c, uW[2], line * 0.85);
-  c = mix(c, uBack, crisp(-2.96 - p.y)); c = mix(c, uW[2], crisp(p.y - 2.40) * 0.55);
+  c = mix(c, c * 1.18 + 0.03, crisp(1.0 - length(vec2(p.x / 2.75, (p.y - 0.35) / 1.55))) * uPool.x); c = mix(c, uW[2], line * 0.85); c = mix(c, uHaze * (0.62 + 0.5 * c), 0.40 * smoothstep(0.3, -2.9, p.y));
+  c = mix(c, airy(uBack, vec2(p.x, 0.6), clamp((-p.y - 2.6) * 0.155, 0.0, 0.68), 0.0, 0.5), crisp(-2.96 - p.y)); c = mix(c, uW[2], crisp(p.y - 2.40) * 0.55);
   float sh = smoothstep(0.30, 0.70, getShadowMask()); c = mix(c * uShadow, c, sh); c = lamp(c * uDim, min(p.y, 1.2)) + c * vec3(1.0, 0.76, 0.50) * (1.0 - uOutM.r) * (0.20 * crisp(p.y - 0.35 - 0.12 * cos(p.x * 1.4)) + 0.26 * crisp(p.y - 1.45 - 0.08 * cos(p.x * 1.4))); gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -82,6 +83,7 @@ export class Stage {
   private t = 0;
   private mood: Mood | null = null;
   private bits = 1;
+  private rays = true;
   /** What only a wide screen sees. */ private sides = new THREE.Group();
   private boxed: THREE.Group[] = [];
   readonly spot: THREE.Mesh;
@@ -90,6 +92,7 @@ export class Stage {
 
   constructor(scene: THREE.Scene, q: Quality) {
     this.bits = q.bits;
+    this.rays = q.beams;
     const g = this.group;
     scene.add(g);
     // ---- the boards
@@ -102,6 +105,8 @@ export class Stage {
         uniforms: {
           ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
           ...this.wood,
+          ...airs,
+          uTime: shared.uTime,
           uShadow: shared.uShadow,
           uDim: shared.uDim,
           tNoise: shared.tNoise,
@@ -391,11 +396,16 @@ export class Stage {
 
   mount(name: SetName, easy = false): void {
     this.set?.dispose();
-    this.set = new StageSet(name, this.bits, easy);
+    this.set = new StageSet(name, this.bits, easy, this.rays);
     this.group.add(this.set.group);
     this.mood = this.set.mood;
     this.light(1);
     this.lights.mount(name);
+    const lamp = this.set.lamp?.at ?? V(0, 7, 0),
+      m = this.mood;
+    airs.uSunAt.value.set(lamp.x, lamp.y, m.reach * m.reach, 0.9);
+    airs.uGlow.value.set(m.glow);
+    airs.uAir.value = m.air;
     this.key.position.x = LIGHT[name].sun[0] > 0 ? 4.4 : -4.4;
   }
   /** The set's own colours: in the light from the wings, the shadows, the air and the wood. */

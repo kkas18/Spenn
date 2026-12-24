@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Spring } from '../core/math';
 import { LAMP, lamps } from './light';
 import { rng } from './textures';
-import { SHADOWS, shared } from './skin';
+import { airs, SHADOWS, shared } from './skin';
 
 /** Scenery the old way: sheets, cut out, painted and stood up one behind
  *  another. Every shape is drawn from code: a colour that runs from top to
@@ -14,27 +14,41 @@ export type P2 = [number, number];
 const VERT = /* glsl */ `
 #include <common>
 #include <shadowmap_pars_vertex>
-attribute vec4 paint; varying vec4 vPaint; varying vec2 vAt; varying float vFar, vZ;
+attribute vec4 paint; varying vec4 vPaint; varying vec2 vAt, vOn; varying float vAir, vZ;
 void main() {
-  vPaint = paint; vAt = position.xy + modelMatrix[3].xy * 0.37; vec3 transformed = position;
+  vPaint = paint; vAt = position.xy + modelMatrix[3].xy * 0.37; vOn = (modelMatrix * vec4(position, 1.0)).xy; vec3 transformed = position;
 #ifdef USE_INSTANCING_COLOR
   vPaint.rgb *= instanceColor;
 #endif
   #include <project_vertex>
   #include <worldpos_vertex>
   #include <shadowmap_vertex>
-  vZ = mvPosition.z + cameraPosition.z; vFar = smoothstep(-1.5, -7.0, vZ);     // the picture is only ever moved sideways, so this is where it stands
+  vZ = mvPosition.z + cameraPosition.z; vAir = clamp((-vZ - 2.6) * 0.155, 0.0, 0.68);     // the picture is only ever moved sideways, so this is where it stands
 }`;
+/** What the air between us and a sheet does to it. The further in, the more of it there is: the colours go over into the
+ *  colour of the sky down by the horizon, the lines go first, it lies thickest at the foot of every sheet, and round the
+ *  moon or the sun it is lit up. */
+export const AIR = /* glsl */ `
+uniform vec3 uHaze, uGlow; uniform vec4 uSunAt; uniform float uAir, uTime;
+vec3 airy(vec3 c, vec2 at, float k, float line, float n) {
+  vec2 d = at - uSunAt.xy; float g = exp(-dot(d, d) / uSunAt.z) * uSunAt.w, deep = k / 0.68;
+  float foot = smoothstep(mix(1.1, 3.6, deep), mix(-0.2, 1.3, deep), at.y + (n - 0.5) * 0.9);
+  k *= uAir; k = clamp(k * (1.0 + 0.7 * g) + 0.42 * k * foot, 0.0, 0.86); k = mix(k, 1.0 - pow(1.0 - k, 2.3), line);
+  return mix(c, mix(uHaze, uGlow, clamp(g, 0.0, 1.0)), k);
+}
+`;
 const FRAG = /* glsl */ `
 ${SHADOWS}
 ${LAMP}
-varying vec4 vPaint; varying vec2 vAt; varying float vFar, vZ; uniform sampler2D tNoise; uniform vec3 uHaze, uShadow; uniform float uDim;
+${AIR}
+varying vec4 vPaint; varying vec2 vAt, vOn; varying float vAir, vZ; uniform sampler2D tNoise; uniform vec3 uShadow; uniform float uDim;
 void main() {
   // vPaint.a: 1 paint, 0.5 a line, 0 lit from within.
   vec3 c = vPaint.rgb; float own = step(0.25, vPaint.a);
-  if (vPaint.a > 0.75) { vec4 b = texture2D(tNoise, vAt * vec2(0.34, 0.10)), d = texture2D(tNoise, vAt * vec2(0.13, 0.62) + 0.4); c *= 1.0 + 0.10 * (smoothstep(0.46, 0.54, b.z) - 0.5) + 0.07 * (smoothstep(0.44, 0.56, d.w) - 0.5); }
-  float sh = smoothstep(0.30, 0.70, getShadowMask()); c = mix(c, c * mix(uShadow, vec3(1.0), 0.30 + 0.38 * vFar), (1.0 - sh) * own);
-  c = mix(c, uHaze, vFar * 0.30 * own) * mix(1.0, uDim, own); vec3 l = lamp(c, vZ); gl_FragColor = vec4(own > 0.5 || vZ > 1.24 ? l : mix(c, l, 0.45), 1.0);
+  if (vPaint.a > 0.75) { vec4 b = texture2D(tNoise, vAt * vec2(0.34, 0.10)), d = texture2D(tNoise, vAt * vec2(0.13, 0.62) + 0.4); c *= 1.0 + (1.0 - vAir) * (0.10 * (smoothstep(0.46, 0.54, b.z) - 0.5) + 0.07 * (smoothstep(0.44, 0.56, d.w) - 0.5)); }
+  float sh = smoothstep(0.30, 0.70, getShadowMask()); c = mix(c, c * mix(uShadow, vec3(1.0), 0.30 + 0.56 * vAir), (1.0 - sh) * own);
+  if (vAir > 0.0 && own > 0.5) c = airy(c, vOn, vAir, step(vPaint.a, 0.75), texture2D(tNoise, vOn * vec2(0.055, 0.16) + vec2(uTime * 0.0045, 0.0)).x);
+  c *= mix(1.0, uDim, own); vec3 l = lamp(c, vZ); gl_FragColor = vec4(own > 0.5 || vZ > 1.24 ? l : mix(c, l, 0.45), 1.0);
   #include <colorspace_fragment>
 }`;
 const paint: Partial<Record<'one' | 'many', THREE.ShaderMaterial>> = {};
@@ -48,7 +62,8 @@ export function paintMaterial(many = false): THREE.ShaderMaterial {
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       tNoise: shared.tNoise,
-      uHaze: shared.uHaze,
+      ...airs,
+      uTime: shared.uTime,
       uShadow: shared.uShadow,
       uDim: shared.uDim,
       ...lamps,
@@ -114,6 +129,7 @@ export interface Cut {
   y?: number;
   glow?: boolean;
   line?: number;
+  /** How thick the pen is for this sheet (1: as on those near to us). */ pen?: number;
   ink?: string;
   lit?: number;
 }
@@ -167,7 +183,7 @@ export function saw(c: Cut): THREE.BufferGeometry {
   for (const l of all) for (const p of l) put(p.x, p.y, 0, at(p.y), own);
   for (const [i, j, m] of THREE.ShapeUtils.triangulateShape(out, hs) as [number, number, number][]) ix.push(i, j, m);
   // Along every edge: the line outside it, light or shade inside.
-  const line = c.line ?? Math.min(0.045, 0.014 + size * 0.035),
+  const line = (c.line ?? Math.min(0.045, 0.014 + size * 0.035)) * (c.pen ?? 1),
     lit = c.lit ?? Math.min(0.085, size * 0.1),
     dark = new THREE.Color(c.ink ?? '#000');
   if (!c.ink) dark.copy(b).multiplyScalar(0.22).lerp(INK, 0.55);
@@ -252,6 +268,45 @@ export function glowDisc(col: string, gain: number): THREE.ShaderMaterial {
     fragmentShader:
       'varying vec2 vUv; uniform vec3 uCol; uniform float uGain; void main() { float r = length(vUv), g = max(1.0 - r, 0.0); gl_FragColor = vec4(uCol * g * g * uGain, 1.0); }',
   });
+}
+
+/** The shadow a sheet throws on the air behind it: soft, all round it and most on the side away from the lamp. It is what
+ *  tells that they are sheets, with room between them. (Points and how dark, for one drawing of all of them.) */
+export function halo(cuts: readonly Cut[], at: THREE.Vector3, w: number, k: number): THREE.BufferGeometry | null {
+  const pos: number[] = [],
+    dark: number[] = [],
+    ix: number[] = [];
+  for (const c of cuts) {
+    if (c.lit === 0 || c.glow) continue;
+    for (const s of Array.isArray(c.shape) ? c.shape : [c.shape]) {
+      const l = s.getPoints(8).filter((p, i, a) => p.distanceTo(a[(i + 1) % a.length]!) > 0.02),
+        n = l.length;
+      if (n < 3) continue;
+      if (THREE.ShapeUtils.isClockWise(l)) l.reverse();
+      const o = pos.length / 3;
+      l.forEach((p, i) => {
+        const q = l[(i + n - 1) % n]!,
+          r = l[(i + 1) % n]!,
+          m = new THREE.Vector2(r.y - q.y, q.x - r.x).normalize(),
+          far = w * (0.55 + 0.75 * Math.max(0, -m.dot(TO))),
+          x = p.x + (c.x ?? 0) + at.x,
+          y = p.y + (c.y ?? 0) + at.y;
+        pos.push(x - m.x * 0.03, y - m.y * 0.03, at.z - 0.05, x + m.x * far, y + m.y * far, at.z - 0.05);
+        dark.push(k, 0);
+      });
+      for (let i = 0; i < n; i++) {
+        const e = o + i * 2,
+          f = o + ((i + 1) % n) * 2;
+        ix.push(e, e + 1, f, f, e + 1, f + 1);
+      }
+    }
+  }
+  if (!ix.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('dark', new THREE.Float32BufferAttribute(dark, 1));
+  g.setIndex(ix);
+  return g;
 }
 
 /** One piece of scenery made of several sheets; wobbles when hit. `hang` ones

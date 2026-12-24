@@ -1,11 +1,11 @@
 import { clamp, Dice, lerp } from '../core/math';
-import { CAST, Member, wardrobe } from '../actors/cast';
+import { CAST, Member } from '../actors/cast';
 import type { Creature } from '../actors/models';
 import { boss, cast, doll, hangs, lower, perch, play, prize, strength, struck, sweep, WORTH } from './bosses';
 import { interrupt, knock, shoulders, shut, sings, stride, stroll, strolls, TEMPO, unbox } from './floor';
 import { NEAR } from './lusken';
 import { HELP_LEVEL, kit, LEAD_LEVEL } from './day';
-import { Act, setOf, twists, write } from './director';
+import { Act, twists, write } from './director';
 import {
   CALM,
   FANS,
@@ -1247,15 +1247,14 @@ export class World {
       b = BODY[kind],
       k = c.size * (small ? 0.62 : 1),
       d = this.dice,
-      chief = boss(kind),
-      wear = wardrobe(kind, setOf(this.act.n));
+      chief = boss(kind);
     const hp = boss(kind)
       ? strength(kind, this.act.n, this.mode)
       : c.hp + (this.act.n > 9 && c.hp > 1 && c.from < 9 ? 1 : 0) + (this.act.n > 14 ? 1 : 0);
     const a: Actor = {
       id: this.ids++,
       kind,
-      suit: wear[d.i(wear.length)] ?? 0,
+      suit: d.i(c.suits.length),
       size: k,
       rx: b[0] * k,
       ry: b[1] * k,

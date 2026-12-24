@@ -363,7 +363,7 @@ function voice(m: Moment): void {
   v.y -= 0.05 * a.size;
   v.z = a.z + 0.4;
   const side = fx.f(-1, 1),
-    gold = a.suit % 2 ? '#ffcf4a' : '#ff8db4';
+    own = '#' + p.look.uC.value.getHexString();
   s.bits.add(
     K.tone,
     v.x + side * 0.3,
@@ -374,7 +374,7 @@ function voice(m: Moment): void {
     0,
     fx.f(0.15, 0.22),
     fx.f(0.9, 1.4),
-    fx.pick([gold, '#fff4d8', '#8fe0ff']),
+    fx.pick([own, own, '#fff4d8', '#ffcf4a']),
     { grow: 1.5, turn: fx.f(-0.3, 0.3), spin: fx.f(-0.8, 0.8), drag: 1.2 },
   );
   if (fx.chance(0.4)) s.bits.ring(v, 1.25, '#fff4d8', 0.55, 0.6, 0.25);

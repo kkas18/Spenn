@@ -1,3 +1,4 @@
+import { dress, pick } from '../src/actors/dress';
 import type { Creature } from '../src/actors/models';
 import { shut, sings } from '../src/sim/floor';
 import type { Actor, Ev, Food, Mode } from '../src/sim/types';
@@ -414,5 +415,33 @@ it('Lusken comes back in company from the start: there are always other shadows 
   s.plot!.T = 0;
   until(w, () => s.phase === 'shade', 4);
   same(s.plot!.twins.length, 3, 'when half of him is gone');
+});
+it('the four colours of a set are shared evenly by those on the stage, and those who belong together are dressed alike', () => {
+  const on: { a: Actor; slot: number }[] = [],
+    come = (kind: Creature, more: Partial<Actor> = {}): number => {
+      const a = { id: on.length + 1, kind, suit: on.length % 4, small: false, ko: false, ...more } as Actor,
+        slot = pick(a, on);
+      on.push({ a, slot });
+      return slot;
+    },
+    worn = (): number[] => [0, 1, 2, 3].map((k) => on.filter((o) => o.slot === k).length);
+  for (const kind of ['lodden', 'flaks', 'gele', 'lodden', 'dusk', 'blekk', 'abra', 'klump', 'lodden'] as const) {
+    come(kind);
+    is(Math.max(...worn()) - Math.min(...worn()) <= 1, `one colour takes over: ${worn()}`);
+  }
+  const jelly = on.find((o) => o.a.kind === 'gele')!;
+  same(come('gele', { small: true, suit: jelly.a.suit }), jelly.slot, 'the halves of a jelly');
+  const rope = { ax: 0, len: 2, th: 0, om: 0, drive: 0, tick: 0 } as Actor['rope'],
+    first = come('prikk', { rope, suit: 1 });
+  same(
+    [come('prikk', { rope, suit: 1 }), come('prikk', { rope, suit: 1 })],
+    [first, first],
+    'all who hang in one rope',
+  );
+  same(come('kong'), -1, 'the king has only the clothes he came in');
+  for (const set of ['natt', 'skog', 'slott', 'hav', 'godteri'] as const) {
+    const l = [0, 1, 2, 3].map((k) => dress('lodden', 0, set, k).a);
+    same(new Set(l).size, 4, `four colours in ${set}`);
+  }
 });
 done();

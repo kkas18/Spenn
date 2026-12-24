@@ -27,7 +27,7 @@ export async function warm(th: Theatre): Promise<void> {
     const a = make.make(k, (i % 5) - 2);
     a.y = 3 + (i % 4);
     a.phase = 'fall';
-    views.push(new ActorView(a, g));
+    views.push(new ActorView(a, g, 'natt', 0));
   }
   const um = new UmbraView(g, w, 1);
   um.show();

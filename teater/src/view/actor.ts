@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAST } from '../actors/cast';
+import { dress } from '../actors/dress';
 import { model } from '../actors/models';
-import { FaceName, FACES, Puppet } from '../actors/puppet';
+import { Colours, FaceName, FACES, Puppet } from '../actors/puppet';
 import { clamp, damp, ease, fx, hump, lerp, smooth, TAU } from '../core/math';
 import { drop } from '../gfx/keep';
 import type { Bits } from '../gfx/bits';
 import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
+import type { SetName } from '../gfx/sets';
 import { disc, marks, rect, star, stroke } from '../gfx/shapes';
 import { Look, makeLook, skinMaterial, splat } from '../gfx/skin';
 import type { Actor } from '../sim/types';
@@ -132,13 +133,16 @@ export class ActorView {
   /** An acrobat on the way down from somebody's shoulders turns over once. */ private flip = 0;
   /** A foot has just come down. */ tap = false;
 
+  /** What it wears in this set. */ readonly suit: Colours;
+
   constructor(
     readonly a: Actor,
     scene: THREE.Object3D,
+    set: SetName,
+    /** Which of the colours of the set it wears. */ readonly slot: number,
   ) {
-    const role = CAST[a.kind],
-      suit = role.suits[a.suit % role.suits.length]!;
-    this.p = new Puppet(a.kind, suit, a.size);
+    this.suit = dress(a.kind, a.suit, set, slot);
+    this.p = new Puppet(a.kind, this.suit, a.size);
     this.moment = {
       a,
       p: this.p,
@@ -161,7 +165,7 @@ export class ActorView {
     if (a.pan) this.wearPan();
     if (a.kind === 'dusk') {
       const g = new THREE.Group(),
-        l = (this.canopy = makeLook('#f0487f', '#efdcc2', '#8a2f4f'));
+        l = (this.canopy = makeLook(...(this.suit.holds ?? (['#f0487f', '#efdcc2', '#8a2f4f'] as const))));
       l.uCard = this.p.look.uCard;
       l.uFar = this.p.look.uFar;
       const m = new THREE.Mesh(model('paraply').geo, skinMaterial(l));
@@ -1361,8 +1365,7 @@ export class ActorView {
   }
   /** The colour of what it is made of (for tufts and drops). */
   get colour(): string {
-    const r = CAST[this.a.kind].suits;
-    return r[this.a.suit % r.length]!.a;
+    return this.suit.a;
   }
   juice(): string {
     return this.a.held ? DISH[this.a.held].juice : this.colour;

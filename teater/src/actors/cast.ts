@@ -1,16 +1,12 @@
 import type { Colours, FaceName } from './puppet';
 import type { Creature } from './models';
-import type { SetName } from '../gfx/sets';
 
-/** The colours somebody wears, and the sets where one would not see them. */
-export interface Suit extends Colours {
-  not?: SetName[];
-}
-/** Who is who. `suits` are the colours it can turn up in. */
+/** Who is who. `suits` are the colours it can turn up in off the stage (in the menu, and on the pages); on the stage
+ *  everybody is dressed for the set: dress.ts. */
 export interface Role {
   no: string;
   en: string;
-  suits: Suit[];
+  suits: Colours[];
   size: number;
   /** Hits it takes, points it gives, and from which act it turns up. */
   hp: number;
@@ -38,8 +34,8 @@ export const CAST: Record<Creature, Role> = {
     pitch: 1,
     growl: 0.35,
     suits: [
-      { a: '#ff6f45', b: '#ffd9a0', c: '#7a2347', iris: '#2f9be0', not: ['skog'] },
-      { a: '#2fa7e8', b: '#d6f3ff', c: '#27327e', iris: '#f08a1c', not: ['natt', 'slott', 'hav'] },
+      { a: '#ff6f45', b: '#ffd9a0', c: '#7a2347', iris: '#2f9be0' },
+      { a: '#2fa7e8', b: '#d6f3ff', c: '#27327e', iris: '#f08a1c' },
       { a: '#9bd029', b: '#f6ffbf', c: '#2f6a3a', iris: '#8a4be0' },
       { a: '#f25aa4', b: '#ffe0ee', c: '#6d2170', iris: '#22b28f' },
     ],
@@ -64,7 +60,6 @@ export const CAST: Record<Creature, Role> = {
         iris: '#d8a024',
         brow: '#463f77',
         print: [1, 1, 8, 1],
-        not: ['natt', 'slott', 'hav'],
       },
     ],
   },
@@ -80,9 +75,9 @@ export const CAST: Record<Creature, Role> = {
     pitch: 1.9,
     growl: 0.05,
     suits: [
-      { a: '#ffc51f', b: '#fff0b8', c: '#e8552f', iris: '#2f9be0', not: ['skog'] },
-      { a: '#46d3c0', b: '#e2fff6', c: '#c23a7a', iris: '#7a4be0', not: ['hav'] },
-      { a: '#ff8fb8', b: '#fff0f4', c: '#7a3fc0', iris: '#2f9b5f', not: ['godteri'] },
+      { a: '#ffc51f', b: '#fff0b8', c: '#e8552f', iris: '#2f9be0' },
+      { a: '#46d3c0', b: '#e2fff6', c: '#c23a7a', iris: '#7a4be0' },
+      { a: '#ff8fb8', b: '#fff0f4', c: '#7a3fc0', iris: '#2f9b5f' },
     ],
   },
   blekk: {
@@ -97,8 +92,8 @@ export const CAST: Record<Creature, Role> = {
     pitch: 0.9,
     growl: 0.2,
     suits: [
-      { a: '#8a5cf0', b: '#ffb7dc', c: '#5a2fb0', iris: '#ffb01f', brow: '#4b259a', not: ['natt'] },
-      { a: '#f4647e', b: '#ffe3ae', c: '#a02a58', iris: '#2aa79a', brow: '#7c1c46', not: ['skog'] },
+      { a: '#8a5cf0', b: '#ffb7dc', c: '#5a2fb0', iris: '#ffb01f', brow: '#4b259a' },
+      { a: '#f4647e', b: '#ffe3ae', c: '#a02a58', iris: '#2aa79a', brow: '#7c1c46' },
     ],
   },
   flaks: {
@@ -114,7 +109,7 @@ export const CAST: Record<Creature, Role> = {
     growl: 0.15,
     suits: [
       { a: '#e0407f', b: '#ffc2cf', c: '#5b2468', iris: '#39c1b0' },
-      { a: '#5a55d8', b: '#cfd4ff', c: '#2b1c5e', iris: '#ff9a2a', not: ['natt'] },
+      { a: '#5a55d8', b: '#cfd4ff', c: '#2b1c5e', iris: '#ff9a2a' },
     ],
   },
   gele: {
@@ -145,7 +140,7 @@ export const CAST: Record<Creature, Role> = {
     pitch: 1.15,
     growl: 0.1,
     suits: [
-      { a: '#4f8fe8', b: '#cfe4ff', c: '#e23a4e', iris: '#e8a020', brow: '#1b1226', not: ['natt', 'slott', 'hav'] },
+      { a: '#4f8fe8', b: '#cfe4ff', c: '#e23a4e', iris: '#e8a020', brow: '#1b1226' },
       { a: '#b9d94e', b: '#f4ffd2', c: '#8a35c8', iris: '#e8553a', brow: '#1b1226' },
     ],
   },
@@ -161,8 +156,8 @@ export const CAST: Record<Creature, Role> = {
     pitch: 0.95,
     growl: 0.4,
     suits: [
-      { a: '#17b3a6', b: '#ffdfb4', c: '#6b2f3f', iris: '#e8862a', brow: '#0f6a66', not: ['slott', 'hav'] },
-      { a: '#f2a43a', b: '#fff0d2', c: '#6a2f1c', iris: '#2f9b8f', brow: '#8a4a10', not: ['skog'] },
+      { a: '#17b3a6', b: '#ffdfb4', c: '#6b2f3f', iris: '#e8862a', brow: '#0f6a66' },
+      { a: '#f2a43a', b: '#fff0d2', c: '#6a2f1c', iris: '#2f9b8f', brow: '#8a4a10' },
     ],
   },
   dusk: {
@@ -177,8 +172,8 @@ export const CAST: Record<Creature, Role> = {
     pitch: 1.35,
     growl: 0,
     suits: [
-      { a: '#ff93c0', b: '#fff6ee', c: '#b02f63', iris: '#3f8fd8', print: [2, 1, 9, 1], not: ['godteri'] },
-      { a: '#8be6c6', b: '#fffaf0', c: '#c2386e', iris: '#8a4be0', print: [2, 1, 9, 1], not: ['hav'] },
+      { a: '#ff93c0', b: '#fff6ee', c: '#b02f63', iris: '#3f8fd8', print: [2, 1, 9, 1] },
+      { a: '#8be6c6', b: '#fffaf0', c: '#c2386e', iris: '#8a4be0', print: [2, 1, 9, 1] },
     ],
   },
   kong: {
@@ -192,7 +187,7 @@ export const CAST: Record<Creature, Role> = {
     moods: ['angry', 'laugh', 'smug'],
     pitch: 0.4,
     growl: 1,
-    suits: [{ a: '#7447d6', b: '#ffcf7a', c: '#3d1f72', iris: '#ff9a1f', brow: '#2c1258', not: ['natt'] }],
+    suits: [{ a: '#7447d6', b: '#ffcf7a', c: '#3d1f72', iris: '#ff9a1f', brow: '#2c1258' }],
   },
   snorre: {
     guest: true,
@@ -260,7 +255,6 @@ export const CAST: Record<Creature, Role> = {
         iris: '#2f9be0',
         brow: '#8c2020',
         print: [7, 1, 1, 0],
-        not: ['skog'],
       },
       {
         a: '#1fb3c6',
@@ -269,7 +263,6 @@ export const CAST: Record<Creature, Role> = {
         iris: '#e8862a',
         brow: '#0f5c70',
         print: [7, 1, 1, 0],
-        not: ['slott', 'hav'],
       },
     ],
   },
@@ -285,8 +278,8 @@ export const CAST: Record<Creature, Role> = {
     pitch: 1.3,
     growl: 0.4,
     suits: [
-      { a: '#4ecbb4', b: '#7a3fc8', c: '#ff8a2e', iris: '#e8463c', brow: '#b04a10', not: ['hav'] },
-      { a: '#ffcf4f', b: '#2f78d8', c: '#ef4470', iris: '#2f9b5f', brow: '#9c1f48', not: ['skog'] },
+      { a: '#4ecbb4', b: '#7a3fc8', c: '#ff8a2e', iris: '#e8463c', brow: '#b04a10' },
+      { a: '#ffcf4f', b: '#2f78d8', c: '#ef4470', iris: '#2f9b5f', brow: '#9c1f48' },
     ],
   },
   aria: {
@@ -301,8 +294,8 @@ export const CAST: Record<Creature, Role> = {
     pitch: 1.6,
     growl: 0,
     suits: [
-      { a: '#fff4ea', b: '#b3203f', c: '#ff8db4', iris: '#2f9be0', brow: '#fff4ea', not: ['hav'] },
-      { a: '#544a78', b: '#129c96', c: '#ffcf4a', iris: '#ff9a2a', brow: '#d9cfff', not: ['natt'] },
+      { a: '#fff4ea', b: '#b3203f', c: '#ff8db4', iris: '#2f9be0', brow: '#fff4ea' },
+      { a: '#544a78', b: '#129c96', c: '#ffcf4a', iris: '#ff9a2a', brow: '#d9cfff' },
     ],
   },
 };
@@ -330,7 +323,3 @@ export const TROUPE: readonly Member[] = [
   'snorre',
   'lusken',
 ];
-/** The suits (by number) that show up well in a set (test/colours.mjs). */
-export function wardrobe(kind: Creature, set: SetName): number[] {
-  return CAST[kind].suits.flatMap((s, i) => (s.not?.includes(set) ? [] : [i]));
-}

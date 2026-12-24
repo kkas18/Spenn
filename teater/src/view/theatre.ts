@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Sound } from '../audio/sound';
-import { CAST } from '../actors/cast';
+import { pick } from '../actors/dress';
 import { Puppet } from '../actors/puppet';
 import { clamp, damp, ease, fx, lerp } from '../core/math';
 import { drop, keepFor } from '../gfx/keep';
@@ -53,7 +53,8 @@ interface Fling {
 /** The whole performance: takes what the rules say has happened and makes it
  *  worth looking at. */
 /** The glitter of what is golden. */
-const GOLD = ['#ffe27a', '#fff6c8', '#ffb52e'];
+const GOLD = ['#ffe27a', '#fff6c8', '#ffb52e'],
+  /** Ropes are ropes: the colours are for those who hang in them. */ HEMP = ['#dcb884', '#e6cda0', '#cda470'];
 export class Theatre {
   readonly scene = new THREE.Scene();
   readonly stage: Stage;
@@ -613,7 +614,7 @@ export class Theatre {
           vw = this.actors.get(e.id);
         if (!a || !vw) return;
         const p = V(a.x, a.y + 0.7 * a.size, a.z + 0.1),
-          col = CAST.pysen.suits[a.suit % CAST.pysen.suits.length]!.c;
+          col = vw.suit.c;
         vw.unplug();
         let rv: RopeView | undefined;
         for (const q of this.ropes.values()) if ((q.mesh.userData.by as number) === a.id) rv = q;
@@ -1386,7 +1387,7 @@ export class Theatre {
       let vw = this.actors.get(a.id);
       if (!vw) {
         if (a.id < 0) continue;
-        vw = new ActorView(a, this.scene);
+        vw = new ActorView(a, this.scene, stage.set?.name ?? 'natt', pick(a, this.actors.values()));
         this.actors.set(a.id, vw);
       }
       vw.update(wdt, s);
@@ -1400,7 +1401,7 @@ export class Theatre {
           seen.add(R);
           if (!rv) {
             rv = new RopeView(
-              a.boss ? '#e8b04a' : ['#d9b27a', '#e0a0b0', '#a9c4e8', '#b8d9a0'][a.id % 4],
+              a.boss ? '#e8b04a' : HEMP[a.id % HEMP.length],
               a.boss ? 0.085 : a.kind === 'prikk' ? 0.036 : 0.05,
               air(a.z),
             );
@@ -1725,7 +1726,7 @@ export class Theatre {
         }
     }
     // ---- the player
-    this.sling.update(dt, wd, aim.pull, wd.aim.x, wd.aim.y, wd.show, eye.x);
+    this.sling.update(dt, wd, aim.pull, wd.aim.x, wd.aim.y, wd.show, eye);
     this.sight.update(dt, wd, this.sling.pouchAt, aim.on, wd.show > 0 ? 'rakett' : wd.next);
     // A golden one glitters where it lies.
     if (wd.show <= 0 && !wd.lobby && (this.glint -= dt) < 0) {

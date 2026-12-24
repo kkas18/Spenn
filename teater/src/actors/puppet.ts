@@ -86,6 +86,7 @@ export interface Colours {
   iris: string;
   brow?: string;
   print?: [number, number, number, number];
+  /** The colours of what somebody has in the hand. */ holds?: [string, string, string];
 }
 
 /** A creature on the stage: bones moved by springs, a face that means it,

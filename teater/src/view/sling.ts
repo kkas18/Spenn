@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, damp, ease, lerp, Spring } from '../core/math';
 import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
+import { VIEW } from '../gfx/camera';
 import { disc, marks, stroke } from '../gfx/shapes';
 import { FROST, SPLASH } from '../sim/perks';
 import type { Food } from '../sim/types';
@@ -164,12 +165,12 @@ export class Sling {
     return this.from.set(this.cushion.position.x + this.side, 0.62, Z + 0.1);
   }
   /** `pull` 0..1, `aim` on the stage. It is held in the hand, so it comes along
-   *  some of the way when the head (`ex`) leans: what is next stays in the picture. */
-  update(dt: number, wd: World, pull: number, ax: number, ay: number, show: number, ex: number): void {
+   *  some of the way when the head (`eye`) leans: what is next stays in the picture. */
+  update(dt: number, wd: World, pull: number, ax: number, ay: number, show: number, eye: THREE.Vector3): void {
     this.t += dt;
     const s = this.shown.step(dt),
-      off = (1 - s) * -3.2,
-      side = (this.side = ex * 0.13);
+      off = (1 - s) * -3.2 + (eye.y - VIEW.camY) * 0.4,
+      side = (this.side = eye.x * 0.27);
     this.group.position.set(side, off, 0);
     this.group.visible = s > 0.02;
     // Drawn straight away from what is aimed at, in the picture; a little nearer and larger too.
@@ -252,7 +253,7 @@ export class Sling {
     }
     const next: Food | null = show > 0 || wd.lobby ? null : ready ? wd.after : wd.next;
     // The cushion keeps clear of the edge of the screen, whichever way the head leans.
-    const by = Math.min(1.02, this.half + (ex * Z) / EYE.z - side - 0.5);
+    const by = Math.min(1.02, this.half + (eye.x * Z) / EYE.z - side - 0.5);
     this.cushion.visible = !!next;
     this.cushion.position.x = by;
     if (this.tray && this.tray.kind !== next) {

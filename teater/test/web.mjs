@@ -1543,6 +1543,30 @@ if (part === 'house') {
     return G.mounted === was ? 'never changed' : G.th.stage.curtain.open.x;
   });
   is(chink <= 0, 'the next scenery goes up behind a curtain without a chink', chink);
+  // ---- one sees in from the side when the phone is turned a little, and not in calm pictures
+  await g.p.context().grantPermissions(['accelerometer', 'gyroscope', 'magnetometer']);
+  const phone = await g.p.context().newCDPSession(g.p),
+    turn = async (gamma) => {
+      await phone.send('DeviceOrientation.setDeviceOrientationOverride', { alpha: 0, beta: 50, gamma });
+      const want = -Math.cos((50 * Math.PI) / 180) * Math.sin((gamma * Math.PI) / 180);
+      await g.p.waitForFunction((want) => Math.abs((window.game.th.eye.tilt.up?.[0] ?? 9) - want) < 1e-3, want);
+      await g.pass(0.4);
+      return g.run(() => window.game.th.eye.cam.position.x);
+    },
+    straight = await turn(0),
+    right = await turn(18);
+  await g.run(() => (window.game.th.soft = true));
+  await g.pass(0.5);
+  const still = await turn(-18);
+  await g.run(() => (window.game.th.soft = false));
+  await g.pass(0.2);
+  const left = await turn(-18);
+  await turn(0);
+  is(
+    right < straight - 0.5 && left > straight + 0.5 && still === 0,
+    'the picture follows how the phone is held, and not when it is to be calm',
+    { straight, right, left, still },
+  );
   // ---- what is put up is taken down again: every set, every boss, twice round
   const held = [];
   for (let r = 0; r < 3; r++) {

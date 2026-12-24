@@ -4,6 +4,22 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v9.6 – Dybde, lys og farger som hører sammen
+
+### Dypere scene
+
+- **Luft mellom lagene.** Det som er langt inne, er lysere og mykere tegnet enn det som er nær.
+- **Lysstråler fra månen og sola**, myke skygger bak hvert lag, og mest lys midt på scenen.
+- **Lagene glir mer mot hverandre når du sikter**, og bildet følger med når du vipper telefonen, som om
+  du ser inn gjennom et vindu. Slå på «Rolig kamera» hvis du ikke vil ha det.
+
+### Farger i harmoni
+
+- **Hver kulisse har sine egne fire farger** til dem som spiller: varme om natten og ved havet, kjølige i
+  høstskogen og blant godteriet.
+- **Den som kommer inn, får fargen færrest andre har på seg**, så ingen farge tar over.
+- Slottet er bygd av lys stein i kveldslys, og husene, vimplene og tauene er malt i farger som passer.
+
 ## v9.5 – Mer å oppdage, og siktet som lønner seg
 
 Trinn 1–4 etter den fullstendige revisjonen av v9.2: feilene er rettet, bildet flyter jevnt,

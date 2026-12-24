@@ -1,13 +1,18 @@
 import * as THREE from 'three';
-import { damp, Spring } from '../core/math';
+import { clamp, damp, Spring } from '../core/math';
+import { Tilt } from './tilt';
 
 /** Where the seat is, and the middle of the picture on the play's own plane (z 0). */
 export const VIEW = { camY: 6, camZ: 16, midY: 2.38, tan: 0.4416 };
 
+/** The furthest the head is moved to a side: the wings must not hide anybody. */
+const FAR = 2.6;
+
 /** Someone in a good seat. The picture is made like the multiplane pictures in
  *  old cartoons: every layer stands square to the glass, and only slides
  *  sideways, each by its own distance, when the head moves. It moves with the
- *  aim, and a little by itself, which is what shows how deep the stage is. */
+ *  aim, with how the phone is held, and a little by itself, which is what
+ *  shows how deep the stage is. */
 export class Eye {
   readonly cam = new THREE.PerspectiveCamera(48, 0.5, 1.5, 40);
   private lean = new THREE.Vector2();
@@ -17,6 +22,7 @@ export class Eye {
   /** How far the picture has been knocked aside. It swings back once, like a head that is startled: a picture that trembles only flickers. */ private knock =
     [new Spring(0, 1100, 30), new Spring(0, 1100, 30)] as const;
   private t = 0;
+  private readonly tilt = new Tilt();
   readonly push = new Spring(0, 60, 9);
   readonly roll = new Spring(0, 90, 9);
   calm = false;
@@ -71,12 +77,13 @@ export class Eye {
     this.t += dt;
     this.lean.x = damp(this.lean.x, this.to.x, 6, dt);
     this.lean.y = damp(this.lean.y, this.to.y, 6, dt);
+    this.tilt.update(dt);
     const t = this.t,
       sway = this.calm ? 0 : 1,
       [x, y] = this.knock;
     this.cam.position.set(
-      this.lean.x * (this.calm ? 0.7 : 1.5) + Math.sin(t * 0.42) * 0.34 * sway,
-      VIEW.camY + this.lean.y * 0.22,
+      clamp(this.lean.x * (this.calm ? 0.7 : 1.9) + (Math.sin(t * 0.42) * 0.36 + this.tilt.x * 1.3) * sway, -FAR, FAR),
+      VIEW.camY + this.lean.y * (this.calm ? 0.22 : 0.45) + (Math.sin(t * 0.31) * 0.1 + this.tilt.y * 0.8) * sway,
       VIEW.camZ - this.push.step(dt, 0),
     );
     this.cam.rotation.set(0, 0, sway * this.roll.step(dt, 0) * 0.05);

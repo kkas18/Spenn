@@ -41,6 +41,9 @@ export const lamps = {
   uKeyC: { value: new THREE.Color(1, 1, 1) },
   uSunD: { value: new THREE.Vector3(-0.394, 0.563, 0.727) },
   /** x, y, how wide, how bright. */ uSpot: { value: new THREE.Vector4(0, 0, 0, 1) },
+  /** The middle of the stage (x, y), and half as wide and as high as it is. */ uRound: {
+    value: new THREE.Vector4(0, 0, 1, 1),
+  },
   uFlare: { value: new Float32Array(FLARES * 4) },
   uFlareC: { value: new Float32Array(FLARES * 3) },
 };
@@ -49,22 +52,24 @@ export const lamps = {
  *  stage, in front of it the house, and nearest to us what we hold ourselves,
  *  which is always in the light. */
 export const LAMP = /* glsl */ `
-uniform vec3 uHouse, uOut, uOutM, uKeyC, uSunD, uFlareC[${FLARES}]; uniform vec4 uSpot, uFlare[${FLARES}];
+uniform vec3 uHouse, uOut, uOutM, uKeyC, uSunD, uFlareC[${FLARES}]; uniform vec4 uSpot, uRound, uFlare[${FLARES}];
 vec3 flares() {
   vec3 s = vec3(0.0);
   for (int i = 0; i < ${FLARES}; i++) { vec4 f = uFlare[i]; if (f.w > 0.0) { float d = length(gl_FragCoord.xy - f.xy) / f.z, e = 1.6 / f.z; s += uFlareC[i] * f.w * (0.42 * (1.0 - smoothstep(1.0 - e, 1.0, d)) + 0.58 * (1.0 - smoothstep(0.60 - e, 0.60, d))); } }
   return s;
 }
 float inSpot() { return 1.0 - smoothstep(-1.3, 1.3, length(gl_FragCoord.xy - uSpot.xy) - uSpot.z); }
+/** The lamps above are turned in on the middle of the stage: out towards the wings, and up under the roof, there is less light. */
+float wings() { return smoothstep(0.30, 1.32, length((gl_FragCoord.xy - uRound.xy) / uRound.zw)); }
 /** What is painted. */
 vec3 lamp(vec3 c, float z) {
   if (z > 6.4) return c; if (z > 1.36) return c * (uHouse + flares() * 0.5);
-  return c * (mix(uOut, vec3(1.0, 0.97, 0.88) * uSpot.w, inSpot()) + flares());
+  return c * (mix(uOut * mix(vec3(1.06, 1.05, 1.02), vec3(0.64, 0.64, 0.76), wings()), vec3(1.0, 0.97, 0.88) * uSpot.w, inSpot()) + flares());
 }
 /** Those who play stand in more light than what is painted behind them. foot: how much of the footlights reaches this place; it shows when nothing else does. */
 vec3 lampOn(vec3 c, float z, float foot) {
   if (z > 1.24) return lamp(c, z);
-  return c * (mix(uOutM, vec3(1.10), inSpot()) + vec3(1.0, 0.76, 0.50) * foot * 0.72 * (1.0 - uOutM.r) + flares());
+  return c * (mix(uOutM * mix(vec3(1.04), vec3(0.86, 0.86, 0.92), wings()), vec3(1.10), inSpot()) + vec3(1.0, 0.76, 0.50) * foot * 0.72 * (1.0 - uOutM.r) + flares());
 }
 `;
 
@@ -196,6 +201,9 @@ export class Lights {
         v.copy(p).project(g.cam);
         return [(v.x * 0.5 + 0.5) * g.w, (v.y * 0.5 + 0.5) * g.h];
       };
+    const [mx, my] = at(v.set(0, 3.9, 0)),
+      p0 = px(0);
+    L.uRound.value.set(mx, my, 3.7 * p0, 5.4 * p0);
     const [sx, sy] = at(v.set(this.x.x, this.y.x, this.z));
     L.uSpot.value.set(sx, sy, r > 0.03 ? r * px(this.z) : -9, lerp(1.34, 1.0, d));
     // The two brightest of what flares up.

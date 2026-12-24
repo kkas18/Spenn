@@ -1,21 +1,19 @@
 import * as THREE from 'three';
 import type { SetName } from './sets';
 
-/** The painted colours, looked at from the seats: what is far in is calmer and
- *  a little darker than what is near, so those who play stand out from it. And
- *  the castle is kept out of the king's own colour. Done in OKLab, where equal
- *  steps look equal, once when a set is put up. */
+/** The painted colours, looked at from the seats: the trees and hills behind those who play are calmer than they are,
+ *  and a little darker, so that they stand out from them, and so that it gets lighter the further in one looks (the air
+ *  sees to that: AIR in boards.ts). Done in OKLab, where equal steps look equal, once when a set is put up. */
 interface Grade {
-  /** Turned round the colour circle (degrees; only the cool colours). */ hue: number;
   /** How strong the colours are left, and how much lighter. */ c: number;
   l: number;
 }
 const GRADE: Record<SetName, Grade> = {
-  natt: { hue: 0, c: 0.86, l: -0.035 },
-  skog: { hue: 0, c: 0.8, l: -0.02 },
-  slott: { hue: -52, c: 0.62, l: -0.005 },
-  hav: { hue: 0, c: 0.92, l: -0.02 },
-  godteri: { hue: 0, c: 0.88, l: 0 },
+  natt: { c: 0.94, l: -0.045 },
+  skog: { c: 0.86, l: -0.05 },
+  slott: { c: 0.88, l: -0.04 },
+  hav: { c: 0.95, l: -0.035 },
+  godteri: { c: 0.88, l: -0.03 },
 };
 
 /** From red, green and blue as light to lightness and two ways of colour, and back. */
@@ -50,17 +48,9 @@ export function grade(set: THREE.Object3D, name: SetName): void {
     const k = Math.max(0, Math.min(1, (-0.6 - o.getWorldPosition(at).z) / 3));
     if (k <= 0) return; // nothing in the front row, all of it from the trees and in
     for (let i = 0; i < p.count; i++) {
-      const [L, a, b] = toLab(p.getX(i), p.getY(i), p.getZ(i));
-      let c = Math.hypot(a, b),
-        h = Math.atan2(b, a),
-        cool = 1;
-      if (G.hue) {
-        const d = ((h * 180) / Math.PI + 360) % 360;
-        cool = d > 230 && d < 352 ? 1 : 0;
-        h += ((G.hue * Math.PI) / 180) * k * cool;
-      }
-      c *= 1 + (G.c - 1) * k * cool;
-      p.setXYZ(i, ...fromLab(L + G.l * k, c * Math.cos(h), c * Math.sin(h)));
+      const [L, a, b] = toLab(p.getX(i), p.getY(i), p.getZ(i)),
+        c = 1 + (G.c - 1) * k;
+      p.setXYZ(i, ...fromLab(L + G.l * k, a * c, b * c));
     }
     p.needsUpdate = true;
   });
