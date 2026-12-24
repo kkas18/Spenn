@@ -221,7 +221,7 @@ const IF: Record<Exclude<FeatId, 'nose'>, (w: World, l: Life, end: boolean) => b
   cast: (_w, l) => gone(l) >= FEAT.cast,
   // In Lett the food finds its way by itself.
   sharp: (w, _l, end) =>
-    end && w.mode === 'vanlig' && w.tally.aimed >= FEAT.shots && w.tally.missed <= w.tally.aimed * 0.1,
+    end && w.mode !== 'lett' && w.tally.aimed >= FEAT.shots && w.tally.missed <= w.tally.aimed * 0.1,
   late: (w) => w.act.n >= FEAT.late,
   guest: (_w, l) => l.days >= FEAT.days,
 };

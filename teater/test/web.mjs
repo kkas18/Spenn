@@ -362,9 +362,9 @@ if (part === 'run') {
     'where one may think again',
   );
   // The other way of playing has a run of its own.
-  await g.p.click('.modes button:nth-child(2)');
-  is(!(await words(g, '.menu .go .main')).length, 'in Easy no run waits', await words(g, '.menu .go *'));
   await g.p.click('.modes button:nth-child(1)');
+  is(!(await words(g, '.menu .go .main')).length, 'in Easy no run waits', await words(g, '.menu .go *'));
+  await g.p.click('.modes button:nth-child(2)');
   is((await words(g, '.menu .go .main'))[0] === 'Continue from act 2', 'in Normal it still does');
   await g.p.click('.menu .go .main');
   is(await until(g, 'act', 7), 'the ticket goes on with it too');
@@ -388,6 +388,100 @@ if (part === 'run') {
   await g.p.click('.page .pair .ticket:nth-child(1)');
   is(await until(g, 'act', 6), 'start over from the pause: in the first act there is nothing to ask about');
   is(!(await see(g)).paused, 'and it runs');
+  await calm(g);
+  await g.close();
+}
+/** The three ways of playing: the hard one is shut until the King has been beaten, and whom another might suit is told so once. */
+async function ways() {
+  const g = await lab({ q: 'low', lang: 'en', save: { v: 1, set: { ...set, lang: 'en' }, seen: ['vanlig', 'bun'] } }),
+    hard = '.modes button:nth-child(3)',
+    small = async () => (await words(g, '.menu .prompt small'))[0];
+  await g.pass(1.2);
+  is(
+    (await words(g, '.modes button')).join() === 'Easy,Normal,Tough',
+    'three ways to play',
+    await words(g, '.modes *'),
+  );
+  is((await g.p.getAttribute(hard, 'aria-disabled')) === 'true' && !(await small()), 'the last one is shut');
+  await g.p.click(hard, { force: true });
+  is((await small()) === 'Beat King Burp in Normal to open Tough', 'and says what opens it', await small());
+  is(await g.run(() => window.game.saved.mode === 'vanlig'), 'it cannot be chosen yet');
+  const king = async (mode) => {
+    await g.run((m) => window.game.jump(5, {}, m, 7), mode);
+    await g.pass(3);
+    await g.run(() => {
+      const w = window.game.probe.wd;
+      w.act.cues = [];
+      w.actors = [];
+    });
+    is(await until(g, 'choose', 14), 'the King is off', await see(g));
+    return (await see(g)).saved;
+  };
+  is(!(await king('lett')).seen.includes('vrien'), 'in Easy that opens nothing');
+  await g.run(() => {
+    window.toasts = [];
+    const tell = window.game.ui.tell;
+    window.game.ui.tell = function (...a) {
+      window.toasts.push(a[1] + ': ' + a[2]);
+      return tell.apply(this, a);
+    };
+  });
+  let s = await king('vanlig');
+  is(s.seen.includes('vrien') && s.news.includes('vrien'), 'in Normal it opens the hard way', s.news);
+  is(
+    (await g.run(() => window.toasts)).includes('A new way to play: Tough'),
+    'and that is said',
+    await g.run(() => window.toasts),
+  );
+  await king('vanlig');
+  is((await g.run(() => window.toasts)).filter((q) => /Tough/.test(q)).length === 1, 'once');
+  await g.run(() => window.game.toMenu());
+  await g.pass(1);
+  is(!(await g.p.getAttribute(hard, 'aria-disabled')) && !!(await g.p.$(hard + ' .dot')), 'it is open, and new');
+  is(!(await g.p.$('.nook.right .dot')) || (await words(g, '.nook.right .dot'))[0] !== '0', 'and no medal');
+  await g.p.click(hard);
+  is(
+    (await small()) === 'Everything is faster, and your aim gets less help' && !(await g.p.$('.modes .dot')),
+    'chosen: it says what it is, and is new no more',
+    await small(),
+  );
+  await g.p.click('.nook.left');
+  is((await words(g, '.page .eyebrow'))[0] === 'Tough', 'with missions of its own', await words(g, '.page *'));
+  await g.run(() => window.spennBack());
+  await pull(g, 206, 600, 206, 720);
+  is(await until(g, 'act', 7), 'it starts as the others do');
+  is(await g.run(() => window.game.probe.wd.mode === 'vrien'), 'in the hard way');
+  /** A run that is over in act `act`. */
+  const run = async (mode, act) => {
+    await g.run(([m, n]) => window.game.jump(n, {}, m, 7), [mode, act]);
+    await g.pass(1);
+    await g.run(() => {
+      const w = window.game.probe.wd;
+      Object.assign(w, { kos: 4, plate: 0, state: 'over' });
+      w.events.push({ t: 'over' });
+    });
+    await g.pass(5.5);
+    return (await words(g, '.tip'))[0] ?? null;
+  };
+  await g.run(() => {
+    Object.assign(window.game.saved, {
+      brief: 0,
+      best: { vanlig: { score: 1, act: 2 }, lett: { score: 0, act: 0 }, vrien: { score: 0, act: 0 } },
+    });
+  });
+  is([await run('vanlig', 2), await run('vanlig', 3)].join() === ',', 'two short runs: nothing is said');
+  const tip = await run('vanlig', 1);
+  is(tip === 'Was that a bit fast?Try Easy', 'three in a row: there is a calmer way', tip);
+  await g.p.click('.tip .try');
+  is(await until(g, 'act', 7), 'one tap, and it begins');
+  is(await g.run(() => window.game.probe.wd.mode === 'lett' && window.game.saved.mode === 'lett'), 'the calmer one');
+  is([await run('vanlig', 1), await run('vanlig', 1), await run('vanlig', 1)].join() === ',,', 'and that is said once');
+  is((await run('vanlig', 11)) === 'Want more of a fight?Try Tough', 'far in Normal: there is a harder way');
+  await g.run(() => {
+    window.game.saved.best.vanlig = { score: 0, act: 0 };
+  });
+  is((await run('lett', 11)) === 'You have got this! Want to aim yourself?Try Normal', 'far in Easy: there is aiming');
+  is((await run('vrien', 11)) === null, 'and from the hard way there is nowhere to go');
   await calm(g);
   await g.close();
 }
@@ -534,6 +628,7 @@ if (part === 'lett') {
   is((await see(g)).paused || (await see(g)).state !== 'act', 'the phone is put away: pause', await see(g));
   await calm(g);
   await g.close();
+  await ways();
 }
 if (part === 'goals') {
   // The challenge of the day, the missions with their curtains, and the medals.
@@ -1371,6 +1466,27 @@ if (part === 'screens') {
     };
     await g.pass(1.5);
     await page('the menu');
+    // Nothing there lies on top of anything else: what is written, and what can be pressed. (The seal on the ticket of the day sits on its
+    // corner.)
+    const heaped = await g.run(() => {
+      const l = [
+          ...document.querySelectorAll('.menu .prompt > *, .menu .ticket, .menu .seg, .menu .nook > *, .menu .top > *'),
+        ]
+          .filter((e) => e.getClientRects().length && !e.matches('.dot'))
+          .map((e) => [e, e.getBoundingClientRect()]),
+        bad = [];
+      l.forEach(([a, p], i) => {
+        for (const [b, q] of l.slice(i + 1))
+          if (
+            !a.contains(b) &&
+            Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 &&
+            Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1
+          )
+            bad.push(`«${a.textContent}» and «${b.textContent}»`);
+      });
+      return bad;
+    });
+    is(!heaped.length, `${name}: nothing in the menu lies on anything else`, heaped);
     for (const [q, what] of [
       ['.daily', 'the poster'],
       ['.nook.left', 'the missions'],

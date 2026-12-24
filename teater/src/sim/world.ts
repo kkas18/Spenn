@@ -20,7 +20,7 @@ import { boss, cast, doll, hangs, lower, perch, play, prize, strength, struck, s
 import { interrupt, knock, shoulders, shut, sings, stride, stroll, strolls, TEMPO, unbox } from './floor';
 import { NEAR } from './lusken';
 import { HELP_LEVEL, kit, LEAD_LEVEL } from './day';
-import { Act, twists, write } from './director';
+import { Act, depth, twists, write } from './director';
 import {
   CALM,
   FANS,
@@ -98,10 +98,15 @@ export const AIR = 1.25;
 const JET = 7.4;
 /** From this act on those on the floor get quicker too, for ever: so much with every act. */
 const HASTE = { from: 15, each: 0.045 };
-/** How near one that was knocked off must pass to be led into somebody, and how much speed it takes to lose the grip:
- *  when one swings into another, and when one comes falling (m/s). */
-const HELP = 0.4,
-  LOSE = 3.6,
+/** How much the sling helps: how far beside somebody, or beside a rope, still is on it (metres); how much of the way to its middle the
+ *  food goes then; and how near one that was knocked off must pass to be led into somebody. */
+const AIM: Record<Mode, { slack: number; rope: number; mid: number; line: number; help: number }> = {
+  vanlig: { slack: 0.3, rope: 0.27, mid: 0.35, line: 0.4, help: 0.4 },
+  lett: { slack: 0.62, rope: 0.42, mid: 0.8, line: 0.9, help: 1.1 },
+  vrien: { slack: 0.22, rope: 0.23, mid: 0.25, line: 0.3, help: 0.2 },
+};
+/** How much speed it takes to lose the grip: when one swings into another, and when one comes falling (m/s). */
+const LOSE = 3.6,
   GRIP = 1.4;
 /** So near each other (in parts of what they are wide and high together) they touch: fur gives way a little. */
 const TOUCH = 0.82;
@@ -622,7 +627,7 @@ export class World {
   // ------------------------------------------------------------ aiming and shooting
 
   /** What the sight (a point at z 0) rests on, seen from the seats. */
-  pick(x: number, y: number, slack = this.mode === 'lett' ? 0.62 : 0.3): Actor | null {
+  pick(x: number, y: number, slack = AIM[this.mode].slack): Actor | null {
     let best: Actor | null = null,
       bd = Infinity;
     const e = this.eye;
@@ -631,7 +636,7 @@ export class World {
       const s = e.z / (e.z - a.z),
         px = e.x + (a.x - e.x) * s - x,
         py = e.y + (a.y - e.y) * s - y,
-        k = a.doll && this.mode === 'vanlig' ? 0.06 : slack,
+        k = a.doll && this.mode !== 'lett' ? 0.06 : slack,
         d = Math.hypot(px / (a.rx * s + k), py / (a.ry * s + k));
       if (d >= 1) continue;
       // Who stands in front hides the others.
@@ -679,7 +684,7 @@ export class World {
   /** The rope just above somebody's hands that the sight rests on. Those that share it hang below each other: `who` is the uppermost. */
   private line(x: number, y: number): { who: Actor; x: number; y: number } | null {
     let best: { who: Actor; x: number; y: number } | null = null,
-      bd = this.mode === 'lett' ? 0.42 : 0.27;
+      bd = AIM[this.mode].rope;
     for (const a of this.actors) {
       if (!this.top(a) || this.behind(a)) continue;
       const p = this.at(x, y, a.z),
@@ -721,11 +726,11 @@ export class World {
     }
     if (a) {
       const p = this.at(x, y, a.z),
-        m = this.mode === 'lett' ? 0.8 : 0.35;
+        m = AIM[this.mode].mid;
       return [lerp(p[0], a.x, m), lerp(p[1], a.y, m), a.z, a.id, 0];
     }
     const l = this.line(x, y);
-    if (l) return [lerp(this.at(x, y, l.who.z)[0], l.x, this.mode === 'lett' ? 0.9 : 0.4), l.y, l.who.z, 0, l.who.id];
+    if (l) return [lerp(this.at(x, y, l.who.z)[0], l.x, AIM[this.mode].line), l.y, l.who.z, 0, l.who.id];
     for (const t of this.things)
       if (t.state === 'rest' || t.state === 'in') {
         const p = this.at(x, y, t.z);
@@ -765,7 +770,7 @@ export class World {
         to: 0,
         T: 0,
       };
-    const help = this.show > 0 || this.mode === 'lett' ? 1.1 : HELP;
+    const help = AIM[this.show > 0 ? 'lett' : this.mode].help;
     let best = Infinity,
       off = 0;
     const v = vow ? this.find(vow) : undefined;
@@ -1235,7 +1240,7 @@ export class World {
             th: this.dice.f(-0.05, 0.05),
             om: 0,
             drive:
-              kind === 'slenga' ? 0.3 : boss(kind) ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.act.n, 8) * 0.012),
+              kind === 'slenga' ? 0.3 : boss(kind) ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.deep, 8) * 0.012),
             tick: 0,
           };
     for (let i = 0; i < n; i++) {
@@ -1316,7 +1321,7 @@ export class World {
       chief = boss(kind);
     const hp = boss(kind)
       ? strength(kind, this.act.n, this.mode)
-      : c.hp + (this.act.n > 9 && c.hp > 1 && c.from < 9 ? 1 : 0) + (this.act.n > 14 ? 1 : 0);
+      : c.hp + (this.deep > 9 && c.hp > 1 && c.from < 9 ? 1 : 0) + (this.deep > 14 ? 1 : 0);
     const a: Actor = {
       id: this.ids++,
       kind,
@@ -1338,8 +1343,8 @@ export class World {
       pan:
         kind === 'klump' ||
         ((kind === 'lodden' || kind === 'slenga') &&
-          this.act.n > 5 &&
-          d.chance(Math.min(0.6, (this.act.n - 5) * 0.09) * (this.mode === 'lett' ? 0.5 : 1))),
+          this.deep > 5 &&
+          d.chance(Math.min(0.6, (this.deep - 5) * 0.09) * (this.mode === 'lett' ? 0.5 : 1))),
       umbrella: kind === 'dusk',
       bun: false,
       ko: false,
@@ -1418,11 +1423,15 @@ export class World {
   }
   /** How much quicker than in the first acts they are about the buns. */
   private get haste(): number {
-    return 1 + HASTE.each * Math.max(0, this.act.n - HASTE.from);
+    return 1 + HASTE.each * Math.max(0, this.deep - HASTE.from);
+  }
+  /** How far on it is, as they feel it who have to stand up to it. */
+  private get deep(): number {
+    return depth(this.act.n, this.mode);
   }
   /** How fast they come on. It never stops rising: every run ends some time. */
   pace(a: Actor): number {
-    const n = this.act.n,
+    const n = this.deep,
       late = (k: number): number => Math.max(0, n - k);
     return (
       CAST[a.kind].pace *
@@ -1546,7 +1555,7 @@ export class World {
       }
     if (this.actors.length < 7) {
       const l = a.x > 0 ? 0 : 4;
-      this.enter('prikk', LANES[l]! + this.dice.f(-0.1, 0.1), this.act.n > 5 ? 2 : 1, 0);
+      this.enter('prikk', LANES[l]! + this.dice.f(-0.1, 0.1), this.deep > 5 ? 2 : 1, 0);
     }
   }
 
@@ -1854,7 +1863,7 @@ export class World {
           dz = (a.boss ? 0.2 : 0.95) - a.z,
           d = Math.hypot(dx, dz),
           v =
-            (a.boss ? 0.8 : (1.75 + Math.min(0.8, this.act.n * 0.06)) * this.haste) *
+            (a.boss ? 0.8 : (1.75 + Math.min(0.8, this.deep * 0.06)) * this.haste) *
             (this.mode === 'lett' ? 0.72 : 1) *
             lerp(1, this.dazed(a), 0.6);
         a.y = a.foot;
@@ -2305,7 +2314,7 @@ export class World {
     if (this.mult > 1) this.ev({ t: 'streak', mult: 1 });
     this.streak = 0;
     this.good = false;
-    if (this.mode === 'vanlig' && this.shows) this.applause = Math.max(0, this.applause - SIGH);
+    if (this.mode !== 'lett' && this.shows) this.applause = Math.max(0, this.applause - SIGH);
     if (!this.lobby) this.tally.missed++;
     this.ev({ t: 'miss' });
     // The nearest ones think that was very funny.

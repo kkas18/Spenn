@@ -32,18 +32,17 @@ import {
 } from '../src/sim/goals';
 import { Dice } from '../src/core/math';
 import { noPerks, PERK_IDS, PERKS } from '../src/sim/perks';
-import type { Mode, PerkId } from '../src/sim/types';
+import { Mode, MODES, PerkId } from '../src/sim/types';
 import { CAST, ENSEMBLE, TROUPE } from '../src/actors/cast';
 import type { Creature } from '../src/actors/models';
 import { noTally, World } from '../src/sim/world';
 import { HANDS, play } from './bot';
 import { done, is, it, same } from './check';
 /** The challenge of the day, the missions and the medals. */
-const MODES: Mode[] = ['vanlig', 'lett'],
-  after = (day: number, n: number): number => {
-    const d = asDate(day);
-    return today(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
-  };
+const after = (day: number, n: number): number => {
+  const d = asDate(day);
+  return today(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+};
 const DAYS = Array.from({ length: 800 }, (_, i) => after(20261020, i));
 
 // ------------------------------------------------------------ the challenge of the day

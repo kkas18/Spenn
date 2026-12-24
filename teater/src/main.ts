@@ -13,7 +13,7 @@ import { cloths, Done, earned, FeatId, mark, missions, nearest, owed, reach } fr
 import { isTreat } from './sim/perks';
 import type { Ev, Mode, Offer, PerkId, Shot } from './sim/types';
 import { Snapshot, World } from './sim/world';
-import { Best, face, met, read, Runs, Saved, turn, waits, write } from './store';
+import { Best, face, met, read, Runs, Saved, tough, turn, unlock, waits, write } from './store';
 import {
   bossHint,
   clothName,
@@ -50,6 +50,9 @@ const host = (window as unknown as { SpennHost?: Host }).SpennHost;
 type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'fallen' | 'over';
 /** Whoever has reached this act before knows how it is done: the first acts lose no time. */
 const KNOWN = 6;
+/** A run that ends in one of the first acts was a short one, and one that gets here has been far. */
+const EARLY = 3,
+  FAR = 10;
 interface Finger {
   x: number;
   y: number;
@@ -164,6 +167,10 @@ class Game {
         goOn: () => this.start(true),
         anew: () => this.start(false),
         mode: (m) => this.setMode(m),
+        other: (m) => {
+          this.saved.mode = m;
+          this.again();
+        },
         resume: () => this.pause(false),
         again: () => this.again(),
         menu: () => this.toMenu(),
@@ -332,7 +339,7 @@ class Game {
     } else {
       this.wd = day ? World.of(d, s.mode) : new World(Math.floor(Math.random() * 1e9) + 1, s.mode);
       // Whoever has been this far before need not be shown the ropes again. (The show of the day is the same for everybody.)
-      this.wd.brisk = !day && s.best[s.mode].act >= KNOWN;
+      this.wd.brisk = !day && (s.mode === 'vrien' || s.best[s.mode].act >= KNOWN);
       this.wd.no = s.plays;
     }
     if (this.state === 'over') this.won = { done: [], feats: [], cloth: null };
@@ -438,6 +445,7 @@ class Game {
     this.visit();
     this.reap(true);
     this.note(false);
+    if (isBoss(n) && this.wd.mode !== 'lett' && unlock(this.saved)) this.ui.opened('vrien');
     write(this.saved);
     this.later(0.15, () => this.ui.card(t('clear'), sub, 1850, 'gold'));
     this.later(0.7, () => this.ui.playing(false));
@@ -581,7 +589,8 @@ class Game {
     this.park(null);
     this.visit();
     this.reap(true);
-    const near = nearest(this.saved.quests[wd.mode], wd)?.s ?? null;
+    const near = nearest(this.saved.quests[wd.mode], wd)?.s ?? null,
+      tip = this.tip();
     this.note(true);
     write(this.saved);
     this.ui.hint(null);
@@ -609,6 +618,7 @@ class Game {
         day: wd.day,
         ...this.won,
         near,
+        tip,
         run: wd,
       });
       if (rec) {
@@ -619,6 +629,24 @@ class Game {
       }
     };
     this.later(2.7, () => (this.hang() ? this.later(2.1, show) : show()));
+  }
+  /** Somebody whom another way of playing might suit better is told so, once: after a few runs in a row that were over early, or one that
+   *  went far. */
+  private tip(): Mode | null {
+    const s = this.saved,
+      w = this.wd,
+      n = w.act.n,
+      once = (m: Mode, ok: boolean): Mode | null => {
+        const k = `tip:${m}`;
+        if (!ok || s.best[m].act || s.seen.includes(k)) return null;
+        s.seen.push(k);
+        return m;
+      };
+    if (w.day || !w.kos) return null;
+    if (w.mode === 'lett') return once('vanlig', n >= FAR);
+    if (w.mode === 'vrien') return null;
+    s.brief = n <= EARLY ? s.brief + 1 : 0;
+    return once('lett', s.brief >= 3 && s.best.vanlig.act < KNOWN) ?? once('vrien', n >= FAR && tough(s));
   }
   private again(): void {
     const day = !!this.wd.day;

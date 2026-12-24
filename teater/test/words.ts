@@ -1,6 +1,6 @@
 import { done, is, it, same } from './check';
 Object.assign(globalThis, { matchMedia: undefined });
-import { fresh, mend, met, Saved, turn, waits } from '../src/store';
+import { fresh, mend, met, Saved, tough, turn, unlock, waits } from '../src/store';
 import { TROUPE } from '../src/actors/cast';
 import { CLOTHS, FEATS, newQuests, QUEST_IDS, QUESTS } from '../src/sim/goals';
 import { noPerks, PERK_IDS, PERKS } from '../src/sim/perks';
@@ -62,7 +62,7 @@ it('anything odd in what was saved is replaced', () => {
   );
   same(
     [m.mode, m.best.vanlig, m.best.lett, m.seen, m.plays],
-    ['vanlig', { score: 0, act: 999 }, { score: 0, act: 0 }, ['a', 'b'], 2],
+    ['vanlig', { score: 0, act: 999 }, { score: 0, act: 0 }, ['a', 'b', 'vrien'], 2],
     'the rest',
   );
 });
@@ -94,8 +94,8 @@ it('what is sound is kept, to the letter', () => {
   s.runs.vanlig = { ...s.runs.lett, mode: 'vanlig', act: 9, no: 10 };
   s.day = {
     on: 20261223,
-    best: { vanlig: { score: 900, act: 5 }, lett: { score: 0, act: 0 } },
-    runs: { vanlig: { ...s.runs.vanlig, no: 12, day: 20261223, seed: 20261223 }, lett: null },
+    best: { vanlig: { score: 900, act: 5 }, lett: { score: 0, act: 0 }, vrien: { score: 70, act: 2 } },
+    runs: { vanlig: { ...s.runs.vanlig, no: 12, day: 20261223, seed: 20261223 }, lett: null, vrien: null },
     days: 4,
     last: 20261223,
   };
@@ -143,10 +143,17 @@ it('what was saved by an earlier version is taken along, and the new things star
       plays: 9,
     },
     m = mend(JSON.parse(JSON.stringify(old)));
-  same([m.best, m.seen, m.plays], [old.best, old.seen, 9], 'what there was');
+  const none = { score: 0, act: 0 };
+  same([m.best, m.plays], [{ ...old.best, vrien: none }, 9], 'what there was');
+  // Whoever has been past the King finds the hard way open, and is told so.
+  same([m.seen, m.news, tough(m)], [['m:gele', 'vrien'], ['vrien'], true], 'the hard way');
+  const early = mend(JSON.parse(JSON.stringify({ ...old, best: { vanlig: { score: 5000, act: 5 } }, mode: 'vrien' })));
+  same([early.seen, early.news, early.mode, tough(early)], [['m:gele'], [], 'vanlig', false], 'not open yet');
+  is(unlock(early) && !unlock(early) && tough(early), 'opened once');
+  same(mend(JSON.parse(JSON.stringify({ ...early, mode: 'vrien' }))), { ...early, mode: 'vrien' }, 'and it stays open');
   same(
     m.runs,
-    { vanlig: { ...old.run, no: 0, day: 0, tally: noTally() }, lett: null },
+    { vanlig: { ...old.run, no: 0, day: 0, tally: noTally() }, lett: null, vrien: null },
     'the unfinished run, in its own place',
   );
   is(!('run' in m), 'and nowhere else');
@@ -156,7 +163,7 @@ it('what was saved by an earlier version is taken along, and the new things star
     6,
     'that of the day too',
   );
-  same([m.day, m.quests, m.won, m.off, m.cloth, m.news], [fresh().day, fresh().quests, {}, {}, 0, []], 'what is new');
+  same([m.day, m.quests, m.won, m.off, m.cloth, m.brief], [fresh().day, fresh().quests, {}, {}, 0, 0], 'what is new');
   // It was known who had been sent off, but not how many.
   const was = mend(JSON.parse(JSON.stringify({ ...old, cast: ['gele', 'gele', 'drage', 3] })));
   same([was.off, met(was, 'gele'), met(was, 'aria')], [{ gele: 1 }, true, false], 'one of each is what is certain');
@@ -213,7 +220,7 @@ it('nothing in the new parts can be made up or broken', () => {
     bestStreak: 1,
     time: 1,
   };
-  const nobody = { vanlig: null, lett: null },
+  const nobody = { vanlig: null, lett: null, vrien: null },
     day = (d: number) => ({ day: { on: 20261223, runs: { vanlig: { ...run, day: d } } } });
   same(bad({ runs: { vanlig: { ...run, day: 20261223 } } }).runs, nobody, 'a run of the day is no ordinary run');
   same(bad(day(0)).day.runs, nobody, 'nor the other way round');
@@ -231,8 +238,8 @@ it('a new day puts away the records and the unfinished run of the one before, an
   const s = fresh();
   s.day = {
     on: 20261222,
-    best: { vanlig: { score: 900, act: 5 }, lett: { score: 3, act: 1 } },
-    runs: { vanlig: {} as never, lett: {} as never },
+    best: { vanlig: { score: 900, act: 5 }, lett: { score: 3, act: 1 }, vrien: { score: 0, act: 0 } },
+    runs: { vanlig: {} as never, lett: {} as never, vrien: null },
     days: 4,
     last: 20261222,
   };
@@ -242,7 +249,7 @@ it('a new day puts away the records and the unfinished run of the one before, an
   turn(s, 20261223);
   same(
     [s.day.on, s.day.best, s.day.runs, s.day.days, s.day.last],
-    [20261223, fresh().day.best, { vanlig: null, lett: null }, 4, 20261222],
+    [20261223, fresh().day.best, { vanlig: null, lett: null, vrien: null }, 4, 20261222],
     'the day after',
   );
   same(JSON.stringify([s.best, s.quests, s.plays]), keep, 'the rest');

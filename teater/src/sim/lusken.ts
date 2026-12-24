@@ -36,6 +36,17 @@ const TIME = {
     speed: 1.5,
     lamp: [2.0, 2.0],
   },
+  vrien: {
+    stay: [0.6, 1.2],
+    creep: 1.2,
+    up: 1.5,
+    first: 1.4,
+    rest: 1.3,
+    burn: 0.7,
+    bare: 1.8,
+    speed: 3.1,
+    lamp: [1.4, 1.2],
+  },
 } as const;
 /** How far into the light he has to be before he feels it (of the lamp's own radius); how much of his speed the light leaves him,
  *  and how fast he cools off outside it; how long after he has got his shadow back it does nothing to him. */
@@ -127,7 +138,7 @@ function wrap(w: World, a: Actor): void {
   w.beam.r = T.lamp[half(a) ? 1 : 0] * 0.95 ** laps(w);
   [p.x, p.y] = nooks(w, a.x, a.y)[0]!;
   p.twins = [];
-  if ((half(a) || laps(w) > 0) && w.mode === 'vanlig')
+  if ((half(a) || laps(w) > 0) && w.mode !== 'lett')
     for (let i = half(a) ? 2 + Math.min(1, laps(w)) : 2; i > 0; i--) {
       const [tx, ty] = nooks(w, a.x, a.y, [{ x: p.x, y: p.y }, ...p.twins.map((q) => ({ x: q.tx, y: q.ty }))])[0]!;
       p.twins.push({ x: a.x, y: a.y, tx, ty, wait: stay(w), burn: 0, gone: 0 });

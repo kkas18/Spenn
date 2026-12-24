@@ -4,6 +4,17 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v9.8 – For barn og voksne: «Vrien»
+
+- **En ny måte å spille på: «Vrien».** Flere monstre om gangen, høyere tempo, tøffere sjefer, og
+  siktet hjelper deg mindre. Lyset kan gå og stormen kan komme alt i akt 2.
+- Den åpner seg når du slår Kong Rap i «Vanlig». Har du alt vært forbi ham, er den åpen med en gang.
+- **Egen rekord, egne oppdrag og egen dagens utfordring** for hver måte å spille på.
+- **Spillet foreslår en annen måte når den passer bedre:** «Lett» etter tre korte runder på rad,
+  «Vanlig» for den som er blitt flink i «Lett», og «Vrien» for den som kommer langt. Hvert forslag
+  kommer bare én gang.
+- Menyen har fått bedre plass på små skjermer og når telefonen ligger.
+
 ## v9.7 – Ekte fysikk, og oppdrag som passer deg
 
 ### Fysikk

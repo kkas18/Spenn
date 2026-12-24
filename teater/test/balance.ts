@@ -1,12 +1,13 @@
+import { MODES } from '../src/sim/types';
 import { HANDS, play } from './bot';
 /** Not a test: how far each kind of player gets, and how long the acts are.
- *  `balance.ts [runs] [vanlig|lett] [child|casual|keen]` */
+ *  `balance.ts [runs] [vanlig|lett|vrien] [child|casual|keen]` */
 const [, , count = '40', only, who] = process.argv,
   N = Number(count),
   t0 = Date.now();
 const q = (a: number[], p: number): number =>
   [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))]!;
-for (const mode of ['vanlig', 'lett'] as const)
+for (const mode of MODES)
   for (const [name, h] of Object.entries(HANDS)) {
     if ((only && only !== mode) || (who && who !== name)) continue;
     const runs = Array.from({ length: N }, (_, i) => play(i + 1, h, mode, 25)),

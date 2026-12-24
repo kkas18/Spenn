@@ -1,11 +1,25 @@
 import { CAST } from '../src/actors/cast';
 import type { Creature } from '../src/actors/models';
 import { Dice } from '../src/core/math';
-import { bossOf, canDare, Cue, isBoss, MOON, setOf, TOWER, twistOf, twists, write } from '../src/sim/director';
+import {
+  Act,
+  bossOf,
+  canDare,
+  Cue,
+  depth,
+  isBoss,
+  MOON,
+  setOf,
+  TOWER,
+  twistOf,
+  twists,
+  write,
+} from '../src/sim/director';
+import { boss, strength } from '../src/sim/bosses';
 import { LANES, ROWS } from '../src/sim/place';
 import { isTreat, PERK_IDS, PERKS, TREAT } from '../src/sim/perks';
 import { SHOW, SINGED } from '../src/sim/revue';
-import type { Actor, Ev, Food, Mode, Shot } from '../src/sim/types';
+import { Actor, Ev, Food, Mode, MODES, Shot } from '../src/sim/types';
 import { BACK, HILL, MASS, STEP, TOP, World } from '../src/sim/world';
 import { HANDS, play } from './bot';
 import { done, is, it, same } from './check';
@@ -13,7 +27,6 @@ import { at, Inside, run, seen, Sky, stage, trouble } from './stage';
 /** The rules of the play, without a picture. */
 const q = (a: number[], p: number): number =>
   [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))]!;
-const MODES: Mode[] = ['vanlig', 'lett'];
 
 it('every act up to 80 can be written, with those allowed on stage by then', () => {
   for (const m of MODES)
@@ -64,10 +77,11 @@ it('the same seed gives the same evening', () => {
   same([a.w.score, a.act, a.w.plate, a.acts], [b.w.score, b.act, b.w.plate, b.acts], 'two runs');
   is(play(43, HANDS.casual, 'vanlig', 6).w.score !== a.w.score, 'another seed gives another evening');
 });
-it('sixty runs: nobody gets lost or stuck, and the numbers stay where they belong', () => {
+it('seventy runs: nobody gets lost or stuck, and the numbers stay where they belong', () => {
   let most = 0;
   for (let s = 1; s <= 30; s++)
     for (const m of MODES) {
+      if (m === 'vrien' && s % 3 !== 1) continue;
       const r = play(s, s % 3 ? HANDS.casual : HANDS.keen, m, 13, (w) => {
         most = Math.max(most, w.actors.length);
         is(w.plate >= 0 && w.plate <= 7, `plate ${w.plate}`);
@@ -112,13 +126,19 @@ it('it is hard enough, and not too hard', () => {
     casual = far('casual', 'vanlig', 0.5),
     low = far('casual', 'vanlig', 0.1),
     small = far('child', 'lett', 0.5),
-    least = far('child', 'lett', 0.1);
-  console.log(`      acts reached: child ${child}, casual ${low}–${casual}, child in Lett ${least}–${small}`);
+    least = far('child', 'lett', 0.1),
+    hard = far('casual', 'vrien', 0.5),
+    good = far('keen', 'vrien', 0.5);
+  console.log(
+    `      acts reached: child ${child}, casual ${low}–${casual}, child in Lett ${least}–${small}; in Vrien casual ${hard}, keen ${good}`,
+  );
   is(child >= 2 && child <= 7, `a child in Vanlig gets to act ${child}`);
   is(casual >= 7 && casual <= 20, `somebody casual gets to act ${casual}`);
   is(low >= 3, `one in ten casual ones only gets to act ${low}`);
   is(small >= 9, `a child in Lett gets to act ${small}`);
   is(least >= 5, `one in ten children in Lett only gets to act ${least}`);
+  is(hard >= 3 && hard <= 9 && hard < casual, `somebody casual in Vrien gets to act ${hard}`);
+  is(good >= 9 && good <= 20, `somebody keen in Vrien gets to act ${good}`);
 });
 it('what is saved can be taken up again', () => {
   const r = play(5, HANDS.casual, 'vanlig', 4),
@@ -239,6 +259,57 @@ const dummy = (): { w: World; a: Actor } => {
   return { w, a: a[0]! };
 };
 const nobody = (): [number, number] => [-2.4, 3.2];
+it('Vrien: the same cast as in Vanlig, but more of them, sooner, faster and tougher; and the sight helps less', () => {
+  const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / l.length;
+  let more = 0;
+  for (let n = 1; n <= 40; n++) {
+    is(depth(n, 'vrien') - n > (n > 1 ? depth(n - 1, 'vrien') - n + 1 : 1), `act ${n} is as act ${depth(n, 'vrien')}`);
+    same([depth(n, 'vanlig'), depth(n, 'lett')], [n, n], 'only there');
+    const l = (['vanlig', 'vrien'] as const).map((m) =>
+        Array.from({ length: 24 }, (_, s) => write(n, new Dice(s * 31 + n), m, [], false, true)),
+      ),
+      [a, b] = l as [Act[], Act[]],
+      count = (x: Act[]): number => mean(x.map((q) => q.cues.length)),
+      wait = (x: Act[]): number => mean(x.flatMap((q) => q.cues.slice(1).map((c) => c.gap)));
+    is(b[0]!.cap >= a[0]!.cap, `act ${n}: ${a[0]!.cap}, ${b[0]!.cap} at a time`);
+    more += b[0]!.cap - a[0]!.cap;
+    is(isBoss(n) || count(b) > count(a), `act ${n}: ${count(a)}, ${count(b)} of them`);
+    is(wait(b) <= wait(a) + 0.02, `act ${n}: every ${wait(a).toFixed(2)}, ${wait(b).toFixed(2)} s`);
+    for (const c of b.flatMap((q) => q.cues)) is(boss(c.kind) || CAST[c.kind].from <= n, `${c.kind} in act ${n}`);
+    if (isBoss(n)) is(strength(bossOf(n), n, 'vrien') > strength(bossOf(n), n, 'vanlig'), `${bossOf(n)} in act ${n}`);
+  }
+  is(more >= 15, `only ${more} more at a time in forty acts`);
+  // The lamps go out and the wind blows from the first evening on, one of each before the King.
+  for (let s = 1; s <= 30; s++) {
+    same(
+      [1, 3, 5].map((n) => twistOf(n, s, 'vrien')),
+      [null, null, null],
+      'nothing wrong',
+    );
+    same([2, 4].map((n) => twistOf(n, s, 'vrien')).sort(), ['dark', 'storm'], 'one of each');
+    same(
+      [2, 4].map((n) => twistOf(n, s, 'vanlig')),
+      [null, null],
+      'not in Vanlig',
+    );
+    for (let n = 6; n <= 40; n++) same(twistOf(n, s, 'vrien'), twistOf(n, s, 'vanlig'), `later on the same: act ${n}`);
+  }
+  const near = (m: Mode): number => {
+    const { w, a } = stage([['lodden', 0, 5, 0]], m);
+    a[0]!.z = 0;
+    let x = 0;
+    while (w.pick(x, a[0]!.y)) x += 0.01;
+    return x - a[0]!.rx;
+  };
+  const [lett, vanlig, vrien] = (['lett', 'vanlig', 'vrien'] as const).map(near) as [number, number, number];
+  is(lett > vanlig + 0.2 && vanlig > vrien + 0.05 && vrien > 0.1, `beside it: ${lett}, ${vanlig}, ${vrien}`);
+  const fast = (m: Mode): number => {
+    const { w, a } = stage([['lodden', 0, 5, 0]], m);
+    w.act.n = 4;
+    return w.pace(a[0]!);
+  };
+  is(fast('vrien') > fast('vanlig') * 1.15 && fast('vanlig') > fast('lett') * 1.3, 'how fast they come');
+});
 it('a hit loads the sling at once; after a miss one waits, and pulling in vain says so', () => {
   const { w, a } = dummy();
   [w.aim.x, w.aim.y] = seen(w, a);
@@ -981,7 +1052,7 @@ it('lightning goes for a saucepan, one second after the hair has risen, and othe
 });
 it('who dares gets half as many again, double points, and a bun if none is lost; and only for the one act', () => {
   for (const m of MODES)
-    for (let n = 1; n <= 30; n++) same(canDare(n, m), m === 'vanlig' && n >= 4 && !isBoss(n), `${m}, act ${n}`);
+    for (let n = 1; n <= 30; n++) same(canDare(n, m), m !== 'lett' && n >= 4 && !isBoss(n), `${m}, act ${n}`);
   for (const n of [4, 6, 9, 13])
     for (let s = 1; s <= 12; s++) {
       const w = new World(s),

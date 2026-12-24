@@ -15,14 +15,18 @@ vanlige Spenn-appen. Den rører verken appen, rekordene eller innstillingene der
   om nett og har bare lov til å vibrere.
 - **I nettleseren:** se «Kjøre fra kildekoden».
 
-| | Vanlig | Lett |
-|---|---|---|
-| Skyte | dra hvor som helst, sikt og slipp | trykk på monsteret |
-| Boller | 3 | 5 |
-| Tempo | øker for hver akt | roligere hele veien |
-| Strømbrudd og storm | fra akt 6, eller når du våger | aldri |
-| Våge mer for større premie | fra akt 4 | nei |
-| Pause | dobbelttrykk eller Tilbake | to fingre eller Tilbake |
+| | Lett | Vanlig | Vrien |
+|---|---|---|---|
+| For | de minste | alle | dem som vil ha mer motstand; åpner seg når Kong Rap er slått i Vanlig |
+| Skyte | trykk på monsteret | dra hvor som helst, sikt og slipp | som i Vanlig, men siktet hjelper mindre |
+| Boller | 5 | 3 | 3 |
+| Tempo | roligere hele veien | øker for hver akt | begynner der akt 3 er i Vanlig, og øker fortere |
+| Strømbrudd og storm | aldri | fra akt 6, eller når du våger | fra akt 2, eller når du våger |
+| Våge mer for større premie | nei | fra akt 4 | fra akt 4 |
+| Pause | to fingre eller Tilbake | dobbelttrykk eller Tilbake | dobbelttrykk eller Tilbake |
+
+Hver måte å spille på har egen rekord, egne oppdrag og en egen runde som venter. Går det for fort
+tre ganger på rad, eller kommer du langt, foreslår resultatsiden en annen måte, og bare én gang.
 
 Du trenger bare å sikte på monsteret slik du ser det. Maten finner selv riktig dybde, og de
 som henger foran, er ikke i veien. Treff lenger bak gir flere poeng.

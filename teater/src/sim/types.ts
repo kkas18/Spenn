@@ -5,7 +5,8 @@ import type { Creature } from '../actors/models';
  *  stage, the floor is y 0, the slingshot stands at z 7 and the monsters come
  *  down in three rows further in, with painted scenery between them. */
 export type Food = 'tomat' | 'cherry' | 'pai' | 'iskrem' | 'melon' | 'chili' | 'rakett' | 'gull';
-export type Mode = 'vanlig' | 'lett';
+export type Mode = 'vanlig' | 'lett' | 'vrien';
+export const MODES: readonly Mode[] = ['vanlig', 'lett', 'vrien'];
 /** What can go wrong with an act: the lamps go out, there is a storm, or nothing weighs anything. */
 export type Twist = 'dark' | 'storm' | 'moon';
 

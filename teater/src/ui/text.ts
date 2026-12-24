@@ -3,7 +3,7 @@ import type { SetName } from '../gfx/sets';
 import { asDate } from '../sim/day';
 import { FEAT, FeatId, QuestId } from '../sim/goals';
 import type { Boss } from '../sim/plot';
-import type { Label, Offer, Twist } from '../sim/types';
+import type { Label, Mode, Offer, Twist } from '../sim/types';
 
 /** Everything that is written, in Norwegian and English. */
 export type Lang = 'no' | 'en';
@@ -26,6 +26,15 @@ const W = {
   normal: ['Vanlig', 'Normal'],
   easy: ['Lett', 'Easy'],
   easyWhy: ['For de minste: trykk på monsteret, så flyr maten', 'For the little ones: tap a monster to throw'],
+  tough: ['Vrien', 'Tough'],
+  toughWhy: ['Alt går fortere, og siktet hjelper deg mindre', 'Everything is faster, and your aim gets less help'],
+  toughShut: ['Slå Kong Rap i Vanlig, så åpner Vrien seg', 'Beat King Burp in Normal to open Tough'],
+  toughNew: ['Ny måte å spille på', 'A new way to play'],
+  tipEasy: ['Gikk det litt fort?', 'Was that a bit fast?'],
+  tipNormal: ['Dette kan du! Vil du sikte selv?', 'You have got this! Want to aim yourself?'],
+  tipTough: ['Vil du ha mer motstand?', 'Want more of a fight?'],
+  tryIt: ['Prøv {m}', 'Try {m}'],
+  ways: ['Måte å spille på', 'Way to play'],
   best: ['Rekord', 'Best'],
   act: ['Akt {n}', 'Act {n}'],
   score: ['Poeng', 'Score'],
@@ -103,6 +112,10 @@ const W = {
     'Dra ned hvor som helst på skjermen og slipp. Maten flyr dit siktet peker.',
     'Pull down anywhere on the screen and let go. The food flies where the sight points.',
   ],
+  how12: [
+    'Lett er for de minste. Vrien åpner seg når du har slått Kong Rap i Vanlig. Hver måte å spille på har egen rekord og egne oppdrag.',
+    'Easy is for the little ones. Tough opens when you have beaten King Burp in Normal. Each way to play has its own record and its own missions.',
+  ],
   how2: [
     'Monstre som når gulvet, løper etter bollene. Treff dem før de er ute av scenen, så kommer bollen tilbake.',
     'Monsters that reach the floor go for the buns. Hit them before they leave the stage and the bun comes back.',
@@ -167,8 +180,8 @@ const W = {
     'You have three missions at a time, each for one run. They bring new curtains for the theatre.',
   ],
   how9: [
-    'Fra akt 6 kan det bli strømbrudd eller storm, og langt ute i forestillingen blir alt vektløst. Det røde skiltet mellom aktene gjør neste akt vanskeligere, med dobbel poengsum.',
-    'From act 6 there may be a blackout or a storm, and far into the show everything turns weightless. The red sign between the acts makes the next one harder, for double points.',
+    'Fra akt 6 (i Vrien fra akt 2) kan det bli strømbrudd eller storm, og langt ute i forestillingen blir alt vektløst. Det røde skiltet mellom aktene gjør neste akt vanskeligere, med dobbel poengsum.',
+    'From act 6 (in Tough from act 2) there may be a blackout or a storm, and far into the show everything turns weightless. The red sign between the acts makes the next one harder, for double points.',
   ],
   how11: [
     'De bakerste monstrene er lengst unna og gir flest poeng. Hva hver figur kan, og hva du kan gjøre med det, står under Prestasjoner, på siden Ensemblet.',
@@ -194,6 +207,9 @@ export type Key = keyof typeof W;
 export const KEYS = Object.keys(W) as Key[];
 export const t = (k: Key, o: Record<string, string | number> = {}): string =>
   W[k][lang === 'no' ? 0 : 1].replace(/\{(\w+)\}/g, (_, q: string) => String(o[q] ?? ''));
+
+/** What a way of playing is called. */
+export const modeName = (m: Mode): string => t(m === 'lett' ? 'easy' : m === 'vrien' ? 'tough' : 'normal');
 
 const LABEL: Record<Label, [string, string]> = {
   far: ['Langskudd!', 'Long shot!'],

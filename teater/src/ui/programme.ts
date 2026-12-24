@@ -3,6 +3,7 @@ import { HELP_LEVEL, kit, LEAD_LEVEL } from '../sim/day';
 import { debut } from '../sim/director';
 import { CLOTHS, cloths, counts, FeatId, FEATS, missions, part, QUESTS, Slot, STARS, stars } from '../sim/goals';
 import { boss } from '../sim/plot';
+import type { Mode } from '../sim/types';
 import type { World } from '../sim/world';
 import { face, met, Saved, waits } from '../store';
 import { PERK_COLOUR } from '../view/icons';
@@ -13,6 +14,7 @@ import {
   featHow,
   featName,
   Key,
+  modeName,
   num,
   perkName,
   perkText,
@@ -58,6 +60,12 @@ export const got = (pic: HTMLElement, small: string, text: string): HTMLElement 
 export const sheet = (cls: string, on: Kid[], foot: Kid[] = []): HTMLElement =>
   h('div', cls, h('div', 'scroll', ...on), foot.length ? h('div', 'stack', ...foot) : null);
 
+/** Which way of playing something is about, unless it is the ordinary one. */
+export const only = (m: Mode, before = ''): HTMLElement | null =>
+  m === 'vanlig' && !before
+    ? null
+    : h('p', 'eyebrow', [before, m === 'vanlig' ? '' : modeName(m)].filter(Boolean).join(' · '));
+
 export function missionsPage(s: Saved, b: Press, hang: (i: number) => void, close: () => void): HTMLElement {
   const n = missions(Object.values(s.quests)),
     have = cloths(n),
@@ -87,6 +95,7 @@ export function missionsPage(s: Saved, b: Press, hang: (i: number) => void, clos
   return sheet(
     'goals',
     [
+      only(s.mode),
       h('h2', '', t('quests')),
       h('p', 'lead', t('questsWhy')),
       ...s.quests[s.mode].slots.map((q) => task(q, null)),
@@ -255,6 +264,7 @@ export function posterPage(
     'goals day',
     [
       bill,
+      only(s.mode),
       h('h2', '', t('day')),
       h('p', 'lead', t('dayWhy')),
       h('div', 'kit', h('small', '', t('dayKit')), thing(k.lead, LEAD_LEVEL), thing(k.help, HELP_LEVEL)),

@@ -27,6 +27,9 @@ export const SHADOW =
 /** What a puppeteer holds a puppet by. */
 export const CROSS =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#4a0d1c" stroke-width="1.600" stroke-linejoin="round"><path d="M4 11v9M20 11v9M12 12v9.500" stroke-width="1.300"/><path d="M10.200 1.800h3.600v11h-3.600z" fill="#e9a95c"/><path d="M1.800 7.600h20.400v3.800H1.800z" fill="#ffd79a"/><circle cx="4" cy="20.500" r="1.900" fill="#e2493f"/><circle cx="20" cy="20.500" r="1.900" fill="#e2493f"/><circle cx="12" cy="21" r="1.900" fill="#e2493f"/></g></svg>';
+/** On what is not open yet. */
+export const LOCK =
+  '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.600 11V7.800a4.400 4.400 0 0 1 8.800 0V11" fill="none" stroke="#f0c9a8" stroke-width="2.600" stroke-linecap="round"/><rect x="4.400" y="10.400" width="15.200" height="11" rx="2.800" fill="#ffc247"/><path d="M12 14.800v2.600" stroke="#4a0d1c" stroke-width="2.600" stroke-linecap="round"/></svg>';
 export const FINGER =
   '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M19 4a5 5 0 015 5v15l12 3.500c4 1.200 6 4 5.500 8L39.500 47c-.8 4.500-4 7-8.500 7h-7c-3.500 0-6-1.300-8-4L6 36c-1.700-2.300-1.400-5 .6-6.500 2-1.500 4.400-1.200 6.200.6L14 31.400V9a5 5 0 015-5z" fill="#fff6e6" stroke="#4a0d1c" stroke-width="3" stroke-linejoin="round"/></svg>';
 const TICK =

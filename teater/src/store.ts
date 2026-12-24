@@ -2,7 +2,7 @@ import { Member, TROUPE } from './actors/cast';
 import type { Look } from './gfx/quality';
 import { isDay } from './sim/day';
 import { CLOTHS, cloths, FeatId, FEATS, fill, missions, newQuests, QUEST_IDS, Quests, Sent, SLOTS } from './sim/goals';
-import type { Mode } from './sim/types';
+import { Mode, MODES } from './sim/types';
 import { noTally, Snapshot, Tally } from './sim/world';
 import type { Lang } from './ui/text';
 
@@ -46,13 +46,15 @@ export interface Saved {
   /** Which curtain hangs there. */ cloth: number;
   /** What nobody has looked at yet: medals, curtains (c1, c2 ...) and new faces (m:pysen ...). */ news: string[];
   /** How much this phone was found to manage. */ look: Look | null;
+  /** So many ordinary runs one after the other have been over early. */ brief: number;
 }
-const KEY = 'spenn.teater.v1',
-  MODES = ['vanlig', 'lett'] as const;
+const KEY = 'spenn.teater.v1';
 /** The phone's own app knows how large its owner likes the print. */
 const phone = globalThis as { SpennHost?: { scale?(): number } };
-const none = (): Record<Mode, Best> => ({ vanlig: { score: 0, act: 0 }, lett: { score: 0, act: 0 } }),
-  noRuns = (): Runs => ({ vanlig: null, lett: null });
+/** One of something for each way of playing. */
+const each = <T>(f: () => T): Record<Mode, T> => ({ vanlig: f(), lett: f(), vrien: f() }),
+  none = (): Record<Mode, Best> => each(() => ({ score: 0, act: 0 })),
+  noRuns = (): Runs => each(() => null);
 /** A run worth going on with: one that has come further than the first act. */
 export const waits = (r: Snapshot | null): Snapshot | null => (r && r.act > 1 ? r : null);
 export const fresh = (): Saved => ({
@@ -73,13 +75,23 @@ export const fresh = (): Saved => ({
   seen: [],
   plays: 0,
   day: { on: 0, best: none(), runs: noRuns(), days: 0, last: 0 },
-  quests: { vanlig: newQuests(), lett: newQuests() },
+  quests: each(newQuests),
   won: {},
   off: {},
   cloth: 0,
   news: [],
   look: null,
+  brief: 0,
 });
+/** Is the hard way open? It is from the first time the King is beaten in the ordinary one. */
+export const tough = (s: Saved): boolean => s.seen.includes('vrien');
+/** Opens it. Says whether that is news. */
+export function unlock(s: Saved): boolean {
+  if (tough(s)) return false;
+  s.seen.push('vrien');
+  s.news.push('vrien');
+  return true;
+}
 /** How somebody one has met is noted in `seen` and `news`. */
 export const face = (m: Member): string => `m:${m}`;
 export const met = (s: Saved, m: Member): boolean => s.seen.includes(face(m)) || !!s.off[m];
@@ -106,7 +118,7 @@ function run(x: unknown): Snapshot | null {
     r &&
     typeof r === 'object' &&
     r.v === 1 &&
-    (r.mode === 'vanlig' || r.mode === 'lett') &&
+    MODES.includes(r.mode) &&
     Number.isInteger(r.act) &&
     r.act >= 1 &&
     r.act < 1000 &&
@@ -195,12 +207,12 @@ export function mend(x: unknown): Saved {
     buzz: bool(o.buzz, true),
     gfx: one(o.gfx, ['auto', 'low', 'mid', 'high'] as const, 'auto'),
   };
-  d.mode = one(s.mode, MODES, 'vanlig');
   d.best = best(s.best);
   d.seen = list(s.seen)
     .filter((q): q is string => typeof q === 'string')
     .slice(0, 120);
   d.plays = int(s.plays);
+  d.brief = int(s.brief, 99);
   d.runs = runs(s.runs, obj(x).run, 0);
   const y = obj(s.day),
     on = isDay(y.on) ? y.on : 0;
@@ -227,10 +239,15 @@ export function mend(x: unknown): Saved {
       (q): q is string =>
         typeof q === 'string' &&
         (q in d.won ||
+          (q === 'vrien' && tough(d)) ||
           (/^c\d$/.test(q) && Number(q[1]) < cloths(missions(Object.values(d.quests)))) ||
           TROUPE.some((m) => q === face(m) && met(d, m))),
     )
     .slice(0, 40);
+  // (Whoever had been past the King before there was a hard way finds it open.)
+  if (d.best.vanlig.act > 5) unlock(d);
+  d.mode = one(s.mode, MODES, 'vanlig');
+  if (d.mode === 'vrien' && !tough(d)) d.mode = 'vanlig';
   const l = obj(s.look),
     tier = one(l.tier, ['low', 'mid', 'high'] as const, null as never);
   if (typeof l.gpu === 'string' && tier)

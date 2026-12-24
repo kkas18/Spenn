@@ -15,6 +15,7 @@ import type { World } from './world';
 const TIME = {
   vanlig: { first: 1.1, rest: 0.8, down: 1.3, up: 2.1, hang: 5.6 },
   lett: { first: 2.4, rest: 2.6, down: 2.6, up: 3.4, hang: 9 },
+  vrien: { first: 0.9, rest: 0.6, down: 1.2, up: 1.8, hang: 5 },
 };
 /** How much of him goes each time he hangs there before he gets himself up; how high the dolls hang; how fast he walks. */
 const SHARE = 0.5,
@@ -67,7 +68,7 @@ export function snorre(w: World, a: Actor, h: number, still: boolean): void {
       // One at a time; two when half of him is gone (not in Lett).
       const at = l.filter((o) => o.doll!.job !== 'hang'),
         idle = l.filter((o) => o.doll!.job === 'hang'),
-        most = w.mode === 'vanlig' && a.hp <= a.max / 2 ? PAIR : 1;
+        most = w.mode !== 'lett' && a.hp <= a.max / 2 ? PAIR : 1;
       if (at.length) p.x = at.reduce((s, o) => s + o.x, 0) / at.length;
       if (at.length >= most || at.some((o) => o.doll!.job === 'come') || !idle.length || (p.T -= h) > 0 || w.plate <= 0)
         return;

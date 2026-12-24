@@ -2,12 +2,12 @@ import { kit, today } from '../sim/day';
 import type { Done, FeatId, Slot } from '../sim/goals';
 import type { Mode } from '../sim/types';
 import type { World } from '../sim/world';
-import { Best, Saved, Settings, waits } from '../store';
+import { Best, Saved, Settings, tough, waits } from '../store';
 import { PERK_COLOUR } from '../view/icons';
-import { CROSS, CROWN, featPic, FINGER, GEAR, h, perkPic, poster, questPic, sample, SHADOW, svg } from './dom';
+import { CROSS, CROWN, featPic, FINGER, GEAR, h, LOCK, perkPic, poster, questPic, sample, SHADOW, svg } from './dom';
 import type { Member } from '../actors/cast';
-import { castPage, featsPage, got, missionsPage, posterPage, Press, sheet, task } from './programme';
-import { clothName, dayName, featName, Key, num, questText, t } from './text';
+import { castPage, featsPage, got, missionsPage, only, posterPage, Press, sheet, task } from './programme';
+import { clothName, dayName, featName, Key, modeName, num, questText, t } from './text';
 
 export interface Result {
   score: number;
@@ -22,6 +22,7 @@ export interface Result {
   feats: FeatId[];
   cloth: number | null;
   /** The mission that was nearest to being done, as it stood. */ near: Slot | null;
+  /** Another way of playing that might suit better. */ tip: Mode | null;
   run: World;
 }
 export interface Acts {
@@ -29,6 +30,7 @@ export interface Acts {
   goOn(): void;
   /** Another run, though one is waiting. */ anew(): void;
   mode(m: Mode): void;
+  /** Another run, in another way. */ other(m: Mode): void;
   resume(): void;
   again(): void;
   menu(): void;
@@ -45,7 +47,8 @@ export interface Acts {
 const News = {
   cloth: (k: string): boolean => /^c\d$/.test(k),
   face: (k: string): boolean => k.startsWith('m:'),
-  feat: (k: string): boolean => !News.cloth(k) && !News.face(k),
+  mode: (k: string): boolean => k === 'vrien',
+  feat: (k: string): boolean => !News.cloth(k) && !News.face(k) && !News.mode(k),
 };
 /** Everything on the screen that is print rather than play. */
 export class UI {
@@ -119,18 +122,31 @@ export class UI {
     this.tap(b, f);
     return b;
   }
-  private seg<T>(items: [T, string][], now: T, f: (v: T) => void, name: string): HTMLElement {
+  /** One of several. `shut`: what happens instead with those that cannot be had yet. */
+  private seg<T>(
+    items: [T, string][],
+    now: T,
+    f: (v: T) => void,
+    name: string,
+    shut: (v: T) => (() => void) | null = () => null,
+  ): HTMLElement {
     const g = h('div', 'seg');
     g.setAttribute('role', 'radiogroup');
     g.setAttribute('aria-label', name);
     for (const [v, s] of items) {
-      const b = h('button', '', s);
+      const b = h('button', '', s),
+        no = shut(v);
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(v === now));
-      this.tap(b, () => {
-        for (const q of g.children) q.setAttribute('aria-checked', String(q === b));
-        f(v);
-      });
+      if (no) {
+        b.setAttribute('aria-disabled', 'true');
+        b.prepend(svg(LOCK));
+        this.tap(b, no);
+      } else
+        this.tap(b, () => {
+          for (const q of g.children) q.setAttribute('aria-checked', String(q === b));
+          f(v);
+        });
       g.append(b);
     }
     return g;
@@ -247,6 +263,10 @@ export class UI {
   won(id: FeatId): void {
     this.tell(featPic(id), t('featNew'), featName(id), true);
   }
+  /** There is another way of playing now. */
+  opened(m: Mode): void {
+    this.tell(featPic('king'), t('toughNew'), modeName(m), true);
+  }
   private tell(pic: HTMLElement, small: string, text: string, medal: boolean): void {
     const e = h('div', 'toast', pic, h('div', '', h('small', '', small), h('b', '', text)));
     e.setAttribute('role', 'status');
@@ -285,7 +305,8 @@ export class UI {
   hangs(on: boolean): void {
     if (on !== this.hung) this.menuEl.classList.toggle('hung', (this.hung = on));
   }
-  menu(on: boolean): void {
+  /** `why`: what stands below what to do, in place of what usually does. */
+  menu(on: boolean, why?: Key): void {
     const M = this.menuEl,
       s = this.saved,
       m = s.mode,
@@ -309,9 +330,10 @@ export class UI {
         'div',
         'prompt',
         h('p', '', t(run ? (m === 'lett' ? 'onEasy' : 'on') : m === 'lett' ? 'startEasy' : 'start')),
-        m === 'lett' ? h('small', '', t('easyWhy')) : null,
+        (why ??= m === 'lett' ? 'easyWhy' : m === 'vrien' ? 'toughWhy' : undefined) ? h('small', '', t(why)) : null,
       ),
     );
+    M.querySelector('.prompt small')?.setAttribute('role', 'status');
     const lead = kit(s.day.on).lead,
       d = this.ticket('day', () => this.acts.poster());
     d.classList.add('daily');
@@ -334,21 +356,18 @@ export class UI {
       count = (k: (typeof News)[keyof typeof News]): number => s.news.filter(k).length;
     nook('left', featPic('sharp'), 'quests', count(News.cloth), () => this.missions());
     nook('right', featPic('first'), 'feats', count(News.feat), () => this.feats());
-    M.append(
-      h(
-        'div',
-        'modes',
-        this.seg<Mode>(
-          [
-            ['vanlig', t('normal')],
-            ['lett', t('easy')],
-          ],
-          m,
-          (x) => this.acts.mode(x),
-          t('normal'),
-        ),
-      ),
+    const modes = this.seg<Mode>(
+      (['lett', 'vanlig', 'vrien'] as const).map((x) => [x, modeName(x)]),
+      m,
+      (x) => {
+        s.news = s.news.filter((k) => k !== x);
+        this.acts.mode(x);
+      },
+      t('ways'),
+      (x) => (x === 'vrien' && !tough(s) ? () => this.menu(true, 'toughShut') : null),
     );
+    if (s.news.some(News.mode)) modes.lastElementChild!.append(h('b', 'dot'));
+    M.append(h('div', 'modes', modes));
   }
 
   private still(): HTMLElement {
@@ -488,7 +507,7 @@ export class UI {
       sheet(
         '',
         [
-          w.day ? h('p', 'eyebrow', t('day')) : null,
+          only(w.mode, w.day ? t('day') : ''),
           h('h2', '', t('pause')),
           h('p', 'lead', `${t('act', { n: w.act.n })} · ${num(w.score)}`),
           ...this.saved.quests[w.mode].slots.map((s) => task(s, w)),
@@ -514,7 +533,7 @@ export class UI {
         sheet(
           'end',
           [
-            r.day ? h('p', 'eyebrow', `${t('day')} · ${dayName(r.day, true)}`) : null,
+            only(r.run.mode, r.day ? `${t('day')} · ${dayName(r.day, true)}` : ''),
             h('h2', '', t('over')),
             h('p', 'lead', t('overWhy', { n: r.act })),
             h('div', 'total', num(r.score)),
@@ -525,12 +544,19 @@ export class UI {
             ...r.feats.map((id) => got(featPic(id), t('featNew'), featName(id))),
             ...r.done.map((d) => got(questPic(d.id), t('questDone'), questText(d.id, d.goal))),
             r.cloth !== null ? got(sample(r.cloth), t('clothNew'), clothName(r.cloth)) : null,
+            r.tip ? this.tip(r.tip) : null,
             r.near ? h('div', 'near', h('small', '', t('questNear')), task(r.near, r.run)) : null,
           ],
           [this.ticket('again', () => this.acts.again(), true), this.ticket('menu', () => this.acts.menu())],
         ),
       true,
     );
+  }
+  /** Another way of playing might suit whoever plays better. */
+  private tip(m: Mode): HTMLElement {
+    const b = h('button', 'try', t('tryIt', { m: modeName(m) }));
+    this.tap(b, () => this.acts.other(m));
+    return h('div', 'tip', h('p', '', t(m === 'lett' ? 'tipEasy' : m === 'vrien' ? 'tipTough' : 'tipNormal')), b);
   }
   settings(): void {
     this.page(() => {
@@ -574,9 +600,9 @@ export class UI {
         h(
           'ul',
           'fine',
-          ...(['how1', 'how10', 'how8', 'how2', 'how11', 'how3', 'how4', 'how9', 'how5', 'how6', 'how7'] as const).map(
-            (k) => h('li', '', t(k)),
-          ),
+          ...(
+            ['how1', 'how10', 'how8', 'how2', 'how11', 'how3', 'how4', 'how12', 'how9', 'how5', 'how6', 'how7'] as const
+          ).map((k) => h('li', '', t(k))),
         ),
       );
       const cr = h(

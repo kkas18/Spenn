@@ -38,11 +38,17 @@ export const setOf = (n: number): 'natt' | 'skog' | 'slott' | 'hav' | 'godteri' 
 };
 
 /** From this act on it can happen that nothing weighs anything. In Lett nothing else ever goes wrong. */
-export const MOON: Record<Mode, number> = { vanlig: 16, lett: 8 };
+export const MOON: Record<Mode, number> = { vanlig: 16, lett: 8, vrien: 16 };
+/** The hard way (Vrien) begins where act three is, and rises faster: as much, as many and as fast as in an act further on. Who comes on
+ *  when is the same. */
+const AHEAD = { by: 1.5, each: 1.15 };
+/** How far on it is, as those feel it who have to stand up to it. */
+export const depth = (n: number, mode: Mode): number => (mode === 'vrien' ? AHEAD.by + AHEAD.each * n : n);
+
 /** From act six on something goes wrong twice between two bosses: the lamps go out once, and once there is a storm; and later on nothing
- *  weighs anything in place of one of them. */
+ *  weighs anything in place of one of them. (In Vrien from the second act on.) */
 export function twistOf(n: number, seed: number, mode: Mode): Twist | null {
-  if (n < 6 || isBoss(n)) return null;
+  if (n < (mode === 'vrien' ? 2 : 6) || isBoss(n)) return null;
   const five = Math.floor(n / 5),
     d = new Dice(seed * 613 + five * 9973),
     dark = d.chance(0.5),
@@ -50,8 +56,8 @@ export function twistOf(n: number, seed: number, mode: Mode): Twist | null {
     a = d.i(2),
     b = d.i(2),
     // As long as there are new ones to meet they take turns: one act brings somebody, and in the next something goes wrong.
-    one = five === 2 ? 2 : five === 1 ? 1 : 1 + a,
-    two = five === 2 ? 4 : five === 1 ? 3 : 3 + b,
+    one = five === 2 || !five ? 2 : five === 1 ? 1 : 1 + a,
+    two = five === 2 || !five ? 4 : five === 1 ? 3 : 3 + b,
     moon = n >= MOON[mode];
   if (mode === 'lett') return moon && k === (five === 1 ? two : one) ? 'moon' : null;
   // (The first time it comes at once.)
@@ -63,7 +69,7 @@ export function twistOf(n: number, seed: number, mode: Mode): Twist | null {
  *  (An extra sign was too much: measured, those who always dared then got further than those who never did.) */
 export const DARE = { more: 0.5, cap: 2 };
 /** Can one dare to have it harder in this act? Not before one knows the play, not when a boss comes, and never in Lett. */
-export const canDare = (n: number, mode: Mode): boolean => mode === 'vanlig' && n >= 4 && !isBoss(n);
+export const canDare = (n: number, mode: Mode): boolean => mode !== 'lett' && n >= 4 && !isBoss(n);
 /** What is wrong with an act: what the evening brings, and one thing more for those who dare. */
 export function twists(n: number, seed: number, mode: Mode, dared = false): Twist[] {
   const own = twistOf(n, seed, mode);
@@ -149,10 +155,14 @@ const LATE = { from: 14, cap: 3, gap: 0.96 };
 
 /** How much of the waiting in the first acts is left for somebody who knows them. */
 const BRISK = 0.5;
+/** So many more come on in the first acts of Vrien. */
+const FULLER = 0.2;
 export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = [], dared = false, brisk = false): Act {
   const easy = mode === 'lett',
-    late = Math.max(0, n - LATE.from),
-    cap = Math.min((easy ? 5 : 11) + Math.min(3, Math.floor(late / LATE.cap)), (easy ? 2 : 4) + Math.floor(n / 2));
+    hard = mode === 'vrien',
+    deep = depth(n, mode),
+    late = Math.max(0, deep - LATE.from),
+    cap = Math.min((easy ? 5 : 11) + Math.min(3, Math.floor(late / LATE.cap)), (easy ? 2 : 4) + Math.floor(deep / 2));
   const cue = (kind: Creature, gap: number, lane: number, row: number, k = 1): Cue => {
     const peek = row > 2,
       r = Math.min(row, 2);
@@ -177,8 +187,9 @@ export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = 
   const pool = (Object.keys(COST) as Creature[]).filter((k) => CAST[k].from <= n);
   /** Those who dare get more of them, in between the others. */
   const act = (cues: Cue[], boss: boolean, pinata: boolean): Act => {
-    if (dared)
-      for (let i = Math.ceil(cues.length * DARE.more); i > 0; i--) {
+    const more = (dared ? DARE.more : 0) + (hard && FIRST[n] ? FULLER : 0);
+    if (more)
+      for (let i = Math.ceil(cues.length * more); i > 0; i--) {
         const at = 1 + d.i(cues.length - 1),
           k = d.pick(pool);
         cues.splice(at, 0, cue(k, cues[at]!.gap * 0.5, d.i(5), row(k)));
@@ -187,7 +198,7 @@ export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = 
   };
   if (FIRST[n])
     return act(
-      FIRST[n]!.map(([k, g, l, r, m]) => cue(k, g * (brisk ? BRISK : 1.2), l, r, m)),
+      FIRST[n]!.map(([k, g, l, r, m]) => cue(k, g * (brisk || hard ? BRISK : 1.2), l, r, m)),
       false,
       n >= 2,
     );
@@ -202,16 +213,16 @@ export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = 
       cues.push(
         cue(
           d.pick(n > 5 ? (['lodden', 'prikk', 'flaks', 'dusk'] as const) : (['lodden', 'prikk', 'flaks'] as const)),
-          easy ? 7.5 : (i ? Math.max(2.2, 4.8 - n * 0.11) : 6) * (alone ? 1.6 : 1),
+          easy ? 7.5 : (i ? Math.max(2.2, 4.8 - deep * 0.11) : 6) * (alone ? 1.6 : 1),
           d.pick([0, 4]),
           i % 2,
           alone ? 1 + (n > 20 ? i % 2 : 0) : i % 2 ? 1 : 3,
         ),
       );
-    return { ...act(cues, true, false), ...(easy ? {} : { cap: Math.min(cap, 4 + Math.floor(n / 10)) }) };
+    return { ...act(cues, true, false), ...(easy ? {} : { cap: Math.min(cap, 4 + Math.floor(deep / 10)) }) };
   }
-  let left = 11 + n * 2.6 + Math.max(0, n - 6) * 1.2;
-  const gap = Math.max(0.34, 1.9 - n * 0.135) * LATE.gap ** late,
+  let left = 11 + deep * 2.6 + Math.max(0, deep - 6) * 1.2;
+  const gap = Math.max(0.34, 1.9 - deep * 0.135) * LATE.gap ** late,
     tower = (g: number): Cue => ({ ...cue('lodden', g, d.pick([0, 4]), 1), tower: true });
   let was: Creature | null = null,
     lane = 2,

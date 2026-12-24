@@ -1,6 +1,6 @@
 import { Dice } from '../src/core/math';
 import { canDare } from '../src/sim/director';
-import type { Actor, Ev } from '../src/sim/types';
+import type { Actor, Ev, Mode } from '../src/sim/types';
 import { shut } from '../src/sim/floor';
 import { tie } from '../src/sim/place';
 import { EYE, FOOD, World } from '../src/sim/world';
@@ -214,7 +214,7 @@ export interface Played {
 export function play(
   seed: number,
   hand: Hand,
-  mode: 'vanlig' | 'lett' = 'vanlig',
+  mode: Mode = 'vanlig',
   max = 30,
   watch?: (w: World, e: Ev[]) => void,
   w = new World(seed, mode),

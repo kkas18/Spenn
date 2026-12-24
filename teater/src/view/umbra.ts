@@ -145,7 +145,7 @@ export class UmbraView {
   constructor(scene: THREE.Object3D, wd: World, size: number) {
     this.real = new Wraith(scene, size);
     this.masked = laps(wd) > 0;
-    if (wd.mode === 'vanlig')
+    if (wd.mode !== 'lett')
       for (const [kind, k] of GUISE)
         this.twins.push(this.masked ? new Wraith(scene, size, kind, k) : new Wraith(scene, size));
     this.ring = new THREE.Mesh(

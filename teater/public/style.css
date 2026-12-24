@@ -687,7 +687,7 @@ p {
 /* On each side of the slingshot: what there is to go for. */
 .nook {
   position: absolute;
-  bottom: 9.6%;
+  bottom: max(9.6%, 4.4rem);
   width: max-content;
   display: grid;
   justify-items: center;
@@ -750,6 +750,26 @@ p {
 .seg button[aria-checked='true'] {
   background: linear-gradient(#ffdc7a, var(--gold-low));
   color: var(--ink);
+}
+/* Not open yet. */
+.seg button[aria-disabled='true'] {
+  color: #c59a83;
+}
+.seg .lock {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: -0.3rem 0.32rem -0.16rem -0.3rem;
+}
+.modes button {
+  position: relative;
+  padding-inline: 1.05rem;
+}
+.modes .dot {
+  top: -0.3rem;
+  right: 0.35rem;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0;
 }
 
 /* ---- medals: the game's own figures in enamel, with a frame of gold (img/tegn.webp) */
@@ -909,6 +929,7 @@ p {
 }
 .page .lead {
   text-align: center;
+  text-wrap: balance;
   color: var(--ink-soft);
   margin-bottom: 0.8rem;
 }
@@ -1060,6 +1081,34 @@ p {
   padding: 0.5rem 0.8rem 0.3rem;
   border-radius: 0.7rem;
   background: #4a0d1c12;
+}
+/* Another way of playing, for whom this one is too fast or too slow. */
+.tip {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.5rem;
+  padding: 0.45rem 0.5rem 0.45rem 0.85rem;
+  border-radius: 0.7rem;
+  background: #ffc24740;
+}
+.tip p {
+  flex: 1;
+  font-weight: 800;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+.try {
+  flex: none;
+  min-height: 48px;
+  padding: 0.5rem 1.05rem 0.58rem;
+  border-radius: 2rem;
+  background: linear-gradient(#ffdc7a, var(--gold-low));
+  color: var(--ink);
+  font-family: Gluten;
+  font-weight: 800;
+  font-size: 1.05rem;
+  line-height: 1;
 }
 .near > small {
   font-weight: 900;
@@ -1797,6 +1846,9 @@ input[type='range']::-moz-range-thumb {
   .modes {
     bottom: 0.35rem;
   }
+  .nook {
+    bottom: max(9.6%, 3.9rem);
+  }
   .modes .seg {
     padding: 0.2rem;
   }
@@ -1825,6 +1877,15 @@ input[type='range']::-moz-range-thumb {
   }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .nook {
+    bottom: 0.55rem;
+  }
+  .nook.left {
+    left: max(0.6rem, calc(50% - 17.4rem));
+  }
+  .nook.right {
+    right: max(0.5rem, calc(50% - 17.4rem));
+  }
   .page {
     width: min(100%, 34rem);
   }
