@@ -23,8 +23,8 @@ export const BRIDGE = {
 };
 /** Where a rope is tied: in the flies, if nothing else is said. */
 export const tie = (R: { top?: number }): number => R.top ?? TOP;
-/** How hard food is pulled down on its way. */
-export const SHOT_G = 20;
+/** One and the same gravity for all of it: what flies, what falls and what swings. */
+export const G = 20;
 /** The painted sky, and the hill that hides the floor behind it. */
 export const BACK = -7.5,
   HILL = -2.95;

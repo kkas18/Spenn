@@ -3,3 +3,5 @@ dist/
 dist-link/
 art/__pycache__/
 out/
+# scratch copies of tests while they run
+test/*.tmp.*

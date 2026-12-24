@@ -17,7 +17,7 @@ import { WALL } from '../gfx/boxes';
 import { Stage } from '../gfx/stage';
 import type { Actor, Ev, Food, Rope, Scenery } from '../sim/types';
 import { SHOW } from '../sim/revue';
-import { BACK, PLATE, TOP, World } from '../sim/world';
+import { BACK, MASS, PLATE, TOP, World } from '../sim/world';
 import type { Popups } from '../ui/popups';
 import { beaten, label, shout, t as T } from '../ui/text';
 import { ActorView, air, knot, Sight } from './actor';
@@ -514,7 +514,7 @@ export class Theatre {
         const col = rv ? rv.u.uCol.value : new THREE.Color('#d9b27a'),
           p = V(e.x, e.y, e.z + 0.15),
           D = DISH[e.food];
-        if (rv) rv.u.uC.value.set(e.x, e.y, e.z - 0.03);
+        rv?.cut(e.x, e.y);
         e.ids.forEach((id, i) => {
           const a = at(id);
           if (a) this.actors.get(id)?.cut(i ? 0.4 : clamp(e.y - a.y - a.ry - 0.42 * a.size, 0.14, 1.2), col);
@@ -547,6 +547,13 @@ export class Theatre {
         if (!a || !b) return;
         const s = Math.sign(b.x - a.x) || 1,
           p = V(e.x, e.y, e.z + 0.35);
+        if (a.ko && b.ko) {
+          // Two that fall, or one that lands on another: it cannot get any worse for them.
+          snd.play('thud', { x: e.x, gain: 0.12 + 0.4 * e.k, rate: 1.15, gap: 90 });
+          if (e.k > 0.4) bits.puff(p, 2, '#fff4de', 0.14, 1.2);
+          for (const o of [a, b]) if (o.phase === 'down') this.actors.get(o.id)?.landed(9 * e.k);
+          break;
+        }
         this.actors.get(a.id)?.bumped(-s, e.k);
         this.actors.get(b.id)?.bumped(s, e.k);
         snd.play('thud', { x: e.x, gain: 0.22 + 0.45 * e.k, rate: 1.2, gap: 110 });
@@ -571,27 +578,29 @@ export class Theatre {
         }
         const boss = a.boss && a.kind !== 'lusken',
           big = boss || a.kind === 'klump',
-          k = clamp(e.hard / 14) * (big ? 1.6 : 1);
+          // What it hits the floor with: its speed, and its weight.
+          k = clamp((e.hard / 14) * Math.min(1.8, MASS[a.kind] ** 0.5));
+        this.actors.get(a.id)?.landed(e.hard);
         if (e.hard > 3) {
           bits.dust(
             v.set(a.x, 0, a.z + 0.25),
             a.rx,
-            big ? 6 : 3,
-            boss ? 0.46 : big ? 0.32 : 0.2,
-            boss ? 5 : big ? 3.6 : 2.6,
+            big ? 6 : Math.round(1 + 4 * k),
+            boss ? 0.46 : big ? 0.32 : 0.12 + 0.14 * k,
+            boss ? 5 : big ? 3.6 : 1.6 + 2 * k,
           );
-          snd.play(big ? 'breach' : 'thud', { x: a.x, gain: 0.35 + 0.5 * k, rate: big ? 0.8 : 1 });
+          snd.play(big && e.hard > 6 ? 'breach' : 'thud', { x: a.x, gain: 0.2 + 0.65 * k, rate: big ? 0.8 : 1 });
           eye.bang(k * 0.45);
           if (big) {
-            this.plate.jolt(6);
-            this.shakeSet(boss ? 1.6 : 0.8);
+            this.plate.jolt(6 * k);
+            this.shakeSet((boss ? 1.6 : 0.8) * k);
             if (boss) {
               this.hold(0.09);
               snd.play(a.kind === 'kong' ? 'metal' : 'wood', { gain: 0.6, rate: 0.6 });
             }
           }
           this.buzz(big ? 45 : 12);
-        } else snd.play('thud', { x: a.x, gain: 0.3 });
+        } else snd.play('thud', { x: a.x, gain: 0.08 + 0.4 * k, gap: 90 });
         break;
       }
       case 'exit': {
@@ -744,6 +753,18 @@ export class Theatre {
         snd.make('cheer', { gain: 0.45, gap: 900 });
         stage.please(0.5);
         this.drag(0.22, 0.45);
+        break;
+      }
+      case 'gift': {
+        // Out of the dark of the house, over the lamps.
+        const x = fx.f(-1.6, 1.6);
+        this.plate.returnFrom(x, -0.6, 5.4, () => {
+          snd.make('pop', { gain: 0.7 });
+          snd.make('ding', { gain: 0.6 });
+          this.word(v.set(0, 1.7, 1.2), T('gift'), 350);
+          bits.confetti(v.set(0, 1, 1.4), d.set(0, 1, 0.3), 16, 4, 0.8);
+        });
+        snd.make('cheer', { gain: 0.6, gap: 300 });
         break;
       }
       case 'bun':
@@ -1286,14 +1307,17 @@ export class Theatre {
       if (th.kind === 'gong') snd.play('metal', { x: e.x, gain: 0.6 });
     }
     if (e.what === 'land') {
-      bits.dust(p, 0.3, 4, 0.22, 3);
+      const k = e.k ?? 1;
+      if (k > 0.15) bits.dust(p, 0.3, Math.round(1 + 4 * k), 0.12 + 0.12 * k, 1 + 2.4 * k);
       if (th.kind === 'sekk') {
-        snd.play('breach', { x: e.x, gain: 0.9 });
-        eye.bang(0.4);
-        bits.crumbs(p, 18, ['#e8cf96', '#d9b873'], 1, 0.045);
-      } else {
-        snd.play('clank', { x: e.x, gain: 0.8 });
-        snd.play('metal', { x: e.x, gain: 0.35 });
+        snd.play('breach', { x: e.x, gain: 0.9 * k });
+        eye.bang(0.4 * k);
+        if (k > 0.5) bits.crumbs(p, 18, ['#e8cf96', '#d9b873'], 1, 0.045);
+      } else if (th.kind === 'lue') snd.play('thud', { x: e.x, gain: 0.2 });
+      else {
+        // (A saucepan rattles: every time a little less.)
+        snd.play('clank', { x: e.x, gain: 0.15 + 0.7 * k, gap: 40 });
+        snd.play('metal', { x: e.x, gain: 0.4 * k, gap: 40 });
       }
     }
     if (e.what === 'break') {
@@ -1432,8 +1456,8 @@ export class Theatre {
             q.set(
               v.set(R.ax + ox * 0.96, TOP + 2.5, a.z),
               V(a.x + cs * ox - sn * oy, a.y + sn * ox + cs * oy, a.z + 0.05),
-              0,
               wdt,
+              26,
             );
           }
         } else {
@@ -1448,14 +1472,22 @@ export class Theatre {
           ) {
             rv!.mesh.userData.low = y;
             rv!.mesh.userData.by = a.id;
-            rv!.set(v.set(R.ax, TOP + 2.2, a.z - 0.03), V(a.x - sn * end, y, a.z - 0.03), R.om - wd.wind * 3.2, wdt);
+            rv!.set(
+              v.set(R.ax, TOP + 2.2, a.z - 0.03),
+              V(a.x - sn * end, y, a.z - 0.03),
+              wdt,
+              8 * MASS[a.kind] ** 0.6,
+              wd.wind * 5,
+            );
           }
         }
       }
     }
     for (const [R, rv] of this.ropes)
       if (!seen.has(R)) {
-        rv.letGo();
+        // (Whoever is knocked off tugs at it before letting go.)
+        const by = wd.actors.find((a) => a.id === (rv.mesh.userData.by as number));
+        rv.letGo(3.4, by && by.phase === 'fall' ? by.vx * 0.7 : 0);
         this.oldRopes.push(rv);
         const tw = rv.mesh.userData.twin as RopeView | undefined;
         if (tw) {

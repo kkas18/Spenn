@@ -51,6 +51,7 @@ const W = {
   wipe: ['Tørk av med fingeren!', 'Wipe it off with your finger!'],
   fresh: ['Ny på scenen', 'New on stage'],
   stolen: ['Stjålet!', 'Stolen!'],
+  gift: ['Fra fansen!', 'From the fans!'],
   dareYes: ['Du våger!', 'You dare!'],
   dareWhat: ['Flere monstre, doble poeng.', 'More monsters, double points.'],
   darePrize: ['Mist ingen boller, få én til.', 'Lose no bun, win one more.'],
@@ -350,10 +351,10 @@ const PERK: Record<Offer, { name: [string, string]; text: (l: number) => [string
   bun: { name: ['Nybakt bolle', 'Fresh bun'], text: () => ['Én bolle mer på fatet', 'One more bun on the stand'] },
   fans: {
     name: ['Fansen', 'The fans'],
-    text: () => [
-      'Applausen stiger raskere, så showtime kommer før',
-      'The applause grows faster, so showtime comes sooner',
-    ],
+    text: (l) =>
+      l === 1
+        ? ['Showtime kommer før, og gir en tapt bolle tilbake', 'Showtime comes sooner, and brings back a lost bun']
+        : ['Showtime kommer enda før', 'Showtime comes sooner still'],
   },
   nose: {
     name: ['Lure tomater', 'Clever tomatoes'],

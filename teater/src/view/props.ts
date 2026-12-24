@@ -311,21 +311,17 @@ export class ThingView {
     } else if (t.kind === 'pinata') {
       this.mesh.rotation.z = -t.angle * 0.8 + Math.sin(this.t * 1.7) * 0.12 + s * 0.08;
       this.body.scale.setScalar(1.15 + 0.25 * this.glow * Math.sin(this.t * 40));
-      this.rope!.set(v.set(t.x * 0.98, 12, t.z - 0.05), w.set(t.x, t.y + 0.55, t.z - 0.05), t.vx, dt);
+      this.rope!.set(v.set(t.x * 0.98, 12, t.z - 0.05), w.set(t.x, t.y + 0.55, t.z - 0.05), dt);
     } else if (t.kind === 'sekk') {
       const hung = t.state === 'rest' && t.r > 0;
       if (hung) {
         const a = Math.sin(this.t * 0.9 + t.x) * 0.02 + s * 0.05 + party * Math.sin(this.t * 9) * 0.1;
         this.mesh.rotation.z = a;
         this.mesh.position.x += Math.sin(a) * -1.2;
-        this.rope!.set(v.set(t.x, 12, t.z - 0.05), w.set(this.mesh.position.x, t.y + 0.55, t.z - 0.05), 0, dt);
+        this.rope!.set(v.set(t.x, 12, t.z - 0.05), w.set(this.mesh.position.x, t.y + 0.55, t.z - 0.05), dt, 14);
       } else if (!this.rope!.loose) this.rope!.letGo();
-      this.mesh.rotation.z = hung ? this.mesh.rotation.z : t.angle * 0.2;
-    } else
-      this.mesh.rotation.z =
-        t.state === 'rest'
-          ? damp(this.mesh.rotation.z, Math.round(this.mesh.rotation.z / TAU) * TAU + 0.12, 8, dt)
-          : t.angle;
+      if (!hung) this.mesh.rotation.z = t.angle;
+    } else this.mesh.rotation.z = t.angle;
     if (this.rope?.loose) {
       this.rope.update(dt);
       if (this.rope.gone) this.rope.mesh.visible = false;

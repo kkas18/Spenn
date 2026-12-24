@@ -32,7 +32,10 @@ export const CALM = [1, 0.84, 0.71];
 /** How far the cream splashes, how far the cold goes (metres), and for how long they are frozen (seconds). */
 export const SPLASH = [0, 1.4, 1.75, 2.1],
   FROST = [0, 1.3, 1.7, 2.2],
-  ICY = [0, 3.4, 4.0, 4.6];
+  ICY = [0, 3.4, 4.0, 4.6],
+  /** Ice that breaks takes the ice beside it along: so far off (metres). */ CRACK = 1.5;
+/** For how long a monster full of chilli flies about, for each level (seconds; first without the upgrade). */
+export const HEAT = [1.1, 2.3, 2.9, 3.5];
 /** How far food bounces on to somebody else (metres). */
 export const REACH = 2.2;
 export const PERK_IDS = Object.keys(PERKS) as PerkId[];

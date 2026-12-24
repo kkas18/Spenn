@@ -107,6 +107,7 @@ it('what is sound is kept, to the letter', () => {
     ],
     done: { kos: 3, score: 1, far: 2 },
     far: 9,
+    most: { king: 0, streak: 8 },
   };
   s.won = { first: 20261220, nose: 20261223 };
   s.off = { lodden: 120, gele: 3, tower: 1 };

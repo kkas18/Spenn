@@ -146,14 +146,16 @@ function runs(x: unknown, old: unknown, day: number): Runs {
 }
 /** The three missions; any that cannot be right is replaced by another. */
 function quests(x: unknown, plays: number): Quests {
-  const q: Quests = { slots: [], done: {}, far: 0 },
+  const q: Quests = { slots: [], done: {}, far: 0, most: {} },
     o = obj(x),
-    d = obj(o.done);
+    d = obj(o.done),
+    most = obj(o.most);
   if (!Array.isArray(o.slots)) return newQuests();
   q.far = int(o.far, 999);
   for (const id of QUEST_IDS) {
     const k = int(d[id], 1e6);
     if (k) q.done[id] = k;
+    if (id in most) q.most[id] = int(most[id], 1e7);
   }
   for (const y of o.slots.slice(0, SLOTS)) {
     const s = obj(y),

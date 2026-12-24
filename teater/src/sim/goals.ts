@@ -48,30 +48,50 @@ export interface Quests {
   slots: Slot[];
   done: Partial<Record<QuestId, number>>;
   far: number;
+  /** The most there has been in one run of the kinds that once were too much. */ most: Partial<
+    Record<QuestId, number>
+  >;
 }
 export const SLOTS = 3;
-/** After so many runs another one is given instead, unless it is nearly done. */
+/** After so many runs another one is given instead: sooner if it is far off (less than so much of it), and later if it is nearly done. */
 export const STALE = 6,
+  SOON = 3,
+  FAR_OFF = 0.4,
+  LATE = 10,
   NEARLY = 0.7;
+const patience = (s: Slot): number => (s.top < s.goal * FAR_OFF ? SOON : s.top < s.goal * NEARLY ? STALE : LATE);
+/** What was too much comes back later, and then it asks for so much more than there has been. */
+export const STRIDE = 1.25;
 
 export const goalOf = (id: QuestId, done: number): number => {
   const g: readonly number[] = QUESTS[id].goals;
   return g[Math.min(done, g.length - 1)]!;
 };
+/** A number one can remember: 18, 45, 130, 2400. */
+const plain = (n: number): number => {
+  const k = n < 20 ? 1 : n < 100 ? 5 : 10 ** (Math.floor(Math.log10(n)) - 1);
+  return Math.ceil(n / k) * k;
+};
+/** What is asked for next: the next step, or as far as somebody can get who has had to give up on this once. */
+const next = (q: Quests, id: QuestId): number => {
+  const step = goalOf(id, q.done[id] ?? 0),
+    had = q.most[id];
+  return had === undefined ? step : Math.min(step, plain(Math.max(had + 1, had * STRIDE)));
+};
 const slot = (q: Quests, id: QuestId, from: number): Slot => ({
   id,
-  goal: goalOf(id, q.done[id] ?? 0),
+  goal: next(q, id),
   top: 0,
   runs: 0,
   from,
 });
 /** The first three are the same for everybody, and can be done in the first run or two. */
 export function newQuests(): Quests {
-  const q: Quests = { slots: [], done: {}, far: 0 };
+  const q: Quests = { slots: [], done: {}, far: 0, most: {} };
   q.slots = (['kos', 'mouth', 'act'] as const).map((id) => slot(q, id, 0));
   return q;
 }
-/** Another one: never one that is there already or was there just now, never three of the same nature, and not the King before one has met him. */
+/** Another one: never one that is there already or was there just now, never three of the same nature, and not the King before one has met him (nor again, if he was too much, before he has been beaten). */
 export function deal(q: Quests, from: number, roll: () => number = Math.random, not?: QuestId): Slot {
   const held = q.slots.map((s) => s.id),
     skill = held.filter((id) => QUESTS[id].skill).length,
@@ -80,7 +100,7 @@ export function deal(q: Quests, from: number, roll: () => number = Math.random, 
     (id) =>
       id !== not &&
       !held.includes(id) &&
-      (id !== 'king' || q.far >= 5) &&
+      (id !== 'king' || q.far >= (q.most.king === 0 ? 6 : 5)) &&
       (QUESTS[id].skill ? skill < SLOTS - 1 : both < SLOTS - 1),
   );
   return slot(q, pool[Math.min(pool.length - 1, Math.floor(roll() * pool.length))]!, from);
@@ -101,8 +121,10 @@ export function reach(q: Quests, w: World, roll?: () => number): Done[] {
   const out: Done[] = [];
   for (let i = 0; i < q.slots.length; i++) {
     const s = q.slots[i]!;
-    if (!counts(s, w) || QUESTS[s.id].now(w) < s.goal) continue;
+    const now = QUESTS[s.id].now(w);
+    if (!counts(s, w) || now < s.goal) continue;
     out.push({ id: s.id, goal: s.goal });
+    if (s.id in q.most) q.most[s.id] = now;
     q.done[s.id] = (q.done[s.id] ?? 0) + 1;
     q.slots.splice(i, 1);
     q.slots.splice(i, 0, deal(q, w.no + 1, roll, s.id));
@@ -116,7 +138,10 @@ export function mark(q: Quests, w: World, ended: boolean, roll?: () => number): 
     const s = q.slots[i]!;
     if (!counts(s, w)) continue;
     s.top = Math.min(s.goal - 1, Math.max(s.top, QUESTS[s.id].now(w)));
-    if (ended && ++s.runs >= STALE && s.top < s.goal * NEARLY) {
+    if (!ended || !w.kos) continue; // a run in which nobody was hit was no try
+    s.runs++;
+    if (s.runs >= patience(s)) {
+      q.most[s.id] = s.top;
       q.slots.splice(i, 1);
       q.slots.splice(i, 0, deal(q, w.no + 1, roll, s.id));
     }

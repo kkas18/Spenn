@@ -148,7 +148,7 @@ export class Title {
           .add(l.b.position)
           .multiplyScalar(this.k)
           .add(this.group.position);
-        r.set(V((l.rest.x + sx * 0.9) * this.k, 12.5 + d * 3, this.z), v.clone(), l.swing.v * 0.1, dt);
+        r.set(V((l.rest.x + sx * 0.9) * this.k, 12.5 + d * 3, this.z), v.clone(), dt);
       });
     });
     this.at.forEach((b, i) => {
@@ -520,7 +520,7 @@ export class Sign {
     this.ropes.forEach((r, k) => {
       const sx = (k ? 1 : -1) * (Sign.W / 2 - 0.55);
       v.set(sx, Sign.H / 2 - 0.1, -0.07).applyMatrix4(this.group.matrixWorld);
-      r.set(V(sx * 0.97 * Sign.k, 13 + d * 6, 1.93), v.clone(), this.swing.v * 0.08, dt);
+      r.set(V(sx * 0.97 * Sign.k, 13 + d * 6, 1.93), v.clone(), dt);
     });
   }
   dispose(): void {
@@ -699,7 +699,7 @@ export class Dare {
     this.ropes.forEach((r, k) => {
       const sx = (k ? 1 : -1) * (Sign.W / 2 - 0.95);
       v.set(sx, Dare.H / 2 - 0.1, -0.07).applyMatrix4(this.group.matrixWorld);
-      r.set(V(sx * 0.97 * Sign.k, 13 + d * 6, 1.9), v.clone(), this.swing.v * 0.08, dt);
+      r.set(V(sx * 0.97 * Sign.k, 13 + d * 6, 1.9), v.clone(), dt);
     });
   }
   dispose(): void {

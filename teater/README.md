@@ -68,7 +68,7 @@ brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og 
 
 | Mappe | Innhold |
 |---|---|
-| `src/sim/` | Reglene: tau, kast, vekt, akter og vrier, monstrenes oppførsel, sjefene (`kong.ts`, `snorre.ts`, `lusken.ts`), oppgraderinger, dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
+| `src/sim/` | Reglene: tau, kast, vekt og fall (`body.ts`: lovene for det som faller, spretter og ruller), akter og vrier, monstrenes oppførsel, sjefene (`kong.ts`, `snorre.ts`, `lusken.ts`), oppgraderinger, dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
 | `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet, dukkeførerens bod og skyggen |
 | `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), lyset (`light.ts`), uværet, kulissene i malte lag, søl, røyk og kameraet |
 | `src/actors/` | Hvem som er hvem, og hvordan ansikt, armer og bein beveger seg |

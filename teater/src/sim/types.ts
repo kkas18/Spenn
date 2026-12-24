@@ -177,14 +177,14 @@ export interface Actor {
   /** Tumbling through the air, and which way it faces (0 to the house). */
   angle: number;
   spin: number;
+  /** Seconds since it first touched the floor on its way down (0: it has not). */ floor: number;
   yaw: number;
   frozen: number;
   hot: number;
-  /** Its number in the chain, how many it has taken with it by itself, and
-   *  how often it was hit on the way down. */
+  /** Its number in the chain, and how often it was hit on the way down. */
   chain: number;
-  took: number;
   air: number;
+  /** Who stood it when it ran into him: he is not hit again before they have been apart (0: nobody). */ met: number;
   /** Seconds since it was last hit; seconds it has been aimed at. */
   hurt: number;
   aimed: number;
@@ -197,7 +197,7 @@ export interface Actor {
   side: 1 | -1;
   /** In a hurry to get on: how far down it comes before it takes its time (0: no hurry). */
   rush: number;
-  /** Its rope is gone, and it has not quite understood yet: so long it hangs in the air. */
+  /** Its rope is gone, and it has not quite understood yet: so long it looks at what is left of it. */
   gape: number;
   /** Knocked off: into whom it flies, and how long until it is there (0: nobody). */
   to: number;
@@ -251,9 +251,12 @@ export interface Thing {
   vy: number;
   vz: number;
   r: number;
+  /** Half its width and height. */ rx: number;
+  ry: number;
   hp: number;
   state: 'rest' | 'fall' | 'gone' | 'in';
   t: number;
+  /** Seconds since it first touched the floor. */ floor: number;
   spin: number;
   angle: number;
 }
@@ -333,6 +336,7 @@ export type Ev =
   | { t: 'stolen'; id: number }
   | { t: 'saved'; id: number; x: number; y: number; z: number }
   | { t: 'bun' }
+  | { t: 'gift' } // a bun from the audience
   | { t: 'ink'; id: number }
   | { t: 'throw'; id: number; food: Food }
   | { t: 'caught'; id: number; food: Food }
@@ -343,7 +347,7 @@ export type Ev =
   | { t: 'split'; id: number }
   | { t: 'pop'; id: number } // the stopper is out, and off he goes
   | { t: 'spice' | 'scorch'; id: number } // a chilli before he breathes in; and there goes a bun, burnt to a crisp
-  | { t: 'thing'; id: number; what: 'hit' | 'land' | 'break'; x: number; y: number; z: number }
+  | { t: 'thing'; id: number; what: 'hit' | 'land' | 'break'; x: number; y: number; z: number; k?: number }
   | { t: 'brush'; x: number; y: number; k: number } // swung into the curtain at the side
   | { t: 'dark'; on: boolean } // the lamps go out, or come back
   | { t: 'gust'; to: number } // it begins to blow (to the right: more than 0), or falls calm (0)

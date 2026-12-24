@@ -388,12 +388,7 @@ export class BridgeView {
     this.leash.mesh.visible = !!foot || (this.leash.loose && !this.leash.gone);
     if (foot) {
       const f = foot.getWorldPosition(w);
-      this.leash.set(
-        v.set(a!.rope!.ax, LOW + 0.12 + y, BRIDGE.front - 0.06),
-        V(f.x, f.y, a!.z - 0.03),
-        a!.rope!.om,
-        dt,
-      );
+      this.leash.set(v.set(a!.rope!.ax, LOW + 0.12 + y, BRIDGE.front - 0.06), V(f.x, f.y, a!.z - 0.03), dt, 20);
     } else if (this.leash.loose) this.leash.update(dt);
     else if (a?.ko && this.away < 0.1 && a.phase === 'fall') {
       this.leash.letGo();

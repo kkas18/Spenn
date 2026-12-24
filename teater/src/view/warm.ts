@@ -50,7 +50,25 @@ export async function warm(th: Theatre): Promise<void> {
   const things = (['sekk', 'pinata', 'gong', 'krone', 'lue'] as const).map(
     (kind) =>
       new ThingView(
-        { id: 0, kind, x: 0, y: 3, z: 0, vx: 0, vy: 0, vz: 0, r: 0.5, hp: 1, state: 'rest', t: 0, spin: 0, angle: 0 },
+        {
+          id: 0,
+          kind,
+          x: 0,
+          y: 3,
+          z: 0,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          r: 0.5,
+          rx: 0.5,
+          ry: 0.5,
+          hp: 1,
+          state: 'rest',
+          t: 0,
+          floor: 0,
+          spin: 0,
+          angle: 0,
+        },
         g,
       ),
   );

@@ -10,6 +10,7 @@ import {
   FEATS,
   fill,
   goalOf,
+  LATE,
   Life,
   mark,
   missions,
@@ -17,11 +18,14 @@ import {
   newQuests,
   owed,
   QUEST_IDS,
+  QuestId,
   QUESTS,
   Quests,
   reach,
   Sent,
+  Slot,
   SLOTS,
+  SOON,
   STALE,
   STARS,
   stars,
@@ -269,7 +273,7 @@ it('three different missions at a time, for a thousand of them', () => {
     if (s.id === 'king') king = true;
   }
   same(met.size, QUEST_IDS.length, 'kinds');
-  const p: Quests = { slots: [], done: { kos: 2 }, far: 0 };
+  const p: Quests = { slots: [], done: { kos: 2 }, far: 0, most: {} };
   fill(p, 3);
   all(p);
   for (const r of [0, 0.999999]) {
@@ -329,12 +333,12 @@ it('one that gets nowhere is replaced after a while, one that is nearly done is 
     w = new World(1);
   q.slots[0]!.goal = 100;
   q.slots[1]!.goal = 100;
-  w.act.n = 1;
+  w.act.n = 2;
   for (let i = 1; i <= STALE; i++) {
     w.no = i;
     w.kos = 69;
     w.tally.mouth = 70;
-    w.act.n = 1;
+    w.act.n = 2;
     mark(q, w, false, () => d.f());
     if (i < STALE) {
       mark(q, w, true, () => d.f());
@@ -353,6 +357,75 @@ it('one that gets nowhere is replaced after a while, one that is nearly done is 
   all(q);
   same(q.slots[0]!.from, STALE + 1, 'from the next run on');
   same(missions([q]), 0, 'nothing was paid');
+  // But nearly is not for ever.
+  for (let i = STALE + 1; i <= LATE; i++) {
+    same(q.slots[1]!.id, 'mouth', `nearly done, before run ${i}`);
+    w.no = i;
+    mark(q, w, true, () => d.f());
+  }
+  is(q.slots[1]!.id !== 'mouth', 'the last one is gone too');
+  same(q.most.mouth, 70, 'and what there was of it is remembered');
+});
+it('what is far out of reach goes sooner, and what was too much comes back as far as one can get', () => {
+  const q = newQuests(),
+    w = new World(1),
+    kinds = (): string[] => q.slots.map((s) => s.id),
+    again = (id: QuestId): Slot => {
+      for (let i = 0; i < 100; i++) {
+        const s = deal(q, 9, () => i / 100);
+        if (s.id === id) return s;
+      }
+      throw new Error(`${id} never comes back`);
+    };
+  q.slots[1] = { id: 'streak', goal: 15, top: 0, runs: 0, from: 0 };
+  // Put down before anybody was hit: that was no try.
+  for (let i = 0; i < 9; i++) mark(q, w, true, () => 0);
+  same([kinds(), q.slots.map((s) => s.runs), q.most], [['kos', 'streak', 'act'], [0, 0, 0], {}], 'runs without a hit');
+  w.kos = 14;
+  w.act.n = 2;
+  for (let i = 1; i <= SOON; i++) {
+    same(kinds(), ['kos', 'streak', 'act'], `after ${i - 1}`);
+    w.no = i;
+    w.bestStreak = 3 + (i % 3);
+    mark(q, w, true, () => 0);
+  }
+  is(!kinds().includes('streak') && kinds().includes('kos') && kinds().includes('act'), `there: ${kinds()}`);
+  same(q.most, { streak: 5 }, 'what is remembered');
+  // Only just more than there has been, and more again when that is done; but never more than everybody else is asked for.
+  q.slots.splice(1, 1);
+  same(again('streak').goal, 7, 'the first time');
+  q.slots.splice(1, 0, again('streak'));
+  w.no = 9;
+  w.bestStreak = 9;
+  same(
+    reach(q, w, () => 0).map((x) => [x.id, x.goal]),
+    [['streak', 7]],
+    'reached',
+  );
+  q.slots.splice(1, 1);
+  same([again('streak').goal, q.most.streak], [12, 9], 'the second time');
+  q.most.streak = 200;
+  same(again('streak').goal, goalOf('streak', 1), 'as for everybody');
+  // Somebody who has never had to give up goes the ordinary way.
+  for (const id of ['mouth', 'air', 'knock'] as const) same(again(id).goal, goalOf(id, 0), id);
+  // The King does not come back to somebody he has been too much for, until he has been beaten.
+  const kings = (far: number, most: Quests['most']): number =>
+    Array.from({ length: 100 }, (_, i) => deal({ ...q, slots: [], far, most }, 9, () => i / 100)).filter(
+      (s) => s.id === 'king',
+    ).length;
+  same([kings(4, {}), kings(5, { king: 0 })], [0, 0], 'no King');
+  is(kings(5, {}) > 0 && kings(6, { king: 0 }) > 0, 'the King');
+  // Numbers one can remember.
+  q.slots = [];
+  for (const [had, times, goal] of [
+    [410, 0, 520],
+    [1210, 1, 1600],
+    [13000, 0, 1000],
+  ] as const) {
+    q.most.score = had;
+    q.done.score = times;
+    same(again('score').goal, goal, `${had} points`);
+  }
 });
 it('the nearest one is the nearest', () => {
   const q = newQuests(),

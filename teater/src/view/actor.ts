@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dress } from '../actors/dress';
 import { model } from '../actors/models';
 import { Colours, FaceName, FACES, Puppet } from '../actors/puppet';
-import { clamp, damp, ease, fx, hump, lerp, smooth, TAU } from '../core/math';
+import { clamp, damp, ease, fx, hump, lerp, smooth, Spring, TAU } from '../core/math';
 import { drop } from '../gfx/keep';
 import type { Bits } from '../gfx/bits';
 import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
@@ -15,7 +15,7 @@ import { AIR } from '../sim/world';
 import { DISH, foodMesh, propMesh } from './food';
 import { iceBlock } from './ice';
 import { acrobat, ball, box, diva, flight, Moment, STANDS, Stance } from './newcomers';
-import { Strand } from './rope';
+import { RopeView } from './rope';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const v1 = V(),
@@ -70,6 +70,18 @@ const seatShape = (): THREE.BufferGeometry =>
   ]);
 /** How far one step takes them, for those who take short ones, or none at all (metres). */
 const STRIDE: Partial<Record<Actor['kind'], number>> = { eskil: 0.72, aria: 1.5 };
+/** How much they give when they hit the floor: jelly and dough a lot, wood nothing. */
+const GIVES: Partial<Record<Actor['kind'], number>> = {
+  gele: 0.8,
+  klump: 0.68,
+  pysen: 0.6,
+  eskil: 0.36,
+  aria: 0.36,
+  kong: 0.32,
+  snorre: 0.28,
+  dukke: 0.1,
+};
+const squeeze = new THREE.Matrix4();
 /** The air between us and somebody this far in. */
 export const air = (z: number): number => clamp((-z - 0.9) * 0.04, 0, 0.15);
 
@@ -104,6 +116,7 @@ export class ActorView {
   private hand = Math.random() < 0.5 ? 0 : 1;
   private steps = 0;
   private tilt = 0;
+  private flat = new Spring(0, 420, 15);
   private zed = 0;
   private lift = 0;
   private swell = 0;
@@ -120,10 +133,8 @@ export class ActorView {
   private brolly = 0;
   private brollyKick = 0;
   private off = Math.random() * 9;
-  /** What is left of its rope when it has been shot off; bumped into by somebody, and from which side. */ private stub: Strand | null =
+  /** What is left of its rope when it has been shot off; bumped into by somebody, and from which side. */ private stub: RopeView | null =
     null;
-  private limp = 0;
-  private left_ = 0;
   private sore = 0;
   private from = 1;
   readonly at = V();
@@ -243,11 +254,11 @@ export class ActorView {
   /** Its rope is gone, but for this much of it in its hands. */
   cut(len: number, col: THREE.Color, thick = 0.05): void {
     if (this.stub) return;
-    const s = (this.stub = new Strand('#fff', thick));
+    const s = (this.stub = new RopeView('#fff', thick, air(this.a.z))),
+      a = this.a,
+      h = knot(a);
     s.u.uCol.value.copy(col);
-    s.u.uFar.value = air(this.a.z);
-    s.u.uLong.value = this.left_ = len;
-    this.limp = 0;
+    s.hold(a.x - Math.sin(a.angle) * h, a.y + Math.cos(a.angle) * h, a.z + 0.03, len, a.vx, a.vy);
     this.p.group.parent!.add(s.mesh);
     this.p.squash.kick(4);
   }
@@ -865,6 +876,15 @@ export class ActorView {
           break;
         }
         rot = a.angle;
+        if (a.floor > 0) {
+          // Down it came: it bounces and rolls, all arms and legs, and by and by it dawns on it.
+          const w = Math.sin(t * 9) * 0.1;
+          for (const i of [0, 1]) goal(i, side(i) * (R + 0.32), 0.12 + w * side(i), 0.2);
+          p.dangle = 3;
+          yaw = 0;
+          f = a.floor < 0.3 ? 'ouch' : 'dizzy';
+          break;
+        }
         const w = t * 21;
         goal(0, side(0) * (R + 0.35 + 0.18 * Math.cos(w)), 0.35 + 0.42 * Math.sin(w), 0.22);
         goal(1, side(1) * (R + 0.35 + 0.18 * Math.cos(w + 2)), 0.35 + 0.42 * Math.sin(w + 2), 0.22);
@@ -1125,6 +1145,7 @@ export class ActorView {
     g.scale.set(scale * Math.max(Math.abs(wide), 0.08), scale * tall * (1 + 0.05 * (1 - Math.abs(wide))), scale);
     g.quaternion.setFromAxisAngle(ez, rot);
     g.rotation.z = rot;
+    this.press(dt, x, y);
     p.yaw.to = yaw;
     p.lean.to = lean;
     p.nod.to = nod;
@@ -1157,6 +1178,28 @@ export class ActorView {
     }
   }
 
+  /** The floor squeezes it from below, whichever way up it is, and a fast fall makes it a little longer. */
+  private press(dt: number, x: number, y: number): void {
+    const { a, flat } = this,
+      g = this.p.group,
+      falls = a.phase === 'fall' && !a.floor && a.hot <= 0;
+    flat.step(dt, falls ? -clamp((Math.abs(a.vy) - 6) * 0.011, 0, 0.09) : 0);
+    const q = clamp(flat.x, -0.2, 0.42);
+    g.matrixAutoUpdate = Math.abs(q) < 0.004;
+    if (g.matrixAutoUpdate) return;
+    const low = q > 0 && a.phase !== 'exit' ? 0 : y,
+      wide = 1 + 0.55 * q;
+    g.updateMatrix();
+    squeeze.set(wide, 0, 0, x * (1 - wide), 0, 1 - q, 0, low * q, 0, 0, 1, 0, 0, 0, 0, 1);
+    g.matrix.premultiply(squeeze);
+    g.matrixWorldNeedsUpdate = true;
+  }
+  /** It has hit the floor at so much (m/s): what is soft gives more than what is stiff. */
+  landed(hard: number): void {
+    const { kind } = this.a;
+    this.flat.kick(Math.min(15, hard) * (GIVES[kind] ?? 0.5));
+  }
+
   /** What those who came later do (newcomers.ts). */
   private own(dt: number, t: number, s: Sight, goal: Moment['goal'], wary: boolean, dance: boolean): Stance | null {
     const a = this.a,
@@ -1179,25 +1222,20 @@ export class ActorView {
     return null;
   }
 
-  /** The end of the rope: stiff with fright at first, then it flutters after. */
+  /** The end of the rope flutters after. */
   private trail(dt: number, rot: number): void {
     const s = this.stub,
       a = this.a;
     if (!s) return;
-    if (a.phase !== 'fall' || a.air > 0 || (a.gape <= 0 && a.t > 0.9)) {
+    // Once he screams he has let go of it, and it falls after him by itself.
+    if (a.phase === 'exit') {
       s.dispose();
       this.stub = null;
       return;
     }
-    this.limp = damp(this.limp, a.gape > 0 ? 0 : 1, 7, dt);
-    const u = s.u,
-      h = knot(a),
-      x = a.x - Math.sin(rot) * h,
-      y = a.y + Math.cos(rot) * h,
-      w = this.limp * Math.sin(this.t * 17);
-    u.uC.value.set(x, y, a.z + 0.03);
-    u.uA.value.set(x + w * 0.16, y + this.left_ * (1 - 0.2 * this.limp), a.z + 0.03);
-    u.uB.value.set(x - w * 0.22, y + this.left_ * 0.5, a.z + 0.03);
+    if (a.gape <= 0) s.slip();
+    const h = knot(a);
+    s.update(dt, a.x - Math.sin(rot) * h, a.y + Math.cos(rot) * h);
   }
 
   /** A new phase begins. */
@@ -1212,7 +1250,7 @@ export class ActorView {
     if (ph === 'down') {
       this.tilt = ((((a.angle + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
       this.lift = 0;
-      p.squash.kick(-9);
+      p.squash.kick(-4);
     }
     if (ph === 'over') p.squash.kick(6);
     if (ph === 'flee' && a.bun) p.squash.kick(6);

@@ -370,6 +370,45 @@ it('showtime: rockets go three at a time, to different ones, and never as many a
     is(at[i]! - at[i - 3]! > 1, `four salvos in ${(at[i]! - at[i - 3]!).toFixed(2)} s`);
   for (const p of prey) same(new Set(p).size, p.length, 'two rockets for the same one');
 });
+it('the fans bring back a bun after showtime, but never more than there were from the start', () => {
+  for (const m of MODES)
+    for (const fans of [0, 1]) {
+      const { w } = stage([], m),
+        full = w.plate;
+      w.perks.fans = fans;
+      for (const plate of [full - 2, full - 1, full, full + 2]) {
+        w.plate = plate;
+        (w as unknown as Inside).party();
+        const ev = run(w, SHOW + 0.5),
+          more = fans && plate < full ? 1 : 0;
+        same([w.plate, ev.filter((e) => e.t === 'gift').length], [plate + more, more], `${m}, ${fans}, ${plate} buns`);
+      }
+    }
+});
+it('ice that breaks takes the ice beside it along, and only that', () => {
+  const { w, a } = stage([
+      ['lodden', -1, 4.6, 0],
+      ['klump', 0.2, 4.6, 0],
+      ['lodden', 1.6, 4.6, 0],
+      ['prikk', -1, 6.6, 0],
+      ['lodden', -2.2, 1.9, 0],
+    ]),
+    [first, big, next, warm, away] = a as [Actor, Actor, Actor, Actor, Actor];
+  for (const o of a) {
+    o.z = 0.3;
+    o.hp = o === big ? 2 : 1;
+    o.frozen = o === warm ? 0 : 3;
+  }
+  (w as unknown as Inside).strike(first, 'tomat', 1, 0, 0, first.x, first.y, first.z, false);
+  const ev = w.drain().filter((e) => e.t === 'shatter');
+  same(ev.map((e) => (e as { id: number }).id).sort(), [first.id, big.id, next.id].sort(), 'what breaks');
+  same([first.ko, big.ko, next.ko, warm.ko, away.ko], [true, false, true, false, false], 'who falls');
+  same(
+    [big.hp, big.frozen > 0, away.frozen > 0],
+    [1, false, true],
+    'the big one holds on, and the one far off is still frozen',
+  );
+});
 it('showtime takes no more than a quarter of a boss, and the hits in it count for no streak', () => {
   for (const n of [5, 10, 15]) {
     const w = new World(4);
@@ -712,7 +751,7 @@ it('what the sight shows is what happens', () => {
   is(into > 25 && pc(met, into) >= 75, 'into that one');
   is(ropes > 50 && pc(cut, ropes) >= 88, 'ropes');
 });
-it('a rope shot off: everybody on it comes down, however tough, after having hung in the air for a moment', () => {
+it('a rope shot off: everybody on it comes down, however tough, and looks at the end of it on the way', () => {
   const { w } = stage([]);
   (w as unknown as Inside).enter('prikk', 0.5, 3, 0);
   for (let t = 0; t < 1.6; t += STEP) w.update(STEP);
@@ -737,7 +776,7 @@ it('a rope shot off: everybody on it comes down, however tough, after having hun
   );
   is(
     l.some((a) => a.gape > 0),
-    'they fall at once',
+    'nobody looks at it',
   );
   same(w.tally.rope, 1, 'ropes counted');
   is(run(w, 2.5).filter((e) => e.t === 'land').length >= 3, 'they never land');
@@ -1074,7 +1113,7 @@ it('the king takes a run-up: enough hits stop him, else he comes for a bun, and 
     is(!run(w, 3).some((e) => e.t === 'sweep') && w.plate === had, 'he comes all the same');
   }
   const { w, k, ev, had } = swing(1);
-  ev.push(...run(w, 6));
+  for (let t = 0; t < 8 && k.plot!.now !== 'gloat'; t += STEP) ev.push(...run(w, STEP));
   const s = ev.findIndex((e) => e.t === 'sweep'),
     g = ev.findIndex((e) => e.t === 'grab');
   is(s >= 0 && g > s && k.bun && w.plate === had - 1, `one hit is enough: ${JSON.stringify(k.plot)}`);

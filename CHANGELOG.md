@@ -4,6 +4,32 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v9.7 – Ekte fysikk, og oppdrag som passer deg
+
+### Fysikk
+
+- **Den som treffes, faller som et legeme.** Et treff høyt oppe velter ham bakover, et treff på siden
+  sender ham i spinn, og en melon kaster ham lenger enn et kirsebær.
+- **De lander som det de er.** Pysen spretter, Prikk ruller, og Klumpen blir liggende. Alle flater litt
+  ut når de treffer gulvet, og støvet, lyden og ristingen følger hvor hardt de lander.
+- **To som møtes, deler på farten.** En tung feier en lett til side, og en lett kan lande på en tung,
+  bli med et stykke og trille av.
+- **Tauene er ekte tau.** De slår bølger når noen treffes, strammes av den som henger der, og pisker
+  når de ryker. En løs taustump faller ned på gulvet.
+- **Én tyngdekraft for alt**, fra maten til monstrene, kjelene, sekkene og kronen.
+
+### Oppgraderinger
+
+- **Iskrem:** når en frossen knuser, knuser isen på dem ved siden av også.
+- **Fansen:** en showtime gir deg en tapt bolle tilbake.
+- **Chili:** raketten flyr lenger.
+
+### Oppdrag
+
+- **Et oppdrag som er altfor vanskelig, byttes ut etter tre runder**, og et du nesten klarer etter ti.
+- **Når det kommer tilbake, ber det bare om litt mer enn du har klart før.**
+- En runde der du ikke har truffet noen, teller ikke.
+
 ## v9.6 – Dybde, lys og farger som hører sammen
 
 ### Dypere scene
