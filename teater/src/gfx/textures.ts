@@ -15,17 +15,26 @@ function data(size: number, px: Uint8Array): THREE.DataTexture {
 }
 
 /** Soft value noise in four octaves (one per channel). */
-export function noiseTexture(size = 128): THREE.DataTexture {
+export function noiseTexture(size = 256): THREE.DataTexture {
   const px = new Uint8Array(size * size * 4);
   for (let c = 0; c < 4; c++) {
-    const n = 8 << c, r = rng(40 + c), g = Array.from({ length: n * n }, r);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const fx = (x / size) * n, fy = (y / size) * n, ix = Math.floor(fx), iy = Math.floor(fy);
-      const s = (t: number) => t * t * (3 - 2 * t), tx = s(fx - ix), ty = s(fy - iy);
-      const at = (i: number, j: number) => g[((j + n) % n) * n + ((i + n) % n)]!;
-      const v = (at(ix, iy) * (1 - tx) + at(ix + 1, iy) * tx) * (1 - ty) + (at(ix, iy + 1) * (1 - tx) + at(ix + 1, iy + 1) * tx) * ty;
-      px[(y * size + x) * 4 + c] = v * 255;
-    }
+    const n = 8 << c,
+      r = rng(40 + c),
+      g = Float32Array.from({ length: n * n }, r),
+      row = new Float32Array(size * n),
+      // Between which two of the numbers each point lies, and how far.
+      at = Array.from({ length: size }, (_, i): [number, number, number] => {
+        const f = (i / size) * n,
+          k = Math.floor(f),
+          t = f - k;
+        return [k, (k + 1) % n, t * t * (3 - 2 * t)];
+      });
+    for (let j = 0; j < n; j++)
+      at.forEach(([a, b, t], x) => (row[j * size + x] = g[j * n + a]! * (1 - t) + g[j * n + b]! * t));
+    at.forEach(([a, b, t], y) => {
+      for (let x = 0; x < size; x++)
+        px[(y * size + x) * 4 + c] = (row[a * size + x]! * (1 - t) + row[b * size + x]! * t) * 255;
+    });
   }
   return data(size, px);
 }

@@ -15,14 +15,18 @@ vanlige Spenn-appen. Den rører verken appen, rekordene eller innstillingene der
   om nett og har bare lov til å vibrere.
 - **I nettleseren:** se «Kjøre fra kildekoden».
 
-| | Vanlig | Lett |
-|---|---|---|
-| Skyte | dra hvor som helst, sikt og slipp | trykk på monsteret |
-| Boller | 3 | 5 |
-| Tempo | øker for hver akt | roligere hele veien |
-| Strømbrudd og storm | fra akt 6, eller når du våger | aldri |
-| Våge mer for større premie | fra akt 4 | nei |
-| Pause | dobbelttrykk eller Tilbake | to fingre eller Tilbake |
+| | Lett | Vanlig | Vrien |
+|---|---|---|---|
+| For | de minste | alle | dem som vil ha mer motstand; åpner seg når Kong Rap er slått i Vanlig |
+| Skyte | trykk på monsteret | dra hvor som helst, sikt og slipp | som i Vanlig, men siktet hjelper mindre |
+| Boller | 5 | 3 | 3 |
+| Tempo | roligere hele veien | øker for hver akt | begynner der akt 3 er i Vanlig, og øker fortere |
+| Strømbrudd og storm | aldri | fra akt 6, eller når du våger | fra akt 2, eller når du våger |
+| Våge mer for større premie | nei | fra akt 4 | fra akt 4 |
+| Pause | to fingre eller Tilbake | dobbelttrykk eller Tilbake | dobbelttrykk eller Tilbake |
+
+Hver måte å spille på har egen rekord, egne oppdrag og en egen runde som venter. Går det for fort
+tre ganger på rad, eller kommer du langt, foreslår resultatsiden en annen måte, og bare én gang.
 
 Du trenger bare å sikte på monsteret slik du ser det. Maten finner selv riktig dybde, og de
 som henger foran, er ikke i veien. Treff lenger bak gir flere poeng.
@@ -32,6 +36,9 @@ scenen, kommer bollen tilbake. Når alle lampene foran scenen lyser, er det show
 av køen strømmer inn, og du skyter raketter så fort du orker. Etter hver akt skyter du ned
 skiltet med oppgraderingen du vil ha.
 
+Noen av monstrene jukser. De spiller døde, går i dekning bak en busk, vifter med noe hvitt eller setter opp
+en pappfigur. Det er alltid noe som avslører dem, og knepene du har gjennomskuet, står i Knepboka.
+
 Hver femte akt kommer en sjef, og de tre bytter på:
 
 | Sjef | Akt | Slik slår du ham |
@@ -40,13 +47,20 @@ Hver femte akt kommer en sjef, og de tre bytter på:
 | Dukkeføreren Snorre | 10, 25, 40 … | Skyt av trådene til tredukkene. Når den siste er borte, faller han og kan treffes |
 | Skyggen Lusken | 15, 30, 45 … | Hold lyset på skyggen til den sprekker. Da kan han treffes til han har fått den på igjen |
 
+Fra akt 20 kommer de igjen med noe nytt: Kong Rap har spist chili, Snorre har fått resten av ensemblet
+i trådene, og Lusken skjuler seg blant skygger av de andre.
+
 ### Noe å gå etter
 
 - **Dagens utfordring:** den samme forestillingen for alle på samme dag, med to ting å starte
   med og en egen rekord. En vanlig runde som venter, blir ikke rørt.
 - **Oppdrag:** tre om gangen, og hvert gjelder én runde. De gir nye tepper til scenen, åtte i
   alt. På oppdragssiden velger du hvilket som skal henge der.
-- **Prestasjoner:** femten medaljer du beholder.
+- **Prestasjoner:** seksten medaljer du beholder.
+- **Ensemblet:** portrett av alle seksten, hva man gjør med dem, og tre stjerner hver. Den du ikke
+  har møtt, er en skygge.
+- **Knepboka:** de fem knepene, og hva som avslører dem.
+- **Bolleposten:** avisa anmelder hver runde med overskrift og terningkast, etter det som skjedde.
 
 Fremgangen lagres på telefonen og sendes ingen steder.
 
@@ -68,14 +82,15 @@ brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og 
 
 | Mappe | Innhold |
 |---|---|
-| `src/sim/` | Reglene: tau, kast, vekt, akter og vrier, monstrenes oppførsel, sjefene (`kong.ts`, `snorre.ts`, `lusken.ts`), oppgraderinger, dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
-| `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet, dukkeførerens bod og skyggen |
+| `src/sim/` | Reglene: tau, kast, vekt og fall (`body.ts`: lovene for det som faller, spretter og ruller), akter og vrier, monstrenes oppførsel, knepene (`tricks.ts`), sjefene (`kong.ts`, `snorre.ts`, `lusken.ts`), oppgraderinger, dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
+| `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet, dukkeførerens bod og skyggen. Det som skjer foran det lukkede teppet: sjefene som presenterer seg (`forestage.ts`), vitsene når spillet åpnes (`prelude.ts`) og de som titter fram i menyen (`peek.ts`) |
 | `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), lyset (`light.ts`), uværet, kulissene i malte lag, søl, røyk og kameraet |
 | `src/actors/` | Hvem som er hvem, og hvordan ansikt, armer og bein beveger seg |
-| `src/audio/` | Lyder: stemmene lages i farten, resten er korte klipp |
-| `src/ui/` | Meny, innstillinger, sidene om dagens utfordring, oppdrag og medaljer, og ordene på skjermen, på norsk og engelsk |
+| `src/audio/` | Lyder: stemmene og de lagde lydene ligger ferdige i `public/sfx/made/`, resten er korte opptak. Det tullete ligger for seg (`silly.ts`), og hentes for dem som skal på scenen. Endrer du en lyd i `synth.ts`, `silly.ts` eller `made.ts`, lager `node tools/sounds.mjs` filene på nytt (krever ffmpeg) |
+| `src/ui/` | Meny, innstillinger, sidene om dagens utfordring, oppdrag og medaljer, avisa (`paper.ts`), småpraten i menyen (`chat.ts`) og ordene på skjermen, på norsk og engelsk |
 | `art/` | Figurene og rekvisittene, skrevet som former i Python og bygd i Blender (se `art/README.md`) |
 | `android/` | Appen: én skjerm rundt siden, uten andre biblioteker |
+| `store/` | Siden i Google Play: tekster og bilder på norsk og engelsk, personvernerklæringen, og [veien dit steg for steg](store/README.md) |
 | `test/` | Testene |
 
 ## Slik blir det en tegning
@@ -85,32 +100,44 @@ likevel tegnet: `src/gfx/skin.ts` maler hver figur i to–tre flate farger med r
 skyggekanter, `src/gfx/ink.ts` legger strek rundt og tuster av pels på, og hver figur
 flates ut til en skive på sin egen dybde. Kulissene er flate tegninger (`shapes.ts`,
 `boards.ts`, `sets.ts`) på opptil tolv forskjellige avstander. Når du sikter, flytter lagene
-seg hver for seg, og det er det som gir dybden.
+seg hver for seg, og det er det som gir dybden. Flakene tegnes i bunker (`pile` i `boards.ts`):
+hvert flak vet hvor det henger, men telefonen får én ordre i stedet for tretti.
 
 ## Tester
 
 ```bash
 npm run check         # typene
-npm run test:rules    # reglene, lagringen, tekstene og lydene, ca. 15 sekunder
+npm run test:rules    # reglene, lagringen, tekstene og lydene, noen minutter: botene spiller hele kvelder
 npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, vrier, sjefer, oppdrag, fem skjermformer og fargene
 ```
 
 | Test | Hva den passer på |
 |---|---|
-| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, og vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen. Fysikken holder det siktet lover. Hver sjef har sine egne tester |
+| `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig, og den som sikter, kommer lenger enn den som bare skyter fort. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen. Fysikken holder det siktet lover. Hver sjef har sine egne tester |
 | `test/goals.ts` | Dagens utfordring er lik for alle på samme dag. Oppdragene låser seg aldri og rører ikke rundens terninger. Hver medalje kan vinnes, og bare når den er fortjent |
-| `test/words.ts` | Lagret fremgang tåler skadet innhold, og alt er skrevet på begge språk |
-| `test/sounds.ts` | Hver av de 75 lydene: ingen klipping, ingen klikk, stemmene like sterke |
-| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i sju deler: `run`, `lett`, `goals`, `dare`, `bosses`, `screens` og `colours`. `SLOW=6` foran gjør maskinen seks ganger tregere |
+| `test/tricks.ts` | Knepene: at hvert av dem kan gjennomskues, at ingen av dem låser akten, og at de teller riktig |
+| `test/words.ts` | Lagret fremgang tåler skadet innhold, alt er skrevet på begge språk, og avisa skriver bare det som er sant |
+| `test/faults.ts` | Feilloggen i innstillingene: hva som skrives ned, at det aldri blir mye, og at skadet innhold ikke stopper noe |
+| `test/sounds.ts` | Hver av de 424 lagde lydene: ingen klipping, ingen klikk, stemmene like sterke, og filene stemmer med koden |
+| `test/pace.ts` | Bildene: roligere tegning når telefonen sliter, tilbake til finere når den klarer det, og aldri mer enn omtrent 60 bilder i sekundet |
+| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i ni deler: `run`, `lett`, `goals`, `dare`, `bosses`, `front` (det som skjer foran teppet), `screens`, `colours` og `house` (lydene, kulissebyttet, at ingenting hoper seg opp i minnet, og hva som skjer når noe går galt). Alle delene passer også på at ingen skyggelegger lages mens noen spiller, for det gir rykk. `SLOW=6` foran gjør maskinen seks ganger tregere |
 | `test/colours.mjs` | Delen `colours`: hver drakt målt mot hver kulisse den brukes i, så ingen forsvinner i bakgrunnen |
+| `test/store.ts` | Siden i Google Play: at tekstene får plass, at bildene har riktig størrelse, og at det som står om spillet, stemmer |
 | `test/career.ts` | Ingen test, men en måling: hvor fort oppdrag, tepper og medaljer kommer for den som spiller runde etter runde |
-| `test/phone.sh` | Appen på en telefon (i CI: en simulert): installer, start, skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |
+| `test/phone.sh` | Appen på en telefon (i CI: to simulerte, med Android 14 og 16): installer, start, skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |
 
 `.github/workflows/teater.yml` kjører alt dette ved hver endring, bygger appen og legger
 den ut som `spenn-teater` når alt har bestått.
 
 ## Appen
 
-`android/build.sh <ut.apk>` pakker `dist/` i en app. Den trenger Android SDK i
+`android/build.sh <ut.apk> [ut.aab]` pakker `dist/` i en app. Den trenger Android SDK i
 `ANDROID_SDK_ROOT` og signeringsnøkkelen i `KEYSTORE`, `KEY_ALIAS` og `KEY_PASS`. I CI
 brukes samme nøkkel som for den vanlige appen, så nye bygg kan installeres over gamle.
+
+Appen går på Android 7 og nyere, og er laget for Android 16 (API 36). Med `ut.aab` lages også
+pakken Google Play vil ha. Den trenger [bundletool](https://github.com/google/bundletool)
+i `BUNDLETOOL`. Skriptet lager så den appen en telefon ville fått fra butikken, sjekker at
+hver fil er med, og CI prøver nettopp den på Android 16.
+
+Vil du legge spillet i Google Play, står alt du trenger i [store/README.md](store/README.md).

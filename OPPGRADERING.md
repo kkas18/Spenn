@@ -25,7 +25,9 @@ Stabilitet og spillfølelse kommer først, deretter bilde og lyd, så utvidelser
 | 8 | Sluttkontroll og levering | Ferdig for denne runden (v8.5). Det som gjenstår, er å prøve spillet på en telefon |
 | 9 | Varig moro for voksne: bygg din runde (v8.9), raske økter (v8.10), mål som varer | v8.9 og v8.10 ferdig. Mål som varer er ikke bestilt ennå |
 | 10 | Nytt spill, tegnet i 2D med dybde: Spenn Teater (v9.0), med dagens utfordring, oppdrag og prestasjoner (v9.1) | Ferdig. Se «Trinn 10» |
-| 11 | Lys, vekt og tre sjefer i Spenn Teater (v9.2) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 11» nederst |
+| 11 | Lys, vekt og tre sjefer i Spenn Teater (v9.2) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 11» |
+| 12 | Alle fem trinnene fra revisjon 9: feil rettet, jevnere flyt, sikting som lønner seg, nye ansikter, dybde og farger, ekte fysikk, «Vrien», klar for Google Play (v9.3–v10.0.1) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 12» |
+| 13 | Skarpt bilde, lurere og tullete fiender, 172 nye lyder og alt det rundt spillet: sjefer foran teppet, åpningsvitser, avisanmeldelse, liv i menyen (v10.1–v11.0) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 13» nederst |
 
 Rekkefølgen følger det du har bedt om underveis. Etter v8.0 ba du om et visuelt løft og
 et spill man vil spille om og om igjen, så det visuelle (trinn 2) og det som får deg til
@@ -1349,3 +1351,288 @@ Feil som ble funnet på veien:
   varm telefonen blir, og hvordan lyd og vibrasjon kjennes, vet vi ikke før noen har prøvd.
 - Dager på rad og hurtigstart finnes bare i det gamle spillet.
 - Trinn 5 (lyd) gjelder v8. Det nye spillet har nye stemmer og ellers de samme lydene.
+
+## Trinn 12: alle fem trinnene fra revisjon 9 (v9.3–v10.0.1)
+
+**Bakgrunn.** Etter v9.2 ble hele Spenn Teater gått gjennom på nytt. Det ga 31 funn og en plan i
+fem trinn, og alle fem er bygd. Underveis kom et ønske til: mer dybde, farger i harmoni på alle
+nivåer, fysikk så ekte som mulig, og et spill for både barn og voksne. Det ble trinn 4b. Hva som er
+nytt, står i `CHANGELOG.md`. Her står det som er målt.
+
+Rundene er spilt av botspillere. Tegningen er målt i en nettleser uten skjermkort. «Før» er v9.2
+når ikke noe annet står.
+
+### Funnene, før og nå
+
+| | Funn | Før | Nå |
+|---|---|---|---|
+| 1 | Runden som venter | Ett drag i menyen slettet den uten å spørre | Draget fortsetter den. «Ny runde» spør først, og hver måte å spille på har sin egen |
+| 2 | En finger til på glasset | Skuddet forsvant | Bare fingeren som sikter, teller |
+| 3 | Triksene til Slenga og Abra | Slenga grep 0 av 859, Abra slapp unna siktet 0 av 706 ganger | Slenga griper 16 % av gangene, Abra slipper unna 5 % |
+| 4 | Risting og glimt | Showtime var over grensen for hvor mye av bildet som kan blinke, i 6–8 av 9,5 sekunder | Aldri over: verst 19 % av bildet, og grensen er 25 %. Kameraet dunker én gang i stedet for å riste |
+| 5 | Søl på lampene foran scenen | Så ut som blod | Lampene holdes rene |
+| 6 | «Oppdrag fullført» | Dekket stedet der monstrene kommer inn, i 2,6 sekunder | Sies mellom aktene, én nyhet om gangen |
+| 7 | Tekst og knapper | Kontrast ned til 3,4, knapper på 42–46 punkter | Kontrast minst 4,5, og ingen knapp under 48 punkter |
+| 8 | Rykk i starten | Ett stopp på 0,45 sekunder, og 19 tegneprogrammer laget midt i spillet de første sju aktene | Lydene ligger ferdige, og ingenting lages mens du spiller |
+| 9 | Hvor fint det tegnes | Måtte finnes på nytt hver gang | Huskes, og går opp igjen når telefonen klarer det |
+| 10 | Bilder i sekundet | Ingen øvre grense | Omtrent 60 |
+| 11 | Musikken du selv hører på | Kunne bli stoppet av menymusikken | Får spille videre |
+| 12 | Minne | Rundt 0,4 MB lå igjen etter hver akt | Flater ut: fra 12,3 til 13,7 MB etter 48 akter |
+| 13 | Rask mot nøyaktig | Den som skjøt fort og vilt, kom lengst | Midt på kommer den som sikter, til akt 17, og den som skyter vilt, til 11 |
+| 14 | Oppgraderingene | Den beste løftet snittet fra akt 12,4 til 20,1 | Fra 11,2 til 13,1. Alle ligger mellom 10,1 og 13,1 |
+| 15 | Showtime | Som en vanlig stund med mer mat | Et nummer på ni sekunder med raketter i salver og en finale |
+| 16 | Triksene til Blekka, Fru Dusk og Klumpen | 13–36 % rakk å vise dem | 89–97 % |
+| 17 | De første seks aktene | 2,7 monstre i sikte. Tomt eller nesten tomt 32 % av tiden | Den som har spilt før: 3,2 og 24 %. Nye: 2,8 og 29 % |
+| 18 | Etter akt 15 | Ingenting nytt | Nye ansikter i akt 7, 9, 11 og 13, vektløst fra akt 16, og sjefene forandret i akt 20, 25 og 30 |
+| 19 | Skiltene | Tomme etter omtrent akt 29 | Alltid noe å velge |
+| 20 | Hvem monstrene er | Ble aldri forklart | Siden «Ensemblet», og en lapp de første gangene noen dukker opp |
+| 21 | Dunkene | 108–173 i minuttet fra fem opptak | Dobbelt så mange opptak, og fall som høres på en telefon |
+| 22 | Android | Laget for Android 15, bare APK | Android 16, og pakken Google Play vil ha. Begge prøves på en simulert telefon |
+| 23 | Siden i butikken | Manglet | Tekster, bilder, ikon, personvern og svar på skjemaene ligger i `teater/store` |
+| 24 | Bekreftet utvikler | Ikke nevnt | Står i veiledningen. Det er bare eieren som kan gjøre det |
+| 25 | Lisensene | Den til three.js fulgte ikke med | Alle ligger i appen, under «Takk til» |
+| 26 | Når noe går galt | Ingen logg | «Er det noe som ikke virker?» i innstillingene. Ett bilde som ikke lar seg tegne, stopper ikke runden |
+| 27 | Poeng og ord | Lå over ansiktet til den som ble truffet | Ved siden av |
+| 28 | Puta ved spretterten | Halvt utenfor på små skjermer | Innenfor |
+| 29 | Strømbrudd | Lampene blinket tre ganger på 0,95 sekunder | Én gang |
+| 30 | Tiden et bilde tar | Se «Ytelse» | 13–18 % kortere |
+| 31 | Koden | Fire ubrukte funksjoner, 22 % av linjene over 160 tegn | Fjernet, og koden formateres fast |
+
+### Hvor langt man kommer
+
+Akten runden endte i, for de svakeste 10 %, midt på og de beste 10 %. 40 runder av hver, og
+målingen stopper ved akt 40:
+
+| Spiller | Før | Nå | «Vrien» | Lengde i snitt, før → nå |
+|---|---|---|---|---|
+| Barn i «Lett» | 16 – 18 – 26 | 16 – 18 – 22 | | 11,2 → 12,8 min |
+| Barn i «Vanlig» | 2 – 3 – 5 | 2 – 3 – 5 | 2 – 2 – 4 | 1,4 → 1,5 min |
+| Vanlig spiller | 6 – 11 – 19 | 5 – 11 – 19 | 3 – 6 – 10 | 4,5 → 5,2 min |
+| Skyter fort og vilt | 40 – 40 – 40 | 3 – 11 – 30 | 3 – 4 – 8 | 14,0 → 6,5 min |
+| Sikter nøye | 9 – 15 – 22 | 10 – 17 – 22 | 4 – 11 – 14 | 5,7 → 7,6 min |
+| Ivrig, rask og nøyaktig | 22 – 37 – 40 | 17 – 23 – 30 | 6 – 14 – 22 | 12,7 → 10,0 min |
+
+Før var det å skyte fort og vilt den beste måten å spille på. Nå er det den dårligste av de fire for
+en voksen, sammen med den vanlige spilleren, og alle runder tar slutt. «Lett» er like snilt som før.
+Et barn i «Vanlig» kommer fortsatt ikke langt, men får flere oppdrag i mål: 25 på 40 runder, før 19.
+
+### Dybde og farger
+
+Hver kulisse har fått en egen fargeplan, og tre ting er målt på bilder av scenen med og uten
+monstre. «Før» er v9.5, som hadde de samme fargene som v9.2:
+
+| Kulisse | Avvik fra nærmeste harmoniske fargesett | Avstand mellom figur og bakgrunn | Kantene bak, mot kantene på dem som spiller |
+|---|---|---|---|
+| Natt | 7,5 → 5,9° | 0,115 → 0,118 | 57 → 49 % |
+| Skog | 3,5 → 3,1° | 0,106 → 0,127 | 55 → 47 % |
+| Slott | 10,6 → 6,3° | 0,125 → 0,145 | 60 → 50 % |
+| Hav | 6,3 → 5,0° | 0,145 → 0,140 | 57 → 46 % |
+| Godteri | 6,2 → 6,7° | 0,157 → 0,172 | 61 → 50 % |
+
+Lavt er best i første og siste spalte, høyt i den midterste (OKLab). Godteriet skal være broket, og
+fikk et litt større avvik, men de som spiller, skiller seg bedre ut der enn før. Fortsatt er 0 av
+247 drakter vanskelige å se i kulissene de brukes i.
+
+### Fysikk
+
+Den som treffes, er nå et stivt legeme med vekt, spinn, friksjon og sprett, og alt faller med samme
+tyngdekraft. Fra treff til ro går det 0,4–2,2 sekunder midt på, alt etter hvem det er. Siktet skulle
+fortsatt holde det det lover:
+
+| Siktet viste | Slik gikk det før | Nå |
+|---|---|---|
+| Veien monsteret flyr | 81 % av 519 | 88 % av 536 |
+| Hvem det treffer i fallet | 84 % av 113 | 80 % av 125 |
+| Hvilket tau som ryker | 93 % av 420 | 94 % av 375 |
+
+### Ytelse
+
+Det prosessoren bruker på ett bilde på middels grafikk, over et minutt spill i hver akt:
+
+| Akt | Tid per bilde | Tegneordrer | Figurer på scenen |
+|---|---|---|---|
+| 3 | 0,84 → 0,70 ms (−16 %) | 130 → 71 | 4,7 → 4,6 |
+| 12 | 1,53 → 1,33 ms (−13 %) | 192 → 127 | 11,7 → 17,2 |
+| 17 | 1,62 → 1,33 ms (−18 %) | 219 → 122 | 16,5 → 17,2 |
+
+Med prosessoren bremset til en firedel, for å ligne en rimelig telefon:
+
+| | Før | Nå |
+|---|---|---|
+| Akt 12, midt på og de tregeste 5 % | 6,7 og 13,0 ms, 11 figurer | 6,9 og 12,1 ms, 17 figurer |
+| Akt 17, midt på og de tregeste 5 % | 8,0 og 13,9 ms, 16 figurer | 5,7 og 9,4 ms, 18 figurer |
+| De to første aktene, tregeste 1 % og verste bilde | 21 og 60 ms | 16 og 30 ms |
+| Fra spillet åpnes til man kan spille | 5,5 s | 6,4 s |
+
+Oppstarten er altså blitt litt lengre, for nå gjøres alt klart før døra åpnes. Her er det prosessoren
+som gjør jobben til skjermkortet, så på en telefon er tallet et annet.
+
+### Tester
+
+61 regeltester (før 45), 21 for oppdrag og medaljer, 16 for de nye monstrene, 8 for fysikken, 11 for
+tempoet i tegningen, 5 for feilloggen, 5 for butikksiden, 7 for tekst og lagring, 252 lyder (før 75)
+og 432 sjekker i nettleser (før 291). Byggemaskinen prøver appen på to simulerte telefoner, med
+Android 14 og 16.
+
+Feil som ble funnet på veien, og som revisjonen ikke hadde sett:
+
+- **Premien for en sjef ble betalt for hvert treff på vei ned.** Én rekke raketter kunne avgjøre
+  rekorden.
+- **Chilien tok for mye** fra sjefene.
+- **Et fall var nesten uten lyd på en telefon:** det meste lå dypere enn høyttaleren spiller. Nå er
+  det omtrent 20 dB sterkere der.
+- **Lyden sprakk i showtime** i 6–10 % av tidelene. Nå aldri.
+
+### Rettelser til revisjon 9
+
+Fire ting i revisjonen var ikke riktige:
+
+- Showtime kom 0,45 ganger per akt for en vanlig spiller, ikke 0,9.
+- «Rolig hånd» var den klart sterkeste oppgraderingen, ikke en svak.
+- «Lyden klipper aldri» stemte ikke. Se over.
+- Kravet om bekreftet utvikler gjelder også apper som lastes ned utenom Google Play.
+
+### Gjenstår
+
+- Spillet er **ikke prøvd på en fysisk telefon**. Rapporten under «Er det noe som ikke virker?» i
+  innstillingene viser hvor jevnt det har gått, så den som prøver, kan sende tallene.
+- **Google Play:** utviklerkonto, tolv testere i to uker og skjemaene er det bare eieren som kan
+  ordne. Alt annet ligger klart, med [en veiledning steg for steg](teater/store/README.md).
+- Dager på rad og hurtigstart finnes bare i det gamle spillet.
+
+## Trinn 13: skarpt bilde, lurere fiender og flere lyder (v10.1–v11.0)
+
+Bestillingen var fire ting: grafikken så skarp som mulig, et spill som kjennes laget av et profesjonelt studio,
+fiender som er mer utspekulerte og tullete, og mye mer morsomme lyder, uten å miste dem som er der.
+
+| Bestilt | Bygd |
+|---|---|
+| Skarpt bilde (v10.1) | Spillet tegnes med skjermens egne piksler. Rene fargekanter, strek på hansker, sko og klær, skarpere kulisser, søl og skilt |
+| Lurere fiender | Fem knep, ett nytt om gangen fra akt 1 til 8. Alle avslører seg, så den som følger med, vinner på det. Knepboka, et nytt oppdrag og en ny medalje |
+| Tullete fiender | De nyser, hikker, gjesper, danser, tar i for hardt, gjemmer seg bak hendene og dør for galleriet mens de venter på tur |
+| Flere lyder | 172 nye, alle regnet ut av koden i `silly.ts`. De 252 fra før er de samme, bit for bit |
+| Studiofølelse | Sjefene foran teppet med navnet i store bokstaver, tre vitser før lyset går på, «Bolleposten» med terningkast, småprat og nysing i menyen, papirlyd på sidene, knapper som gir etter, og en ventetid med noe å se på |
+
+### Knepene
+
+| Knep | Fra akt | Det som avslører det | Hva du gjør |
+|---|---|---|---|
+| Dødsscenen | 1 | Blomst på magen og ett øye på gløtt. De som virkelig er slått ut, har stjerner | Treff én gang til. Det teller dobbelt |
+| Busken som går | 2 | Den sniker seg bare når du ikke sikter på den, og den nyser | Ett kast tar busken, det neste den som står bak |
+| Hvitt flagg | 4 | Det er ærlig ment | La den klatre hjem, så klapper salen. Skyter du, buer den |
+| Pappfiguren | 6 | Flat, stiv og verdt ingenting | Finn den ekte |
+| Falskt flagg | 8 | Det er en truse | Treff den før den sklir ned |
+
+Den som spiller død eller leker busk, holder ikke av plassen sin på scenen: mens du ser på ham, kommer den neste.
+Uten det gjorde knepene spillet lettere, for en akt sto stille så lenge noen lå der og døde vakkert.
+
+De 21 testene i `test/tricks.ts` passer på at hvert knep kan gjennomskues, at det teller riktig, og at ingen
+av dem låser en akt.
+
+### Hvor langt man kommer
+
+Knepene skulle gjøre spillet morsommere, ikke vanskeligere eller lettere. Akten runden endte i, for de
+svakeste 10 %, midt på og de beste 10 %. 60 runder av hver, de samme testspillerne i begge utgavene, og
+målingen stopper ved akt 25:
+
+| Spiller | v10.1 | v11.0 |
+|---|---|---|
+| Barn i «Lett» | 16 – 19 – 22 | 16 – 18 – 23 |
+| Barn i «Vanlig» | 2 – 3 – 5 | 2 – 3 – 4 |
+| Vanlig spiller | 5 – 11 – 18 | 5 – 11 – 19 |
+| Skyter fort og vilt | 3 – 8 – 25 | 3 – 8 – 25 |
+| Sikter nøye | 10 – 17 – 24 | 10 – 17 – 23 |
+| Ivrig, rask og nøyaktig | 17 – 24 – 25 | 17 – 24 – 25 |
+| Vanlig spiller i «Vrien» | 3 – 5 – 10 | 3 – 5 – 9 |
+| Ivrig i «Vrien» | 8 – 13 – 21 | 8 – 14 – 20 |
+
+### Skarphet
+
+Målt på en skjerm med 1082 × 2402 punkter, som er vanlig på en mellomstor telefon. Bredden er hvor mange punkter
+en kant bruker på å gå fra lyst til mørkt, og lavt er skarpt:
+
+| | v10.0 | v11.0 |
+|---|---|---|
+| Tegnet i, på en vanlig telefon | 721 × 1601, blåst opp | 1082 × 2402 |
+| Bokstaver og spretterten der | 3,0 og 2,6 punkter | 2,1 og 1,7 |
+| Tegnet i, på de beste telefonene | 1030 × 2287, blåst opp | 1082 × 2402 |
+| Bokstaver og spretterten der | 2,3 og 2,1 punkter | 2,0 og 1,7 |
+
+### Lydene
+
+Alle 424 er regnet ut av koden, og en test måler hver av dem: at den er sterk nok, men ikke for sterk, at den er
+stille i begge ender så det ikke smeller, og at filene er det koden lager. Monstrene er like lette å høre alle
+sammen, innenfor 1,7 dB. Med alt på en gang i sju akter, showtime medregnet, ble lyden aldri klippet. Ingen har
+**hørt** på dem: de er målt og sett på som bilder.
+
+Bare stemmene til dem som er på scenen, holdes klare. Det tar 23 MB minne, mot 20 før, og opptil 9 til under en akt.
+
+### Ytelse
+
+Det prosessoren bruker på ett bilde på middels grafikk, over et minutt spill i hver akt, begge utgavene annenhver
+gang på samme maskin:
+
+| Akt | v10.1 | v11.0 | Figurer på scenen |
+|---|---|---|---|
+| 3 | 1,85 ms | 1,40 ms | 8,2 → 5,0 |
+| 12 | 2,82 ms | 2,99 ms | 16,1 → 17,6 |
+| 17 | 2,79 ms | 3,10 ms | 18,6 → 19,3 |
+
+(Maskinen var omtrent halvparten så rask som da «Trinn 12» ble målt, så tallene kan ikke sammenlignes med dem der.)
+
+Den tregeste telefonen det går an å tenke seg er en uten skjermkort, der siden og spillet deler et simulert:
+
+| Uten skjermkort | v10.1 | v11.0 |
+|---|---|---|
+| Dørene går opp etter | 3–5 s | 11–12 s |
+| Så står bildet stille i | 5–6 s | 0,3–0,4 s |
+| Bilder i sekundet i menyen | 3,1 | 5,7 |
+| Bilder i sekundet i akt 3 | 2,6 | 5,3 |
+| Appen på simulert telefon er klar etter, Android 14 | 16 s | 18 s |
+| Appen på simulert telefon er klar etter, Android 16 | 14 s | 24 s |
+
+Kortet må lage det samme før man kan spille. Forskjellen er at det nå skjer mens lampene på ventesiden tennes, og ikke
+etter at dørene har gått opp. En telefon med skjermkort bruker trolig bare en brøkdel av tiden, men det er ikke målt.
+De fire første radene er målt i en etterligning på utviklingsmaskinen, de to siste av byggemaskinen.
+
+### Tester
+
+62 regeltester, 21 for knepene, 21 for oppdrag og medaljer, 16 for monstrene fra akt 15 og ut, 8 for fysikken, 16 for
+tempoet i tegningen, 12 for tekst og lagring, 5 for feilloggen, 5 for butikksiden, 424 lyder og 538 sjekker i
+nettleser. Appen prøves på to simulerte telefoner, med Android 14 og 16. En «apekatt» som trykker, drar, snur telefonen
+og går ut og inn helt tilfeldig, gjorde omtrent 5 000 ting uten at noe gikk i stykker eller spillet låste seg.
+
+Feil som ble funnet på veien:
+
+- **Øynene på ventesiden gjorde ventetiden lengre.** De beveget seg hele tiden, så telefonen tegnet hele tiden,
+  og oppstarten på de simulerte telefonene gikk fra omtrent 15 til 80 sekunder. Nå hopper de fra blikk til blikk.
+  Testen på telefon gir feil hvis ventetiden blir over 60 sekunder.
+- **Dørene gikk opp på et bilde som sto stille.** Alt skulle tegnes for første gang samtidig, og det så ingen, for
+  ventesiden var borte før kortet var ferdig. Uten skikkelig skjermkort tok det seks sekunder. Den simulerte telefonen
+  med Android 16 fikk et trykk akkurat da, ventet i fem og meldte at appen ikke svarte. Nå møter kortet alt i små
+  porsjoner mens lampene tennes, og dørene åpner på et ferdig bilde.
+- **Porsjonene var for dyre.** Hver av dem tegnet hele bildet i full størrelse, og ventesiden tegnet seg selv på nytt
+  hele tiden ved siden av. De simulerte telefonene brukte 48 og 64 sekunder på å bli klare, og testen ga feil. Nå
+  tegnes porsjonene så små som et frimerke, det tyngste først, og ventesiden holder seg i ro på en treg telefon. To nye
+  sjekker i nettleseren gir feil hvis noe må lages under spill, eller hvis ventesiden tar kraften fra lastingen.
+- **De tregeste telefonene fikk aldri et lettere bilde.** Tok et bilde over et kvart sekund, trodde spillet at appen
+  hadde vært borte. Nå er fem slike på rad nok, og er det første bildet for tungt, begynner det lett. Var telefonen
+  bare opptatt et øyeblikk, kommer det skarpe bildet tilbake i neste pause. Uten det tok det flere akter.
+- **Musikken kunne begynne i lomma.** I v11 har appen lyd før man har rørt den. Men spillet fikk ikke vite at noen gikk
+  ut mens det lastet, så menymusikken startet mens telefonen viste noe annet. Funnet før noen fikk utgaven.
+- **Et nytt bakgrunnsbilde kostet en akt.** Android henter fargene sine fra bakgrunnsbildet og sier fra til alle
+  apper. De som ikke har sagt at de tåler det, blir lukket og åpnet på nytt. Nå sier appen at den tåler alt telefonen
+  kan endre på, og testen bytter utseende på telefonen midt i en akt.
+- **Et trykk som hoppet over åpningsvitsen, startet også spillet,** og i «Lett» kastet det mat på sjefen.
+- **Knepene gjorde spillet en akt lettere,** for ingen kom på scenen mens en av dem lå der og spilte død.
+- **Det ene tauet til Kong Rap** ble hengende igjen når man gikk til menyen midt i akten hans.
+
+### Gjenstår
+
+- Spillet er **ikke prøvd på en fysisk telefon**, og ingen har hørt lydene. Rapporten under «Er det noe som ikke
+  virker?» i innstillingene viser hvor jevnt det har gått, så den som prøver, kan sende tallene.
+- **Tilbakeknappen** virket ikke på den simulerte telefonen med Android 16 i én av prøvene, verken i menyen eller i en
+  akt. I neste prøve virket den på begge telefonene. Årsaken er ikke funnet. Skjer det igjen, skriver testen nå ut hvem
+  som fikk tastetrykket.
+- **Google Play:** utviklerkonto, tolv testere i to uker og skjemaene er det bare eieren som kan ordne. Alt annet
+  ligger klart, med [en veiledning steg for steg](teater/store/README.md).

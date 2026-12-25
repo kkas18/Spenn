@@ -4,6 +4,187 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v11.0 – Lurere fiender, og mye mer å le av
+
+- **Fem knep.** Monstrene har begynt å jukse, ett nytt knep om gangen fra akt 1 til 8, og alltid med noe som
+  avslører dem. Og mens du ser på den som jukser, kommer de andre:
+  - *Dødsscenen:* han dør så vakkert han kan, med en blomst på magen, og kryper mot bollene når du ser bort.
+  - *Busken som går:* den sniker seg bare når du ikke sikter på den, og kan ikke la være å nyse.
+  - *Hvitt flagg:* den mener det. La den klatre hjem, så klapper salen. Skyter du, buer den.
+  - *Pappfiguren:* flat, stiv og helt uinteressert i boller. Abra setter igjen en av seg selv.
+  - *Falskt flagg:* det er ikke et flagg. Det er en truse.
+- **Knepboka** på baksiden av medaljene viser knepene du har gjennomskuet. Nytt oppdrag og en ny medalje hører til.
+- **Mye mer tull mens de venter på tur:** de nyser, hikker, gjesper, rekker tunge, danser, småprater, og gjemmer
+  seg ved å holde seg for øynene.
+- **172 nye lyder**, alle laget for spillet: latter, prat, hikk og nys i hver sin stemme, promper, kazoo,
+  gresshopper, trombone når bollene er borte. Alle lydene fra før er der fortsatt, uendret.
+- **Avisa kommer etter hver runde.** «Bolleposten» anmelder kvelden din med overskrift og terningkast, etter det
+  som faktisk skjedde: lurt av en busk, skarp som en ostehøvel, eller tomt fat.
+- **Resultatsiden** sier hvem som tok den siste bollen, teller opp poengene og lar terningen rulle.
+- **Sjefene kommer ut foran teppet.** Salen blir mørk, en lyskaster finner dem, og navnet dundrer ned bokstav for
+  bokstav. Kong Rap raper sitt eget navn av plakaten, Snorre heiser sitt i tråder, og Lusken må man lete etter.
+  Ett trykk hopper over. Andre gang du møter dem er det kort.
+- **Noe går galt før forestillingen.** Når du åpner spillet, får du én av tre korte vitser foran teppet: tyven som
+  får skiltet i hodet, bokstaven som mangler, og Klumpen med munnen full. De kan hoppes over, og de kommer ikke igjen
+  før det har gått noen timer.
+- **Liv i menyen.** De som titter fram, har noe å si, også om klokka, årstiden og rekorden din. Noen går bak teppet
+  og nyser. Mens spillet er på pause, titter en av dem over kanten av siden.
+- **Små ting som hører med:** sidene høres ut som papir, alle knapper gir etter når du trykker, og ventesiden
+  forteller hva de driver med der inne.
+- **Rettet:** det ene tauet til Kong Rap ble hengende igjen på scenen når du gikk til menyen midt i akten hans.
+- **Dørene går opp på et ferdig bilde.** Skjermkortet møter figurene og pynten i små porsjoner mens lampene tennes,
+  og teateret åpner først når det første bildet er klart. Før kunne det stå stille rett etter åpningen, på en telefon
+  uten skikkelig skjermkort i flere sekunder.
+- **En telefon som er altfor treg, får et lettere bilde med en gang.** Før trodde spillet at appen hadde vært borte,
+  og ventet på bedre tider. Var den bare opptatt et øyeblikk, er det skarpe bildet tilbake i neste pause.
+- **Rettet (Android):** akten går ikke lenger tapt når telefonen bytter farger, for eksempel etter et nytt
+  bakgrunnsbilde.
+- **Bildene til butikken** er tatt på nytt, med et eget om knepene.
+
+## v10.1 – Skarpt bilde
+
+- **Spillet tegnes med skjermens egne piksler.** Før ble bildet tegnet i 450–900 piksler og blåst opp. Nå
+  klatrer det til full oppløsning på alle telefoner som klarer det, og går ned igjen om det begynner å hakke.
+- **Rene kanter mellom fargene** på alle figurer, spretterten, maten, sekken og gongen, og strek rundt
+  hansker, sko og klær.
+- **Søl, skilt, malingsstrøk og kulissene bakerst** er tegnet skarpere, og figurene har roligere lys.
+- **Rettet (Android):** siden lastes ikke lenger på nytt når telefonen får kontakt med mobilnettet, eller når
+  du bytter språk eller skrifttykkelse mens spillet er åpent.
+
+## v10.0.1 – Lettere for telefonen
+
+- **Kulissene, publikum og alt som er malt på flak, tegnes samlet** i stedet for flak for flak. Bildet er
+  det samme, men telefonen får 35–45 % færre tegneordrer enn i v9.2, og et bilde koster 13–18 % mindre,
+  selv med flere figurer på scenen.
+- Skyggene regnes ut annethvert bilde også på middels grafikk, og ingenting regner seg gjennom knokler
+  som ikke bærer noe.
+- Poengtallet hopper uten at hele siden må regnes ut på nytt.
+
+## v10.0 – Klar for butikken
+
+Med denne er alle funnene fra den fullstendige revisjonen av v9.2 gjort noe med. Hva som er målt før og
+etter, står i [OPPGRADERING.md](OPPGRADERING.md).
+
+- **Alt til siden i Google Play ligger klart:** tekster og bilder på norsk og engelsk, ikon,
+  personvernerklæring, svar på skjemaene og [en veiledning steg for steg](teater/store/README.md).
+- **Splæsjet på glasset er tegnet på nytt**, med stråler, dråper og frø. Du ser mer av scenen bak, og det
+  er rundt på alle skjermer.
+
+## v9.9 – Tåler mer, og klar for Android 16
+
+- **Går noe galt, fortsetter spillet.** Ett bilde som ikke lar seg tegne, stopper ikke runden. Kommer det
+  ingen bilder i det hele tatt, starter spillet på nytt fra akten du var i.
+- **«Er det noe som ikke virker?» i innstillingene** viser hvilken telefon det er, hvor jevnt spillet har
+  gått, og hva som har gått galt. Ett trykk kopierer det. Det ligger bare på telefonen, og sendes aldri av
+  seg selv.
+- **«Personvern» i innstillingene** sier hva spillet lagrer (rekorder, oppdrag og innstillinger, på
+  telefonen) og hva det sender (ingenting). Under «Takk til» ligger alle lisensene.
+- **Laget for Android 16.** Tilbake-bevegelsen følger det telefonen selv gjør: i menyen ser du hvor du
+  kommer før du slipper.
+- Bygget lager nå også pakken Google Play vil ha, og prøver den på en simulert telefon med Android 16.
+- **Rettet:** premien for en sjef betales én gang. Før ga hvert treff på vei ned hele premien på nytt, så
+  én heldig rekke raketter kunne avgjøre rekorden.
+
+## v9.8 – For barn og voksne: «Vrien»
+
+- **En ny måte å spille på: «Vrien».** Flere monstre om gangen, høyere tempo, tøffere sjefer, og
+  siktet hjelper deg mindre. Lyset kan gå og stormen kan komme alt i akt 2.
+- Den åpner seg når du slår Kong Rap i «Vanlig». Har du alt vært forbi ham, er den åpen med en gang.
+- **Egen rekord, egne oppdrag og egen dagens utfordring** for hver måte å spille på.
+- **Spillet foreslår en annen måte når den passer bedre:** «Lett» etter tre korte runder på rad,
+  «Vanlig» for den som er blitt flink i «Lett», og «Vrien» for den som kommer langt. Hvert forslag
+  kommer bare én gang.
+- Menyen har fått bedre plass på små skjermer og når telefonen ligger.
+
+## v9.7 – Ekte fysikk, og oppdrag som passer deg
+
+### Fysikk
+
+- **Den som treffes, faller som et legeme.** Et treff høyt oppe velter ham bakover, et treff på siden
+  sender ham i spinn, og en melon kaster ham lenger enn et kirsebær.
+- **De lander som det de er.** Pysen spretter, Prikk ruller, og Klumpen blir liggende. Alle flater litt
+  ut når de treffer gulvet, og støvet, lyden og ristingen følger hvor hardt de lander.
+- **To som møtes, deler på farten.** En tung feier en lett til side, og en lett kan lande på en tung,
+  bli med et stykke og trille av.
+- **Tauene er ekte tau.** De slår bølger når noen treffes, strammes av den som henger der, og pisker
+  når de ryker. En løs taustump faller ned på gulvet.
+- **Én tyngdekraft for alt**, fra maten til monstrene, kjelene, sekkene og kronen.
+
+### Oppgraderinger
+
+- **Iskrem:** når en frossen knuser, knuser isen på dem ved siden av også.
+- **Fansen:** en showtime gir deg en tapt bolle tilbake.
+- **Chili:** raketten flyr lenger.
+
+### Oppdrag
+
+- **Et oppdrag som er altfor vanskelig, byttes ut etter tre runder**, og et du nesten klarer etter ti.
+- **Når det kommer tilbake, ber det bare om litt mer enn du har klart før.**
+- En runde der du ikke har truffet noen, teller ikke.
+
+## v9.6 – Dybde, lys og farger som hører sammen
+
+### Dypere scene
+
+- **Luft mellom lagene.** Det som er langt inne, er lysere og mykere tegnet enn det som er nær.
+- **Lysstråler fra månen og sola**, myke skygger bak hvert lag, og mest lys midt på scenen.
+- **Lagene glir mer mot hverandre når du sikter**, og bildet følger med når du vipper telefonen, som om
+  du ser inn gjennom et vindu. Slå på «Rolig kamera» hvis du ikke vil ha det.
+
+### Farger i harmoni
+
+- **Hver kulisse har sine egne fire farger** til dem som spiller: varme om natten og ved havet, kjølige i
+  høstskogen og blant godteriet.
+- **Den som kommer inn, får fargen færrest andre har på seg**, så ingen farge tar over.
+- Slottet er bygd av lys stein i kveldslys, og husene, vimplene og tauene er malt i farger som passer.
+
+## v9.5 – Mer å oppdage, og siktet som lønner seg
+
+Trinn 1–4 etter den fullstendige revisjonen av v9.2: feilene er rettet, bildet flyter jevnt,
+et godt skudd er verdt mer, og det kommer nye ansikter helt til akt 30.
+
+### Nye på scenen
+
+- **Pysen** (akt 7) er full av luft. Send ham i vei, så suser han rundt og velter de andre.
+- **Eskil** (akt 9) går over gulvet i en eske. Han kan bare treffes når han titter ut.
+- **Aria** (akt 11) synger. Så lenge hun synger, skynder alle de andre seg.
+- **Akrobatene** (fra akt 13) står på skuldrene til hverandre. Tar du den nederste, ramler alle tre.
+- **Vektløse akter** (akt 16, i «Lett» fra akt 8): da svever alt, også den du treffer.
+- **Sjefene kommer igjen med noe nytt** i akt 20, 25 og 30.
+- **Siden «Ensemblet»** under medaljene: portrett av alle seksten, hva man gjør med dem, og tre
+  stjerner hver. Den du ikke har møtt, er en skygge.
+- Når du har fått alle oppgraderingene, er det fortsatt noe å velge mellom på skiltene.
+
+### Sikting lønner seg
+
+- **Et treff lader spretterten med en gang.** En bom koster litt ventetid.
+- **Treff på rad gir flere poeng**, og ti på rad gir en gulltomat.
+- **Showtime er et nummer på ni sekunder** med raketter i salver og en finale.
+- **Oppgraderingene er jevnet ut**, så det ikke lenger bare er én som lønner seg.
+- Blekka, Fru Dusk og Klumpen rekker nesten alltid å vise trikset sitt.
+- **Hver runde tar slutt**, også for den som er veldig flink.
+
+### Jevnere og roligere
+
+- Ingen rykk fordi noe nytt må gjøres klart midt i spillet, og lydene ligger ferdige.
+- Spillet finner selv ut hvor mye telefonen klarer, og husker det til neste gang.
+- Færre sterke glimt, og kamerabevegelsen kan slås av for seg.
+- Musikken du selv hører på, får spille videre.
+
+### Lyd
+
+- Flere opptak av dunk, søl og sus, så de ikke høres like ut hver gang.
+- Et fall høres nå også på en liten telefonhøyttaler. Før forsvant nesten hele lyden der.
+- En svak sal i bakgrunnen, og lyden sprekker ikke lenger når det skjer mye på en gang.
+
+### Rettet
+
+- Én ventende runde per måte å spille på, og du blir spurt før den går tapt.
+- Sikting og pause med flere fingre på skjermen.
+- Chilien tok for mye fra sjefene.
+- Feil tips i den vektløse akten.
+- Portretter og tegninger på noen sider ble tegnet som en bryter.
+
 ## v9.2 – Lys, vekt og tre sjefer i Spenn Teater
 
 Sjefene er farligere, aktene mer varierte, og du kan velge å våge mer. Lyset, fargene og

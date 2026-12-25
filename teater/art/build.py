@@ -7,6 +7,7 @@ import numpy as np
 import bpy
 from skimage.measure import marching_cubes
 from sdf import Field
+import cut
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'public', 'models')
@@ -29,8 +30,8 @@ def _grad(fn, p, e=2e-3):
     return g / (2 * e)
 
 
-def _thin(v, f, tris, uv, keep=None):
-    """Blender: fewer triangles, and a UV unwrap for the fur."""
+def _thin(v, f, tris, keep=None):
+    """Blender: fewer triangles."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     me = bpy.data.meshes.new('m')
     me.from_pydata(v.tolist(), [], f.tolist())
@@ -54,25 +55,16 @@ def _thin(v, f, tris, uv, keep=None):
         ob.modifiers.clear()
         ob.data = me2
     me = ob.data
-    if uv:
-        bpy.ops.object.mode_set(mode='EDIT')
-        bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.004)
-        bpy.ops.uv.average_islands_scale()
-        bpy.ops.object.mode_set(mode='OBJECT')
     n = len(me.vertices)
     vv = np.empty(n * 3, np.float32); me.vertices.foreach_get('co', vv)
     li = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', li)
     assert len(me.loops) == 3 * len(me.polygons), 'triangles only'
-    if uv:
-        uvs = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get('uv', uvs)
-        uvs = uvs.reshape(-1, 2)
-    else:
-        uvs = np.zeros((len(li), 2), np.float32)
-    return vv.reshape(-1, 3).astype(np.float64), li.reshape(-1, 3), uvs
+    return vv.reshape(-1, 3).astype(np.float64), li.reshape(-1, 3)
 
 
-def mesh(fn, lo, hi, res, tris, bones, uv=False, keep=None):
+def mesh(fn, lo, hi, res, tris, bones, keep=None, fine=0.03, pen=0.016, soft=0.04):
+    """`fine`: the longest edge across a border between two colours; `pen`: how wide the line on it is, if it has one;
+    `soft`: how much rounder than it is the shape is lit."""
     lo, hi = np.array(lo, float), np.array(hi, float)
     h = (hi - lo).max() / res
     ax = [np.arange(lo[i], hi[i] + h, h) for i in range(3)]
@@ -81,29 +73,39 @@ def mesh(fn, lo, hi, res, tris, bones, uv=False, keep=None):
     v, f, _, _ = marching_cubes(d, 0.0, spacing=(h, h, h))
     v = v + lo
     f = f[:, ::-1]                       # outward
-    v, f, uvs = _thin(v, f, tris, uv, keep(v) if keep else None)
-    for _ in range(3):                   # back onto the true surface
-        g = _grad(fn, v)
-        v = v - np.clip(_eval(fn, v), -h, h)[:, None] * g / np.maximum((g * g).sum(1, keepdims=True), 0.25)
-    nrm = _grad(fn, v)
+    v, f = _thin(v, f, tris, keep(v) if keep else None)
+
+    def snap(v):                         # back onto the true surface
+        for _ in range(3):
+            g = _grad(fn, v)
+            v = v - np.clip(_eval(fn, v), -h, h)[:, None] * g / np.maximum((g * g).sum(1, keepdims=True), 0.25)
+        return v
+
+    def probe(p):
+        q = Field(p, bones)
+        fn(q)
+        return q
+    v = snap(v)
+    paints = cut.Paints(probe)
+    v, f, ink = cut.cut(v, f, paints, snap, fine)
+    # What has become nothing on the way is left out.
+    far = np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1) > 1e-9
+    f, ink = f[far], ink[far]
+    # The normals are those of a slightly rounder shape: light and shadow get calm, clean edges.
+    nrm = _grad(fn, v, soft)
     nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
     # Outward for sure (marching cubes' winding follows the field's sign).
     a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]
     if (np.cross(b - a, c - a) * nrm[f[:, 0]]).sum() < 0:
         f = f[:, ::-1]
-        uvs = uvs.reshape(-1, 3, 2)[:, ::-1].reshape(-1, 2)
-    fl = Field(v, bones)
-    fn(fl)
-    # Split where the unwrap has seams.
-    key = np.concatenate([f.reshape(-1, 1).astype(np.float64), np.round(uvs, 5)], 1)
-    uniq, inv = np.unique(key, axis=0, return_inverse=True)
-    vi = uniq[:, 0].astype(int)
-    if uv:
-        t3 = np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1).sum()
-        t = uvs.reshape(-1, 3, 2); e1, e2 = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
-        uniq[:, 1:3] *= np.sqrt(t3 / max(np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum(), 1e-9))
-    return {'v': v[vi], 'n': nrm[vi], 'uv': uniq[:, 1:3], 'f': inv.reshape(-1, 3),
-            'col': fl.col[vi], 'mask': fl.mask[vi], 'fur': fl.fur[vi], 'gloss': fl.gloss[vi], 'w': fl.w[vi]}
+    fl = probe(v)
+    rp, ro, rt = cut.band(v, nrm, cut.borders(f, ink, paints.rows), pen)
+    # Every colour has points of its own.
+    u, inv = np.unique(np.stack([f.reshape(-1), np.repeat(ink, 3)], 1), axis=0, return_inverse=True)
+    vi, row = u[:, 0], np.array(paints.rows)[u[:, 1]]
+    return {'v': v[vi], 'n': nrm[vi], 'f': inv.reshape(-1, 3), 'col': row[:, :3], 'mask': row[:, 3:6], 'gloss': row[:, 6],
+            'fur': np.where(row[:, 7] > 0.5, -1.0, fl.fur[vi]), 'w': fl.w[vi], 'paints': len(np.unique(ink)),
+            'band': {'v': rp, 'n': nrm[ro], 'f': rt, 'w': fl.w[ro]}}
 
 
 def occlusion(parts, fns):
@@ -118,13 +120,24 @@ def occlusion(parts, fns):
 
 
 def join(parts):
+    """All parts in one, and the lines on them last."""
     out, base = {}, 0
-    fs = []
+    fs, last = [], [m['band'] for m in parts if 'band' in m and len(m['band']['f'])]
     for m in parts:
         fs.append(m['f'] + base); base += len(m['v'])
-    for k in ('v', 'n', 'uv', 'col', 'mask', 'fur', 'gloss', 'w', 'ao'):
+    keys = ('v', 'n', 'col', 'mask', 'fur', 'gloss', 'w', 'ao')
+    for k in keys:
         out[k] = np.concatenate([m[k] for m in parts])
     out['f'] = np.concatenate(fs)
+    out['line'] = (base, np.zeros((0, 3), int))
+    if last:
+        n, ls = sum(len(b['v']) for b in last), []
+        for b in last:
+            ls.append(b['f'] + base); base += len(b['v'])
+        zero = {'col': np.zeros((n, 3)), 'mask': np.zeros((n, 3)), 'fur': np.zeros(n), 'gloss': np.zeros(n), 'ao': np.ones(n)}
+        for k in keys:
+            out[k] = np.concatenate([out[k], zero[k] if k in zero else np.concatenate([b[k] for b in last])])
+        out['line'] = (out['line'][0], np.concatenate(ls))
     return out
 
 
@@ -141,7 +154,7 @@ def write_glb(path, m, bones, extras):
     # The bald triangles last: the fur is drawn from the first `furIndex` indices only.
     f = m['f']
     furry = (m['fur'][f].max(1) > 0.02) & (m['fur'][f].min(1) > -0.5)
-    f = np.concatenate([f[furry], f[~furry]])
+    f = np.concatenate([f[furry], f[~furry], m['line'][1]])
     blobs, views, acc = [], [], []
 
     def put(arr, ctype, typ, target, norm=False, minmax=False):
@@ -162,7 +175,6 @@ def write_glb(path, m, bones, extras):
     at = {
         'POSITION': put(m['v'].astype(np.float32), F, 'VEC3', 34962, minmax=True),
         'NORMAL': put(m['n'].astype(np.float32), F, 'VEC3', 34962),
-        'TEXCOORD_0': put(m['uv'].astype(np.float32), F, 'VEC2', 34962),
         'JOINTS_0': put(order.astype(np.uint8), U8, 'VEC4', 34962),
         'WEIGHTS_0': put(wt.astype(np.float32), F, 'VEC4', 34962),
         '_TINT': put(np.concatenate([q8(srgbish(m['col'])), q8(m['ao'][:, None])], 1), U8, 'VEC4', 34962, True),
@@ -182,6 +194,8 @@ def write_glb(path, m, bones, extras):
         nodes.append({'name': b[0], 'translation': t.tolist(), **({'children': ch} if ch else {})})
     nodes.append({'name': 'mesh', 'mesh': 0, 'skin': 0})
     ex = dict(extras); ex['furIndex'] = int(furry.sum() * 3)
+    # The lines on it: from which point on, and how many indices at the end.
+    ex['line'] = [int(m['line'][0]), int(len(m['line'][1]) * 3)]
     g = {'asset': {'version': '2.0', 'generator': 'spenn art/build.py'}, 'scene': 0,
          'scenes': [{'nodes': [0, len(nodes) - 1]}], 'nodes': nodes,
          'meshes': [{'primitives': [{'attributes': at, 'indices': idx, 'mode': 4}]}],
@@ -196,13 +210,14 @@ def write_glb(path, m, bones, extras):
 
 def make(name, spec):
     bones = spec['bones']; names = [b[0] for b in bones]
-    parts = [mesh(c['fn'], c['lo'], c['hi'], c['res'], c['tris'], names, c.get('uv', False), c.get('keep')) for c in spec['parts']]
+    parts = [mesh(c['fn'], c['lo'], c['hi'], c['res'], c['tris'], names, c.get('keep'), c.get('fine', 0.03), c.get('pen', 0.016), c.get('soft', 0.04)) for c in spec['parts']]
     occlusion(parts, [c['fn'] for c in spec['parts']])
     m = join(parts)
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, name + '.glb')
     write_glb(path, m, bones, spec.get('extras', {}))
-    print('%-10s %5d tris %5d verts %4d KB' % (name, len(m['f']), len(m['v']), os.path.getsize(path) // 1024), flush=True)
+    print('%-10s %5d tris %5d verts %4d KB %2d paints %4d in lines' % (
+        name, len(m['f']), len(m['v']), os.path.getsize(path) // 1024, sum(q['paints'] for q in parts), len(m['line'][1])), flush=True)
 
 
 if __name__ == '__main__':
