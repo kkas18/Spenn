@@ -1580,23 +1580,39 @@ gang på samme maskin:
 
 (Maskinen var omtrent halvparten så rask som da «Trinn 12» ble målt, så tallene kan ikke sammenlignes med dem der.)
 
-| Der siden og spillet deler ett simulert skjermkort | v10.1 | v11.0 |
+Den tregeste telefonen det går an å tenke seg er en uten skjermkort, der siden og spillet deler et simulert:
+
+| Uten skjermkort | v10.1 | v11.0 |
 |---|---|---|
-| Fra spillet åpnes til man kan spille | 3,9 s | 3,8 s |
-| Bilder i sekundet i menyen | 2,6 | 2,3 |
-| Bilder i sekundet i akt 3 | 2,4 | 2,3 |
+| Dørene går opp etter | 4 s | 12 s |
+| Så står bildet stille i | 5–6 s | 0,3–0,4 s |
+| Bilder i sekundet i menyen | 3,1 | 5,7 |
+| Bilder i sekundet i akt 3 | 2,7 | 5,3 |
+
+Kortet må lage det samme før man kan spille. Forskjellen er at det nå skjer mens lampene på ventesiden tennes, og ikke
+etter at dørene har gått opp. En telefon med skjermkort bruker trolig bare en brøkdel av tiden, men det er ikke målt.
 
 ### Tester
 
-62 regeltester, 21 for knepene, 21 for oppdrag og medaljer, 16 for monstrene fra akt 15 og ut, 8 for fysikken, 12 for
-tempoet i tegningen, 12 for tekst og lagring, 5 for feilloggen, 5 for butikksiden, 424 lyder og 531 sjekker i
-nettleser. Appen prøves på to simulerte telefoner, med Android 14 og 16.
+62 regeltester, 21 for knepene, 21 for oppdrag og medaljer, 16 for monstrene fra akt 15 og ut, 8 for fysikken, 16 for
+tempoet i tegningen, 12 for tekst og lagring, 5 for feilloggen, 5 for butikksiden, 424 lyder og 536 sjekker i
+nettleser. Appen prøves på to simulerte telefoner, med Android 14 og 16. En «apekatt» som trykker, drar, snur telefonen
+og går ut og inn helt tilfeldig, gjorde omtrent 5 000 ting uten at noe gikk i stykker eller spillet låste seg.
 
 Feil som ble funnet på veien:
 
 - **Øynene på ventesiden gjorde ventetiden lengre.** De beveget seg hele tiden, så telefonen tegnet hele tiden,
-  og oppstarten på de simulerte telefonene gikk fra omtrent 15 til 80 sekunder. Nå hopper de fra blikk til blikk,
-  og ventetiden er 16–20 sekunder. Testen på telefon gir feil hvis den blir over 60.
+  og oppstarten på de simulerte telefonene gikk fra omtrent 15 til 80 sekunder. Nå hopper de fra blikk til blikk.
+  Testen på telefon gir feil hvis ventetiden blir over 60 sekunder.
+- **Dørene gikk opp på et bilde som sto stille.** Alt skulle tegnes for første gang samtidig, og det så ingen, for
+  ventesiden var borte før kortet var ferdig. Uten skikkelig skjermkort tok det seks sekunder. Den simulerte telefonen
+  med Android 16 fikk et trykk akkurat da, ventet i fem og meldte at appen ikke svarte. Nå møter kortet alt i små
+  porsjoner mens lampene tennes, og dørene åpner på et ferdig bilde.
+- **De tregeste telefonene fikk aldri et lettere bilde.** Tok et bilde over et kvart sekund, trodde spillet at appen
+  hadde vært borte. Nå er fem slike på rad nok, og er det første bildet for tungt, begynner det lett. Var telefonen
+  bare opptatt et øyeblikk, kommer det skarpe bildet tilbake i neste pause. Uten det tok det flere akter.
+- **Musikken kunne begynne i lomma.** I v11 har appen lyd før man har rørt den. Men spillet fikk ikke vite at noen gikk
+  ut mens det lastet, så menymusikken startet mens telefonen viste noe annet. Funnet før noen fikk utgaven.
 - **Et nytt bakgrunnsbilde kostet en akt.** Android henter fargene sine fra bakgrunnsbildet og sier fra til alle
   apper. De som ikke har sagt at de tåler det, blir lukket og åpnet på nytt. Nå sier appen at den tåler alt telefonen
   kan endre på, og testen bytter utseende på telefonen midt i en akt.

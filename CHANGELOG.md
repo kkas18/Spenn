@@ -32,6 +32,11 @@ og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 st
 - **Små ting som hører med:** sidene høres ut som papir, alle knapper gir etter når du trykker, og ventesiden
   forteller hva de driver med der inne.
 - **Rettet:** det ene tauet til Kong Rap ble hengende igjen på scenen når du gikk til menyen midt i akten hans.
+- **Dørene går opp på et ferdig bilde.** Skjermkortet møter figurene og pynten i små porsjoner mens lampene tennes,
+  og teateret åpner først når det første bildet er klart. Før kunne det stå stille rett etter åpningen, på en telefon
+  uten skikkelig skjermkort i flere sekunder.
+- **En telefon som er altfor treg, får et lettere bilde med en gang.** Før trodde spillet at appen hadde vært borte,
+  og ventet på bedre tider. Var den bare opptatt et øyeblikk, er det skarpe bildet tilbake i neste pause.
 - **Rettet (Android):** akten går ikke lenger tapt når telefonen bytter farger, for eksempel etter et nytt
   bakgrunnsbilde.
 - **Bildene til butikken** er tatt på nytt, med et eget om knepene.

@@ -66,6 +66,86 @@ test('a phone asked for too much is asked for less, until it runs evenly', () =>
     assert.ok(r.changes[0]!.s < 8, 'and soon');
   }
 });
+test('a phone that cannot keep up at all is not left to itself', () => {
+  // Slower than four pictures a second, which is also what it looks like when the app has been away.
+  for (const base of [260, 400, 900]) {
+    const g = new Governor('low'),
+      r = phone(cost(base), g, 3);
+    assert.deepEqual(
+      r.changes.map((c) => `${c.tier} ${c.scale}`),
+      ['low 0.5'],
+      `cost ${base}`,
+    );
+    assert.ok(r.changes[0]!.s <= 5, `cost ${base}: only after ${r.changes[0]!.s} s`);
+  }
+  // From the highest step it goes all the way down at once, and not by way of all the others.
+  const g = new Governor('high'),
+    r = phone(cost(200), g, 3);
+  assert.deepEqual(
+    r.changes.map((c) => `${c.tier} ${c.scale}`),
+    ['low 0.5'],
+  );
+  // A step the player has chosen is kept, with fewer dots.
+  const p = new Governor('high', true);
+  phone(cost(200), p, 3);
+  assert.equal(`${p.tier} ${p.scale}`, 'high 0.5');
+});
+test('away for a while, or a few long moments in a row: that is not a slow phone', () => {
+  const g = new Governor('high');
+  let changed = false;
+  for (let i = 0; i < 4000; i++) {
+    const k = i % 400,
+      // Another app for half a minute; and four pictures that take a quarter of a second each, as when a call comes in.
+      ms = k === 100 ? 30000 : k >= 200 && k < 204 ? 240 : 16.7;
+    changed ||= g.frame(ms, 5, true, false);
+  }
+  assert.equal(changed, false);
+  assert.equal(`${g.tier} ${g.scale}`, 'high 1');
+});
+test('what a picture costs is known before the doors open, and a phone that cannot do it begins with less', () => {
+  for (const [ms, tier, want] of [
+    [16, 'high', 'high 1'],
+    [90, 'mid', 'mid 0.7'],
+    [400, 'mid', 'low 0.5'],
+    [Infinity, 'mid', 'mid 0.7'],
+  ] as const) {
+    const g = new Governor(tier);
+    assert.equal(g.begin(ms), want !== `${tier} ${TIERS[tier].from}`);
+    assert.equal(`${g.tier} ${g.scale}`, want, `${ms} ms`);
+  }
+  // A phone that was only busy just then works its way back to where it was.
+  const g = new Governor('mid');
+  g.begin(300);
+  const r = phone(() => 9, g, 10);
+  assert.equal(`${g.tier} ${g.scale}`, 'high 1', JSON.stringify(r.changes));
+});
+test('busy for a moment: the picture is back as soon as the phone is, and nothing else is remembered', () => {
+  const g = new Governor('high');
+  for (let i = 0; i < 5; i++) g.frame(300, 5, true, false);
+  assert.equal(`${g.tier} ${g.scale}`, 'low 0.5');
+  assert.deepEqual(g.found, { tier: 'high', scale: 1, wait: 20 });
+  // An act of forty seconds, and in the middle of it two that go badly. The next time there is a break, all is as it was.
+  const h = new Governor('high'),
+    r = phone((_, __, s) => (s > 20 && s < 22 ? 300 : 9), h, 3);
+  assert.deepEqual(
+    r.changes.map((c) => `${c.tier} ${c.scale}`),
+    ['low 0.5', 'high 1'],
+  );
+  assert.ok(r.changes[1]!.s <= 42, `back after ${r.changes[1]!.s} s`);
+  // Before the doors opened: it has not begun to play yet, and gets it back while the curtain is still down.
+  const b = new Governor('mid');
+  assert.ok(b.begin(400));
+  let s = 0;
+  while (b.tier === 'low' && s < 60) {
+    b.frame(1000 / 60, 5, false, true);
+    s += 1 / 60;
+  }
+  assert.ok(b.tier === 'mid' && b.scale === 0.7 && s < 5, `${b.tier} ${b.scale} after ${s.toFixed(1)} s`);
+  // One that has such moments all the time is left in peace for longer and longer.
+  const o = phone((_, __, s) => (s % 45 > 20 && s % 45 < 22 ? 300 : 9), new Governor('high'), 20),
+    tries = o.changes.filter((c) => c.tier === 'high').length;
+  assert.ok(tries < 5, `${tries} times`);
+});
 test('it does not saw: what failed is not tried again and again', () => {
   // The first manages the middle step but not the highest, the second something in between.
   for (const [base, from, scale] of [

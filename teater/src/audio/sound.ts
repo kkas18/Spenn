@@ -140,6 +140,7 @@ export class Sound {
   private many = 0;
   private song: HTMLAudioElement | null = null;
   private songOn = false;
+  /** Nobody is there. What is asked for meanwhile is heard when they are back. */ private asleep = false;
   private talk = 0;
   /** Who is on (their voices are to be there), whose are, and who is in the middle of something long. */
   private on: Creature[] = [];
@@ -172,6 +173,7 @@ export class Sound {
     } catch {
       return;
     }
+    if (this.asleep) void c.suspend();
     this.ctx = c;
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -14;
@@ -476,8 +478,9 @@ export class Sound {
     this.music.gain.cancelScheduledValues(c.currentTime);
     this.music.gain.setTargetAtTime(v, c.currentTime, on ? 0.8 : 0.35);
     if (this.song) {
-      if (v > 0) void this.song.play().catch(() => {});
-      else {
+      if (v > 0) {
+        if (!this.asleep) void this.song.play().catch(() => {});
+      } else {
         const s = this.song;
         setTimeout(() => {
           if (!this.songOn || this.musicVolume <= 0) s.pause();
@@ -486,10 +489,12 @@ export class Sound {
     }
   }
   sleep(): void {
+    this.asleep = true;
     this.song?.pause();
     void this.ctx?.suspend();
   }
   rouse(): void {
+    this.asleep = false;
     if (!this.ctx) return;
     void this.ctx.resume();
     if (this.songOn && this.musicVolume > 0 && !this.others()) void this.song?.play().catch(() => {});

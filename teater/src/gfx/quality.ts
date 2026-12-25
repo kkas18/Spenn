@@ -77,7 +77,8 @@ export function guess(gpu: string, cores: number, mem: number): Quality['name'] 
 }
 
 const ORDER: Quality['name'][] = ['low', 'mid', 'high'],
-  /** Pictures between each time it makes up its mind. */ WINDOW = 60;
+  /** Pictures between each time it makes up its mind. */ WINDOW = 60,
+  /** Milliseconds for a picture, on a phone that cannot keep up at all. */ FAR = 120;
 /** What was found out about this phone, for the next visit. */
 export interface Look {
   /** Which steps it is about (STEPS). */ v: number;
@@ -106,6 +107,14 @@ export class Governor {
     ms: number;
   } | null = null;
   /** Something else sets the pace, such as a phone saving its battery: it is not for us to draw less. */ held = false;
+  /** So many in a row that took far too long, and how long in all. */ private far = 0;
+  private lost = 0;
+  /** From here it was taken all the way down at once. Something else may have kept the phone busy for a moment. */ private fell: {
+    tier: Quality['name'];
+    scale: number;
+  } | null = null;
+  /** So many good spells in a row, and so many before it is taken for well again: more each time, if it soon happens again. */ private fine = 0;
+  private calm = 3;
   constructor(
     public tier: Quality['name'],
     public pinned = false,
@@ -114,11 +123,29 @@ export class Governor {
     this.scale = known?.scale ?? TIERS[tier].from;
     this.wait = known?.wait ?? this.wait;
   }
+  /** What to remember about this phone. Not one bad moment. */
+  get found(): Pick<Look, 'tier' | 'scale' | 'wait'> {
+    const { tier, scale } = this.fell ?? this;
+    return { tier, scale, wait: this.wait };
+  }
+  /** What a picture was found to cost before the doors opened. True as below. */
+  begin(ms: number): boolean {
+    return ms > FAR && Number.isFinite(ms) && this.lower(ms, 0);
+  }
   /** A picture took so long, `work` of it ours. Good times count in an act only, for that is where it matters; and the
    *  picture is made better only when it is `still` enough for nobody to notice. True when the renderer should be set
    *  up again. */
   frame(ms: number, work = 0, act = true, still = true): boolean {
-    if (ms > 250) this.pause = Math.max(this.pause, 20); // the app was away
+    // One that took very long: the app was away. One after the other: a phone that cannot keep up at all, and then there is
+    // nothing to wait for. (It would take that one minutes to come to the end of a WINDOW.)
+    this.far = ms > FAR ? this.far + 1 : 0;
+    this.lost = this.far ? this.lost + ms : 0;
+    if (this.far >= 5 && this.lost > 1000) {
+      const avg = this.lost / this.far;
+      this.far = this.lost = 0;
+      return this.lower(avg, work);
+    }
+    if (ms > 250) this.pause = Math.max(this.pause, 20);
     if (this.pause > 0) {
       this.pause--;
       return false;
@@ -136,11 +163,21 @@ export class Governor {
     this.bad = 0;
     this.was = null;
     if (avg > 17.4) {
-      this.good = 0;
+      this.good = this.fine = 0;
       return false;
     }
-    if (act && ++this.good >= 30) this.tried = null;
+    this.fine++;
+    if (act && ++this.good >= 30) {
+      this.tried = null;
+      if (!this.fell) this.calm = 3;
+    }
     if (!still || this.held) return false;
+    if (this.fell && this.fine >= this.calm) {
+      const { tier, scale } = this.fell;
+      this.fell = null;
+      this.calm *= 3;
+      return this.set(tier, scale);
+    }
     // A sharper picture first, then the step above.
     const { tier, scale } = this;
     if (scale < 1) {
@@ -155,7 +192,7 @@ export class Governor {
     return this.set(up, TIERS[up].from);
   }
   private lower(avg: number, ours: number): boolean {
-    this.good = 0;
+    this.good = this.fine = 0;
     if (this.held || (++this.bad < 2 && avg < 30)) return false;
     if (this.tried) {
       // It was too much after all: back, and a long time until the next attempt.
@@ -165,7 +202,13 @@ export class Governor {
       return this.set(tier, scale);
     }
     this.was ??= { tier: this.tier, scale: this.scale, ms: avg };
-    const at = ORDER.indexOf(this.tier);
+    const at = ORDER.indexOf(this.tier),
+      least = this.pinned ? this.tier : ORDER[0]!;
+    // Far too much: not one step after the other, but as little as there is.
+    if (avg > FAR && (this.tier !== least || this.scale > 0.5)) {
+      this.fell = { tier: this.tier, scale: this.scale };
+      return this.set(least, 0.5);
+    }
     if (this.scale > 0.72) return this.set(this.tier, Math.max(0.7, this.scale - (avg > 30 ? 0.2 : 0.1)));
     if (at > 0 && !this.pinned) return this.set(ORDER[at - 1]!, Math.min(0.9, TIERS[ORDER[at - 1]!].from));
     if (this.scale > 0.5) return this.set(this.tier, 0.5);

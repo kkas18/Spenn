@@ -2,6 +2,7 @@
 // with a finger on the glass. Needs a built dist/ (npm run build). The nine parts
 // have nothing to do with each other and can go at the same time.
 import { lab } from '../tools/lab.mjs';
+import { launch, serve } from '../tools/shot.mjs';
 const part = process.argv[2] ?? 'run',
   t0 = Date.now();
 let bad = 0,
@@ -2146,6 +2147,70 @@ if (part === 'house') {
   await calm(g);
   await g.close();
   await trouble();
+  // ---- the doors open on a picture that is finished, by the real clock and without a graphics card
+  const s = await serve(),
+    b = await launch(),
+    p = await b.newPage({ viewport: { width: 320, height: 640 } });
+  await p.addInitScript(() => {
+    const seen = (window.seen = []),
+      look = () => {
+        seen.push([performance.now(), !!window.ready, document.querySelectorAll('.lamps .on').length]);
+        requestAnimationFrame(look);
+      };
+    requestAnimationFrame(look);
+  });
+  await p.goto(s.url);
+  await p.waitForFunction(
+    () => window.ready === true && window.seen.at(-1)[0] > window.seen.find((x) => x[1])?.[0] + 6500,
+    null,
+    {
+      timeout: 90000,
+    },
+  );
+  const [stop, lamps] = await p.evaluate(() => {
+    const l = window.seen,
+      at = l.findIndex((x) => x[1]);
+    return [
+      Math.round(Math.max(...l.slice(at).map((x, i) => x[0] - l[at + i - 1][0]))),
+      [...new Set(l.slice(0, at).map((x) => x[2]))],
+    ];
+  });
+  // (It was six seconds once. A phone that has to wait five for an answer says that the app does not answer.)
+  is(stop < 2000, 'the doors do not open on a picture that stands still', `${stop} ms`);
+  is(lamps.filter((n) => n > 6).length > 1, 'one lamp after the other is lit until the last moment', lamps);
+  await p.close();
+  // ---- some go out again while it loads, and it must not begin to play in their pocket
+  const o = await b.newPage({ viewport: { width: 320, height: 640 } });
+  await o.addInitScript(() => {
+    // As in the app: there it may be heard before it is touched.
+    window.SpennHost = { music: () => false };
+    localStorage.setItem('spenn.teater.v1', JSON.stringify({ v: 1, joke: { n: 0, at: Date.now() } }));
+    const { play } = HTMLMediaElement.prototype;
+    window.played = [];
+    HTMLMediaElement.prototype.play = function () {
+      window.played.push(document.hidden);
+      return play.call(this);
+    };
+    window.hide = (value) => {
+      Object.defineProperty(document, 'hidden', { value, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  });
+  await o.goto(s.url);
+  const early = await o.evaluate(() => {
+    const was = [!!window.ready, window.spennBack()];
+    window.hide(true);
+    return was.join();
+  });
+  is(early === 'false,false', 'back while it loads: the app may close', early);
+  await o.waitForFunction(() => window.ready === true, null, { timeout: 90000 });
+  const alone = await o.evaluate(() => [window.played.length, window.game.gov.scale].join());
+  is(alone === '0,1', 'nobody is there: no music, and nothing is learnt about the phone', alone);
+  await o.evaluate(() => window.hide(false));
+  await o.waitForFunction(() => window.played.length, null, { timeout: 10000 }).catch(() => {});
+  is((await o.evaluate(() => window.played.join())) === 'false', 'and there it is when they are back');
+  await b.close();
+  s.close();
 }
 console.log(
   `${part}: ${bad ? `${bad} of ${n} failed` : `${n} checks passed`} (${((Date.now() - t0) / 1000).toFixed(0)} s)`,

@@ -10,6 +10,7 @@ import { Lens } from '../gfx/lens';
 import { Post } from '../gfx/post';
 import type { Quality } from '../gfx/quality';
 import type { SetName } from '../gfx/sets';
+import { settled } from '../gfx/settle';
 import { shared } from '../gfx/skin';
 import { Splats } from '../gfx/splats';
 import { Storm } from '../gfx/storm';
@@ -1935,12 +1936,16 @@ export class Theatre {
   ready(): Promise<unknown> {
     return this.post.ready(this.scene, this.eye.cam);
   }
-  /** On a weak phone the shadows are drawn anew every other time. */
-  draw(): void {
+  /** On a weak phone the shadows are drawn anew every other time (unless `all` is wanted). */
+  draw(all = false): void {
     this.r.info.reset();
     const s = this.r.shadowMap;
     s.autoUpdate = !this.q.half;
-    if (this.q.half) s.needsUpdate = (this.drawn++ & 1) === 0;
+    if (this.q.half) s.needsUpdate = all || (this.drawn++ & 1) === 0;
     this.post.render(this.scene, this.eye.cam);
+  }
+  /** When the card is done with all that has been drawn. */
+  settled(): Promise<boolean> {
+    return settled(this.r.getContext() as WebGL2RenderingContext);
   }
 }

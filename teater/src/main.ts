@@ -152,6 +152,7 @@ class Game {
       UI.bootFail('failed', false);
       return;
     }
+    this.watch();
     const r = this.r;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -168,7 +169,7 @@ class Game {
     const tier = TIERS[this.gov.tier];
     try {
       await Promise.all([
-        loadModels([...HOUSE, ...CREATURES, ...PROPS], (k) => UI.lamps(k * 0.85)),
+        loadModels([...HOUSE, ...CREATURES, ...PROPS], (k) => UI.lamps(k * 0.65)),
         document.fonts?.load('800 40px Gluten').catch(() => {}),
         document.fonts?.load('700 40px Nunito').catch(() => {}),
       ]);
@@ -240,14 +241,16 @@ class Game {
     this.size();
     this.apply();
     this.set('natt');
-    UI.lamps(0.9);
-    await warm(this.th);
-    UI.lamps(1);
-    this.listen();
+    UI.lamps(0.7);
+    const live = !new URLSearchParams(location.search).has('still');
+    await warm(this.th, live ? (k) => UI.lamps(0.7 + k * 0.25) : null);
     this.toMenu(true);
     this.overture();
+    if (live) await this.first();
+    UI.lamps(1);
+    this.listen();
     this.last = performance.now();
-    if (!new URLSearchParams(location.search).has('still')) requestAnimationFrame((n) => this.frame(n));
+    if (live) requestAnimationFrame((n) => this.frame(n));
     setTimeout(() => {
       UI.bootDone();
       host?.ready?.();
@@ -255,6 +258,21 @@ class Game {
     }, 120);
     (window as unknown as { ready: boolean; game: Game }).ready = true;
     (window as unknown as { game: Game }).game = this;
+  }
+
+  /** The doors do not open on a picture that is still being drawn. (What is new in it takes its time.) And then it is known what
+   *  a picture costs here, before anybody has seen one. */
+  private async first(): Promise<void> {
+    let ms = Infinity;
+    for (let i = 0; i < 3 && ms > 60; i++) {
+      const from = performance.now(),
+        seen = !this.hidden;
+      this.th.draw(true);
+      if (!(await this.th.settled())) return;
+      // (Behind another app everything takes its time.)
+      if (i && seen && !this.hidden) ms = Math.min(ms, performance.now() - from);
+    }
+    if (this.gov.begin(ms)) this.tuned();
   }
 
   // ------------------------------------------------------------ when something goes wrong
@@ -966,6 +984,13 @@ class Game {
     if (l && l.gpu === this.gpu) return new Governor(l.tier, false, l);
     return new Governor(guess(this.gpu, nav.hardwareConcurrency ?? 4, nav.deviceMemory ?? 4));
   }
+  /** Something was found out about this phone: it is done at once, and remembered. */
+  private tuned(): void {
+    this.retune();
+    if (this.gov.pinned) return;
+    this.saved.look = { v: STEPS, gpu: this.gpu, ...this.gov.found };
+    write(this.saved);
+  }
   private retune(): void {
     this.th.q = TIERS[this.gov.tier];
     setDetail(this.th.q.light);
@@ -1009,6 +1034,7 @@ class Game {
   }
   /** The back button. Says whether there was anything to go back from. */
   back(): boolean {
+    if (this.state === 'boot') return false;
     if (this.ui.open) {
       if (this.state === 'over') {
         this.toMenu();
@@ -1040,6 +1066,22 @@ class Game {
       this.last = performance.now();
       this.dirty = true;
     }
+  }
+
+  /** Known from the first moment: some go out again while it loads, and then it must not begin to play in their pocket. */
+  private watch(): void {
+    const c = this.r.domElement;
+    document.addEventListener('visibilitychange', () => this.away(document.hidden));
+    if (document.hidden) this.away(true);
+    // The phone may take the graphics card away while the app is in the background. The act is saved, so begin again from there.
+    c.addEventListener('webglcontextlost', (e) => {
+      this.faults.note('the phone took the graphics card away');
+      e.preventDefault();
+      this.lost = true;
+      this.pause(true);
+      if (!this.hidden) setTimeout(() => location.reload(), 2500);
+    });
+    c.addEventListener('webglcontextrestored', () => location.reload());
   }
 
   // ------------------------------------------------------------ fingers
@@ -1075,22 +1117,12 @@ class Game {
     } catch {
       /* it will have to be near enough */
     }
-    document.addEventListener('visibilitychange', () => this.away(document.hidden));
     addEventListener('keydown', (e) => {
       if (e.key === 'Escape' || e.key === 'p') {
         e.preventDefault();
         this.back();
       }
     });
-    // The phone may take the graphics card away while the app is in the background. The act is saved, so begin again from there.
-    c.addEventListener('webglcontextlost', (e) => {
-      this.faults.note('the phone took the graphics card away');
-      e.preventDefault();
-      this.lost = true;
-      this.pause(true);
-      if (!this.hidden) setTimeout(() => location.reload(), 2500);
-    });
-    c.addEventListener('webglcontextrestored', () => location.reload());
   }
   /** When the finger did it, not when a busy phone got round to hearing of it. */
   private when(e: PointerEvent): number {
@@ -1313,14 +1345,7 @@ class Game {
     this.last = now;
     const { state } = this,
       still = state === 'menu' || state === 'choose' || state === 'over';
-    if (!this.paused && this.gov.frame(ms, this.work, state === 'act', still)) {
-      this.retune();
-      const { tier, scale, wait, pinned } = this.gov;
-      if (!pinned) {
-        this.saved.look = { v: STEPS, gpu: this.gpu, tier, scale, wait };
-        write(this.saved);
-      }
-    }
+    if (!this.paused && this.gov.frame(ms, this.work, state === 'act', still)) this.tuned();
     const from = performance.now();
     if (!this.paused && state === 'act') this.faults.picture(ms);
     try {

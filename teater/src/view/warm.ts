@@ -16,9 +16,42 @@ import type { Theatre } from './theatre';
 import { signStuff } from './title';
 import { UmbraView } from './umbra';
 
+/** Hands the card all that is on the stage, no more at a time than it manages in a moment. All at once is quicker for a card
+ *  that is only imitated, but then the whole phone stands still meanwhile: for six seconds and more, and after five it says
+ *  that the app does not answer. */
+async function meet(th: Theatre, told: (k: number) => void): Promise<void> {
+  const cam = th.eye.cam,
+    all: THREE.Object3D[] = [],
+    lights: THREE.Object3D[] = [];
+  th.scene.traverseVisible((o) => {
+    if (o instanceof THREE.Light) lights.push(o);
+    else if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line) all.push(o);
+  });
+  // (Without its lights everything would be another shader.)
+  for (const o of lights) o.layers.enable(1);
+  let n = 6,
+    wait = true;
+  for (let i = 0; i < all.length;) {
+    const some = all.slice(i, i + n),
+      from = performance.now();
+    i += some.length;
+    for (const o of some) o.layers.enable(1);
+    cam.layers.set(1);
+    th.draw(true);
+    cam.layers.set(0);
+    for (const o of some) o.layers.disable(1);
+    wait &&= await th.settled();
+    const ms = performance.now() - from;
+    if (ms < 250) n *= 2;
+    else if (ms > 1200) n = Math.max(1, n >> 1);
+    told(i / all.length);
+  }
+  for (const o of lights) o.layers.disable(1);
+}
+
 /** Has the graphics card meet everybody before the doors open, so nothing
- *  stutters the first time somebody walks on. */
-export async function warm(th: Theatre): Promise<void> {
+ *  stutters the first time somebody walks on. `told` hears how far it has come; without it, it is done in one go. */
+export async function warm(th: Theatre, told: ((k: number) => void) | null = null): Promise<void> {
   const w = new World(3);
   w.begin(5);
   const g = new THREE.Group();
@@ -116,7 +149,8 @@ export async function warm(th: Theatre): Promise<void> {
     /* it will be compiled when needed */
   }
   th.eye.update(1 / 60);
-  th.draw();
+  if (told) await meet(th, told);
+  else th.draw(true);
   th.stage.beams.forEach((b, i) => (b.m.visible = beams[i]!));
   th.stage.curtain.open.set(0);
   for (const v of views) v.dispose();

@@ -18,9 +18,14 @@ why() {  # what the phone itself said about the app and its browser engine
   echo "--- the phone about the app"; grep -iE "$APP|webview|chromium|cr_|ANR in|Watchdog" "$OUT/logcat.txt" 2>/dev/null | cut -c1-220 | tail -40
   echo "--- running"; T=20 a shell ps -A -o PID,ETIME,RSS,NAME 2>/dev/null | grep -iE "$APP|webview"
 }
-covered() {  # what lies in front, and who has stopped answering
+covered() {  # what lies in front, who has stopped answering, and what our own window was waiting for
   echo "--- in front"; T=20 a shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | sort -u | cut -c1-160
   echo "--- the last that stopped answering"; T=20 a shell dumpsys activity lastanr 2>/dev/null | head -14 | cut -c1-200
+  echo "--- what it was doing"; T=20 a shell dumpsys dropbox --print data_app_anr 2>/dev/null | sed -n '/^"main"/,/^$/p; /^"RenderThread"/,/^$/p' | head -60 | cut -c1-180
+}
+halts() {  # the phone itself writes down when a window has stood still: the longest ones of ours, in sixtieths of a second
+  local who; who=$(page | sed -nE 's/.*Spenn *\( *([0-9]+)\).*/\1/p' | sort -u | paste -sd'|' -)
+  grep -E "Choreographer\( *($who)\)" "$OUT/logcat.txt" | grep -oE "Skipped [0-9]+" | cut -c9- | sort -nr | head -5 | paste -sd' ' -
 }
 mute() { ! grep -qE "/(Spenn|chromium) *\(" "$OUT/logcat.txt"; }  # neither the page nor the engine under it has said a word
 gone() {
@@ -33,13 +38,14 @@ front() { a shell dumpsys activity activities | grep -E "ResumedActivity" | grep
 page() { grep "/Spenn " "$OUT/logcat.txt"; }
 opened() { page | grep -c " opens the page"; }
 ready() { page | awk '/ opens the page/ { n++; r = 0 } / ready/ { r = n } END { exit !r }'; }  # the page that was opened last has got ready
-await() { for i in $(seq 1 100); do ready && break; [ $((i % 10)) = 0 ] && { there || gone "while the page was loading"; }; sleep 2; done; ready; }
+# (Those who are tired of waiting put a finger on the glass, and the phone wants an answer to that within five seconds.)
+await() { for i in $(seq 1 100); do ready && break; [ $i = 5 ] && a shell input tap 300 900; [ $((i % 10)) = 0 ] && { there || gone "while the page was loading"; }; sleep 2; done; ready; }
 changes() { page | grep -cE "though the phone has changed: 0x[89a-f][0-9a-f]{7}"; }  # how often its looks were changed under us
 playing() { page | grep -E "stays lit|may go dark" | tail -1 | grep -q "stays lit"; }  # the screen stays lit during an act, and only then
 
 date > "$OUT/began"
 T=120 a wait-for-device || gone "before we began"
-a logcat -c; adb logcat -v brief > "$OUT/logcat.txt" 2>/dev/null & LIVE=$!
+a logcat -c; adb logcat -v time > "$OUT/logcat.txt" 2>/dev/null & LIVE=$!
 T=180 a install -r -g "$APK" && say ok installed || { there || gone "while installing"; say FAIL "not installed"; }
 a shell wm size; a shell getprop ro.build.version.release; a shell dumpsys package com.google.android.webview | grep -m1 versionName
 a shell settings put secure immersive_mode_confirmations confirmed
@@ -48,7 +54,7 @@ a shell settings put secure immersive_mode_confirmations confirmed
 a shell settings put global hide_error_dialogs 1
 T=90 a shell am start -W -n "$APP/.MainActivity" | grep -E "TotalTime|Status"
 if await; then
-  # It takes about 15 s here. Four times that is not a slow machine, it is something new that is in the way (once: two eyes that moved all the time).
+  # It takes about 25 s here. More than twice that is not a slow machine, it is something new that is in the way (once: two eyes that moved all the time).
   [ $((i * 2)) -le 60 ] && say ok "the page is ready after about $((i * 2)) s" || say FAIL "the page took $((i * 2)) s to get ready"
 else
   mute && gone "when its browser engine was to start (200 s without a line from it)"
@@ -94,5 +100,6 @@ page > "$OUT/log.txt"; grep -E "FATAL|AndroidRuntime|chromium.*(ERROR|crash)|low
 grep -E "not in the app|SyntaxError|TypeError|ReferenceError|Uncaught|closed by the phone" "$OUT/log.txt" && say FAIL "the page reported something" || say ok "the page reported nothing wrong"
 grep -E "FATAL EXCEPTION" "$OUT/errors.txt" && say FAIL "it crashed" || say ok "no crash"
 grep "ANR in $APP" "$OUT/logcat.txt" && { say FAIL "it stopped answering the phone"; covered; }
+echo "--- its longest halts (sixtieths of a second): $(halts)"
 kill "$LIVE" 2>/dev/null
 echo "--- log"; tail -25 "$OUT/log.txt"; echo "--- errors"; tail -12 "$OUT/errors.txt"; ls -la "$OUT"; exit $bad
