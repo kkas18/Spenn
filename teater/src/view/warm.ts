@@ -16,37 +16,86 @@ import type { Theatre } from './theatre';
 import { signStuff } from './title';
 import { UmbraView } from './umbra';
 
-/** Hands the card all that is on the stage, no more at a time than it manages in a moment. All at once is quicker for a card
- *  that is only imitated, but then the whole phone stands still meanwhile: for six seconds and more, and after five it says
- *  that the app does not answer. */
+/** How it is painted. The first of a kind takes its time; the next one that is painted the same way costs next to nothing. */
+function kind(o: THREE.Object3D): { key: string; work: number } {
+  const { material } = o as THREE.Mesh,
+    m = (Array.isArray(material) ? material[0]! : material) as THREE.ShaderMaterial,
+    work = m.fragmentShader?.length ?? 4000,
+    way = o as THREE.SkinnedMesh & THREE.InstancedMesh;
+  return {
+    work,
+    key: [
+      m.type,
+      work,
+      m.vertexShader?.length,
+      Object.keys(m.defines ?? {}),
+      m.side,
+      m.transparent,
+      m.vertexColors,
+      way.isSkinnedMesh,
+      way.isInstancedMesh,
+      !!way.instanceColor,
+    ].join(),
+  };
+}
+
+/** Hands the card all that is on the stage, a few kinds at a time. All at once is quicker for a card that is only imitated,
+ *  but then the whole phone stands still meanwhile: for six seconds and more, and after five it says that the app does not
+ *  answer. The hard ones come first, and it is all drawn as small as a stamp: it is the paint that is to be mixed, and nobody
+ *  sees the picture. */
 async function meet(th: Theatre, told: (k: number) => void): Promise<void> {
   const cam = th.eye.cam,
-    all: THREE.Object3D[] = [],
-    lights: THREE.Object3D[] = [];
+    by = new Map<string, { work: number; all: THREE.Object3D[] }>(),
+    lights = new Set<THREE.Object3D>(),
+    were: [o: THREE.Object3D, seen: boolean, cull: boolean][] = [];
+  let whole = 0;
   th.scene.traverseVisible((o) => {
-    if (o instanceof THREE.Light) lights.push(o);
-    else if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line) all.push(o);
+    if (o instanceof THREE.Light) lights.add(o);
   });
+  // Also what is put away just now, or stands beside the stage: its turn comes. Only a lamp that is out stays out.
+  th.scene.traverse((o) => {
+    were.push([o, o.visible, o.frustumCulled]);
+    o.visible = !(o instanceof THREE.Light) || lights.has(o);
+    o.frustumCulled = false;
+    if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line) {
+      const { key, work } = kind(o),
+        same = by.get(key);
+      if (same) same.all.push(o);
+      else {
+        by.set(key, { work, all: [o] });
+        whole += work;
+      }
+    }
+  });
+  const kinds = [...by.values()].sort((a, b) => b.work - a.work);
   // (Without its lights everything would be another shader.)
   for (const o of lights) o.layers.enable(1);
-  let n = 6,
+  let n = 2,
+    done = 0,
     wait = true;
-  for (let i = 0; i < all.length;) {
-    const some = all.slice(i, i + n),
+  for (let i = 0; i < kinds.length;) {
+    const some = kinds.slice(i, i + n),
       from = performance.now();
     i += some.length;
-    for (const o of some) o.layers.enable(1);
+    for (const k of some) for (const o of k.all) o.layers.enable(1);
     cam.layers.set(1);
     th.draw(true);
     cam.layers.set(0);
-    for (const o of some) o.layers.disable(1);
+    for (const k of some) for (const o of k.all) o.layers.disable(1);
     wait &&= await th.settled();
     const ms = performance.now() - from;
-    if (ms < 250) n *= 2;
-    else if (ms > 1200) n = Math.max(1, n >> 1);
-    told(i / all.length);
+    // (Never one alone: two at a time take hardly longer, for whoever mixes them has several hands.)
+    if (ms < 700) n *= 2;
+    else if (ms > 2000) n = Math.max(2, n >> 1);
+    for (const k of some) done += k.work;
+    performance.mark(`${some.length} of ${kinds.length} paints`);
+    told(done / whole);
   }
   for (const o of lights) o.layers.disable(1);
+  for (const [o, seen, cull] of were) {
+    o.visible = seen;
+    o.frustumCulled = cull;
+  }
 }
 
 /** Has the graphics card meet everybody before the doors open, so nothing
@@ -143,13 +192,16 @@ export async function warm(th: Theatre, told: ((k: number) => void) | null = nul
   th.splats.put(0, 3, 0, 0.3, '#fff', false, 0.05);
   const beams = th.stage.beams.map((b) => b.m.visible);
   th.stage.curtain.open.set(1);
-  try {
-    await Promise.race([th.ready(), new Promise((k) => setTimeout(k, 6000))]);
-  } catch {
-    /* it will be compiled when needed */
+  // A card that can mix several paints at once is given them all beforehand. For another they would all be one long job.
+  if (!told || th.many) {
+    try {
+      await Promise.race([th.ready(), new Promise((k) => setTimeout(k, 6000))]);
+    } catch {
+      /* it will be compiled when needed */
+    }
   }
   th.eye.update(1 / 60);
-  if (told) await meet(th, told);
+  if (told) await th.small(() => meet(th, told));
   else th.draw(true);
   th.stage.beams.forEach((b, i) => (b.m.visible = beams[i]!));
   th.stage.curtain.open.set(0);

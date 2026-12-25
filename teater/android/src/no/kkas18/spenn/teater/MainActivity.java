@@ -182,6 +182,7 @@ public class MainActivity extends Activity {
     @TargetApi(33)
     private void holdBack(boolean on) {
         if (Build.VERSION.SDK_INT < 33 || on == (back != null)) return;
+        Log.i(TAG, on ? "back is the game's" : "back is the phone's");
         OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
         if (on) {
             OnBackInvokedCallback c = this::goBack;
@@ -213,8 +214,11 @@ public class MainActivity extends Activity {
         long now = System.currentTimeMillis();
         if (now - backAt < 120) return;
         backAt = now;
+        Log.i(TAG, "back was pressed"); // and below what came of it: test/phone.sh presses it twice
         web.evaluateJavascript("window.spennBack ? window.spennBack() : false", v -> {
-            if (!"true".equals(v)) moveTaskToBack(true);
+            boolean any = "true".equals(v);
+            Log.i(TAG, (any ? "went back" : "nothing to go back from, steps aside") + " (after " + (System.currentTimeMillis() - now) + " ms)");
+            if (!any) moveTaskToBack(true);
         });
     }
 

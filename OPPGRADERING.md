@@ -1595,7 +1595,7 @@ etter at dørene har gått opp. En telefon med skjermkort bruker trolig bare en 
 ### Tester
 
 62 regeltester, 21 for knepene, 21 for oppdrag og medaljer, 16 for monstrene fra akt 15 og ut, 8 for fysikken, 16 for
-tempoet i tegningen, 12 for tekst og lagring, 5 for feilloggen, 5 for butikksiden, 424 lyder og 536 sjekker i
+tempoet i tegningen, 12 for tekst og lagring, 5 for feilloggen, 5 for butikksiden, 424 lyder og 538 sjekker i
 nettleser. Appen prøves på to simulerte telefoner, med Android 14 og 16. En «apekatt» som trykker, drar, snur telefonen
 og går ut og inn helt tilfeldig, gjorde omtrent 5 000 ting uten at noe gikk i stykker eller spillet låste seg.
 

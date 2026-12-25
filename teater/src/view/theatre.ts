@@ -1936,6 +1936,24 @@ export class Theatre {
   ready(): Promise<unknown> {
     return this.post.ready(this.scene, this.eye.cam);
   }
+  /** Whether the card makes several shaders ready at the same time, and lets us go on meanwhile. */
+  get many(): boolean {
+    return this.r.extensions.has('KHR_parallel_shader_compile');
+  }
+  /** As small as a stamp and not on the page for as long as the job takes: when only the card is to see it. (Every picture that
+   *  is on the page has the browser put the whole page together anew.) */
+  async small(job: () => Promise<void>): Promise<void> {
+    const { x, y } = this.r.getSize(new THREE.Vector2()),
+      { style } = this.r.domElement;
+    this.r.setSize(Math.ceil(x / 8), Math.ceil(y / 8), false);
+    style.display = 'none';
+    try {
+      await job();
+    } finally {
+      style.display = '';
+      this.r.setSize(x, y, false);
+    }
+  }
   /** On a weak phone the shadows are drawn anew every other time (unless `all` is wanted). */
   draw(all = false): void {
     this.r.info.reset();

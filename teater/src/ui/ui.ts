@@ -154,10 +154,11 @@ export class UI {
     if (!l.children.length) for (let i = 0; i < 9; i++) l.append(h('i'));
     [...l.children].forEach((e, i) => e.classList.toggle('on', i < k * 9 - 0.01));
   }
-  private static waiting = 0;
+  /** The next change on the page one waits at; -1 when the wait is over. */ private static waiting = 0;
   /** While one waits one is told what they are up to in there, and two eyes look out to see who has come. Both change in jumps:
    *  what moves all the time has to be drawn all the time, and that is taken from what is to be got ready. (With eyes that
-   *  moved by themselves the wait was more than twice as long.) */
+   *  moved by themselves the wait was more than twice as long.) A phone that takes its time to draw even that is asked for it
+   *  less often. */
   static busy(): void {
     let i = Math.floor(Math.random() * 60),
       n = 0;
@@ -166,19 +167,29 @@ export class UI {
         if (n % 2 === 0) document.querySelector('#boot .say')!.textContent = busy(i++);
         if (n) eyes.dataset.look = GLANCES[(n - 1) % GLANCES.length]!;
         n++;
+        const from = performance.now();
+        let k = 3;
+        const drawn = (): void => {
+          if (k--) requestAnimationFrame(drawn);
+          else if (UI.waiting >= 0) UI.waiting = window.setTimeout(beat, Math.max(700, 6 * (performance.now() - from)));
+        };
+        drawn();
       };
     beat();
-    UI.waiting = window.setInterval(beat, 750);
+  }
+  private static rest(): void {
+    clearTimeout(UI.waiting);
+    UI.waiting = -1;
   }
   /** The house opens. The pictures of the pages come now, so that they are there when a page is opened. */
   static bootDone(): void {
-    clearInterval(UI.waiting);
+    UI.rest();
     document.getElementById('boot')!.classList.add('done');
     for (const f of ['tegn', 'tepper', 'trupp', poster(today())]) new Image().src = `img/${f}.webp`;
   }
   static bootFail(k: Key, retry: boolean): void {
     const b = document.getElementById('boot')!;
-    clearInterval(UI.waiting);
+    UI.rest();
     b.classList.remove('done');
     b.querySelector('.say')!.textContent = t(k);
     b.querySelector<HTMLElement>('.peepers')!.dataset.look = 'you';

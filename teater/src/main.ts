@@ -73,6 +73,12 @@ interface Finger {
   y: number;
   t: number;
 }
+/** What was done when (seconds from the page was asked for) before the doors opened. */
+const startLog = (): string =>
+  performance
+    .getEntriesByType('mark')
+    .map((m) => `${m.name} ${(m.startTime / 1000).toFixed(1)}`)
+    .join(', ');
 
 class Game {
   /** The red sign that dares one to a harder act. */ private dare: Dare | null = null;
@@ -134,6 +140,7 @@ class Game {
   private wiping = false;
 
   async boot(): Promise<void> {
+    performance.mark('script');
     this.heed();
     setLang(this.saved.set.lang);
     document.documentElement.lang = getLang();
@@ -153,6 +160,7 @@ class Game {
       return;
     }
     this.watch();
+    performance.mark('card');
     const r = this.r;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -178,6 +186,7 @@ class Game {
       UI.bootFail('lost', true);
       return;
     }
+    performance.mark('models');
     setDetail(tier.light);
     this.th = new Theatre(r, tier, this.snd, this.air);
     this.title = new Title(this.th.scene);
@@ -242,11 +251,13 @@ class Game {
     this.apply();
     this.set('natt');
     UI.lamps(0.7);
+    performance.mark('stage');
     const live = !new URLSearchParams(location.search).has('still');
     await warm(this.th, live ? (k) => UI.lamps(0.7 + k * 0.25) : null);
     this.toMenu(true);
     this.overture();
     if (live) await this.first();
+    performance.mark('pictures');
     UI.lamps(1);
     this.listen();
     this.last = performance.now();
@@ -254,6 +265,8 @@ class Game {
     setTimeout(() => {
       UI.bootDone();
       host?.ready?.();
+      // The phone's own log: if somebody waits long for the doors to open, it says for what (test/phone.sh shows it).
+      if (host) console.info(`start: ${startLog()}`);
       this.opened = performance.now() / 1000;
     }, 120);
     (window as unknown as { ready: boolean; game: Game }).ready = true;

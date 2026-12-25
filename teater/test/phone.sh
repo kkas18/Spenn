@@ -23,6 +23,19 @@ covered() {  # what lies in front, who has stopped answering, and what our own w
   echo "--- the last that stopped answering"; T=20 a shell dumpsys activity lastanr 2>/dev/null | head -14 | cut -c1-200
   echo "--- what it was doing"; T=20 a shell dumpsys dropbox --print data_app_anr 2>/dev/null | sed -n '/^"main"/,/^$/p; /^"RenderThread"/,/^$/p' | head -60 | cut -c1-180
 }
+focus() { T=20 a shell dumpsys window 2>/dev/null | tr -d '\r' | sed -n 's/^ *mCurrentFocus=//p' | sort -u | paste -sd' ' - | cut -c1-120; }  # who gets what is typed
+lost() {  # a key that did nothing: who had the keys, what has started lately, and what the phone said about it
+  echo "--- the keys go to $(focus)"; T=20 a shell dumpsys input 2>/dev/null | grep -A3 -E "FocusedApplications|FocusedWindows|FocusRequests" | head -14 | cut -c1-160
+  echo "--- started lately"; grep -E "Start proc|Displayed |ANR in|has died" "$OUT/logcat.txt" | tail -14 | cut -c1-170
+  echo "--- about keys and windows"; grep -E "InputDispatcher|InputManager|ViewRootImpl|VRI\[|CoreBackPreview|BackNavigation|/Spenn " "$OUT/logcat.txt" | tail -24 | cut -c1-190
+}
+busy() {  # how much of its power the phone uses just now, in percent
+  T=20 a shell 'head -1 /proc/stat; sleep 3; head -1 /proc/stat' | awk '{ t = 0; for (i = 2; i <= 8; i++) t += $i; if (NR == 1) { a = t; b = $5 } else if (t > a) print int(100 - 100 * ($5 - b) / (t - a)) }'
+}
+calm() {  # one that has just been switched on has a lot to do of its own: nobody starts a game in the middle of that
+  local i b n=0; for i in $(seq 1 25); do b=$(busy); [ "${b:-100}" -lt 30 ] && n=$((n + 1)) || n=0; [ $n = 2 ] && break; done
+  echo "    the phone had calmed down after $((i * 3)) s (it uses ${b:-?} % of its power)"
+}
 halts() {  # the phone itself writes down when a window has stood still: the longest ones of ours, in sixtieths of a second
   local who; who=$(page | sed -nE 's/.*Spenn *\( *([0-9]+)\).*/\1/p' | sort -u | paste -sd'|' -)
   grep -E "Choreographer\( *($who)\)" "$OUT/logcat.txt" | grep -oE "Skipped [0-9]+" | cut -c9- | sort -nr | head -5 | paste -sd' ' -
@@ -52,9 +65,11 @@ a shell settings put secure immersive_mode_confirmations confirmed
 # Another app that is slow, such as the home screen, is not to lay its own box over the game. (Ours is then ended by the phone if it stops
 # answering, and that is found below.)
 a shell settings put global hide_error_dialogs 1
+calm
 T=90 a shell am start -W -n "$APP/.MainActivity" | grep -E "TotalTime|Status"
 if await; then
-  # It takes about 25 s here. More than twice that is not a slow machine, it is something new that is in the way (once: two eyes that moved all the time).
+  # Without a graphics card it takes its time, and the line "start:" in the log below says for what. More than a minute is not a slow machine,
+  # it is something that is in the way (once: two eyes that moved all the time; and once a picture in full size for every lamp that was lit).
   [ $((i * 2)) -le 60 ] && say ok "the page is ready after about $((i * 2)) s" || say FAIL "the page took $((i * 2)) s to get ready"
 else
   mute && gone "when its browser engine was to start (200 s without a line from it)"
@@ -70,8 +85,8 @@ playing && say FAIL "it started by itself"
 # In the menu there is nothing to go back from: there "back" is the phone's own. A game that was started from the home screen it keeps, this
 # one was not: then the page has to be fetched once more, and the title let down.
 was=$(opened)
-a shell input keyevent 4; for i in $(seq 1 8); do sleep 2; [ "$(front)" = 0 ] && break; done
-[ "$(front)" = 0 ] && say ok "back in the menu leaves the game" || say FAIL "back in the menu did not leave the game"
+echo "    the keys go to $(focus)"; a shell input keyevent 4; for i in $(seq 1 8); do sleep 2; [ "$(front)" = 0 ] && break; done
+[ "$(front)" = 0 ] && say ok "back in the menu leaves the game" || { say FAIL "back in the menu did not leave the game"; lost; }
 a shell am start -n "$APP/.MainActivity" > /dev/null; sleep 6; [ "$(front)" -ge 1 ] && say ok "and one can return to it" || say FAIL "it did not return"
 if [ "$(opened)" -gt "$was" ]; then await && say ok "the page was opened again, and is ready" || say FAIL "the page did not get ready again"; sleep 26; fi
 a shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 80 / 100)) 700
@@ -91,8 +106,9 @@ for how in enable disable; do
 done
 if [ "$(opened)" != "$was" ] || ! playing; then say FAIL "the act was lost when the phone changed its looks ($looks)"
 elif [ -n "$heard" ]; then say ok "goes on when the phone changes its looks ($looks)"; fi
-a shell input keyevent 4; sleep 6; snap 4_pause; [ "$(front)" -ge 1 ] && say ok "back does not close the app" || say FAIL "back closed the app in the middle of an act"
-playing && say FAIL "back did not pause" || say ok "back pauses"
+echo "    the keys go to $(focus)"; a shell input keyevent 4; for i in $(seq 1 8); do sleep 2; playing || break; done
+playing && { say FAIL "back did not pause"; lost; } || say ok "back pauses"
+sleep 3; snap 4_pause; [ "$(front)" -ge 1 ] && say ok "back does not close the app" || say FAIL "back closed the app in the middle of an act"
 a shell input keyevent 3; sleep 3; a shell am start -n "$APP/.MainActivity" > /dev/null; sleep 5; snap 5_again; [ "$(front)" -ge 1 ] && say ok "comes back after the home button" || say FAIL "did not come back"
 there || gone "at the end"
 a shell dumpsys meminfo "$APP" | grep -m1 "TOTAL PSS"
@@ -102,4 +118,4 @@ grep -E "FATAL EXCEPTION" "$OUT/errors.txt" && say FAIL "it crashed" || say ok "
 grep "ANR in $APP" "$OUT/logcat.txt" && { say FAIL "it stopped answering the phone"; covered; }
 echo "--- its longest halts (sixtieths of a second): $(halts)"
 kill "$LIVE" 2>/dev/null
-echo "--- log"; tail -25 "$OUT/log.txt"; echo "--- errors"; tail -12 "$OUT/errors.txt"; ls -la "$OUT"; exit $bad
+echo "--- log"; tail -40 "$OUT/log.txt"; echo "--- errors"; tail -12 "$OUT/errors.txt"; ls -la "$OUT"; exit $bad

@@ -2158,6 +2158,12 @@ if (part === 'house') {
         requestAnimationFrame(look);
       };
     requestAnimationFrame(look);
+    window.linked = [];
+    const link = WebGL2RenderingContext.prototype.linkProgram;
+    WebGL2RenderingContext.prototype.linkProgram = function (x) {
+      if (window.ready) window.linked.push(window.game.probe.wd.act?.n ?? 0);
+      return link.call(this, x);
+    };
   });
   await p.goto(s.url);
   await p.waitForFunction(
@@ -2178,7 +2184,41 @@ if (part === 'house') {
   // (It was six seconds once. A phone that has to wait five for an answer says that the app does not answer.)
   is(stop < 2000, 'the doors do not open on a picture that stands still', `${stop} ms`);
   is(lamps.filter((n) => n > 6).length > 1, 'one lamp after the other is lit until the last moment', lamps);
+  // (Each would be felt as a jerk. Here the card has been told a little at a time, as on a phone; the other pages do it in one go.)
+  const late = await p.evaluate(async () => {
+    const G = window.game;
+    G.r.setSize(40, 80, false);
+    for (const n of [1, 2, 3, 5, 6, 8, 10, 13, 15, 20]) {
+      G.jump(n, { cherry: 1, pie: 1, ice: 1, helium: 1 }, 'vanlig', n * 7);
+      for (let i = 1; i <= 270; i++) {
+        G.pass(1 / 30, 1 / 30);
+        if (i % 15 === 0) G.probe.wd.release();
+        if (i % 15 === 7) G.show();
+      }
+      await G.th.settled();
+    }
+    return window.linked;
+  });
+  is(late.length === 0, 'everything that is drawn in the acts was made ready before the doors opened', late);
   await p.close();
+  // ---- a phone that takes its time to draw even the page one waits at is not asked for it all the time
+  const idle = await b.newPage({ viewport: { width: 320, height: 640 } });
+  await idle.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) => (window.ready ? raf(f) : setTimeout(() => raf(f), 300));
+    window.changes = [];
+    document.addEventListener('DOMContentLoaded', () =>
+      new MutationObserver(() => window.changes.push(Math.round(performance.now()))).observe(
+        document.querySelector('.peepers'),
+        { attributes: true },
+      ),
+    );
+  });
+  await idle.goto(s.url);
+  await idle.waitForFunction(() => window.ready === true, null, { timeout: 90000 });
+  const gaps = await idle.evaluate(() => window.changes.slice(1).map((t, i) => t - window.changes[i]));
+  is(!gaps.some((t) => t < 5000), 'the page one waits at does not take the power from what is to be got ready', gaps);
+  await idle.close();
   // ---- some go out again while it loads, and it must not begin to play in their pocket
   const o = await b.newPage({ viewport: { width: 320, height: 640 } });
   await o.addInitScript(() => {
