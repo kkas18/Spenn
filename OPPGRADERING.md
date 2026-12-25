@@ -1584,13 +1584,16 @@ Den tregeste telefonen det går an å tenke seg er en uten skjermkort, der siden
 
 | Uten skjermkort | v10.1 | v11.0 |
 |---|---|---|
-| Dørene går opp etter | 4 s | 12 s |
+| Dørene går opp etter | 3–5 s | 11–12 s |
 | Så står bildet stille i | 5–6 s | 0,3–0,4 s |
 | Bilder i sekundet i menyen | 3,1 | 5,7 |
-| Bilder i sekundet i akt 3 | 2,7 | 5,3 |
+| Bilder i sekundet i akt 3 | 2,6 | 5,3 |
+| Appen på simulert telefon er klar etter, Android 14 | 16 s | 18 s |
+| Appen på simulert telefon er klar etter, Android 16 | 14 s | 24 s |
 
 Kortet må lage det samme før man kan spille. Forskjellen er at det nå skjer mens lampene på ventesiden tennes, og ikke
 etter at dørene har gått opp. En telefon med skjermkort bruker trolig bare en brøkdel av tiden, men det er ikke målt.
+De fire første radene er målt i en etterligning på utviklingsmaskinen, de to siste av byggemaskinen.
 
 ### Tester
 
@@ -1608,6 +1611,10 @@ Feil som ble funnet på veien:
   ventesiden var borte før kortet var ferdig. Uten skikkelig skjermkort tok det seks sekunder. Den simulerte telefonen
   med Android 16 fikk et trykk akkurat da, ventet i fem og meldte at appen ikke svarte. Nå møter kortet alt i små
   porsjoner mens lampene tennes, og dørene åpner på et ferdig bilde.
+- **Porsjonene var for dyre.** Hver av dem tegnet hele bildet i full størrelse, og ventesiden tegnet seg selv på nytt
+  hele tiden ved siden av. De simulerte telefonene brukte 48 og 64 sekunder på å bli klare, og testen ga feil. Nå
+  tegnes porsjonene så små som et frimerke, det tyngste først, og ventesiden holder seg i ro på en treg telefon. To nye
+  sjekker i nettleseren gir feil hvis noe må lages under spill, eller hvis ventesiden tar kraften fra lastingen.
 - **De tregeste telefonene fikk aldri et lettere bilde.** Tok et bilde over et kvart sekund, trodde spillet at appen
   hadde vært borte. Nå er fem slike på rad nok, og er det første bildet for tungt, begynner det lett. Var telefonen
   bare opptatt et øyeblikk, kommer det skarpe bildet tilbake i neste pause. Uten det tok det flere akter.
@@ -1624,5 +1631,8 @@ Feil som ble funnet på veien:
 
 - Spillet er **ikke prøvd på en fysisk telefon**, og ingen har hørt lydene. Rapporten under «Er det noe som ikke
   virker?» i innstillingene viser hvor jevnt det har gått, så den som prøver, kan sende tallene.
+- **Tilbakeknappen** virket ikke på den simulerte telefonen med Android 16 i én av prøvene, verken i menyen eller i en
+  akt. I neste prøve virket den på begge telefonene. Årsaken er ikke funnet. Skjer det igjen, skriver testen nå ut hvem
+  som fikk tastetrykket.
 - **Google Play:** utviklerkonto, tolv testere i to uker og skjemaene er det bare eieren som kan ordne. Alt annet
   ligger klart, med [en veiledning steg for steg](teater/store/README.md).
