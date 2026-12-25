@@ -1954,11 +1954,7 @@ input[type='range']::-moz-range-thumb {
   font-weight: 800;
   color: #f3cfae;
 }
-#boot .say span {
-  display: block;
-  animation: told 0.35s ease-out both;
-}
-/* Somebody is in there already. (These move by themselves, also while everything else waits for the graphics card.) */
+/* Somebody is in there already. (Nothing here moves by itself: see UI.busy.) */
 .peepers {
   overflow: hidden;
   padding: 0.3rem 0.3rem 0;
@@ -1967,7 +1963,9 @@ input[type='range']::-moz-range-thumb {
 .peepers b {
   display: flex;
   gap: 0.35rem;
-  animation: peeps 5.2s ease-in-out infinite;
+}
+.peepers:not([data-look]) b {
+  transform: translateY(2.6rem);
 }
 .peepers i {
   position: relative;
@@ -1976,7 +1974,6 @@ input[type='range']::-moz-range-thumb {
   border-radius: 50%;
   background: #fff6e2;
   box-shadow: 0 0 0 0.2rem #1c0712;
-  animation: blinks 2.6s linear infinite;
 }
 .peepers i::after {
   content: '';
@@ -1987,7 +1984,27 @@ input[type='range']::-moz-range-thumb {
   height: 0.96rem;
   border-radius: 50%;
   background: radial-gradient(circle at 34% 30%, #fff 0 17%, #1c0712 19%);
-  animation: looks 5.2s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+.peepers[data-look='shut'] i {
+  background: #a83a50;
+}
+.peepers[data-look='shut'] i::after {
+  left: 0.35rem;
+  top: 0.3rem;
+  width: 1.5rem;
+  height: 1.2rem;
+  background: none;
+  border-bottom: 0.2rem solid #1c0712;
+  box-sizing: border-box;
+}
+.peepers[data-look='left'] i::after {
+  transform: translateX(-0.48rem);
+}
+.peepers[data-look='right'] i::after {
+  transform: translate(0.5rem, 0.1rem);
+}
+.peepers[data-look='you'] i::after {
+  transform: translateY(0.34rem);
 }
 .lamps {
   display: flex;
@@ -1999,9 +2016,6 @@ input[type='range']::-moz-range-thumb {
   border-radius: 50%;
   background: #3b0a18;
   box-shadow: inset 0 0 0 0.13rem #8f3046;
-  transition:
-    background 0.2s,
-    box-shadow 0.2s;
 }
 .lamps i.on {
   background: #ffe39a;
@@ -2049,48 +2063,6 @@ input[type='range']::-moz-range-thumb {
   from {
     transform: translateY(-1.1em) scale(1.7) rotate(14deg);
     opacity: 0;
-  }
-}
-@keyframes told {
-  from {
-    opacity: 0;
-    transform: translateY(0.35rem);
-  }
-}
-@keyframes peeps {
-  0%,
-  6%,
-  100% {
-    transform: translateY(2.6rem);
-  }
-  14%,
-  88% {
-    transform: none;
-  }
-}
-@keyframes blinks {
-  0%,
-  44%,
-  50%,
-  100% {
-    transform: none;
-  }
-  47% {
-    transform: scaleY(0.08);
-  }
-}
-@keyframes looks {
-  0%,
-  24% {
-    transform: translateX(-0.48rem);
-  }
-  32%,
-  52% {
-    transform: translate(0.5rem, 0.1rem);
-  }
-  60%,
-  100% {
-    transform: translateY(0.34rem);
   }
 }
 @keyframes shows {

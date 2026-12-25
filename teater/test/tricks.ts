@@ -368,6 +368,39 @@ it('left alone until there is nobody else, somebody has seen what it is; if it h
 
 // ------------------------------------------------------------ all of them
 
+it('while one looks at him somebody else comes on: nobody waits for a trick to be over', () => {
+  // There is room for one at a time, and the next one is ready.
+  const next = (w: World): void => {
+      w.act.cap = 1;
+      w.act.cues.length = 0;
+      w.act.cues.push({ kind: 'lodden', gap: 0.5, x: 1.5, n: 1, row: 0, peek: false });
+      (w as unknown as { cueT: number }).cueT = 0.5;
+    },
+    others = (w: World, a: Actor): number => w.actors.filter((q) => q !== a && !q.ko).length;
+  for (const [kind, now] of [
+    ['swoon', 'dead'],
+    ['screen', 'still'],
+    ['truce', 'flag'],
+    ['bluff', 'flag'],
+  ] as const) {
+    const { w, a } = sly(kind, 'lodden', kind === 'screen' ? 2 : 0.4);
+    if (kind === 'swoon') hit(w, a);
+    else {
+      if (kind === 'screen') until(w, () => Math.abs(a.x) < SIDE - 0.4, 6);
+      at(w, a);
+    }
+    until(w, () => a.ruse?.now === now, 6);
+    next(w);
+    run(w, 1);
+    is(!a.ko && others(w, a) === 1, `${kind}: nobody comes on`);
+  }
+  // As long as it hangs there like anybody else it takes up as much room as anybody else.
+  const { w, a } = sly('truce', 'lodden', 0.4);
+  away(w);
+  next(w);
+  run(w, 1);
+  is(a.ruse?.now === 'wait' && !others(w, a), 'two at a time');
+});
 it('whoever sees through one has it counted, by its kind, and whoever is taken in has not', () => {
   const done: Partial<Record<RuseKind, World>> = {};
   {

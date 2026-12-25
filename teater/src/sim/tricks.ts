@@ -4,7 +4,7 @@ import type { Actor, Food, Ruse, RuseKind } from './types';
 import type { World } from './world';
 
 /** What some of them have up their sleeves. None of it takes quicker fingers. Each is a joke one falls for once and sees
- *  through the next time, for there is always something that gives it away:
+ *  through the next time, for there is always something that gives it away. And while one looks at him, somebody else comes on:
  *
  *  - `screen` comes in over the floor behind a painted bush, and is a bush for as long as anybody looks (but its nose
  *    itches, and it cannot be one for ever);
@@ -48,6 +48,8 @@ export const dummy = (a: Actor): boolean => a.ruse?.kind === 'card';
 export const screened = (a: Actor): boolean => a.ruse?.kind === 'screen' && !a.ruse.out;
 /** Waves what it has to wave. */
 export const waves = (a: Actor): boolean => a.ruse?.now === 'flag';
+/** Busy with being looked at. Nobody waits for that to be over: it is what the others have been waiting for. */
+export const decoy = (a: Actor): boolean => a.phase === 'creep' || a.phase === 'swoon' || waves(a);
 /** Would it go down like anybody else, if it was hit just now? */
 export function plain(a: Actor): boolean {
   const r = a.ruse;

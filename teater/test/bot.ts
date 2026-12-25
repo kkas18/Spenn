@@ -170,8 +170,9 @@ export class Bot {
   step(w: World, dt: number): void {
     if (w.state !== 'play') return;
     this.wait -= dt * (w.show > 0 ? 3 : 1);
-    if (this.goal && (this.goal.id < 0 || (!w.solid(this.goal) && this.goal.phase !== 'shade') || this.lets(this.goal)))
-      this.goal = null;
+    const g0 = this.goal;
+    // (Like anybody else it keeps its eye on whoever it has just hit, until he is gone.)
+    if (g0 && (g0.id < 0 || (!w.solid(g0) && g0.phase !== 'shade') || (!g0.ko && this.lets(g0)))) this.goal = null;
     if (this.lamp.who && this.goal && this.goal.phase !== 'shade') {
       this.lamp.who = null;
       this.goal = null;

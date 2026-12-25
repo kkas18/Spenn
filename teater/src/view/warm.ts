@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CREATURES } from '../actors/models';
+import { K } from '../gfx/bits';
 import { drop } from '../gfx/keep';
 import { motes } from '../gfx/sets';
 import { scheme } from '../sim/tricks';
@@ -105,7 +106,7 @@ export async function warm(th: Theatre): Promise<void> {
   views[0]!.update(1 / 60, s);
   views[1]!.a.phase = 'down';
   views[1]!.update(1 / 60, s);
-  for (let k = 0; k < 16; k++) th.bits.add(k, 0, 3, 0, 0, 0, 0, 0.1, 0.05, '#fff');
+  for (let k = 0; k <= K.tone; k++) th.bits.add(k, 0, 3, 0, 0, 0, 0, 0.1, 0.05, '#fff');
   th.splats.put(0, 3, 0, 0.3, '#fff', false, 0.05);
   const beams = th.stage.beams.map((b) => b.m.visible);
   th.stage.curtain.open.set(1);

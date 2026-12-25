@@ -1419,13 +1419,19 @@ if (part === 'front') {
     await calm(g);
     await g.close();
   }
-  // Whoever cannot wait need not.
+  // Whoever cannot wait need not. (In the menu any throw begins the show: this touch is none.)
   let g = await lab({ q: 'low', save: LONG, query: '&joke=0' });
   await g.pass(1.4);
-  await tap(g, 206, 300);
+  await tap(g, 206, 412);
   await g.pass(0.5);
   q = await front(g);
-  is(!q.on && q.menu && !q.dark && q.state === 'menu', 'a touch, and it is over, and nothing else has happened', q);
+  is(!q.on && q.menu && !q.dark, 'a touch, and it is over', q);
+  const flies = await g.run(() => window.game.probe.wd.shots.length);
+  await g.pass(3);
+  q = await front(g);
+  is(!flies && q.menu && q.state === 'menu', 'and nothing else happens', [flies, q]);
+  await tap(g, 206, 412);
+  is(await until(g, 'act', 6), 'the next one is a throw, like any other in the menu', await see(g));
   await g.close();
   g = await lab({ q: 'low', save: LONG, query: '&joke=1' });
   await g.pass(1.4);
@@ -1460,20 +1466,29 @@ if (part === 'front') {
   // While the house waits: they peek out, and have something to say; and somebody walks about behind the curtain.
   g = await lab({ q: 'low', save: { ...LONG, off: { lodden: 100 } } });
   let talk = '',
-    bump = 0,
     came = '',
     bless = '';
+  // (What bulges out for less than a tenth of a second is not found by looking ten times a second.)
+  await g.run(() => {
+    const { who } = window.game.th.stage.curtain,
+      { set } = who;
+    window.bulge = 0;
+    who.set = function (x, y, z, w) {
+      window.bulge = Math.max(window.bulge, w);
+      return set.call(this, x, y, z, w);
+    };
+  });
   const quiet = await clearRoom(g);
   for (let t = 0; t < 14 && !bless; t += 0.1) {
     await g.pass(0.1);
     const l = await words(g, '.pop.bubble');
     talk ||= l[0] ?? '';
-    bump = Math.max(bump, await g.run(() => window.game.th.stage.curtain.who.w));
     came ||= l.find((x) => x.startsWith('Aa')) ?? '';
     bless ||= l.find((x) => x === 'Prosit!') ?? '';
   }
+  const bump = await g.run(() => window.bulge);
   is(talk.length > 3, 'the first who peeks out says something', talk);
-  is(bump > 1.2 && came, 'somebody goes by behind the curtain, and draws his breath', [bump, came]);
+  is(bump > 2 && came, 'somebody goes by behind the curtain, and draws his breath', [bump, came]);
   is(bless, 'he sneezes, and somebody wishes him well');
   is(quiet === (await things(g)), 'nobody is left behind', [quiet, await things(g)]);
   // Food at the bulge.
@@ -1576,6 +1591,16 @@ if (part === 'front') {
   is(!q.on, 'a touch, and he gets on with it', q);
   is((await words(g, '.card'))[0] === 'Akt 5 Kong Rap', 'but one is told who it was', await words(g, '.card'));
   is(await until(g, 'act', 2), 'and one plays');
+  await g.run(() => {
+    window.game.saved.mode = 'lett';
+    window.before(5);
+  });
+  await g.pass(0.6);
+  await tap(g, 206, 500);
+  await g.pass(0.2);
+  const thrown = await g.run(() => window.game.probe.wd.shots.length);
+  is(!(await front(g)).on && !thrown, 'also where a tap is a throw: that one is none', thrown);
+  await g.run(() => (window.game.saved.mode = 'vanlig'));
   await g.run(() => window.before(10));
   await g.pass(1.7);
   await g.run(() => window.spennBack());
@@ -1948,10 +1973,15 @@ async function trouble() {
   );
   await g.p.addInitScript(() => {
     window.told = [];
+    window.moves = new Set();
+    window.glances = new Set();
     new MutationObserver(() => {
       const s = document.querySelector('#boot .say')?.textContent;
       if (s && s !== window.told.at(-1)) window.told.push(s);
-    }).observe(document, { childList: true, subtree: true, characterData: true });
+      window.glances.add(document.querySelector('#boot .peepers')?.dataset.look ?? '');
+      if (!window.ready)
+        for (const a of document.getAnimations()) window.moves.add(a.animationName ?? a.transitionProperty);
+    }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true });
   });
   await g.p.click('#boot button');
   await g.p.waitForFunction(() => !window.old && window.ready === true, null, { timeout: 60000 });
@@ -1962,6 +1992,9 @@ async function trouble() {
     'while one waits one reads what they are up to in there',
     read,
   );
+  // What moves by itself has the phone draw all the time, and everything takes longer: twice as long here, five times on a phone.
+  const [moves, glances] = await g.run(() => [[...window.moves], [...window.glances]]);
+  is(!moves.length && glances.length > 1, 'and two eyes look about, but nothing moves by itself', [moves, glances]);
   const other = g.errors.filter((e) => !/KHR_parallel|one bad picture|for ever/.test(e));
   is(!other.length, 'nothing else went wrong', other);
   await g.close();

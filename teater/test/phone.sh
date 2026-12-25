@@ -46,7 +46,10 @@ a shell settings put secure immersive_mode_confirmations confirmed
 # answering, and that is found below.)
 a shell settings put global hide_error_dialogs 1
 T=90 a shell am start -W -n "$APP/.MainActivity" | grep -E "TotalTime|Status"
-if await; then say ok "the page is ready after about $((i * 2)) s"; else
+if await; then
+  # It takes about 15 s here. Four times that is not a slow machine, it is something new that is in the way (once: two eyes that moved all the time).
+  [ $((i * 2)) -le 60 ] && say ok "the page is ready after about $((i * 2)) s" || say FAIL "the page took $((i * 2)) s to get ready"
+else
   mute && gone "when its browser engine was to start (200 s without a line from it)"
   say FAIL "the page never got ready"; why
 fi
@@ -60,7 +63,8 @@ playing && say FAIL "it started by itself"
 # In the menu there is nothing to go back from: there "back" is the phone's own. A game that was started from the home screen it keeps, this
 # one was not: then the page has to be fetched once more, and the title let down.
 was=$(opened)
-a shell input keyevent 4; sleep 4; [ "$(front)" = 0 ] && say ok "back in the menu leaves the game" || say FAIL "back in the menu did not leave the game"
+a shell input keyevent 4; for i in $(seq 1 8); do sleep 2; [ "$(front)" = 0 ] && break; done
+[ "$(front)" = 0 ] && say ok "back in the menu leaves the game" || say FAIL "back in the menu did not leave the game"
 a shell am start -n "$APP/.MainActivity" > /dev/null; sleep 6; [ "$(front)" -ge 1 ] && say ok "and one can return to it" || say FAIL "it did not return"
 if [ "$(opened)" -gt "$was" ]; then await && say ok "the page was opened again, and is ready" || say FAIL "the page did not get ready again"; sleep 26; fi
 a shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 80 / 100)) 700

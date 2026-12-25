@@ -105,6 +105,8 @@ const News = {
   mode: (k: string): boolean => k === 'vrien',
   feat: (k: string): boolean => !News.cloth(k) && !News.cast(k) && !News.mode(k),
 };
+/** Where the two eyes on the page one waits at look, one after the other. */
+const GLANCES = ['left', 'left', 'right', 'shut', 'you', 'you', 'shut', 'right'];
 /** So long does the score take to run up, and the die to roll. */
 const COUNT = 0.9,
   ROLL = { from: 0.3, for: 0.85 };
@@ -153,12 +155,20 @@ export class UI {
     [...l.children].forEach((e, i) => e.classList.toggle('on', i < k * 9 - 0.01));
   }
   private static waiting = 0;
-  /** While one waits one is told what they are up to in there. */
+  /** While one waits one is told what they are up to in there, and two eyes look out to see who has come. Both change in jumps:
+   *  what moves all the time has to be drawn all the time, and that is taken from what is to be got ready. (With eyes that
+   *  moved by themselves the wait was more than twice as long.) */
   static busy(): void {
-    let i = Math.floor(Math.random() * 60);
-    const say = (): void => document.querySelector('#boot .say')!.replaceChildren(h('span', '', busy(i++)));
-    say();
-    UI.waiting = window.setInterval(say, 1500);
+    let i = Math.floor(Math.random() * 60),
+      n = 0;
+    const eyes = document.querySelector<HTMLElement>('#boot .peepers')!,
+      beat = (): void => {
+        if (n % 2 === 0) document.querySelector('#boot .say')!.textContent = busy(i++);
+        if (n) eyes.dataset.look = GLANCES[(n - 1) % GLANCES.length]!;
+        n++;
+      };
+    beat();
+    UI.waiting = window.setInterval(beat, 750);
   }
   /** The house opens. The pictures of the pages come now, so that they are there when a page is opened. */
   static bootDone(): void {
@@ -171,6 +181,7 @@ export class UI {
     clearInterval(UI.waiting);
     b.classList.remove('done');
     b.querySelector('.say')!.textContent = t(k);
+    b.querySelector<HTMLElement>('.peepers')!.dataset.look = 'you';
     (b.querySelector('.lamps') as HTMLElement).hidden = true;
     if (retry && !b.querySelector('button')) {
       const x = h('button', 'ticket main', t('retry'));

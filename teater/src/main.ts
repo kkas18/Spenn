@@ -125,7 +125,8 @@ class Game {
   /** Who took a bun last, and what this run has been taken in by. */ private thief: Member | 'dukke' | null = null;
   private fooled: RuseKind[] = [];
   private aim = { on: false, pull: 0, x: 0, y: 0 };
-  private ptr: { id: number; x: number; y: number; far: number; up: boolean; told: boolean } | null = null;
+  private ptr: { id: number; x: number; y: number; far: number; up: boolean; told: boolean; cut: boolean } | null =
+    null;
   private lastTap = 0;
   /** Every finger on the glass, and where and when it came down. */ private fingers = new Map<number, Finger>();
   /** Two that came down together: a tap with both pauses. */ private two: { ids: Set<number>; t: number } | null =
@@ -1101,7 +1102,10 @@ class Game {
     if (e.isPrimary) this.forget();
     this.snd.wake();
     if (this.state === 'menu') this.snd.tune(true);
-    if (!this.paused) this.th.fore.skip();
+    // It cuts short whatever goes on in front of the curtain. As a tap that is all it does: nothing is thrown at whatever comes
+    // into sight there. (As a pull it is a pull.)
+    const cut = !this.paused && this.th.fore.on;
+    if (cut) this.th.fore.skip();
     const f: Finger = { x: e.clientX, y: e.clientY, t: this.when(e) },
       last = [...this.fingers].pop();
     this.fingers.set(e.pointerId, f);
@@ -1118,12 +1122,12 @@ class Game {
       this.drop();
       return;
     }
-    if (!this.paused) this.take(e.pointerId, f);
+    if (!this.paused) this.take(e.pointerId, f, cut);
   }
   /** This is the finger that plays now. */
-  private take(id: number, f: Finger): NonNullable<typeof this.ptr> {
+  private take(id: number, f: Finger, cut = false): NonNullable<typeof this.ptr> {
     this.two = null;
-    this.ptr = { id, x: f.x, y: f.y, far: 0, up: false, told: false };
+    this.ptr = { id, x: f.x, y: f.y, far: 0, up: false, told: false, cut };
     this.wiping = false;
     if (this.th.lens.on) {
       this.th.wipe(f.x, f.y, true);
@@ -1214,7 +1218,7 @@ class Game {
       this.wd.aim.on = false;
       return;
     }
-    if (this.paused || p.far > this.slip) return;
+    if (this.paused || p.cut || p.far > this.slip) return;
     const easy = this.saved.mode === 'lett',
       now = this.when(e);
     const g =

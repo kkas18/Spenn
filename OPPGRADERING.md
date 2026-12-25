@@ -1523,5 +1523,37 @@ fiender som er mer utspekulerte og tullete, og mye mer morsomme lyder, uten å m
 | Pappfiguren | 6 | Flat, stiv og verdt ingenting | Finn den ekte |
 | Falskt flagg | 8 | Det er en truse | Treff den før den sklir ned |
 
-De tjue testene i `test/tricks.ts` passer på at hvert knep kan gjennomskues, at det teller riktig, og at ingen
+Den som spiller død eller leker busk, holder ikke av plassen sin på scenen: mens du ser på ham, kommer den neste.
+Uten det gjorde knepene spillet lettere, for en akt sto stille så lenge noen lå der og døde vakkert.
+
+De 21 testene i `test/tricks.ts` passer på at hvert knep kan gjennomskues, at det teller riktig, og at ingen
 av dem låser en akt.
+
+### Hvor langt man kommer
+
+Knepene skulle gjøre spillet morsommere, ikke vanskeligere eller lettere. Akten runden endte i, for de
+svakeste 10 %, midt på og de beste 10 %. 60 runder av hver, de samme testspillerne i begge utgavene, og
+målingen stopper ved akt 25:
+
+| Spiller | v10.1 | v11.0 |
+|---|---|---|
+| Barn i «Lett» | 16 – 19 – 22 | 16 – 18 – 23 |
+| Barn i «Vanlig» | 2 – 3 – 5 | 2 – 3 – 4 |
+| Vanlig spiller | 5 – 11 – 18 | 5 – 11 – 19 |
+| Skyter fort og vilt | 3 – 8 – 25 | 3 – 8 – 25 |
+| Sikter nøye | 10 – 17 – 24 | 10 – 17 – 23 |
+| Ivrig, rask og nøyaktig | 17 – 24 – 25 | 17 – 24 – 25 |
+| Vanlig spiller i «Vrien» | 3 – 5 – 10 | 3 – 5 – 9 |
+| Ivrig i «Vrien» | 8 – 13 – 21 | 8 – 14 – 20 |
+
+### Skarphet
+
+Målt på en skjerm med 1082 × 2402 punkter, som er vanlig på en mellomstor telefon. Bredden er hvor mange punkter
+en kant bruker på å gå fra lyst til mørkt, og lavt er skarpt:
+
+| | v10.0 | v11.0 |
+|---|---|---|
+| Tegnet i, på en vanlig telefon | 721 × 1601, blåst opp | 1082 × 2402 |
+| Bokstaver og spretterten der | 3,0 og 2,6 punkter | 2,1 og 1,7 |
+| Tegnet i, på de beste telefonene | 1030 × 2287, blåst opp | 1082 × 2402 |
+| Bokstaver og spretterten der | 2,3 og 2,1 punkter | 2,0 og 1,7 |

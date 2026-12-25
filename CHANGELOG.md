@@ -7,7 +7,7 @@ og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 st
 ## v11.0 – Lurere fiender, og mye mer å le av
 
 - **Fem knep.** Monstrene har begynt å jukse, ett nytt knep om gangen fra akt 1 til 8, og alltid med noe som
-  avslører dem:
+  avslører dem. Og mens du ser på den som jukser, kommer de andre:
   - *Dødsscenen:* han dør så vakkert han kan, med en blomst på magen, og kryper mot bollene når du ser bort.
   - *Busken som går:* den sniker seg bare når du ikke sikter på den, og kan ikke la være å nyse.
   - *Hvitt flagg:* den mener det. La den klatre hjem, så klapper salen. Skyter du, buer den.

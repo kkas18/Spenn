@@ -20,6 +20,7 @@ import { boss, cast, doll, hangs, lower, perch, play, prize, strength, struck, s
 import { interrupt, knock, shoulders, shut, sings, stride, stroll, strolls, TEMPO, unbox } from './floor';
 import {
   creep,
+  decoy,
   dies,
   dummy,
   flagged,
@@ -1210,7 +1211,9 @@ export class World {
 
   private direct(h: number): void {
     const act = this.act,
-      on = this.actors.filter((a) => a.phase !== 'down' && a.phase !== 'exit' && !a.ko && !a.small && !a.doll).length;
+      on = this.actors.filter(
+        (a) => a.phase !== 'down' && a.phase !== 'exit' && !a.ko && !a.small && !a.doll && !decoy(a),
+      ).length;
     if (this.actTime > this.pinataAt && this.show <= 0) {
       this.pinataAt = Infinity;
       const t = this.thing('pinata', this.dice.sign() * 1.35, 10.6, 0.1, 0.44);
