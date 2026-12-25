@@ -1,5 +1,6 @@
 import type { Creature } from '../actors/models';
 import made from './made.json';
+import type { Antic } from './silly';
 import type { Word } from './synth';
 
 /** Recorded sounds (public/sfx) by name and how many takes there are. */
@@ -72,14 +73,50 @@ export type Made =
   | 'clonk'
   | 'gasp'
   | 'aria'
-  | 'hall';
+  | 'hall'
+  // Out of the drawer (silly.ts).
+  | 'toot'
+  | 'whistle'
+  | 'tip'
+  | 'kazoo'
+  | 'trombone'
+  | 'rimshot'
+  | 'honk'
+  | 'quack'
+  | 'flap'
+  | 'smack'
+  | 'rustle'
+  | 'paper'
+  | 'lay'
+  | 'rattle'
+  | 'dice'
+  | 'twangy'
+  | 'cricket'
+  | 'plinkdown'
+  | 'plinkup'
+  | 'splosh'
+  | 'gasps'
+  | 'boos'
+  | 'giggles'
+  | 'roar';
+/** Those there are several takes of. */
+const MANY: Partial<Record<Made, number>> = { toot: 4, whistle: 2, tip: 2, paper: 3 };
+/** Said at once, whoever else is talking: these are nothing if they come late. */
+const NOW: ReadonlySet<Word | Antic> = new Set(['fall', 'ouch', 'sneeze', 'hic', 'ham'] as const);
 /** How much one time may differ in pitch from another. No rope creaks twice on the same note, and no two are as heavy. */
 const LOOSE: Partial<Record<Clip, number>> = { creak: 0.17, whoosh: 0.12, thud: 0.09, splat: 0.09, squish: 0.08 };
 /** How many takes there are of the part of a landing that a phone can play. */
 const FLUMPS = 5;
 /** Where in which file each made sound lies (tools/sounds.mjs): its first sample, how many there are, and how loud. */
 const FILES = made as unknown as Record<string, Record<string, [number, number, number]>>,
-  RATE = 22050;
+  RATE = 22050,
+  /** How many takes there are of what each of them says. */
+  SAYS = new Map<string, number>();
+for (const f of Object.values(FILES))
+  for (const k of Object.keys(f)) if (k.includes(':')) SAYS.set(k.replace(/_\d+$/, ''), +/\d+$/.exec(k)![0] + 1);
+/** The silly half of a voice is fetched when somebody comes on who has it, and so many may be there at a time. */
+const silly = (c: string): string => `${c}_x`,
+  ROOM = 9;
 /** A sound, or a piece of a longer one. In seconds. */
 interface Clipping {
   b: AudioBuffer;
@@ -104,6 +141,10 @@ export class Sound {
   private song: HTMLAudioElement | null = null;
   private songOn = false;
   private talk = 0;
+  /** Who is on (their voices are to be there), whose are, and who is in the middle of something long. */
+  private on: Creature[] = [];
+  private heard = new Set<Creature>();
+  private mouths = new Map<number, { g: GainNode; end: number }>();
   volume = 1;
   musicVolume = 0.7;
   /** Is somebody listening to music of their own? Then ours is left out: starting it would stop theirs. */
@@ -177,8 +218,11 @@ export class Sound {
   }
   private async load(): Promise<void> {
     const c = this.ctx!;
+    this.cast(this.on);
     await Promise.all([
-      ...Object.keys(FILES).map((f) => this.unpack(f)),
+      ...Object.keys(FILES)
+        .filter((f) => !f.endsWith(silly('')))
+        .map((f) => this.unpack(f)),
       ...(Object.keys(TAKES) as Clip[]).flatMap((k) =>
         Array.from({ length: TAKES[k] }, async (_, i) => {
           try {
@@ -195,6 +239,22 @@ export class Sound {
         }),
       ),
     ]);
+  }
+  /** These are on, or soon will be: all they can say is fetched. Those who have been off the longest are forgotten. */
+  cast(who: readonly Creature[]): void {
+    this.on = [...new Set(who)];
+    if (!this.ctx) return;
+    for (const c of this.on) {
+      const there = this.heard.delete(c);
+      this.heard.add(c);
+      if (!there && FILES[silly(c)]) void this.unpack(silly(c));
+    }
+    for (const c of this.heard) {
+      if (this.heard.size <= ROOM) break;
+      if (this.on.includes(c)) continue;
+      this.heard.delete(c);
+      for (const k of Object.keys(FILES[silly(c)] ?? {})) this.bufs.delete(k);
+    }
   }
   /** One of the files with many sounds in it. */
   private async unpack(file: string): Promise<void> {
@@ -228,6 +288,7 @@ export class Sound {
     pan: number,
     room: number,
     delay = 0,
+    who = 0,
   ): AudioBufferSourceNode | null {
     const c = this.ctx,
       q = this.bufs.get(key);
@@ -253,7 +314,17 @@ export class Sound {
       r.connect(this.room);
     }
     s.start(c.currentTime + delay, q.at, q.len);
+    if (who) this.mouths.set(who, { g, end: c.currentTime + delay + q.len / s.playbackRate.value });
     return s;
+  }
+  /** Somebody has only one mouth: what he was in the middle of stops when something happens to him. */
+  hush(who: number): void {
+    const m = this.mouths.get(who),
+      c = this.ctx;
+    this.mouths.delete(who);
+    if (!m || !c || m.end < c.currentTime) return;
+    m.g.gain.cancelScheduledValues(c.currentTime);
+    m.g.gain.setTargetAtTime(0, c.currentTime, 0.012);
   }
   /** The same sound twice at once is only noise. */
   private soon(k: string, gap: number): boolean {
@@ -286,21 +357,25 @@ export class Sound {
   }
   make(k: Made, o: { gain?: number; rate?: number; x?: number; delay?: number; gap?: number } = {}): void {
     if (this.soon(k, o.gap ?? 60)) return;
-    this.start(k, o.gain ?? 0.8, o.rate ?? 1, (o.x ?? 0) * 0.22, 0.6, o.delay);
+    const n = MANY[k];
+    this.start(n ? `${k}_${this.take(k, n)}` : k, o.gain ?? 0.8, o.rate ?? 1, (o.x ?? 0) * 0.22, 0.6, o.delay);
   }
-  /** Someone on the stage says something. Not everybody at once. */
-  say(c: Creature, w: Word, x = 0, gain = 0.8, small = false): void {
-    const now = performance.now();
-    if (w !== 'fall' && w !== 'ouch' && now - this.talk < 160) return;
+  /** Someone on the stage (`who`, if it is anything long) says something. Not everybody at once. */
+  say(c: Creature, w: Word | Antic, x = 0, gain = 0.8, small = false, who = 0): void {
+    const now = performance.now(),
+      n = SAYS.get(`${c}:${w}`);
+    if (!n || (!NOW.has(w) && now - this.talk < 160)) return;
     if (this.soon(`${c}:${w}`, 140)) return;
     this.talk = now;
-    const n = { laugh: 3, ouch: 3, fall: 2, tease: 1, wow: 1, grab: 1, yay: 1, boo: 1, snore: 1 }[w];
+    if (who) this.hush(who);
     this.start(
       `${c}:${w}_${this.take(`${c}:${w}`, n)}`,
       gain,
       (0.94 + Math.random() * 0.12) * (small ? 1.35 : 1),
       x * 0.24,
       0.9,
+      0,
+      who,
     );
   }
   /** A sound that goes round and round, silent to begin with. */

@@ -3,7 +3,7 @@ import type { SetName } from '../gfx/sets';
 import { asDate } from '../sim/day';
 import { FEAT, FeatId, QuestId } from '../sim/goals';
 import type { Boss } from '../sim/plot';
-import type { Label, Mode, Offer, Twist } from '../sim/types';
+import type { Label, Mode, Offer, RuseKind, Twist } from '../sim/types';
 
 /** Everything that is written, in Norwegian and English. */
 export type Lang = 'no' | 'en';
@@ -45,7 +45,13 @@ const W = {
   settings: ['Innstillinger', 'Settings'],
   close: ['Lukk', 'Close'],
   over: ['Bollene er borte!', 'The buns are gone!'],
+  pardon: ['Ops! Unnskyld.', 'Oops! Pardon me.'],
   overWhy: ['Monstrene tok siste bollen i akt {n}.', 'The monsters took the last bun in act {n}.'],
+  overWho: ['{w} tok siste bollen i akt {n}.', '{w} took the last bun in act {n}.'],
+  paper: ['Bolleposten', 'The Daily Bun'],
+  onStage: ['Teater', 'Theatre'],
+  critic: ['Anmeldt av {n}', 'Reviewed by {n}'],
+  dice: ['Terningkast {n}', '{n} out of 6'],
   record: ['Ny rekord!', 'New record!'],
   hits: ['Treff', 'Hits'],
   felled: ['Monstre av scenen', 'Monsters off stage'],
@@ -59,6 +65,12 @@ const W = {
   showEnd: ['{n} monstre!', '{n} monsters!'],
   wipe: ['Tørk av med fingeren!', 'Wipe it off with your finger!'],
   fresh: ['Ny på scenen', 'New on stage'],
+  trick: ['Nytt knep', 'A new trick'],
+  tricks: ['Knepboka', 'The book of tricks'],
+  tricksWhy: ['Slik lurer de deg. Gjennomsku dem!', 'This is how they fool you. See through them!'],
+  tricksWho: ['Hva pønsker de på?', 'What are they up to?'],
+  tricksNot: ['Dette knepet har du ikke sett ennå', 'You have not seen this trick yet'],
+  tricksN: ['Gjennomskuet: {n}', 'Seen through: {n}'],
   stolen: ['Stjålet!', 'Stolen!'],
   gift: ['Fra fansen!', 'From the fans!'],
   dareYes: ['Du våger!', 'You dare!'],
@@ -210,7 +222,6 @@ const W = {
   copyNot: ['Hold på teksten og kopier den', 'Hold the text and copy it'],
   licences: ['Lisenser', 'Licences'],
   broke: ['Noe gikk galt. Runden din er lagret.', 'Something went wrong. Your run is saved.'],
-  loading: ['Skrur på lampene', 'Lighting the lamps'],
   failed: [
     'Spillet trenger WebGL for å vise scenen, og det er ikke tilgjengelig her. Prøv en annen nettleser.',
     'The game needs WebGL to draw the stage, and it is not available here. Please try another browser.',
@@ -251,6 +262,9 @@ const LABEL: Record<Label, [string, string]> = {
   tower: ['Hele tårnet!', 'Timber!'],
   note: ['Falsk tone!', 'Wrong note!'],
   knock: ['Bank, bank!', 'Knock, knock!'],
+  bluff: ['Gjennomskuet!', 'Seen through!'],
+  spared: ['Snilt gjort!', 'How kind!'],
+  shame: ['Fy!', 'Shame!'],
 };
 export const label = (l: Label, k?: number): string => {
   const s = LABEL[l][lang === 'no' ? 0 : 1];
@@ -262,10 +276,12 @@ export const label = (l: Label, k?: number): string => {
 };
 
 /** The bosses: the card before their act, what is said when they are beaten, and what one ought to know the first time. */
-const BOSS: Record<Boss, Record<'coming' | 'beaten' | 'hint', [string, string]>> = {
+/** (`again`: what is new about him from act 20 on.) */
+const BOSS: Record<Boss, Record<'coming' | 'beaten' | 'hint' | 'again', [string, string]>> = {
   kong: {
     coming: ['Kongen kommer', 'The King is coming'],
     beaten: ['Kongen er slått!', 'The King is beaten!'],
+    again: ['nå med chili', 'now with chilli'],
     hint: [
       'Kongen tar fart! Treff ham før han slipper seg ned.',
       'The King is taking a run-up! Hit him before he swoops.',
@@ -274,11 +290,13 @@ const BOSS: Record<Boss, Record<'coming' | 'beaten' | 'hint', [string, string]>>
   snorre: {
     coming: ['Dukkeføreren kommer', 'The puppeteer is coming'],
     beaten: ['Dukkeføreren er slått!', 'The puppeteer is beaten!'],
+    again: ['nå med alle i trådene', 'now with everybody on strings'],
     hint: ['Dukkene er av tre. Skyt av trådene deres!', 'The puppets are made of wood. Shoot their strings!'],
   },
   lusken: {
     coming: ['Skyggen kommer', 'The shadow is coming'],
     beaten: ['Skyggen er slått!', 'The shadow is beaten!'],
+    again: ['nå med flere skygger', 'now with more shadows'],
     hint: [
       'Hold lyset på skyggen til den sprekker. Da kan du treffe ham.',
       'Keep the light on the shadow until it pops. Then hit him!',
@@ -287,6 +305,7 @@ const BOSS: Record<Boss, Record<'coming' | 'beaten' | 'hint', [string, string]>>
 };
 const no = (): 0 | 1 => (lang === 'no' ? 0 : 1);
 export const coming = (k: Boss): string => BOSS[k].coming[no()];
+export const newTrick = (k: Boss): string => BOSS[k].again[no()];
 export const bossHint = (k: Boss): string => BOSS[k].hint[no()];
 export const beaten = (k: string): string => (BOSS[k as Boss] ?? BOSS.kong).beaten[no()];
 
@@ -424,7 +443,7 @@ const PERK: Record<Offer, { name: [string, string]; text: (l: number) => [string
 export const perkName = (p: Offer): string => PERK[p].name[lang === 'no' ? 0 : 1];
 export const perkText = (p: Offer, level: number): string => PERK[p].text(level)[lang === 'no' ? 0 : 1];
 
-const two = (s: readonly [string, string]): string => s[lang === 'no' ? 0 : 1];
+export const two = (s: readonly [string, string]): string => s[lang === 'no' ? 0 : 1];
 const QUEST: Record<QuestId, (n: number) => [string, string]> = {
   kos: (n) => [`Få ${n} monstre av scenen`, `Send ${n} monsters off stage`],
   score: (n) => [`Få ${num(n)} poeng`, `Score ${num(n)} points`],
@@ -443,6 +462,7 @@ const QUEST: Record<QuestId, (n: number) => [string, string]> = {
     n === 1
       ? ['Slipp en sandsekk i hodet på noen', 'Drop a sandbag on a head']
       : [`Slipp ${n} sandsekker i hodet på noen`, `Drop ${n} sandbags on heads`],
+  wise: (n) => [`Gjennomsku ${n} knep`, `See through ${n} tricks`],
 };
 export const questText = (id: QuestId, goal: number): string => two(QUEST[id](goal));
 
@@ -532,6 +552,10 @@ const FEAT_SAYS: Record<FeatId, { name: [string, string]; how: [string, string] 
       `Spill dagens utfordring på ${word(FEAT.days, 0)} forskjellige dager`,
       `Play the daily challenge on ${word(FEAT.days, 1)} different days`,
     ],
+  },
+  wise: {
+    name: ['Ikke født i går', 'Not born yesterday'],
+    how: [`Gjennomsku alle de ${word(FEAT.wise, 0)} knepene`, `See through all ${word(FEAT.wise, 1)} tricks`],
   },
 };
 export const featName = (id: FeatId): string => two(FEAT_SAYS[id].name);
@@ -690,6 +714,50 @@ export const whoName = (m: Member | 'dukke'): string =>
 export const whoTip = (m: Member): string => two(WHO[m].tip);
 export const whoMore = (m: Member): string => two(WHO[m].more);
 
+/** What they are busy with in there while one waits. */
+const BUSY: readonly [string, string][] = [
+  ['Skrur på lampene …', 'Lighting the lamps …'],
+  ['Teller bollene … én mangler', 'Counting the buns … one is missing'],
+  ['Vekker Klumpen …', 'Waking Lumpy …'],
+  ['Børster pelsen til Lodden …', 'Brushing Shaggy …'],
+  ['Strammer strikken …', 'Tightening the rubber band …'],
+  ['Plukker tomater …', 'Picking tomatoes …'],
+  ['Pusser lampene …', 'Polishing the lamps …'],
+  ['Hysjer på publikum …', 'Shushing the audience …'],
+  ['Pudrer Fru Dusk …', 'Powdering Mrs Fluff …'],
+  ['Mater Kong Rap … igjen', 'Feeding King Burp … again'],
+  ['Smører tauene …', 'Greasing the ropes …'],
+  ['Leter etter teppet …', 'Looking for the curtain …'],
+  ['Øver på å falle …', 'Practising falling …'],
+];
+export const busy = (i: number): string => two(BUSY[i % BUSY.length]!);
+
+/** The tricks: what they are called, and what gives them away. */
+const RUSE: Record<RuseKind, { name: [string, string]; tip: [string, string] }> = {
+  swoon: {
+    name: ['Dødsscenen', 'The death scene'],
+    tip: ['Stjerner er ekte. Blomst på magen er juks!', 'Stars are real. A flower on the belly is a fake!'],
+  },
+  screen: {
+    name: ['Busken som går', 'The walking bush'],
+    tip: ['Den sniker seg bare når du ikke sikter på den.', 'It only creeps while you are not aiming at it.'],
+  },
+  truce: {
+    name: ['Hvitt flagg', 'The white flag'],
+    tip: ['La den klatre hjem, og få applaus.', 'Let it climb home, and take the applause.'],
+  },
+  card: {
+    name: ['Pappfiguren', 'The cut-out'],
+    tip: ['Flat og stiv? Da er det bare papp. Finn den ekte!', 'Flat and stiff? Only cardboard. Find the real one!'],
+  },
+  bluff: {
+    name: ['Falskt flagg', 'The false flag'],
+    tip: ['Hvite flagg er ærlige. Truser er det ikke!', 'White flags are honest. Underpants are not!'],
+  },
+};
+export const ruseName = (k: RuseKind): string => two(RUSE[k].name);
+export const ruseTip = (k: RuseKind): string => two(RUSE[k].tip);
+
 /** (A long name may be broken at the soft hyphen: there is not much room under each of them.) */
 const CLOTH: [string, string][] = [
   ['Rød fløyel', 'Red velvet'],
@@ -711,10 +779,34 @@ export const dayName = (day: number, short = false): string => {
   return s[0]!.toUpperCase() + s.slice(1);
 };
 /** What is shouted. */
-export const SHOUT: Record<
-  'laugh' | 'tease' | 'ouch' | 'moon' | 'splash' | 'gold' | 'boo' | 'burnt' | 'pop',
-  [string[], string[]]
-> = {
+type Cry =
+  | 'laugh'
+  | 'tease'
+  | 'ouch'
+  | 'moon'
+  | 'splash'
+  | 'gold'
+  | 'boo'
+  | 'burnt'
+  | 'pop'
+  | 'sneeze'
+  | 'hic'
+  | 'toot'
+  | 'yawn'
+  | 'jig'
+  | 'hide'
+  | 'ham'
+  | 'peep'
+  | 'tickle'
+  | 'bush'
+  | 'wave'
+  | 'candy'
+  | 'found'
+  | 'paper'
+  | 'truce'
+  | 'thanks'
+  | 'fooled';
+export const SHOUT: Record<Cry, [string[], string[]]> = {
   laugh: [
     ['HA HA!', 'HI HI!', 'HÆ HÆ!'],
     ['HA HA!', 'HEE HEE!', 'HEH!'],
@@ -745,10 +837,84 @@ export const SHOUT: Record<
     ['POFF!', 'PLOPP!'],
     ['POP!', 'PLOP!'],
   ],
+  // For those with something up their sleeves, or beans for supper.
+  sneeze: [
+    ['ATSJO!', 'AAA-TSJ!', 'ATSJU!'],
+    ['ACHOO!', 'AAA-TCHOO!', 'TCHOO!'],
+  ],
+  hic: [
+    ['HIKK!', 'HIKK! Oi.', 'Unn… HIKK!'],
+    ['HIC!', 'HIC! Oops.', 'Sorr… HIC!'],
+  ],
+  toot: [
+    ['PRUMP!', 'PRØØØT!', 'TUUT!'],
+    ['TOOT!', 'PARP!', 'PFFFT!'],
+  ],
+  yawn: [
+    ['GJEEESP …', 'Er det snart pause?', 'Fem minutter til …'],
+    ['YAAAWN …', 'Is it break time?', 'Five more minutes …'],
+  ],
+  jig: [
+    ['LA LA LA!', 'TRALALA!', 'HOPP SANN!', 'Se på meg!', 'Cha-cha-cha!'],
+    ['LA LA LA!', 'TRALALA!', 'HEY-HO!', 'Look at me!', 'Cha-cha-cha!'],
+  ],
+  hide: [
+    ['Du ser meg ikke!', 'Ingen her!', 'Jeg er usynlig!', 'Nå er jeg borte.'],
+    ["You can't see me!", 'Nobody here!', 'I am invisible!', 'Now I am gone.'],
+  ],
+  ham: [
+    ['Å! Jeg dør!', 'Farvel, alle!', 'Så kaldt det er …', 'Si til mor at …', 'Akk! O ve!', 'Jeg ser et lys …'],
+    ['Alas! I die!', 'Farewell, all!', 'So cold …', 'Tell my mother …', 'Woe is me!', 'I see a light …'],
+  ],
+  peep: [
+    ['Er de gått?', 'Psst …', 'Var jeg god?', 'Ser noen?'],
+    ['Gone yet?', 'Psst …', 'Was I good?', 'Anyone looking?'],
+  ],
+  tickle: [
+    ['Det kiler!', 'Hi hi, nei!', 'Ikke der!'],
+    ['That tickles!', 'Hee hee, no!', 'Not there!'],
+  ],
+  bush: [
+    ['Bare en busk.', 'Jeg er en busk.', 'Ingen her …', 'Suse, suse …', 'Vann meg, takk.', 'Busker går ikke.'],
+    ['Just a bush.', 'I am a bush.', 'Nobody here …', 'Rustle, rustle …', 'Water me, please.', "Bushes don't walk."],
+  ],
+  wave: [
+    ['Skvulp, skvulp …', 'Bare en bølge.', 'Kvakk.', 'Ingen her …'],
+    ['Splish, splosh …', 'Just a wave.', 'Quack.', 'Nobody here …'],
+  ],
+  candy: [
+    ['Bare sukkerspinn.', 'Ikke slikk på meg!', 'Jeg er pynt.', 'Ingen her …'],
+    ['Just candyfloss.', "Don't lick me!", 'I am decoration.', 'Nobody here …'],
+  ],
+  found: [
+    ['Øh … hei.', 'Oi.', 'Hvor ble den av?', 'Jeg skulle bare …', 'Dette ser dumt ut.'],
+    ['Er … hi.', 'Oops.', 'Where did it go?', 'I was only …', 'This looks silly.'],
+  ],
+  paper: [
+    ['PAPP!', 'LURT!', 'FLAPP!'],
+    ['CARDBOARD!', 'FOOLED!', 'FLAP!'],
+  ],
+  truce: [
+    ['Jeg gir meg!', 'Ikke kast!', 'Fred?', 'Skal vi være venner?'],
+    ['I give up!', "Don't throw!", 'Peace?', 'Shall we be friends?'],
+  ],
+  thanks: [
+    ['Tusen takk!', 'Så snill du er!', 'Puh!', 'Hils mor!'],
+    ['Thank you!', 'How kind!', 'Phew!', 'Regards to mum!'],
+  ],
+  fooled: [
+    ['Lurt deg!', 'Det var trusa mi!', 'Boller, nå kommer jeg!'],
+    ['Fooled you!', 'My underpants!', 'Buns, here I come!'],
+  ],
 };
-export const shout = (k: keyof typeof SHOUT): string => {
+const last = new Map<Cry, number>();
+/** Never the same twice running: two bushes that say the same thing are one joke too few. */
+export const shout = (k: Cry): string => {
   const l = SHOUT[k][lang === 'no' ? 0 : 1];
-  return l[Math.floor(Math.random() * l.length)]!;
+  let i = Math.floor(Math.random() * l.length);
+  if (i === last.get(k)) i = (i + 1) % l.length;
+  last.set(k, i);
+  return l[i]!;
 };
 /** «12 500», “12,500”. (Asked for the first time, the browser needs so long to work this out that the picture stops.) */
 export const num = (n: number): string =>

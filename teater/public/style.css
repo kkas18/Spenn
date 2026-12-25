@@ -109,6 +109,7 @@ p {
 .hint,
 .best,
 .prompt,
+#boot .name,
 .nook > span {
   --o: 0.14em;
   font-family: Gluten, Nunito, sans-serif;
@@ -299,6 +300,83 @@ p {
 .card.gold small {
   color: var(--paper);
 }
+/* A boss: the act, his name in big letters, and what is new about him. The king's fall down, and are blown off by what he is
+   called after; the puppeteer's hang on strings, and are pulled up; the shadow's are lit and go out one by one. */
+.card.marquee {
+  top: 21.5%;
+  color: var(--gold);
+  display: grid;
+  justify-items: center;
+  max-width: none;
+  animation: none;
+}
+.card.marquee b {
+  display: block;
+  font-weight: 800;
+  font-size: min(5.9rem, calc(128vw / var(--n, 6)));
+  line-height: 0.94;
+}
+.card.marquee b:not(:last-of-type) {
+  font-size: min(3.1rem, calc(118vw / var(--n, 6)));
+}
+.card.marquee small {
+  color: var(--paper);
+  font-size: 1.5rem;
+  margin: 0 0 0.35rem;
+  animation: poster var(--ms, 1800ms) both;
+  transform: none;
+  animation-name: shows;
+}
+.card.marquee .news {
+  margin: 0.5rem 0 0;
+  font-size: 1.2rem;
+  color: #fff;
+}
+.card.marquee span {
+  position: relative;
+}
+/* (The strings of the last word go behind what stands above it.) */
+.card.marquee small,
+.card.marquee b:not(:last-of-type) {
+  position: relative;
+  z-index: 1;
+}
+.kong.marquee span {
+  animation: stomps 0.42s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+.kong.marquee.gone span {
+  animation: blown 0.85s cubic-bezier(0.1, 0.7, 0.4, 1) both;
+  animation-delay: calc(var(--i) * 12ms);
+}
+.snorre.marquee span {
+  transform-origin: 50% -34vh;
+  animation:
+    let 0.62s cubic-bezier(0.3, 1.45, 0.5, 1) both,
+    swings 1.5s ease-in-out infinite alternate,
+    hauled 0.4s ease-in forwards;
+  animation-delay: calc(var(--i) * 40ms), calc(var(--i) * -310ms), calc(var(--ms) - 700ms + var(--i) * 22ms);
+  animation-composition: add;
+}
+.snorre.marquee span::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: calc(50% - 1px);
+  bottom: 72%;
+  width: 2px;
+  height: 60vh;
+  background: #fff1cc;
+}
+.lusken.marquee {
+  color: #d9ccff;
+}
+.lusken.marquee span {
+  animation:
+    lit 0.5s linear both,
+    out 0.24s linear forwards;
+  animation-delay: calc(var(--i) * 46ms), calc(var(--ms) - 780ms + var(--i) * 40ms);
+}
 .card span {
   display: inline-block;
   animation: letter 0.5s cubic-bezier(0.2, 1.9, 0.4, 1) both;
@@ -344,6 +422,13 @@ p {
   line-height: 1.2;
   text-align: center;
   text-wrap: balance;
+}
+/* Somebody has tried something new. */
+.fresh.trick div {
+  background: #5a35b0;
+}
+.fresh.low {
+  top: calc(var(--top) + 43%);
 }
 /* (Whoever is aiming wants to see what is behind it.) */
 .fresh > * {
@@ -431,7 +516,7 @@ p {
 }
 .bubble {
   transform: none;
-  animation: speak 1s both;
+  animation: speak var(--t, 1s) both;
 }
 .bubble span {
   display: block;
@@ -706,6 +791,21 @@ p {
 .nook:active {
   transform: translateY(0.14rem);
 }
+/* Whatever can be pressed gives way a little. */
+.seg button,
+.cloth,
+.try,
+.still,
+summary {
+  transition: transform 0.09s;
+}
+.seg button:active,
+button.cloth:active,
+.try:active,
+.still:active,
+summary:active {
+  transform: translateY(0.1rem) scale(0.985);
+}
 .nook .medal {
   --d: min(3.7rem, 8.1vh);
 }
@@ -794,7 +894,7 @@ p {
   inset: 8.5%;
   border-radius: 50%;
   background:
-    url(img/tegn.webp) var(--x) var(--y) / 800% 400%,
+    url(img/tegn.webp) var(--x) var(--y) / 800% 500%,
     repeating-conic-gradient(#ffffff30 0 15deg, #0000 15deg 30deg),
     var(--c);
   box-shadow:
@@ -907,6 +1007,69 @@ p {
   outline: 0.14rem solid #4a0d1c33;
   outline-offset: -0.6rem;
 }
+/* Somebody looks over the upper edge of the page. */
+.peeper {
+  --d: 6.4rem;
+  position: absolute;
+  right: 0.9rem;
+  bottom: 100%;
+  height: calc(var(--d) * 0.74);
+  display: flex;
+  align-items: flex-start;
+  flex-direction: row-reverse;
+  gap: 0.1rem;
+  pointer-events: none;
+}
+.peeper .over {
+  flex: none;
+  height: 100%;
+  overflow: hidden;
+}
+.peeper .portrait {
+  width: var(--d);
+  height: var(--d);
+  animation: peers 0.5s 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.peeper p {
+  position: relative;
+  margin-top: 0.5rem;
+  padding: 0.26rem 0.8rem 0.34rem;
+  border-radius: 1.1rem;
+  background: #fff;
+  color: var(--ink);
+  font:
+    800 1.05rem/1.2 Gluten,
+    sans-serif;
+  text-wrap: balance;
+  max-width: 15rem;
+  box-shadow: 0 0.16rem 0 #4a0d1c66;
+  transform-origin: 100% 100%;
+  animation: remarks 0.3s 0.85s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.peeper p::after {
+  content: '';
+  position: absolute;
+  right: 0.7rem;
+  bottom: -0.42rem;
+  width: 0.9rem;
+  height: 0.8rem;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, 80% 100%);
+}
+.still .peeper * {
+  animation: none;
+}
+@keyframes peers {
+  from {
+    transform: translateY(80%);
+  }
+}
+@keyframes remarks {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
 /* The page keeps its frame; what is on it slides past, and fades out at the edges. */
 .scroll {
   flex: 0 1 auto;
@@ -959,6 +1122,122 @@ p {
   text-align: center;
   color: var(--red);
   font-variant-numeric: tabular-nums;
+}
+/* What the paper says the morning after: cut out in a hurry, and laid at the top of the page. */
+.clip {
+  margin: 0 -0.2rem 0.7rem;
+  transform: rotate(-1.3deg);
+  filter: drop-shadow(0 0.07rem 0 #4a0d1c59) drop-shadow(0 0.24rem 0.26rem #4a0d1c40);
+}
+.clip > div {
+  padding: 0.55rem 0.95rem 0.5rem;
+  color: #2b1822;
+  background: linear-gradient(100deg, #0000 49.6%, #2b18220d 50%, #0000 53%), #f4efe2;
+  clip-path: polygon(
+    0.6% 2.5%,
+    21% 0,
+    47% 1.8%,
+    74% 0.2%,
+    99.2% 1.6%,
+    100% 34%,
+    99% 63%,
+    99.8% 98%,
+    71% 100%,
+    43% 98.2%,
+    18% 99.8%,
+    0 98%,
+    1% 61%,
+    0.1% 30%
+  );
+}
+.mast {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding-bottom: 0.18rem;
+  border-bottom: 0.2rem double #2b1822;
+}
+.mast b {
+  font-family: Gluten;
+  font-weight: 800;
+  font-size: 1.12rem;
+  line-height: 1;
+}
+.mast small,
+.clip .by {
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #6d5560;
+}
+.mast small:last-child {
+  text-align: right;
+}
+.story {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.42rem 0 0.28rem;
+}
+.story > div {
+  flex: 1;
+  min-width: 0;
+}
+.story .head {
+  font-family: Gluten;
+  font-weight: 900;
+  font-size: min(1.62rem, 7vw);
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.story .head + p {
+  margin-top: 0.22rem;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+.die {
+  flex: none;
+  width: 3.7rem;
+  height: 3.7rem;
+  margin-right: -0.1rem;
+  transform: rotate(9deg);
+}
+.die svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.die.rolls {
+  animation: rolls 0.34s linear infinite;
+}
+.die.lies {
+  animation: lies 0.42s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes rolls {
+  0% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translateY(-0.7rem) rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: translateY(0) rotate(360deg);
+  }
+}
+@keyframes lies {
+  0% {
+    transform: rotate(-16deg) scale(1.34);
+  }
+  45% {
+    transform: rotate(17deg) scale(0.94);
+  }
+  100% {
+    transform: rotate(9deg);
+  }
 }
 .badge {
   display: block;
@@ -1312,7 +1591,7 @@ p {
 }
 .feat:not(.won) .medal i {
   background:
-    url(img/tegn.webp) var(--x) var(--y) / 800% 400%,
+    url(img/tegn.webp) var(--x) var(--y) / 800% 500%,
     #e8cfa8;
   filter: brightness(0.42) sepia(1) hue-rotate(-38deg) saturate(1.1) opacity(0.5);
   box-shadow: none;
@@ -1320,6 +1599,18 @@ p {
 .feat:not(.won) div > b,
 .feat:not(.won) p {
   opacity: 0.78;
+}
+/* (A trick nobody has seen yet.) */
+.medal.ask {
+  display: grid;
+  place-items: center;
+}
+.medal.ask b {
+  font: 800 1.9rem Gluten;
+  color: var(--ink-soft);
+}
+.tricks {
+  margin-bottom: 0.4rem;
 }
 /* ---- the ensemble (img/trupp.webp) */
 .sr {
@@ -1657,10 +1948,46 @@ input[type='range']::-moz-range-thumb {
   font-size: 4.6rem;
   line-height: 1;
   color: var(--gold);
+  --o: 0.075em;
 }
 #boot .say {
   font-weight: 800;
   color: #f3cfae;
+}
+#boot .say span {
+  display: block;
+  animation: told 0.35s ease-out both;
+}
+/* Somebody is in there already. (These move by themselves, also while everything else waits for the graphics card.) */
+.peepers {
+  overflow: hidden;
+  padding: 0.3rem 0.3rem 0;
+  margin-bottom: -1.75rem;
+}
+.peepers b {
+  display: flex;
+  gap: 0.35rem;
+  animation: peeps 5.2s ease-in-out infinite;
+}
+.peepers i {
+  position: relative;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: #fff6e2;
+  box-shadow: 0 0 0 0.2rem #1c0712;
+  animation: blinks 2.6s linear infinite;
+}
+.peepers i::after {
+  content: '';
+  position: absolute;
+  left: 0.62rem;
+  top: 0.62rem;
+  width: 0.96rem;
+  height: 0.96rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #fff 0 17%, #1c0712 19%);
+  animation: looks 5.2s cubic-bezier(0.6, 0, 0.3, 1) infinite;
 }
 .lamps {
   display: flex;
@@ -1670,7 +1997,8 @@ input[type='range']::-moz-range-thumb {
   width: 1rem;
   height: 1rem;
   border-radius: 50%;
-  background: #54101f;
+  background: #3b0a18;
+  box-shadow: inset 0 0 0 0.13rem #8f3046;
   transition:
     background 0.2s,
     box-shadow 0.2s;
@@ -1720,6 +2048,119 @@ input[type='range']::-moz-range-thumb {
 @keyframes letter {
   from {
     transform: translateY(-1.1em) scale(1.7) rotate(14deg);
+    opacity: 0;
+  }
+}
+@keyframes told {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+}
+@keyframes peeps {
+  0%,
+  6%,
+  100% {
+    transform: translateY(2.6rem);
+  }
+  14%,
+  88% {
+    transform: none;
+  }
+}
+@keyframes blinks {
+  0%,
+  44%,
+  50%,
+  100% {
+    transform: none;
+  }
+  47% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes looks {
+  0%,
+  24% {
+    transform: translateX(-0.48rem);
+  }
+  32%,
+  52% {
+    transform: translate(0.5rem, 0.1rem);
+  }
+  60%,
+  100% {
+    transform: translateY(0.34rem);
+  }
+}
+@keyframes shows {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  84% {
+    opacity: 1;
+  }
+}
+@keyframes stomps {
+  0% {
+    transform: translateY(-1.5em) scale(1.5);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.16, 0.78) translateY(0.1em);
+    opacity: 1;
+  }
+}
+@keyframes blown {
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--x) * 1vw), -42vh) rotate(calc(var(--r) * 1deg)) scale(1.7);
+    opacity: 0;
+  }
+}
+@keyframes let {
+  from {
+    transform: translateY(-46vh);
+  }
+}
+@keyframes swings {
+  from {
+    transform: rotate(-1.1deg);
+  }
+  to {
+    transform: rotate(1.1deg);
+  }
+}
+@keyframes hauled {
+  to {
+    transform: translateY(-46vh);
+  }
+}
+@keyframes lit {
+  0%,
+  22%,
+  38% {
+    opacity: 0;
+  }
+  24%,
+  34%,
+  60%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes out {
+  30% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
     opacity: 0;
   }
 }

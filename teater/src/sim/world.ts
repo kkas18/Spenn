@@ -18,9 +18,30 @@ import {
 } from './body';
 import { boss, cast, doll, hangs, lower, perch, play, prize, strength, struck, sweep, WORTH } from './bosses';
 import { interrupt, knock, shoulders, shut, sings, stride, stroll, strolls, TEMPO, unbox } from './floor';
+import {
+  creep,
+  dies,
+  dummy,
+  flagged,
+  flop,
+  flutter,
+  foiled,
+  hauled,
+  pitiless,
+  plain,
+  pleads,
+  scheme,
+  screened,
+  sinks,
+  swoon,
+  outed,
+  tear,
+  ticks,
+  unmask,
+} from './tricks';
 import { NEAR } from './lusken';
 import { HELP_LEVEL, kit, LEAD_LEVEL } from './day';
-import { Act, depth, twists, write } from './director';
+import { Act, type Cue, depth, heads, twists, write } from './director';
 import {
   CALM,
   FANS,
@@ -59,7 +80,7 @@ import {
   WING,
 } from './place';
 import { revue, room, SALVO, SHOW, SINGED, SPARK, Turn } from './revue';
-import type { Actor, Ev, Food, Gag, Label, Mode, Offer, PerkId, Rope, Scenery, Shot, Thing } from './types';
+import type { Actor, Ev, Food, Gag, Label, Mode, Offer, PerkId, Rope, RuseKind, Scenery, Shot, Thing } from './types';
 
 export { BACK, EYE, HILL, PLATE, SLING, STEP, TOP };
 /** When nothing weighs anything those that are hit fall up; ropes swing slowly and far, food flies nearly straight, and
@@ -89,6 +110,14 @@ const CLAP = 0.6,
   HOTTEST = 12,
   SIGH = 0.035,
   EAGER = 2.8;
+/** Where somebody is who sails from side to side under an umbrella. */
+const adrift = (a: Actor): number => clamp(a.b + Math.sin(a.a * 0.95) * 0.95, -2.6 * wide(a.z), 2.6 * wide(a.z));
+/** Nobody is thrown up faster than this (m/s) by whom he falls on, or one would never see him again. */
+const TOSS = 9.5;
+/** So fast somebody goes up who was lying there and is not dead (m/s). */
+const HOP = 6.6;
+/** And for knocking down somebody who has surrendered. */
+const SHAME = 0.12;
 /** How much of its applause it has left so many acts after a showtime (in the same act: the first of these). */
 const REST = [0.15, 0.5, 1, 1.5];
 /** What some of them do before anything else. */
@@ -150,15 +179,15 @@ const BODY: Record<Creature, [number, number, number]> = {
   aria: [0.46, 1.12, 1.28],
 };
 const GAGS: Record<Creature, Gag[]> = {
-  lodden: ['wave', 'tease', 'butt', 'laugh', 'swing'],
-  klump: ['nap', 'laugh', 'butt'],
-  prikk: ['wave', 'laugh', 'swing'],
-  blekk: ['wave', 'laugh'],
+  lodden: ['wave', 'tease', 'butt', 'laugh', 'swing', 'sniff', 'strain', 'hic', 'jig', 'yawn'],
+  klump: ['nap', 'laugh', 'butt', 'strain', 'yawn', 'strain'],
+  prikk: ['wave', 'laugh', 'swing', 'hic', 'jig'],
+  blekk: ['wave', 'laugh', 'hic', 'sniff', 'jig'],
   flaks: ['tease', 'laugh'],
-  gele: ['wave', 'laugh', 'swing'],
-  abra: ['wave', 'laugh'],
-  slenga: ['tease', 'laugh', 'wave'],
-  dusk: ['shield', 'wave'],
+  gele: ['wave', 'laugh', 'swing', 'hic', 'strain', 'jig'],
+  abra: ['wave', 'laugh', 'sniff', 'yawn'],
+  slenga: ['tease', 'laugh', 'wave', 'jig', 'strain', 'sniff'],
+  dusk: ['shield', 'wave', 'shield', 'yawn'],
   kong: ['laugh'],
   snorre: ['laugh'],
   dukke: ['wave'],
@@ -167,6 +196,40 @@ const GAGS: Record<Creature, Gag[]> = {
   eskil: [],
   aria: [],
 };
+/** How long each lasts (seconds; the others 1.2 to 1.9), and what face goes with it (the others keep the one they have). */
+const LASTS: Partial<Record<Gag, number>> = {
+    nap: 2.6,
+    shield: 1.7,
+    swell: 1.7,
+    swing: 2.4,
+    sniff: 1.05,
+    strain: 0.75,
+    hic: 0.62,
+    yawn: 1.5,
+    jig: 2.3,
+  },
+  LOOKS: Partial<Record<Gag, Actor['face']>> = {
+    tease: 'tease',
+    laugh: 'laugh',
+    nap: 'sleepy',
+    wave: 'glad',
+    swing: 'laugh',
+    shield: 'smug',
+    swell: 'blow',
+    butt: 'smug',
+    sniff: 'wow',
+    strain: 'shut',
+    hic: 'wow',
+    yawn: 'sleepy',
+    jig: 'glad',
+  };
+/** So long somebody has to take aim at it before it hides behind its own hands, and how often it does; how often one hiccup
+ *  brings another, and how often a yawn does; and how often Abra leaves himself behind in cardboard. */
+const HIDE = { after: 0.95, often: 0.55, for: 1.1 },
+  HICS = 0.68,
+  YAWNS = 0.75,
+  COPY = { often: 0.6, for: 4.2 },
+  /** So long has cardboard hung there before one can be said to have seen that it is nothing else. */ SEEN = 2;
 /** `kg`: how hard it pushes, with a tomato as one. */
 export const FOOD: Record<Food, { r: number; dmg: number; kg: number }> = {
   tomat: { r: 0.24, dmg: 1, kg: 1 },
@@ -211,7 +274,7 @@ const twirl = (a: Actor, hx: number, hy: number, kg: number): number => {
  *  and of Pysen there is nothing left but the skin. */
 const LAG: Partial<Record<Creature, number>> = { flaks: 0.7, dusk: 0.75, aria: 0.85 },
   fastest = (a: Actor): number =>
-    a.kind === 'pysen' ? 3.2 : 20 * Math.sqrt((mass(a) * 0.6) / a.rx) * (LAG[a.kind] ?? 1);
+    a.kind === 'pysen' || dummy(a) ? 3.2 : 20 * Math.sqrt((mass(a) * 0.6) / a.rx) * (LAG[a.kind] ?? 1);
 const SPOT = { x: 0, y: 0 };
 /** What falls that is nobody: its weight, half its width and height (in parts of its size), what it is made of, and how
  *  fast it falls at most. */
@@ -225,7 +288,7 @@ const LOOSE: Partial<Record<Thing['kind'], { kg: number; wide: number; high: num
 const LID = { spring: 0.45, rub: 0.3 },
   CANOPY = { spring: 0.75, rub: 0.2 };
 /** Makes the floor shake when it falls. (Lusken is a boss, but nothing of him is heavy.) */
-const heavy = (a: Actor): boolean => a.kind === 'klump' || (a.boss && a.kind !== 'lusken');
+const heavy = (a: Actor): boolean => (a.kind === 'klump' && !dummy(a)) || (a.boss && a.kind !== 'lusken');
 /** How much of a rope can be shot off: so far up from the hands of whoever holds it. */
 export const FREE = 1.5;
 /** A doll hangs in a whole bundle of threads, and they can be shot off anywhere: so far to the side of the middle one. */
@@ -284,6 +347,7 @@ export interface Tally {
   /** Shots that were aimed (not in showtime), and those of them that hit nothing. */ aimed: number;
   missed: number;
   /** Golden tomatoes. */ gold: number;
+  /** Tricks that were seen through. */ wise: number;
 }
 export const noTally = (): Tally => ({
   far: 0,
@@ -302,6 +366,7 @@ export const noTally = (): Tally => ({
   aimed: 0,
   missed: 0,
   gold: 0,
+  wise: 0,
 });
 
 export class World {
@@ -337,6 +402,7 @@ export class World {
   no = 0;
   day = 0;
   /** Who has been sent off since somebody last asked, and how many of each. */ felled = new Map<Member, number>();
+  /** The same for the tricks that have been seen through. */ wise = new Map<RuseKind, number>();
   private had = 0;
   aim = { on: false, x: 0, y: 4 };
   aimId = 0;
@@ -658,7 +724,8 @@ export class World {
       a.phase !== 'down' &&
       a.phase !== 'exit' &&
       a.y < 9.9 &&
-      !(a.phase === 'stroll' && Math.abs(a.x) > SIDE + 0.2) &&
+      !((a.phase === 'stroll' || a.phase === 'creep') && Math.abs(a.x) > SIDE + 0.2) &&
+      !(a.ruse && (a.ruse.now === 'climb' || (dummy(a) && a.phase !== 'hang'))) &&
       !(a.phase === 'peek' && a.y < 0.3) &&
       !(a.phase === 'over' && a.t < a.b)
     );
@@ -673,6 +740,11 @@ export class World {
     const e = this.eye,
       k = e.z / (e.z - o.z);
     return [e.x + (o.x - e.x) * k, e.y + (o.y - e.y) * k];
+  }
+  /** Does somebody look at it: is the sight on it, or no further beside it than so? */
+  watched(a: Actor, near: number): boolean {
+    const S = this.sight;
+    return this.aim.on && this.show <= 0 && !this.lobby && this.gap(a, S.x, S.y, 0) < a.rx + near;
   }
   /** How far something is from (x, y) at the depth z, as it looks from the seats. */
   private gap(o: { x: number; y: number; z: number }, x: number, y: number, z: number): number {
@@ -816,6 +888,8 @@ export class World {
       [tx, ty, tz, id] = this.target(S.x, S.y),
       a = id ? this.find(id) : undefined;
     if (!a || a.ko || a.boss || a.pan || a.gag === 'shield' || shut(a) || (a.kind === 'gele' && !a.small)) return null;
+    // Nor does it say anything about one with a trick up its sleeve: whoever has an eye for that has seen through it.
+    if (!plain(a)) return null;
     const F = FOOD[this.next];
     if (a.hp - F.dmg - (a.frozen > 0 ? 1 : 0) > 0) return null;
     // Where it will be by the time the food is there.
@@ -1095,7 +1169,7 @@ export class World {
 
   /** How many there still are to shoot at, on the stage and behind it. */
   private get more(): number {
-    return this.act.cues.reduce((n, c) => n + c.n, 0) + this.actors.filter((a) => !a.ko).length;
+    return this.act.cues.reduce((n, c) => n + heads(c), 0) + this.actors.filter((a) => !a.ko).length;
   }
 
   private judge(h: number): void {
@@ -1103,15 +1177,16 @@ export class World {
     if (this.plate <= 0 && !held) {
       this.state = 'over';
       this.ev({ t: 'over' });
-      for (const a of this.actors) if (this.solid(a)) this.setGag(a, 'laugh', 9);
+      for (const a of this.actors) if (this.solid(a) && !dummy(a)) this.setGag(a, 'laugh', 9);
       return;
     }
     // Over as soon as nobody is left who can do any harm: those already hit fall, see stars and are fetched while the applause begins.
     const busy =
       this.show > 0 ||
-      this.act.cues.length > 0 ||
+      this.act.cues.some((c) => heads(c) > 0) ||
       this.actors.some((a) => !a.ko || a.bun || (a.boss && a.phase !== 'exit'));
     this.quiet = busy ? 0 : this.quiet + h;
+    if (!busy) this.fold();
     if (this.quiet > 0.9) {
       this.state = 'clear';
       const won = !this.act.dared || !this.whole ? null : this.full ? 'bonus' : 'bun';
@@ -1123,6 +1198,12 @@ export class World {
       this.dared = false;
       this.ev({ t: 'clear', n: this.act.n, won });
     }
+  }
+
+  /** Whatever is of cardboard comes down: there is nobody left to laugh at whoever is taken in by it. (If it has hung there for a while,
+   *  somebody has seen what it is.) */
+  private fold(): void {
+    for (const a of this.actors) if (dummy(a) && a.phase === 'hang') (a.ruse!.t > SEEN ? outed : tear)(this, a, 0);
   }
 
   // ------------------------------------------------------------ who comes on
@@ -1146,8 +1227,24 @@ export class World {
     act.cues.shift();
     if (c.tower) this.stack(c.x);
     else if (c.peek) this.hide(c.kind, c.x);
+    else if (c.ruse) this.plot(c, c.ruse);
     else this.enter(c.kind, c.x, c.n, c.row);
     if (act.cues.length) this.cueT = act.cues[0]!.gap;
+  }
+  /** Somebody comes on with something up its sleeve. */
+  private plot(c: Cue, ruse: RuseKind): void {
+    const a = this.make(c.kind, c.x, c.row);
+    scheme(a, ruse);
+    if (a.phase === 'hang') {
+      a.rope = this.hang(c.kind, c.x);
+      a.rush = 8.3;
+      a.nextGag = this.dice.f(1.6, 3.6);
+      this.hangAt(a);
+    }
+    this.actors.push(a);
+    const first = ruse !== 'card' && !this.met.has(c.kind);
+    if (first) this.met.add(c.kind);
+    this.ev({ t: 'enter', id: a.id, first });
   }
 
   /** All the lamps are lit. */
@@ -1160,7 +1257,8 @@ export class World {
     this.bill = { n: 0, score: 0 };
     this.singe = SINGED * (this.actors.find((a) => a.boss)?.max ?? 0);
     this.ev({ t: 'show', on: true });
-    for (const a of this.actors) a.gag = null;
+    for (const a of this.actors) if (!a.ruse || a.ruse.now === 'wait') a.gag = null;
+    this.fold();
   }
   /** What showtime takes from a boss: a little at a time, by rockets or by those who tumble into him, and all in all no more than a part of him. */
   private scorch(n: number): number {
@@ -1234,15 +1332,7 @@ export class World {
       kind === 'eskil' ||
       kind === 'aria'
         ? null
-        : {
-            ax: x,
-            len: 1.0,
-            th: this.dice.f(-0.05, 0.05),
-            om: 0,
-            drive:
-              kind === 'slenga' ? 0.3 : boss(kind) ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.deep, 8) * 0.012),
-            tick: 0,
-          };
+        : this.hang(kind, x);
     for (let i = 0; i < n; i++) {
       const a = this.make(kind, x, row, false);
       if (i) a.z = this.actors[this.actors.length - 1]!.z;
@@ -1264,6 +1354,7 @@ export class World {
         a.y = 9.9;
         a.a = this.dice.f(6.28);
         a.b = kind === 'flaks' ? 8.6 - this.dice.f(1.4) : x;
+        if (kind !== 'flaks') a.x = adrift(a);
       }
       if (kind === 'flaks') a.x = a.vx = 0;
       if (kind === 'snorre') {
@@ -1288,6 +1379,17 @@ export class World {
         this.ev({ t: 'puff', id: a.id, x: a.x, y: a.y, z: a.z });
       }
     }
+  }
+  /** A rope for somebody, from the flies. */
+  private hang(kind: Creature, x: number): Rope {
+    return {
+      ax: x,
+      len: 1.0,
+      th: this.dice.f(-0.05, 0.05),
+      om: 0,
+      drive: kind === 'slenga' ? 0.3 : boss(kind) ? 0.02 : this.dice.f(0.02, 0.05 + Math.min(this.deep, 8) * 0.012),
+      tick: 0,
+    };
   }
   /** Three on each other's shoulders. */
   private stack(x: number): void {
@@ -1457,6 +1559,9 @@ export class World {
   }
 
   private think(a: Actor, h: number): void {
+    if (a.ruse) ticks(this, a, h);
+    if (dummy(a)) return;
+    const was = a.aimed;
     a.aimed = this.aimId === a.id ? a.aimed + h : Math.max(0, a.aimed - h * 3);
     if (a.gag && (a.gagT -= h) <= 0) {
       const g = a.gag;
@@ -1464,7 +1569,7 @@ export class World {
       a.face = this.dice.pick(CAST[a.kind].moods);
       this.after_(a, g);
     }
-    if (this.state !== 'play') return;
+    if (this.state !== 'play' || a.ko) return;
     if (a.boss) {
       play(this, a, h, this.still(a));
       return;
@@ -1485,28 +1590,29 @@ export class World {
         return;
       }
     }
+    if (a.ruse && (a.ruse.now !== 'wait' || pleads(this, a))) return;
+    // If it does not see us, we do not see it.
+    if (
+      a.phase === 'hang' &&
+      !a.gag &&
+      !a.doll &&
+      was < HIDE.after &&
+      a.aimed >= HIDE.after &&
+      this.dice.chance(HIDE.often)
+    ) {
+      this.setGag(a, 'hide', HIDE.for);
+      return;
+    }
     if (a.gag || a.stroll || (a.nextGag -= h) > 0 || a.y > 8.7 || a.y - a.foot < 1.4) return;
     a.nextGag = this.dice.f(2.6, 5.2);
     const g = a.debut ?? this.dice.pick(GAGS[a.kind]);
     a.debut = null;
-    this.setGag(
-      a,
-      g,
-      g === 'nap' ? 2.6 : g === 'shield' || g === 'swell' ? 1.7 : g === 'swing' ? 2.4 : this.dice.f(1.2, 1.9),
-    );
-    a.face =
-      (
-        {
-          tease: 'tease',
-          laugh: 'laugh',
-          nap: 'sleepy',
-          wave: 'glad',
-          swing: 'laugh',
-          shield: 'smug',
-          swell: 'blow',
-          butt: 'smug',
-        } as Partial<Record<Gag, Actor['face']>>
-      )[g] ?? a.face;
+    this.perform(a, g);
+  }
+  /** Does its bit. */
+  private perform(a: Actor, g: Gag): void {
+    this.setGag(a, g, LASTS[g] ?? this.dice.f(1.2, 1.9));
+    a.face = LOOKS[g] ?? a.face;
     if (g === 'swing' && a.rope) {
       a.rope.om += this.dice.sign() * 0.55;
     }
@@ -1532,6 +1638,29 @@ export class World {
       this.setGag(a, 'burp', 0.8);
       a.face = 'scream';
       this.belch(a);
+    }
+    if (g === 'ham') sinks(this, a);
+    if (g === 'flag') flagged(this, a);
+    // There it comes, and whoever hangs on a rope is sent swinging by it.
+    if (g === 'sniff') {
+      this.setGag(a, 'sneeze', 0.7);
+      a.face = 'scream';
+      if (a.rope) this.swing(a, this.dice.sign() * 1.9);
+    }
+    if (g === 'strain') {
+      this.setGag(a, 'toot', 0.95);
+      a.face = 'glad';
+      if (a.rope) this.swing(a, a.side * 1.6);
+    }
+    if (g === 'hic' && this.dice.chance(HICS) && this.state === 'play') {
+      this.setGag(a, 'hic', LASTS.hic!);
+      a.face = 'wow';
+    }
+    // It is catching.
+    if (g === 'yawn') {
+      const o = this.nearest(a.x, a.y, a.z, 3.4, [a.id]);
+      if (o && o.phase === 'hang' && !o.gag && !o.boss && !o.ruse && this.state === 'play' && this.dice.chance(YAWNS))
+        this.perform(o, 'yawn');
     }
   }
   private belch(a: Actor): void {
@@ -1567,8 +1696,8 @@ export class World {
     switch (a.phase) {
       case 'hang': {
         this.think(a, h);
-        if (a.phase !== 'hang') return;
-        const R = a.rope!,
+        if (a.phase !== 'hang' || !a.rope) return;
+        const R = a.rope,
           slow =
             a.gag === 'nap'
               ? 0.35
@@ -1583,6 +1712,8 @@ export class World {
           R.tick = this.tick;
           if (a.doll) {
             if (!this.still(a)) doll(this, a, h);
+          } else if (hauled(a) !== null) {
+            if (a.frozen <= 0) R.len += hauled(a)! * h;
           } else if (a.rush && a.y > a.rush && a.frozen <= 0) R.len += RUSH * h;
           else {
             a.rush = 0;
@@ -1642,6 +1773,7 @@ export class World {
         )
           this.leap(a);
         if (a.y - a.foot <= 0) this.touch(a);
+        else if (a.y > 10.7 && a.ruse?.now === 'climb') this.leave(a);
         return;
       }
       case 'leap': {
@@ -1716,8 +1848,7 @@ export class World {
               : this.pace(a) * (a.gag === 'wave' ? 0.4 : 1) * this.dazed(a);
         a.b = clamp(a.b + this.wind * 1.5 * h, -2, 2);
         a.y -= v * h;
-        const E = 2.6 * wide(a.z);
-        a.x = clamp(a.b + Math.sin(a.a * 0.95) * 0.95, -E, E);
+        a.x = adrift(a);
         a.vx = (a.x - x0) / h;
         a.vy = -v;
         a.angle = -a.vx * 0.1;
@@ -1824,6 +1955,10 @@ export class World {
       case 'shoulders':
         a.aimed = this.aimId === a.id ? a.aimed + h : 0;
         return shoulders(this, a, h);
+      case 'creep':
+      case 'swoon':
+        a.aimed = this.aimId === a.id ? a.aimed + h : 0;
+        return (a.phase === 'creep' ? creep : swoon)(this, a, h, this.still(a));
       case 'fall':
         return this.tumble(a, h);
       case 'down':
@@ -1942,6 +2077,7 @@ export class World {
 
   /** Down on its own feet: now it is after the buns. */
   private touch(a: Actor): void {
+    if (dummy(a)) return flop(this, a);
     a.y = a.foot;
     a.rope = null;
     a.angle = 0;
@@ -2053,9 +2189,21 @@ export class World {
   private vanish(a: Actor): void {
     this.ev({ t: 'puff', id: a.id, x: a.x, y: a.y, z: a.z });
     const row = this.dice.pick(ROWS.filter((r) => Math.abs(r.z - a.z) > 1));
-    a.z = row.z + this.dice.f(-0.2, 0.2);
     const free = LANES.map((l) => l * row.wide).filter((l) => Math.abs(l - a.x) > 0.9),
       x = this.dice.pick(free);
+    // And what hangs there when the smoke has gone? (As if he would let us know.)
+    if (!this.act.boss && this.show <= 0 && this.dice.chance(COPY.often)) {
+      const c = this.make(a.kind, a.x);
+      scheme(c, 'card');
+      c.suit = a.suit;
+      c.y = a.y;
+      c.z = a.z;
+      c.rope = a.rope;
+      c.ruse!.T = COPY.for;
+      a.z = row.z + this.dice.f(-0.2, 0.2);
+      this.actors.push(c);
+      this.ev({ t: 'enter', id: c.id, first: false });
+    } else a.z = row.z + this.dice.f(-0.2, 0.2);
     a.rope = {
       ax: x,
       len: clamp(a.rope!.len - this.dice.f(0.8, 2.2), 1.5, 8),
@@ -2072,6 +2220,7 @@ export class World {
   }
 
   private tumble(a: Actor, h: number): void {
+    if (dummy(a)) return flutter(this, a, h);
     // Looks at the end of its rope, looks at us, and falls all the while.
     if (a.gape > 0 && (a.gape -= h) <= 0) {
       a.gape = 0;
@@ -2191,6 +2340,7 @@ export class World {
           o.phase === 'flee' ||
           o.phase === 'hop' ||
           o.phase === 'land' ||
+          o.phase === 'creep' ||
           (o.phase === 'stroll' && !shut(o))) &&
         Math.abs(o.x - a.x) < (a.boss ? 9 : 2.0)
       ) {
@@ -2324,12 +2474,16 @@ export class World {
       up.face = 'laugh';
       this.ev({ t: 'laugh', id: up.id });
     }
+    this.mocked(s.x, s.y, 0.7);
+  }
+  /** Those nearest to this place think that something was very funny. */
+  private mocked(x: number, y: number, often: number): void {
     const l = this.actors
-      .filter((a) => a.phase === 'hang' && !a.gag && !a.boss && !a.doll && a.frozen <= 0)
-      .sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))
+      .filter((a) => a.phase === 'hang' && !a.gag && !a.boss && !a.doll && !dummy(a) && a.frozen <= 0)
+      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))
       .slice(0, 2);
     for (const a of l)
-      if (this.dice.chance(0.7)) {
+      if (this.dice.chance(often)) {
         this.setGag(a, 'laugh', 0.9);
         a.face = 'laugh';
         this.ev({ t: 'laugh', id: a.id });
@@ -2410,6 +2564,25 @@ export class World {
       if (!s.pierce) this.gone(s);
     };
     const gilt = s.food === 'gull';
+    // Cardboard! That was a tomato for nothing.
+    if (dummy(a)) {
+      this.ev({ t: 'block', id: a.id, food: s.food, x: s.x, y: s.y, z: s.z, by: 'card' });
+      this.torn(a, dir, s.x, s.y);
+      stop();
+      return;
+    }
+    // Food for the bush it stands behind.
+    if (screened(a)) {
+      unmask(this, a);
+      this.ev({ t: 'block', id: a.id, food: s.food, x: s.x, y: s.y, z: s.z, by: 'screen' });
+      this.points(a, 'lit', 0.5);
+      this.hitOk(0.03, s.food);
+      if (s.food !== 'rakett' && !gilt && !s.pierce) {
+        this.gone(s);
+        return;
+      }
+    }
+    this.cruel = pitiless(a, s.t);
     if (a.umbrella && a.gag === 'shield' && s.food !== 'melon' && s.food !== 'rakett' && !gilt && a.phase === 'float') {
       this.ev({ t: 'block', id: a.id, food: s.food, x: s.x, y: s.y, z: s.z, by: 'umbrella' });
       this.gone(s);
@@ -2490,6 +2663,7 @@ export class World {
       mouth,
       s.vow?.[0] === a.id ? s.vow[1] : 0,
     );
+    this.cruel = false;
     if (s.food === 'pai') this.blast(s, SPLASH[this.perks.pie]!, a);
     if (s.food === 'rakett') this.blast(s, 1.15, a);
     if (gilt) this.blast(s, GILT, a);
@@ -2517,6 +2691,12 @@ export class World {
     }
     stop();
   }
+  /** Was that somebody who had surrendered? */ private cruel = false;
+  /** Somebody has fallen for a figure of cardboard, and the others have seen it. */
+  private torn(a: Actor, dir: number, x: number, y: number): void {
+    tear(this, a, dir);
+    this.mocked(x, y, 1);
+  }
   /** Whoever is nearest, as it looks from the seats. */
   private nearest(x: number, y: number, z: number, r: number, not: number[]): Actor | null {
     let b: Actor | null = null,
@@ -2542,6 +2722,10 @@ export class World {
         this.gap(o, s.x, s.y, s.z) < r + o.rx * 0.6
       ) {
         s.hit.push(o.id);
+        if (dummy(o)) {
+          tear(this, o, Math.sign(o.x - s.x) || 1);
+          continue;
+        }
         // (Inside a box one hears it, and has to see what it was.)
         if (shut(o) && s.food !== 'gull' && s.food !== 'rakett') {
           knock(this, o);
@@ -2561,7 +2745,7 @@ export class World {
       }
   }
   private chill(a: Actor): void {
-    if (a.boss) return;
+    if (a.boss || dummy(a)) return;
     a.frozen = ICY[this.perks.ice]!;
     a.gag = null;
     a.held = null;
@@ -2611,6 +2795,7 @@ export class World {
       H = this.gives(o);
     o.spin = 0;
     meet(a, loose(a, mass(a)), o, H, nx, ny, s);
+    a.vy = Math.min(a.vy, TOSS);
     if (o.rope && H !== FIRM) this.swing(o, (o.vx - vx) * Math.cos(o.rope.th) + (o.vy - vy) * Math.sin(o.rope.th));
     o.vx = vx;
     o.vy = vy;
@@ -2682,6 +2867,8 @@ export class World {
       this.things.push(p);
       this.ev({ t: 'block', id: a.id, food, x, y, z, by: 'pan' });
     }
+    // (Whatever it held up in front of it is gone as well.)
+    if (screened(a)) unmask(this, a);
     if (mouth) this.tally.mouth++;
     if (a.boss && food === 'rakett') dmg = this.scorch(dmg);
     a.hp -= dmg;
@@ -2690,7 +2877,18 @@ export class World {
       a.held = null;
       a.gag = null;
     }
-    const ko = a.hp <= 0;
+    // His great moment: he dies, and how! (Only that he does not.)
+    if (a.hp <= 0 && !ice && this.show <= 0 && dies(this, a, food)) {
+      this.ev({ t: 'hit', id: a.id, food, x, y, z, dx: dir, dy: -hy * 0.5, ko: false, power: 1.1 });
+      this.hitOk(mouth ? 0.045 : 0.024, food);
+      this.points(a, mouth ? 'mouth' : undefined, 0.5);
+      this.push(a, dir, 0.8, kg);
+      return;
+    }
+    const ko = a.hp <= 0,
+      trick = a.ruse?.kind,
+      seen = ko ? foiled(a, this.cruel) : null;
+    if (trick && seen?.label === 'bluff') this.sawThrough(trick);
     this.ev({
       t: 'hit',
       id: a.id,
@@ -2742,10 +2940,11 @@ export class World {
       return;
     }
     if (a.z < -3 && !a.small) this.tally.far++;
+    if (seen?.label === 'shame') this.boo(a);
     this.points(
       a,
-      mouth ? 'mouth' : ice ? 'shatter' : a.z < -3 && !a.small ? 'far' : undefined,
-      !a.boss && (mouth || ice) ? 2 : 1,
+      seen?.label ?? (mouth ? 'mouth' : ice ? 'shatter' : a.z < -3 && !a.small ? 'far' : undefined),
+      seen ? seen.k : !a.boss && (mouth || ice) ? 2 : 1,
     );
     if (a.kind === 'gele' && !a.small) {
       this.split(a, dir);
@@ -2756,7 +2955,21 @@ export class World {
       a.b = 0;
       this.ev({ t: 'heat', id: a.id });
     }
-    this.topple(a, dir, 0, a.boss ? undefined : this.course(a, hx, hy, kg, vow), ice);
+    const f = a.boss ? undefined : this.course(a, hx, hy, kg, vow);
+    // (Nobody gets up as fast as one who has been found out.)
+    if (f && seen && a.y - a.foot < 0.1) f.vy = Math.max(f.vy, HOP);
+    this.topple(a, dir, 0, f, ice);
+  }
+  /** Nobody was fooled by that. */
+  sawThrough(k: RuseKind): void {
+    if (this.lobby) return;
+    this.tally.wise++;
+    this.wise.set(k, (this.wise.get(k) ?? 0) + 1);
+  }
+  /** It had surrendered, and the audience has seen it. */
+  private boo(a: Actor): void {
+    this.ev({ t: 'ruse', id: a.id, kind: 'truce', now: 'shame' });
+    if (this.show <= 0) this.applause = Math.max(0, this.applause - SHAME);
   }
   /** Ice breaks, and the ice beside it breaks too, and so on. */
   private crack(a: Actor): void {
@@ -2841,6 +3054,7 @@ export class World {
     a.chain = Math.max(a.chain, chain);
     a.gag = null;
     a.held = null;
+    if (a.ruse) foiled(a, false);
     this.downed(a);
     if (a.boss) this.tally.kings++;
     a.vx = clamp(a.vx * 0.35, -2, 2) + dir * (wasHang ? 0.8 : 1.6);
@@ -2950,7 +3164,7 @@ export class World {
   private bump(): void {
     for (const a of this.actors) {
       const hot = a.hot > 0;
-      if (a.id < 0 || a.phase !== 'fall' || !a.ko || (a.t < 0.1 && !hot)) continue;
+      if (a.id < 0 || a.phase !== 'fall' || !a.ko || dummy(a) || (a.t < 0.1 && !hot)) continue;
       for (const o of this.actors) {
         if (o === a || o.id < 0 || o.ko || Math.abs(a.z - o.z) > 0.9 || !this.solid(o)) continue;
         // (Acrobats know how to fall: not on the one they stood on.)
@@ -3034,7 +3248,9 @@ export class World {
   }
   /** Those that fall are in each other's way too, and those that lie there are in everybody's. */
   private clash(): void {
-    const l = this.actors.filter((a) => a.id > 0 && a.ko && a.hot <= 0 && (a.phase === 'fall' || a.phase === 'down'));
+    const l = this.actors.filter(
+      (a) => a.id > 0 && a.ko && a.hot <= 0 && !dummy(a) && (a.phase === 'fall' || a.phase === 'down'),
+    );
     for (let i = 0; i < l.length; i++)
       for (let k = i + 1; k < l.length; k++) {
         const a = l[i]!,
@@ -3087,7 +3303,9 @@ export class World {
           a.rope === b.rope ||
           Math.abs(a.z - b.z) > 0.55 ||
           a.y > 9.6 ||
-          b.y > 9.6
+          b.y > 9.6 ||
+          dummy(a) ||
+          dummy(b)
         )
           continue;
         const near = 0.8 - Math.hypot((a.x - b.x) / (a.rx + b.rx), (a.y - b.y) / (a.ry + b.ry));

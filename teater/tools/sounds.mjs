@@ -1,5 +1,6 @@
 // Makes the sounds of src/audio/made.ts and packs them into public/sfx/made/: one file for the house and one for each
-// voice, with src/audio/made.json saying where in them each sound lies. Needs ffmpeg. Run it when a sound is new or changed.
+// voice, and beside them the silly ones (drawer, and one with _x for each voice), with src/audio/made.json saying where in
+// them each sound lies. Needs ffmpeg. Run it when a sound is new or changed.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -20,15 +21,16 @@ await build({
   outfile: join(tmp, 'made.mjs'),
   logLevel: 'error',
 });
-const { MADE, LOOPS, RATE } = await import(join(tmp, 'made.mjs'));
+const { MADE, SILLY, LOOPS, RATE } = await import(join(tmp, 'made.mjs'));
 // Each file begins with a tick at 50 ms: decoders put a little silence in front, and the tick tells how much.
 const TICK = 0.05,
   FIRST = 0.25,
   GAP = 0.15,
   files = new Map();
-for (const [name, make] of MADE) {
+for (const [name, make, silly] of [...MADE, ...SILLY.map((s) => [...s, true])]) {
   const a = make(),
-    file = name.includes(':') ? name.split(':')[0] : 'house',
+    who = name.includes(':') && name.split(':')[0],
+    file = who ? who + (silly ? '_x' : '') : silly ? 'drawer' : 'house',
     f = files.get(file) ?? { parts: [], at: Math.round(FIRST * RATE), index: {} },
     wrap = LOOPS.includes(name) ? Math.round(0.1 * RATE) : 0;
   // What goes round is given a little more of itself at both ends, so that the seam is inside it.
@@ -61,5 +63,5 @@ rmSync(tmp, { recursive: true });
 const size = readdirSync(OUT).reduce((s, f) => s + statSync(`${OUT}/${f}`).size, 0),
   secs = [...files.values()].reduce((s, f) => s + f.at, 0) / RATE;
 console.log(
-  `${MADE.length} sounds, ${secs.toFixed(0)} s, in ${files.size} files of ${(size / 1024).toFixed(0)} KB together`,
+  `${MADE.length + SILLY.length} sounds, ${secs.toFixed(0)} s, in ${files.size} files of ${(size / 1024).toFixed(0)} KB together`,
 );

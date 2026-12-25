@@ -18,6 +18,7 @@ import { ACROSS, ROW, SHEET } from '../src/ui/dom';
 import { propMesh, rocketMesh } from '../src/view/food';
 import { perkIcon, PERK_COLOUR } from '../src/view/icons';
 import { Plate } from '../src/view/props';
+import { Paper, props } from '../src/view/tricks';
 
 const S = 480,
   V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -385,8 +386,89 @@ const speed = (l: [number, number, number, number][], c = '#ffffff'): Cut => ({
 
 // ------------------------------------------------------------ the pictures
 
+/** For whoever wants to see what is going on in there. */
+const lens = (x: number, y: number, r: number): Cut[] => [
+  {
+    shape: stroke(x + r * 1.02, y - r * 1.02, r * 1.3, r * 0.3, -Math.PI / 4, 0),
+    top: '#b0683a',
+    low: '#6b3420',
+    z: 0,
+  },
+  { shape: disc(r, x, y, 48), top: '#ffe07a', low: '#d9822a', z: 0.02, line: 0.055 },
+];
+const [bush, pole, hanky, pants, flower] = props('natt') as [
+  THREE.Mesh,
+  THREE.Mesh,
+  THREE.Mesh,
+  THREE.Mesh,
+  THREE.Mesh,
+];
 /** They are seen through a round hole, 2 across: what matters stays inside it, and what goes on is cut off by the rim. */
 const PICS: Record<string, (g: THREE.Group) => void> = {
+  // The tricks (sim/tricks.ts), and the medal for seeing through all of them.
+  wise: (g) => {
+    somebody(g, 'lodden', 'wow', { s: 0.98, y: 0.1, x: -0.12, look: [0.35, -0.1], suit: 2 });
+    put(g, bush, 1.12, -0.12, -1.06, 0.8);
+    const l = flat(...lens(0.3, 0.02, 0.5)),
+      hole = flat({ shape: disc(0.4, 0.3, 0.02, 40), top: '#b6ec5a', low: '#79c22c', z: 0.03, line: 0.03, lit: 0 });
+    l.position.z = 1.1;
+    hole.position.z = 1.12;
+    g.add(l, hole);
+    // (What the lens shows is the same eye, only that it is so large.)
+    const eye = flat(
+      { shape: disc(0.27, 0.3, 0.0, 40), top: '#ffffff', low: '#dfe6fb', z: 0, line: 0.035, lit: 0 },
+      { shape: disc(0.17, 0.27, -0.02, 32), top: '#a97bf0', low: '#6a35c4', z: 0.02, line: 0.02, lit: 0 },
+      { shape: disc(0.09, 0.27, -0.02, 24), top: '#1c0e26', z: 0.03, line: 0, lit: 0 },
+      marks([disc(0.045, 0.22, 0.05, 14), disc(0.022, 0.32, -0.07, 10)], '#ffffff', 0.04),
+      { shape: stroke(0.3, 0.3, 0.42, 0.12, 0.1, 0.12), top: '#4f8f24', low: '#2f6a1c', z: 0.05, line: 0.03, lit: 0 },
+    );
+    eye.position.z = 1.16;
+    g.add(eye);
+  },
+  'r-swoon': (g) => {
+    somebody(g, 'lodden', 'dead', {
+      s: 1.02,
+      x: 0.06,
+      y: -0.3,
+      turn: Math.PI / 2,
+      suit: 0,
+      arms: (s, f, a) => [a.x + s * f * 0.2, a.y - f * 0.75, 0.3],
+    });
+    put(g, flower, 1.5, 0.02, -0.28, 1.1, [0, 0, -0.08]);
+  },
+  'r-screen': (g) => {
+    somebody(g, 'slenga', 'sly', { s: 1.28, y: 0.02, look: [0.75, -0.05], suit: 1 });
+    put(g, bush, 1.06, 0, -0.98, 0.8);
+  },
+  'r-truce': (g) => {
+    somebody(g, 'prikk', 'plead', {
+      s: 1.36,
+      x: -0.34,
+      y: -0.2,
+      suit: 1,
+      look: [0.1, 0.25],
+      arms: (s, f, a) => (s > 0 ? [0.26, 0.0, 0.5] : [a.x - f * 0.3, a.y - f * 0.6, 0.2]),
+    });
+    put(g, pole, 1.7, 0.22, -0.28, 0.9, [0, 0, -0.06]);
+    put(g, hanky, 1.08, 0.27, 0.48, 0.94, [0, 0, -0.08]);
+  },
+  'r-card': (g) => {
+    const p = somebody(g, 'klump', 'grin', { s: 0.92, y: -0.2, suit: 0 });
+    new Paper(null!, p);
+    g.add(flat({ shape: stroke(0, 0.98, 0.7, 0.05, Math.PI / 2, 0), top: '#fff3da', z: -0.3, line: 0.02 }));
+  },
+  'r-bluff': (g) => {
+    somebody(g, 'lodden', 'smug', {
+      s: 0.88,
+      x: -0.32,
+      y: -0.3,
+      suit: 1,
+      look: [0.5, 0.1],
+      arms: (s, f, a) => (s > 0 ? [0.3, -0.06, 0.6] : [a.x - f * 0.3, a.y - f * 0.6, 0.2]),
+    });
+    put(g, pole.clone(), 1.7, 0.28, -0.36, 0.95, [0, 0, -0.06]);
+    put(g, pants, 1.08, 0.32, 0.5, 1.0, [0, 0, -0.1]);
+  },
   first: (g) => {
     g.add(
       flat(

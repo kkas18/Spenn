@@ -29,10 +29,11 @@ import {
   STALE,
   STARS,
   stars,
+  type Wise,
 } from '../src/sim/goals';
 import { Dice } from '../src/core/math';
 import { noPerks, PERK_IDS, PERKS } from '../src/sim/perks';
-import { Mode, MODES, PerkId } from '../src/sim/types';
+import { Mode, MODES, PerkId, RUSE_KINDS } from '../src/sim/types';
 import { CAST, ENSEMBLE, TROUPE } from '../src/actors/cast';
 import type { Creature } from '../src/actors/models';
 import { noTally, World } from '../src/sim/world';
@@ -189,7 +190,10 @@ it('what is counted is what is seen', () => {
         ],
         `seed ${s} ${m}`,
       );
-      same([t.mouth, t.rope], [n.mouth ?? 0, n.rope ?? 0], `${m}: mouths and ropes`);
+      // (Whoever is found out with his mouth open is told that he is found out.)
+      const more = t.mouth - (n.mouth ?? 0);
+      is(more >= 0 && more <= (n.bluff ?? 0) + (n.shame ?? 0) + (n.note ?? 0), `${m}: mouths ${t.mouth}, ${n.mouth}`);
+      same(t.rope, n.rope ?? 0, `${m}: ropes`);
       is(t.far >= (n.far ?? 0), `${m}: long shots`);
       is(
         t.clean <= r.act &&
@@ -226,7 +230,7 @@ it('missions and medals never change how the run goes', () => {
             w,
             e.some((x) => x.t === 'over'),
           );
-          earned(won, w, { off: {}, days: 0 }, false);
+          earned(won, w, { off: {}, wise: {}, days: 0 }, false);
           nearest(q, w);
         });
       same([with_.w.score, with_.act, with_.acts], [plain.w.score, plain.act, plain.acts], `seed ${s} ${m}`);
@@ -455,7 +459,7 @@ it('curtains: one from the start, and each new one takes more', () => {
 // ------------------------------------------------------------ the medals
 
 it('each medal is won by just what it says, and by no less', () => {
-  const life: Life = { off: {}, days: 0 },
+  const life: Life = { off: {}, wise: {}, days: 0 },
     get = (f: (w: World) => void, end = false, l = life, m: Mode = 'vanlig'): FeatId[] => {
       const w = new World(1, m);
       w.act.n = 1;
@@ -564,19 +568,30 @@ it('each medal is won by just what it says, and by no less', () => {
     'chef',
   );
   same(
-    get(() => {}, false, { off: all, days: 0 }),
+    get(() => {}, false, { off: all, wise: {}, days: 0 }),
     ['cast'],
     'cast',
   );
   same(
-    get(() => {}, false, { off: { ...all, aria: 0, tower: 9, snorre: 9 }, days: FEAT.days - 1 }),
+    get(() => {}, false, { off: { ...all, aria: 0, tower: 9, snorre: 9 }, wise: {}, days: FEAT.days - 1 }),
     [],
     'one of them never, six days',
   );
   same(
-    get(() => {}, false, { off: {}, days: FEAT.days }),
+    get(() => {}, false, { off: {}, wise: {}, days: FEAT.days }),
     ['guest'],
     'guest',
+  );
+  const tricks = Object.fromEntries(RUSE_KINDS.map((k) => [k, 1]));
+  same(
+    get(() => {}, false, { off: {}, wise: tricks, days: 0 }),
+    ['wise'],
+    'wise',
+  );
+  same(
+    get(() => {}, false, { off: {}, wise: { ...tricks, bluff: 0, swoon: 9 }, days: 0 }),
+    [],
+    'one of the tricks never',
   );
   const aim =
     (a: number, b: number) =>
@@ -618,16 +633,19 @@ it('what the old records show is not asked for again', () => {
 });
 it('somebody good wins all that can be won by shooting in a dozen runs', () => {
   const won: Partial<Record<FeatId, number>> = {},
-    off: Sent = {};
+    off: Sent = {},
+    wise: Wise = {};
   for (let i = 1; i <= 12; i++)
     // (One who is quick, and one who takes the time: the quick one is done with the king before he can burp.)
     play(i + 900, i % 2 ? HANDS.keen : HANDS.sure, 'vanlig', 16, (w, e) => {
       for (const [m, n] of w.felled) off[m] = (off[m] ?? 0) + n;
       w.felled.clear();
+      for (const [k, n] of w.wise) wise[k] = (wise[k] ?? 0) + n;
+      w.wise.clear();
       for (const f of earned(
         won,
         w,
-        { off, days: 0 },
+        { off, wise, days: 0 },
         e.some((x) => x.t === 'clear' || x.t === 'over'),
       ))
         won[f] = i;

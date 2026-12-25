@@ -31,6 +31,16 @@ export const FACES = {
   blind: { open: 0.45, smile: -0.35, lid: 0.2, squint: 0.85, mood: 0.45, brow: -0.25, pupil: 0.1, tongue: 0, dizzy: 0 },
   blow: { open: 0.4, smile: -1, lid: 0.3, squint: 0.6, mood: 0.2, brow: 0.7, pupil: 0.4, tongue: 0, dizzy: 0 },
   shut: { open: 0.05, smile: 0.4, lid: 0.8, squint: 0.1, mood: 0, brow: 0.1, pupil: 0.5, tongue: 0, dizzy: 0 },
+  // For those with something up their sleeves (view/tricks.ts).
+  dead: { open: 0.5, smile: -0.2, lid: 0, squint: 0.95, mood: 0.5, brow: 0.3, pupil: 0.5, tongue: 1, dizzy: 0 },
+  sly: { open: 0.15, smile: 1, lid: 0.85, squint: 0.2, mood: -0.4, brow: 0.8, pupil: 0.4, tongue: 0, dizzy: 0 },
+  woe: { open: 1.3, smile: -0.7, lid: 0.12, squint: 0.2, mood: 1, brow: 1, pupil: 0.5, tongue: 0.1, dizzy: 0 },
+  plead: { open: 0.3, smile: -0.7, lid: 1, squint: 0.1, mood: 1, brow: 0.9, pupil: 1, tongue: 0, dizzy: 0 },
+  oops: { open: 0.5, smile: 1, lid: 1.1, squint: 0.25, mood: 0.8, brow: 0.8, pupil: 0.1, tongue: 0, dizzy: 0 },
+  yawn: { open: 1.6, smile: -0.1, lid: 0.08, squint: 0.35, mood: 0.6, brow: 1, pupil: 0.5, tongue: 0.35, dizzy: 0 },
+  strain: { open: 0.12, smile: -1, lid: 0.1, squint: 0.8, mood: 0.3, brow: -0.4, pupil: 0.3, tongue: 0, dizzy: 0 },
+  dazed: { open: 0.6, smile: 0.2, lid: 0.55, squint: 0.1, mood: 0.6, brow: 0.6, pupil: 0.3, tongue: 0.4, dizzy: 0 },
+  grin: { open: 0.48, smile: 1, lid: 1.1, squint: 0, mood: 0, brow: 0.7, pupil: 0.3, tongue: 0, dizzy: 0 },
 } satisfies Record<string, Face>;
 export type FaceName = keyof typeof FACES;
 
@@ -126,6 +136,9 @@ export class Puppet {
   private lastVel = V();
   private acc = V();
   gaze = V(0, 0, 1);
+  /** An eye shut by itself (0 .. 1): on its left, on its right. Asked for anew in every picture. */ readonly wink = [
+    0, 0,
+  ];
   private gz = V(0, 0, 1);
   private blink = 1 + fx.f(3);
   private blinkT = 9;
@@ -258,6 +271,15 @@ export class Puppet {
   static light = 0;
   /** The wind on the stage (-1 .. 1), felt by all of them; and hair that stands on end (1: just now). */ static wind = 0;
   stir = 0;
+  /** Never blinks again. */
+  stare(): void {
+    this.blink = Infinity;
+    this.blinkT = 9;
+  }
+  /** Has it a face just now? (On the back of a sheet of paper there is none.) */
+  show(face: boolean): void {
+    if (this.eyes) this.eyes.mesh.visible = face;
+  }
   hitBy(dir: THREE.Vector3, power: number): void {
     this.squash.kick(-9 * power);
     this.lean.kick(-dir.x * 9 * power);
@@ -317,8 +339,9 @@ export class Puppet {
       this.eyes.dizzy.value = clamp(f.dizzy * 1.4 - 0.2);
       for (const e of this.eyes.eyes) {
         e.gaze.set(this.gz.x - e.s * 0.1, this.gz.y, Math.max(0.35, this.gz.z)).normalize();
+        const wink = e.s ? this.wink[e.s > 0 ? 0 : 1]! : 0;
         e.lid.set(
-          lerp(-0.3, 1.05, clamp(f.lid * bl, 0, 1.15)),
+          lerp(-0.3, 1.05, clamp(f.lid * bl * (1 - wink), 0, 1.15)),
           under(f.squint),
           (e.s || 1) * f.mood * (e.s ? 0.42 : 0.0),
         );

@@ -115,6 +115,8 @@ export class RopeView extends Strand {
   private free = false;
   private adrift = false;
   /** Something that is left hanging at the end of it. */ private tag: THREE.Object3D | null = null;
+  /** The other one, for him who is so heavy that he needs two. It goes where this one goes. */ twin: RopeView | null =
+    null;
   constructor(col = '#d9b27a', thick = 0.05, far = 0) {
     super(col, thick, true, true);
     this.u.uFar.value = far;
@@ -279,6 +281,8 @@ export class RopeView extends Strand {
     if (hx === undefined && !adrift && k[LAST * 2 + 1]! > 11.2) this.gone = true;
   }
   override dispose(): void {
+    this.twin?.dispose();
+    this.twin = null;
     if (this.tag) {
       this.tag.removeFromParent();
       drop((this.tag as THREE.Mesh).material as THREE.Material);

@@ -43,6 +43,7 @@ export class Title {
   private t = 0;
   private drop = new Spring(1, 40, 6.5);
   private flare: number[] = [];
+  /** How much higher than it should a letter is. */ private lifted = [0, 0, 0, 0, 0];
   private wide = 6.3;
   private k = 1;
   constructor(
@@ -103,6 +104,29 @@ export class Title {
         l.tip.kick(fx.f(-1, 1));
       });
   }
+  /** Somebody up in the loft has it in his hands: so far up (1: out of sight; 0: where it belongs; and further down than that). */
+  hold(d: number): void {
+    this.drop.set(d);
+  }
+  /** One letter by itself is so much higher up. */
+  lift(i: number, dy: number): void {
+    this.lifted[i] = dy;
+  }
+  /** Where the top of a letter is. */
+  place(i: number): THREE.Vector3 {
+    const l = this.letters[i]!;
+    return V(
+      l.rest.x * this.k,
+      this.y + this.drop.x * 6.5 + (l.rest.y + Math.max(...l.tops) + this.lifted[i]!) * this.k,
+      this.z,
+    );
+  }
+  /** It gets a push of its own. */
+  nudge(i: number, power = 1): void {
+    this.letters[i]!.tip.kick(-5 * power);
+    this.letters[i]!.swing.kick(fx.sign() * 1.2 * power);
+    this.flare[i] = 0.5;
+  }
   get up(): boolean {
     return this.drop.x > 0.97;
   }
@@ -124,6 +148,16 @@ export class Title {
     });
     return any;
   }
+  /** A gust from behind it, from there. */
+  blow(x: number): void {
+    this.letters.forEach((l, i) => {
+      const d = x / this.k - l.rest.x,
+        k = 1 / (0.7 + Math.abs(d) * 0.5);
+      l.swing.kick(-Math.sign(d || 1) * 2.2 * k);
+      l.tip.kick(5 * k);
+      this.flare[i] = Math.max(this.flare[i]!, 0.6 * k);
+    });
+  }
   update(dt: number): void {
     this.t += dt;
     const d = this.drop.step(dt),
@@ -139,6 +173,7 @@ export class Title {
       l.b.scale.set(1 + p * 0.015, 1 - p * 0.04, 1);
       l.b.position.copy(l.rest);
       l.b.position.x += Math.sin(s * 0.11) * 1.2;
+      l.b.position.y += this.lifted[i]!;
       this.flare[i] = Math.max(0, this.flare[i]! - dt * 1.3);
       l.ropes.forEach((r, k) => {
         const sx = (k ? 1 : -1) * 0.3;

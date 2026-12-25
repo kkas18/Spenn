@@ -17,6 +17,7 @@ import { WALL } from '../gfx/boxes';
 import { Stage } from '../gfx/stage';
 import type { Actor, Ev, Food, Rope, Scenery } from '../sim/types';
 import { SHOW } from '../sim/revue';
+import { dummy } from '../sim/tricks';
 import { BACK, MASS, PLATE, TOP, World } from '../sim/world';
 import type { Popups } from '../ui/popups';
 import { beaten, label, shout, t as T } from '../ui/text';
@@ -24,11 +25,14 @@ import { ActorView, air, knot, Sight } from './actor';
 import { BridgeView } from './bridge';
 import { DISH, flyMesh, foodMesh } from './food';
 import { stopper } from './newcomers';
+import { Forestage, type House } from './forestage';
+import { Jokes } from './jokes';
 import { Hatches, Hooks, Plate, ThingView } from './props';
 import { RopeView } from './rope';
 import { Shades } from './shades';
 import { Sight3, Sling } from './sling';
 import { Smear } from './smear';
+import { props } from './tricks';
 import { SMOKE, UmbraView } from './umbra';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
@@ -112,7 +116,11 @@ export class Theatre {
   private leaves = 0;
   /** What drifts by when nothing weighs anything; a chilli on its way into the king. */ private floats = 0;
   private bites: { m: THREE.Mesh; a: Actor; t: number }[] = [];
+  /** For whatever is silly. */ private readonly jokes: Jokes;
+  /** What goes on in front of the closed curtain, and what is needed for it. */ readonly fore: Forestage;
+  readonly house: House;
   onInk: (() => void) | null = null;
+  /** The big letters are blown off. */ onGust: (() => void) | null = null;
   buzz: (ms: number) => void = () => {};
 
   constructor(
@@ -156,6 +164,30 @@ export class Theatre {
       plate: V(PLATE.x, PLATE.y, PLATE.z),
       calm: false,
     };
+    this.jokes = new Jokes({
+      bits: this.bits,
+      snd,
+      look: (p, s) => this.look(p, s),
+      cry: (p, text, hue) => this.word(p, text, hue),
+      beside: (a, dx, text, hue) => this.beside(a, dx, text, hue),
+      talk: (a, k) => this.talk(a, k),
+      please: (k) => this.stage.please(k),
+      lips: (a, s) => this.actors.get(a.id)?.speak(s),
+    });
+    this.house = {
+      ...{ scene: this.scene, curtain: this.stage.curtain, lights: this.stage.lights, bits: this.bits, snd },
+      bang: (k) => this.eye.bang(k),
+      gust: () => this.onGust?.(),
+      talk: (x, y, z, text, who, more) => this.quote(x, y, z, text, who, more),
+      cry: (x, y, z, text, hue) => this.word(V(x, y, z), text, hue),
+    };
+    this.fore = new Forestage(this.house);
+  }
+  /** Something said by somebody who is not in the act. */
+  private quote(x: number, y: number, z: number, text: string, who: number, more = 0): void {
+    const [px, py] = this.onScreen(v.set(x, y, z)),
+      left = px > this.W * 0.56;
+    this.pop.bubble(px, py, text, left ? -1 : 1, who, more);
   }
   resize(wd: number, h: number): void {
     this.W = wd;
@@ -169,6 +201,7 @@ export class Theatre {
   /** `easy` has fewer clouds to hide behind. */
   mount(name: SetName, easy = false): void {
     this.stage.mount(name, easy);
+    props(name); // (cut out now, while the curtain is down)
     this.post.shade(this.stage.set!.mood.shade);
     this.splats.clear();
   }
@@ -195,6 +228,8 @@ export class Theatre {
 
   /** Forget everybody (between acts). */
   empty(): void {
+    this.jokes.clear();
+    this.fore.clear();
     for (const a of this.actors.values()) a.dispose();
     this.actors.clear();
     for (const q of [...this.ropes.values(), ...this.oldRopes]) q.dispose();
@@ -266,13 +301,13 @@ export class Theatre {
       x = a.x - (Math.sign(dx) || 1) * off;
     this.word(v.set(Math.abs(x) < 2.1 ? x : 2 * a.x - x, a.y + a.ry * 0.7, a.z), text, hue);
   }
-  private talk(a: Actor, k: 'laugh' | 'tease' | 'ouch'): void {
+  private talk(a: Actor, k: Parameters<typeof shout>[0]): void {
     const vw = this.actors.get(a.id);
     if (!vw) return;
     const [x, y] = this.onScreen(v.set(a.x, vw.at.y + a.ry * 0.9, a.z));
     if (y < 30) return;
     const left = x > this.W / 2;
-    this.pop.bubble(x + (left ? -1 : 1) * a.rx * this.H * 0.05, y - 8, shout(k), left ? -1 : 1);
+    this.pop.bubble(x + (left ? -1 : 1) * a.rx * this.H * 0.05, y - 8, shout(k), left ? -1 : 1, a.id);
   }
 
   // ------------------------------------------------------------ what has happened
@@ -290,6 +325,11 @@ export class Theatre {
           return;
         }
         if (a.under) return; // (whoever carries it speaks for them all)
+        if (dummy(a) || a.phase === 'creep') {
+          // (Not a sound from this one. That should make one think.)
+          if (a.rope) snd.play('creak', { x: a.x, gain: 0.35, gap: 400 });
+          return;
+        }
         if (!a.small) {
           if (a.kind === 'flaks') snd.play('whoosh', { x: a.x, gain: 0.5 });
           else if (a.kind !== 'abra' && !a.stroll) snd.play('creak', { x: a.x, gain: 0.35, gap: 400 });
@@ -326,6 +366,8 @@ export class Theatre {
         if (!a) return;
         // (A rocket has no juice in it, and in showtime there is enough in the air as it is.)
         const rocket = e.food === 'rakett';
+        snd.hush(e.id);
+        this.jokes.hit();
         vw?.hit(e.x, e.y, e.dx, e.power, D.juice, D.splat * 0.62, !rocket);
         d.set(e.dx, 0.3, 0.6);
         if (!rocket)
@@ -351,12 +393,15 @@ export class Theatre {
           rate: e.food === 'melon' ? 0.75 : 1,
         });
         snd.play('squish', { x: e.x, gain: 0.5, delay: 0.02 });
-        snd.say(a.kind, e.ko ? 'fall' : 'ouch', a.x, 0.7, a.small);
+        // (He who dies on the spot has more to say than «ow».)
+        if (a.ruse?.now !== 'act')
+          snd.say(a.kind, e.ko ? (fx.chance(0.2) ? 'whee' : 'fall') : 'ouch', a.x, 0.7, a.small, e.ko ? a.id : 0);
         if (e.ko) snd.play('thud', { x: e.x, gain: 0.7 });
+        if (e.ko && !a.boss && fx.chance(0.14)) snd.make('honk', { x: e.x, gain: 0.4, delay: 0.05, gap: 5000 });
         this.hold(e.ko ? 0.062 : 0.036);
         eye.bang((e.ko ? 0.3 : 0.16) * (wd.show > 0 ? 0.25 : lit ? 1 : 0.5));
         if (e.ko && fx.chance(0.35)) this.beside(a, e.dx, shout('splash'), 6);
-        else if (!e.ko && fx.chance(0.4)) this.talk(a, 'ouch');
+        else if (!e.ko && a.ruse?.now !== 'act' && fx.chance(0.4)) this.talk(a, 'ouch');
         this.look(p);
         this.buzz(e.ko ? 26 : 14);
         if (e.ko) stage.please(0.08);
@@ -391,6 +436,13 @@ export class Theatre {
           bits.dashes(p, 6, '#fff4d0', 0.35, 7);
           vw?.hit(e.x, e.y, Math.sign((a?.x ?? 0) - e.x) || 1, 0.6, D.juice, 0.24);
           eye.bang(0.1);
+        } else if (e.by === 'screen' || e.by === 'card') {
+          snd.play('squish', { x: e.x, gain: 0.5 });
+          bits.burst(p.setZ(p.z + 0.1), 0.55, '#fff0c8', 0.16);
+          if (a) this.jokes.block(a, e.by, stage.set?.name ?? 'natt', p);
+          this.look(p);
+          this.hold(0.03);
+          eye.bang(0.12);
         } else {
           snd.make('boing', { x: e.x, gain: 0.7 });
           vw?.bounceUmbrella(D.juice);
@@ -691,6 +743,7 @@ export class Theatre {
             ? (e.x >= 0 ? 1 : -1) * this.W * 0.3
             : 0;
         this.pop.score(x + aside, y, e.n, tell ? label(e.label!, e.k) : undefined, e.k ?? 0, series);
+        this.jokes.verdict(e.label);
         if (e.label === 'mouth') {
           snd.make('ding', { gain: 0.6, gap: 80 });
           snd.make('munch', { gain: 0.5, delay: 0.1 });
@@ -700,6 +753,7 @@ export class Theatre {
       }
       case 'miss':
         this.sling.slow(wd.reload);
+        this.jokes.miss(wd);
         if (fx.chance(0.25)) snd.make('aww', { gain: 0.14, gap: 5000 });
         break;
       case 'dry':
@@ -1139,7 +1193,7 @@ export class Theatre {
       }
       case 'gag': {
         const a = at(e.id);
-        if (!a || a.y > 9) return;
+        if (!a || a.y > 9 || this.jokes.gag(a)) return;
         if (e.gag === 'tease' || e.gag === 'butt') {
           snd.say(a.kind, 'tease', a.x, 0.55, a.small);
           if (fx.chance(0.6)) this.talk(a, 'tease');
@@ -1163,6 +1217,11 @@ export class Theatre {
           snd.play('whoosh', { x: a.x, gain: 1, rate: 0.85, delay: 0.3, gap: 0 });
         } else if (e.gag === 'nap') snd.say(a.kind === 'klump' ? 'klump' : a.kind, 'snore', a.x, 0.7);
         else if (e.gag === 'yum') snd.make('munch', { gain: 0.9 });
+        break;
+      }
+      case 'ruse': {
+        const a = at(e.id);
+        if (a) this.jokes.ruse(e, a, stage.set?.name ?? 'natt');
         break;
       }
       case 'show':
@@ -1416,7 +1475,8 @@ export class Theatre {
         this.actors.set(a.id, vw);
       }
       vw.update(wdt, s);
-      if (vw.tap && a.kind === 'eskil') snd.play('wood', { x: a.x, gain: 0.13, rate: 1.5, gap: 90 });
+      if (vw.tap && a.phase === 'creep') snd.make('tip', { x: a.x, gain: 0.42, gap: 60 });
+      else if (vw.tap && a.kind === 'eskil') snd.play('wood', { x: a.x, gain: 0.13, rate: 1.5, gap: 90 });
       else if (vw.tap) snd.play('thud', { x: a.x, gain: 0.16, rate: 1.3, gap: 90 });
       if (a.rope && !a.doll && (a.phase === 'hang' || a.phase === 'swoop')) {
         const R = a.rope,
@@ -1425,17 +1485,17 @@ export class Theatre {
         if (!seen.has(R)) {
           seen.add(R);
           if (!rv) {
+            const thin = dummy(a); // (a bit of string is enough for cardboard)
             rv = new RopeView(
-              a.boss ? '#e8b04a' : HEMP[a.id % HEMP.length],
-              a.boss ? 0.085 : a.kind === 'prikk' ? 0.036 : 0.05,
+              a.boss ? '#e8b04a' : thin ? '#fff6e0' : HEMP[a.id % HEMP.length],
+              a.boss ? 0.085 : thin ? 0.02 : a.kind === 'prikk' ? 0.036 : 0.05,
               air(a.z),
             );
             this.ropes.set(R, rv);
             this.scene.add(rv.mesh);
             if (a.boss) {
-              const r2 = new RopeView('#e8b04a', 0.085, air(a.z));
-              this.scene.add(r2.mesh);
-              rv.mesh.userData.twin = r2;
+              rv.twin = new RopeView('#e8b04a', 0.085, air(a.z));
+              this.scene.add(rv.twin.mesh);
             }
           }
         }
@@ -1447,10 +1507,9 @@ export class Theatre {
           this.snd.play('whoosh', { x: a.x, gain: 0.25 + Math.abs(R.th), rate: 0.7, gap: 0 });
         }
         if (a.boss) {
-          const r2 = rv!.mesh.userData.twin as RopeView;
           for (const [q, sd] of [
             [rv!, 1],
-            [r2, -1],
+            [rv!.twin!, -1],
           ] as const) {
             const ox = sd * 1.52 * a.size,
               oy = -1.3 * a.size;
@@ -1490,10 +1549,10 @@ export class Theatre {
         const by = wd.actors.find((a) => a.id === (rv.mesh.userData.by as number));
         rv.letGo(3.4, by && by.phase === 'fall' ? by.vx * 0.7 : 0);
         this.oldRopes.push(rv);
-        const tw = rv.mesh.userData.twin as RopeView | undefined;
-        if (tw) {
-          tw.letGo();
-          this.oldRopes.push(tw);
+        if (rv.twin) {
+          rv.twin.letGo();
+          this.oldRopes.push(rv.twin);
+          rv.twin = null;
         }
         this.ropes.delete(R);
         this.snd.play('creak', { gain: 0.25, gap: 200 });
@@ -1651,6 +1710,8 @@ export class Theatre {
       )
         near = Math.max(near, 1 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 3.5) + 0.3);
       else if (a.phase === 'swoop' && !a.plot?.over) near = 1;
+      else if (a.phase === 'creep' || (a.phase === 'swoon' && a.y < 1.2))
+        near = Math.max(near, 0.9 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 2.6));
       else if (a.phase === 'stroll' && !a.ko && a.stroll!.leg > 1)
         near = Math.max(near, 1 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 3));
       else if (a.boss && a.gag === 'swing' && !a.ko) near = Math.max(near, clamp(Math.abs(a.rope?.th ?? 0) * 2.2));
@@ -1806,6 +1867,8 @@ export class Theatre {
     this.eye.aim(aim.on ? clamp(wd.aim.x / 3, -1, 1) : 0, aim.on ? clamp((wd.aim.y - 4.5) / 4, -1, 1) : 0);
     this.eye.update(dt);
     this.shine(dt, wd);
+    this.jokes.update(wdt, wd);
+    this.fore.update(dt);
     this.pop.tick(dt);
     const u = this.post.u;
     this.flash = Math.max(0, this.flash - dt * 1.4);
@@ -1841,6 +1904,7 @@ export class Theatre {
           (after ? 30 - Math.hypot(a.x - PLATE.x, a.z - PLATE.z) : 0) +
           (a.boss && a.phase !== 'bridge' ? 20 : 0) +
           (a.gag ? 5 : 0) +
+          (a.ruse && a.ruse.now !== 'wait' && !dummy(a) ? 12 : 0) +
           (a.gag === 'sing' || a.gag === 'boo' ? 14 : 0) +
           (a.id === this.star ? 4 : 0);
         if (k > top) {

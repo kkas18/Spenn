@@ -4,7 +4,7 @@ Her ligger to spill:
 
 | Spill | Hva det er | Last ned til Android |
 |---|---|---|
-| **Spenn Teater** (v10, ny) | Tegnet i 2D med dybde i lag (2.5D): monstre firer seg ned på en teaterscene for å stjele bollene dine, og du skyter dem ned med mat | [spenn-teater.apk](https://github.com/kkas18/Spenn/releases/download/spenn-teater/spenn-teater.apk) |
+| **Spenn Teater** (v11, ny) | Tegnet i 2D med dybde i lag (2.5D): monstre firer seg ned på en teaterscene for å stjele bollene dine, og du skyter dem ned med mat | [spenn-teater.apk](https://github.com/kkas18/Spenn/releases/download/spenn-teater/spenn-teater.apk) |
 | **Spenn** (v8.10) | Det opprinnelige spillet i Godot, beskrevet under | [spenn.apk](https://github.com/kkas18/Spenn/releases/download/spenn-latest/spenn.apk) |
 
 De er to egne apper som kan være installert samtidig. Alt om det nye spillet står i

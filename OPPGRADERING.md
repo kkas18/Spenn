@@ -26,7 +26,8 @@ Stabilitet og spillfølelse kommer først, deretter bilde og lyd, så utvidelser
 | 9 | Varig moro for voksne: bygg din runde (v8.9), raske økter (v8.10), mål som varer | v8.9 og v8.10 ferdig. Mål som varer er ikke bestilt ennå |
 | 10 | Nytt spill, tegnet i 2D med dybde: Spenn Teater (v9.0), med dagens utfordring, oppdrag og prestasjoner (v9.1) | Ferdig. Se «Trinn 10» |
 | 11 | Lys, vekt og tre sjefer i Spenn Teater (v9.2) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 11» |
-| 12 | Alle fem trinnene fra revisjon 9: feil rettet, jevnere flyt, sikting som lønner seg, nye ansikter, dybde og farger, ekte fysikk, «Vrien», klar for Google Play (v9.3–v10.0.1) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 12» nederst |
+| 12 | Alle fem trinnene fra revisjon 9: feil rettet, jevnere flyt, sikting som lønner seg, nye ansikter, dybde og farger, ekte fysikk, «Vrien», klar for Google Play (v9.3–v10.0.1) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 12» |
+| 13 | Skarpt bilde, lurere og tullete fiender, 172 nye lyder og alt det rundt spillet: sjefer foran teppet, åpningsvitser, avisanmeldelse, liv i menyen (v10.1–v11.0) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 13» nederst |
 
 Rekkefølgen følger det du har bedt om underveis. Etter v8.0 ba du om et visuelt løft og
 et spill man vil spille om og om igjen, så det visuelle (trinn 2) og det som får deg til
@@ -1498,3 +1499,29 @@ Fire ting i revisjonen var ikke riktige:
 - **Google Play:** utviklerkonto, tolv testere i to uker og skjemaene er det bare eieren som kan
   ordne. Alt annet ligger klart, med [en veiledning steg for steg](teater/store/README.md).
 - Dager på rad og hurtigstart finnes bare i det gamle spillet.
+
+## Trinn 13: skarpt bilde, lurere fiender og flere lyder (v10.1–v11.0)
+
+Bestillingen var fire ting: grafikken så skarp som mulig, et spill som kjennes laget av et profesjonelt studio,
+fiender som er mer utspekulerte og tullete, og mye mer morsomme lyder, uten å miste dem som er der.
+
+| Bestilt | Bygd |
+|---|---|
+| Skarpt bilde (v10.1) | Spillet tegnes med skjermens egne piksler. Rene fargekanter, strek på hansker, sko og klær, skarpere kulisser, søl og skilt |
+| Lurere fiender | Fem knep, ett nytt om gangen fra akt 1 til 8. Alle avslører seg, så den som følger med, vinner på det. Knepboka, et nytt oppdrag og en ny medalje |
+| Tullete fiender | De nyser, hikker, gjesper, danser, tar i for hardt, gjemmer seg bak hendene og dør for galleriet mens de venter på tur |
+| Flere lyder | 172 nye, alle regnet ut av koden i `silly.ts`. De 252 fra før er de samme, bit for bit |
+| Studiofølelse | Sjefene foran teppet med navnet i store bokstaver, tre vitser før lyset går på, «Bolleposten» med terningkast, småprat og nysing i menyen, papirlyd på sidene, knapper som gir etter, og en ventetid med noe å se på |
+
+### Knepene
+
+| Knep | Fra akt | Det som avslører det | Hva du gjør |
+|---|---|---|---|
+| Dødsscenen | 1 | Blomst på magen og ett øye på gløtt. De som virkelig er slått ut, har stjerner | Treff én gang til. Det teller dobbelt |
+| Busken som går | 2 | Den sniker seg bare når du ikke sikter på den, og den nyser | Ett kast tar busken, det neste den som står bak |
+| Hvitt flagg | 4 | Det er ærlig ment | La den klatre hjem, så klapper salen. Skyter du, buer den |
+| Pappfiguren | 6 | Flat, stiv og verdt ingenting | Finn den ekte |
+| Falskt flagg | 8 | Det er en truse | Treff den før den sklir ned |
+
+De tjue testene i `test/tricks.ts` passer på at hvert knep kan gjennomskues, at det teller riktig, og at ingen
+av dem låser en akt.

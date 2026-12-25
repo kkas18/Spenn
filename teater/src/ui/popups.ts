@@ -12,6 +12,7 @@ interface Word {
   kind: Kind;
   e: HTMLElement;
   big: boolean;
+  /** Who says it. */ who?: number;
 }
 /** Where the middle of a word is after some seconds (the same movement as in style.css: rise, speak, bam). */
 const mid = (kind: Kind, y: number, h: number, age: number): number =>
@@ -168,12 +169,21 @@ export class Popups {
       );
     if (series) this.run = { e, sum: n, t: this.clock };
   }
-  /** A bubble from somebody's mouth. */
-  bubble(x: number, y: number, text: string, side: number): void {
-    if (this.n > 12) return;
-    this.put('bubble', side > 0 ? 'l' : 'r', x, y, `<span>${text}</span>`, 1000, {
-      '--r': `${(Math.random() * 8 - 4).toFixed(1)}deg`,
-    });
+  /** A bubble from somebody's mouth. Nobody says two things at once, and no more than three speak at a time. */
+  bubble(x: number, y: number, text: string, side: number, who = -1, more = 0): void {
+    const said = this.near.filter((q) => q.kind === 'bubble'),
+      mine = said.filter((q) => q.who === who);
+    if (this.n > 12 || (!mine.length && said.length > 2)) return;
+    for (const q of mine) q.e.remove();
+    if (mine.length) this.near = this.near.filter((q) => !mine.includes(q));
+    // (A whole sentence takes longer to read than a shout.)
+    const ms = 1000 + more + 55 * Math.max(0, text.length - 6);
+    const e = this.put('bubble', side > 0 ? 'l' : 'r', x, y, `<span>${text}</span>`, ms, {
+        '--r': `${(Math.random() * 8 - 4).toFixed(1)}deg`,
+        '--t': `${ms}ms`,
+      }),
+      w = this.near.find((q) => q.e === e);
+    if (w) w.who = who;
   }
   /** A word drawn like in a comic; left out where a hit already has a word of its own. */
   bam(x: number, y: number, text: string, hue = 8): void {

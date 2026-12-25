@@ -1,13 +1,14 @@
 import { Member, TROUPE } from '../actors/cast';
-import { HELP_LEVEL, kit, LEAD_LEVEL } from '../sim/day';
+import { HELP_LEVEL, kit, LEAD_LEVEL, today } from '../sim/day';
 import { debut } from '../sim/director';
 import { CLOTHS, cloths, counts, FeatId, FEATS, missions, part, QUESTS, Slot, STARS, stars } from '../sim/goals';
 import { boss } from '../sim/plot';
-import type { Mode } from '../sim/types';
+import { type Mode, RUSE_KINDS } from '../sim/types';
 import type { World } from '../sim/world';
-import { face, met, Saved, waits } from '../store';
+import { face, knows, life, met, ruse, Saved, waits } from '../store';
 import { PERK_COLOUR } from '../view/icons';
-import { bar, featPic, h, Kid, perkPic, portrait, poster, questPic, sample, tick } from './dom';
+import { bar, featPic, h, Kid, perkPic, portrait, poster, questPic, rusePic, sample, tick } from './dom';
+import type { Review } from './paper';
 import {
   clothName,
   dayName,
@@ -19,6 +20,8 @@ import {
   perkName,
   perkText,
   questText,
+  ruseName,
+  ruseTip,
   t,
   whoMore,
   whoName,
@@ -56,10 +59,30 @@ export function task(s: Slot, w: World | null): HTMLElement {
 export const got = (pic: HTMLElement, small: string, text: string): HTMLElement =>
   h('div', 'task got', h('span', 'seal', pic, tick()), h('div', '', h('small', '', small), h('p', '', text)));
 
+/** Cut out of the paper: what it says about the evening, and the die. */
+export const clipping = (r: Review, dice: HTMLElement): HTMLElement =>
+  h(
+    'div',
+    'clip',
+    h(
+      'div',
+      '',
+      h('div', 'mast', h('small', '', t('onStage')), h('b', '', t('paper')), h('small', '', dayName(today(), true))),
+      h('div', 'story', h('div', '', h('p', 'head', r.head), h('p', '', r.text)), dice),
+      h('small', 'by', t('critic', { n: r.by })),
+    ),
+  );
+
 /** A page: what is on it can be moved up and down if it is long, and the buttons below stay where they are. */
 export const sheet = (cls: string, on: Kid[], foot: Kid[] = []): HTMLElement =>
   h('div', cls, h('div', 'scroll', ...on), foot.length ? h('div', 'stack', ...foot) : null);
 
+/** Somebody looks over the edge of the page, and has something to say about it. (For the eye only.) */
+export function peeper(m: Member, line: string): HTMLElement {
+  const e = h('div', 'peeper', h('div', 'over', portrait(m)), h('p', '', line));
+  e.setAttribute('aria-hidden', 'true');
+  return e;
+}
 /** Which way of playing something is about, unless it is the ordinary one. */
 export const only = (m: Mode, before = ''): HTMLElement | null =>
   m === 'vanlig' && !before
@@ -110,7 +133,7 @@ export function missionsPage(s: Saved, b: Press, hang: (i: number) => void, clos
 
 export function featsPage(s: Saved, b: Press, tabs: HTMLElement, close: () => void): HTMLElement {
   const won = FEATS.filter((id) => s.won[id]).length,
-    life = { off: s.off, days: s.day.days },
+    far = life(s),
     isNew = (id: FeatId): boolean => s.news.includes(id),
     all = [...FEATS.filter(isNew), ...FEATS.filter((id) => !isNew(id))]; // what is new comes first
   return sheet(
@@ -124,7 +147,7 @@ export function featsPage(s: Saved, b: Press, tabs: HTMLElement, close: () => vo
         'feats',
         ...all.map((id) => {
           const at = s.won[id],
-            p = at ? null : part(id, life);
+            p = at ? null : part(id, far);
           return h(
             'div',
             `feat${at ? ' won' : ''}`,
@@ -156,6 +179,32 @@ const three = (n: number): HTMLElement => {
   e.setAttribute('aria-label', t('troupeStars', { n, m: 3 }));
   return e;
 };
+/** The book of tricks: what they have tried on the audience, and what gives them away. */
+const tricks = (s: Saved): HTMLElement[] => [
+  h('h3', '', t('tricks')),
+  h('p', 'lead', t('tricksWhy')),
+  h(
+    'div',
+    'feats tricks',
+    ...RUSE_KINDS.map((k) => {
+      const yes = knows(s, k),
+        n = s.wise[k] ?? 0;
+      return h(
+        'div',
+        `feat${yes ? ' won' : ''}`,
+        yes ? rusePic(k) : h('span', 'medal ask', h('b', '', '?')),
+        h(
+          'div',
+          '',
+          h('b', '', yes ? ruseName(k) : t('tricksWho')),
+          h('p', '', yes ? ruseTip(k) : t('tricksNot')),
+          n ? h('small', '', t('tricksN', { n: num(n) })) : null,
+        ),
+        s.news.includes(ruse(k)) ? h('b', 'dot') : null,
+      );
+    }),
+  ),
+];
 /** Everybody in the ensemble: small ones on the wall, and one of them on a stage of its own, with what there is to know
  *  about it. Whoever one has not met is only a shadow. `at`: who stands there; `pick`: it is somebody else's turn. */
 export function castPage(
@@ -230,8 +279,9 @@ export function castPage(
         'lead',
         `${t('troupeMet', { n: known.length, m: TROUPE.length })} · ${t('troupeStars', { n: all, m: TROUPE.length * 3 })}`,
       ),
-      h('div', 'spot', ...on.values()),
-      h('div', 'wall', ...small.values()),
+      // (The little stage stays in sight for as long as there is somebody left on the wall, and no longer.)
+      h('div', '', h('div', 'spot', ...on.values()), h('div', 'wall', ...small.values())),
+      ...tricks(s),
     ],
     [b.ticket('close', close, true)],
   );

@@ -24,6 +24,7 @@ export interface Moment {
   /** Where its feet are held, when something holds them. */ foot: readonly THREE.Vector3[];
   /** How far it is into a step (0 .. 1), and the time since the last thing that comes at intervals. */ step: number;
   beat: number;
+  /** Which of its hands is free, when the other one holds the rope. */ free: number;
 }
 export interface Stance {
   x?: number;
@@ -37,6 +38,8 @@ export interface Stance {
   scale?: number;
   tall?: number;
   f?: FaceName;
+  /** How many hands are on the rope. */ hands?: number;
+  /** Round and round. */ spin?: boolean;
 }
 const v = new THREE.Vector3();
 

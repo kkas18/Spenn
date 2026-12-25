@@ -2,7 +2,7 @@ import { Member, TROUPE } from '../actors/cast';
 import { kit } from '../sim/day';
 import { CLOTHS, FEATS, FeatId, QuestId } from '../sim/goals';
 import { PERK_IDS } from '../sim/perks';
-import type { PerkId } from '../sim/types';
+import { type PerkId, RUSE_KINDS, type RuseKind } from '../sim/types';
 
 /** Small helpers for the pages, and the drawings that are used on them. */
 export type Kid = Node | string | null | undefined | false;
@@ -36,6 +36,21 @@ const TICK =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.600l4.700 4.700L19.300 7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const tick = (): HTMLElement => h('span', 'tick', svg(TICK));
 
+/** Which of nine places have a pip on them, for each side of a die. */
+const PIPS = [[], [4], [2, 6], [2, 4, 6], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]] as const;
+/** The die that a critic throws. */
+export function die(n: number): HTMLElement {
+  const e = h('span', 'die', svg(DIE));
+  turnDie(e, n);
+  return e;
+}
+export function turnDie(e: HTMLElement, n: number): void {
+  e.querySelectorAll('circle').forEach((c, i) => {
+    c.style.display = (PIPS[n] as readonly number[]).includes(i) ? '' : 'none';
+  });
+}
+const DIE = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M13 4h38a9 9 0 0 1 9 9v38a9 9 0 0 1-9 9H13a9 9 0 0 1-9-9V13a9 9 0 0 1 9-9z" fill="#d3213f"/><path d="M60 13v38a9 9 0 0 1-9 9H13a9 9 0 0 1-8.700-6.700C28 57 53 48 55.500 5.200A9 9 0 0 1 60 13z" fill="#97123a"/><path d="M12 15.500a6 6 0 0 1 6-5.500h9" fill="none" stroke="#ff8a90" stroke-width="3.400" stroke-linecap="round"/><path d="M13 4h38a9 9 0 0 1 9 9v38a9 9 0 0 1-9 9H13a9 9 0 0 1-9-9V13a9 9 0 0 1 9-9z" fill="none" stroke="#2b0a24" stroke-width="3.600"/>${Array.from({ length: 9 }, (_, i) => `<circle cx="${17 + (i % 3) * 15}" cy="${17 + Math.floor(i / 3) * 15}" r="5.200" fill="#fff6e4"/>`).join('')}</svg>`;
+
 // ------------------------------------------------------------ the sheet of pictures
 
 /** What is on public/img/tegn.webp (art/pictures.mjs draws it), in this order, in rows of eight. */
@@ -47,6 +62,7 @@ export const SHEET: readonly string[] = [
   'saved',
   'streak',
   ...PERK_IDS.map((k) => `p-${k}`),
+  ...RUSE_KINDS.map((k) => `r-${k}`),
 ];
 export const ACROSS = 8;
 const DOWN = Math.ceil(SHEET.length / ACROSS);
@@ -67,6 +83,7 @@ const BEHIND: Record<FeatId | 'kos' | 'score' | 'far' | 'saved' | 'streak', stri
   sharp: '#f0a22e',
   late: '#3d4fb4',
   guest: '#e09a2e',
+  wise: '#5a35b0',
   kos: '#3b63b8',
   score: '#8a5cd0',
   far: '#3fa05a',
@@ -88,6 +105,7 @@ const SHOWS: Record<QuestId, keyof typeof BEHIND> = {
   saved: 'saved',
   streak: 'streak',
   bag: 'bag',
+  wise: 'wise',
 };
 /** One of the pictures in a round frame of gold. */
 function medal(name: string, colour: string, cls = ''): HTMLElement {
@@ -101,6 +119,14 @@ function medal(name: string, colour: string, cls = ''): HTMLElement {
 }
 export const featPic = (id: FeatId, cls = ''): HTMLElement => medal(id, BEHIND[id], cls);
 export const questPic = (id: QuestId, cls = ''): HTMLElement => medal(SHOWS[id], BEHIND[SHOWS[id]], cls);
+const TRICK: Record<RuseKind, string> = {
+  swoon: '#d8486a',
+  screen: '#3fa05a',
+  truce: '#4b7fe0',
+  card: '#e09a2e',
+  bluff: '#8a5cd0',
+};
+export const rusePic = (k: RuseKind, cls = ''): HTMLElement => medal(`r-${k}`, TRICK[k], cls);
 export const perkPic = (id: PerkId, colour: string, cls = ''): HTMLElement => medal(`p-${id}`, colour, cls);
 /** The ensemble is in rows of four on public/img/trupp.webp, in the order of TROUPE. */
 export const ROW = 4;

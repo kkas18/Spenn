@@ -1,13 +1,16 @@
 import { done, is, it, same } from './check';
 Object.assign(globalThis, { matchMedia: undefined });
-import { fresh, mend, met, Saved, tough, turn, unlock, waits } from '../src/store';
+import { fresh, knows, mend, met, Saved, tough, turn, unlock, waits } from '../src/store';
 import { TROUPE } from '../src/actors/cast';
 import { CLOTHS, FEATS, newQuests, QUEST_IDS, QUESTS } from '../src/sim/goals';
 import { noPerks, PERK_IDS, PERKS } from '../src/sim/perks';
+import { Dice } from '../src/core/math';
 import { noTally } from '../src/sim/world';
+import { RUSE_KINDS } from '../src/sim/types';
 import {
   beaten,
   bossHint,
+  busy,
   clothName,
   coming,
   dayName,
@@ -19,6 +22,8 @@ import {
   perkName,
   perkText,
   questText,
+  ruseName,
+  ruseTip,
   setLang,
   setName,
   shout,
@@ -29,6 +34,9 @@ import {
 } from '../src/ui/text';
 import { setOf } from '../src/sim/director';
 import { BOSSES } from '../src/sim/plot';
+import { ANEW, BLESS, Chat, COMING, OCCASIONS, OWN, STOPPED } from '../src/ui/chat';
+import { GUESTS } from '../src/view/peek';
+import { type Angle, ARCHIVE, BYLINES, type Evening, review, stories, throwFor } from '../src/ui/paper';
 /** What is written, and what is remembered. */
 it('anything odd in what was saved is replaced', () => {
   const d = JSON.stringify(fresh());
@@ -111,8 +119,9 @@ it('what is sound is kept, to the letter', () => {
   };
   s.won = { first: 20261220, nose: 20261223 };
   s.off = { lodden: 120, gele: 3, tower: 1 };
+  s.wise = { swoon: 7, card: 1 };
   s.cloth = 1;
-  s.news = ['nose', 'c2', 'm:tower'];
+  s.news = ['nose', 'c2', 'm:tower', 'r:card'];
   const back = mend(JSON.parse(JSON.stringify(s)));
   for (const k of Object.keys(s) as (keyof Saved)[]) same(back[k], s[k], k);
   same(back, s, 'there and back');
@@ -163,7 +172,11 @@ it('what was saved by an earlier version is taken along, and the new things star
     6,
     'that of the day too',
   );
-  same([m.day, m.quests, m.won, m.off, m.cloth, m.brief], [fresh().day, fresh().quests, {}, {}, 0, 0], 'what is new');
+  same(
+    [m.day, m.quests, m.won, m.off, m.wise, m.cloth, m.brief],
+    [fresh().day, fresh().quests, {}, {}, {}, 0, 0],
+    'what is new',
+  );
   // It was known who had been sent off, but not how many.
   const was = mend(JSON.parse(JSON.stringify({ ...old, cast: ['gele', 'gele', 'drage', 3] })));
   same([was.off, met(was, 'gele'), met(was, 'aria')], [{ gele: 1 }, true, false], 'one of each is what is certain');
@@ -189,6 +202,13 @@ it('nothing in the new parts can be made up or broken', () => {
     'how many of each',
   );
   same(bad({ seen: ['m:gele'], news: ['m:gele', 'm:aria', 'm:drage'] }).news, ['m:gele'], 'faces one has not seen');
+  const w = bad({
+    wise: { swoon: 3.9, tull: 4, card: -2, truce: 'x' },
+    seen: ['r:screen'],
+    news: ['r:swoon', 'r:screen', 'r:card', 'r:tull'],
+  });
+  same([w.wise, w.news], [{ swoon: 3 }, ['r:swoon', 'r:screen']], 'tricks one has not seen');
+  same([knows(w, 'swoon'), knows(w, 'screen'), knows(w, 'bluff')], [true, true, false], 'the book of tricks');
   for (const x of [
     { slots: [] },
     { slots: [{ id: 'kos', goal: 0 }, { id: 'tull', goal: 4 }, null, 3] },
@@ -311,6 +331,12 @@ it('everything is said in both languages', () => {
     }
     for (const f of [coming, beaten, bossHint])
       same(new Set(BOSSES.map(f)).size, BOSSES.length, 'every boss has words of its own');
+    for (const k of RUSE_KINDS) {
+      is(ruseName(k).length > 5 && ruseName(k).length <= 20, `${l} ${k}: «${ruseName(k)}»`);
+      is(ruseTip(k).length > 20 && ruseTip(k).length <= 62 && /[.!]$/.test(ruseTip(k)), `${l} ${k}: «${ruseTip(k)}»`);
+    }
+    for (const f of [ruseName, ruseTip])
+      same(new Set(RUSE_KINDS.map(f)).size, RUSE_KINDS.length, 'every trick has words of its own');
     for (const k of QUEST_IDS)
       for (const g of QUESTS[k].goals) {
         const s = questText(k, g);
@@ -350,5 +376,153 @@ it('everything is said in both languages', () => {
   same([dayName(20261223), dayName(20261223, true)], ['Wednesday 23 December', '23 Dec'], 'days');
   setLang('no');
   is(/^12.345$/.test(num(12345)), `12345 is written ${num(12345)}`);
+});
+const evening = (o: Partial<Evening> & { t?: Partial<Evening['tally']> } = {}): Evening => ({
+  ...{ mode: 'vanlig', day: 0, act: 4, score: 1000, before: 0, hits: 20, streak: 5, thief: null, fooled: [] },
+  ...o,
+  tally: { ...noTally(), aimed: 25, missed: 8, ...o.t },
+});
+it('the paper has something to say about every evening, in both languages, that fits the clipping', () => {
+  for (const { angle, story } of ARCHIVE) {
+    const [head, text] = story;
+    for (const two of [head, text]) {
+      is(two[0].trim() && two[1].trim(), `${angle}: nothing is said`);
+      is(two[0] !== two[1], `${angle}: «${two[0]}» is the same in both`);
+      for (const s of two) is(!/\{(?!p\})/.test(s), `${angle}: «${s}» has a gap that nobody fills`);
+    }
+    for (const s of head) is(s.length <= 32, `${angle}: «${s}» is too long to be shouted (${s.length})`);
+    for (const s of text) is(s.length <= 64, `${angle}: «${s}» is too long (${s.length})`);
+  }
+  const heads = ARCHIVE.map((a) => a.story[0][0]);
+  same(new Set(heads).size, heads.length, 'every headline is there once');
+  for (const [no, en] of BYLINES) is(no.length <= 20 && en.length <= 20 && no !== en, `${no}, ${en}`);
+});
+it('the die is one of six, a record is a six and nothing else is, and the little ones are treated kindly', () => {
+  for (const mode of ['lett', 'vanlig', 'vrien'] as const)
+    for (const before of [0, 10, 1000, 98765])
+      for (const k of [0, 0.01, 0.05, 0.1, 0.3, 0.5, 0.8, 1, 1.01, 3])
+        for (const act of [1, 2, 3, 7, 30])
+          for (const hits of [0, 5]) {
+            const e = evening({ mode, before, act, hits, score: Math.floor(before ? before * k : 500 * k) }),
+              n = throwFor(e);
+            is(Number.isInteger(n) && n >= (mode === 'lett' ? 3 : 1) && n <= 6, `${n} for ${JSON.stringify(e)}`);
+            same(n === 6, before > 0 && e.score > before, `a six for ${e.score} after ${before}`);
+          }
+});
+it('every story can be told, nothing is told that is not so, and never the same one twice running', () => {
+  const seen = new Set<Angle>(),
+    try_ = (o: Parameters<typeof evening>[0], want: Angle, not?: Parameters<typeof evening>[0]): void => {
+      is(
+        stories(evening(o)).some((s) => s.angle === want),
+        `${want} is not told of ${JSON.stringify(o)}`,
+      );
+      if (not) is(!stories(evening(not)).some((s) => s.angle === want), `${want} is told of ${JSON.stringify(not)}`);
+      seen.add(want);
+    };
+  try_({ before: 500 }, 'record', { before: 1000 });
+  try_({ hits: 0 }, 'none', {});
+  try_({ act: 2 }, 'short', { act: 3 });
+  try_({ act: 12 }, 'long', { act: 11 });
+  try_({ t: { kings: 1 } }, 'king', {});
+  try_({ t: { aimed: 40, missed: 4 } }, 'sharp', { t: { aimed: 20, missed: 0 } });
+  try_({ t: { aimed: 20, missed: 12 } }, 'miss', { t: { aimed: 20, missed: 9 } });
+  try_({ streak: 15 }, 'streak', { streak: 14 });
+  try_({ t: { mouth: 3 } }, 'mouth', { t: { mouth: 2 } });
+  try_({ fooled: ['screen'] }, 'bush', { fooled: ['swoon'] });
+  try_({ fooled: ['swoon'] }, 'dead', {});
+  try_({ fooled: ['bluff'] }, 'pants', {});
+  try_({ fooled: ['card'] }, 'card', {});
+  try_({ fooled: ['truce'] }, 'shame', {});
+  try_({ t: { wise: 3 } }, 'wise', { t: { wise: 2 } });
+  try_({ t: { bag: 2 } }, 'bag', {});
+  try_({ t: { knock: 5 } }, 'knock', {});
+  try_({ t: { air: 4 } }, 'air', {});
+  try_({ t: { saved: 2 } }, 'saved', {});
+  try_({ t: { shows: 2 } }, 'noise', {});
+  try_({ t: { clean: 4 } }, 'clean', {});
+  try_({ day: 20000 }, 'day', {});
+  try_({}, 'theft');
+  for (const m of [...TROUPE, 'dukke'] as const) try_({ thief: m }, 'thief', {});
+  same([...seen].sort(), [...new Set(ARCHIVE.map((a) => a.angle))].sort(), 'all the angles there are');
+  const d = new Dice(7);
+  for (const lang of ['no', 'en'] as const) {
+    setLang(lang);
+    let last = '';
+    for (let i = 0; i < 400; i++) {
+      const r = review(
+        evening({ hits: i % 9, act: 1 + (i % 14), thief: TROUPE[i % TROUPE.length]!, t: { mouth: i % 5 } }),
+        d,
+      );
+      is(r.head !== last, `«${r.head}» twice running`);
+      is(!/[{}]/.test(r.head + r.text), `«${r.head}» «${r.text}»`);
+      last = r.head;
+    }
+  }
+  setLang('no');
+});
+it('while the house is got ready there is something to read, in both languages', () => {
+  for (const lang of ['no', 'en'] as const) {
+    setLang(lang);
+    const l = Array.from({ length: 13 }, (_, i) => busy(i));
+    same(new Set(l).size, 13, 'nothing twice');
+    is(
+      l.every((x) => x.length > 8 && x.length <= 34 && x.includes('…')),
+      l.join(' '),
+    );
+    same(busy(13), l[0], 'round and round');
+  }
+  setLang('no');
+});
+it('those who wait have something to say, in both languages, and it is true', () => {
+  const lines = [...Object.values(OWN), ...OCCASIONS.map((o) => o.say), STOPPED, ANEW, [BLESS], [COMING]].flat();
+  is(lines.length > 60, `${lines.length} things to say`);
+  for (const [no, en] of lines)
+    is(
+      no.length >= 4 && en.length >= 4 && no.length <= 38 && en.length <= 38 && !/undefined/.test(no + en),
+      `«${no}» «${en}»`,
+    );
+  for (const k of [0, 1] as const) same(new Set(lines.map((q) => q[k])).size, lines.length, 'nothing twice');
+  for (const k of GUESTS) if (k !== 'flaks') is((OWN[k]?.length ?? 0) >= 4, `${k} has something to say`);
+  // Each occasion has its time.
+  const s = fresh(),
+    on = (d: string, q: Saved = s): string =>
+      OCCASIONS.filter((o) => o.when(q, new Date(d)) > 0)
+        .flatMap((o) => o.say.map((x) => x[1]))
+        .join(' ');
+  s.plays = 5;
+  same(on('2026-09-16T12:00:00'), '', 'an ordinary Wednesday');
+  for (const [d, what] of [
+    ['2026-12-10T12:00:00', 'Nearly'],
+    ['2026-12-24T12:00:00', 'Merry'],
+    ['2026-12-25T12:00:00', 'Merry'],
+    ['2026-12-31T12:00:00', 'Safety'],
+    ['2027-01-01T12:00:00', 'New Year'],
+    ['2027-05-17T12:00:00', 'hurrah'],
+    ['2027-07-14T12:00:00', 'Too hot'],
+    ['2026-10-31T12:00:00', 'Boo'],
+    ['2026-09-18T16:00:00', 'Friday'],
+    ['2026-09-14T09:00:00', 'Monday'],
+    ['2026-09-16T06:00:00', 'pyjamas'],
+    ['2026-09-16T23:30:00', 'asleep'],
+    ['2026-09-16T02:00:00', 'asleep'],
+  ] as const)
+    is(on(d).includes(what), `${d}: ${on(d)}`);
+  is(
+    !on('2026-12-27T12:00:00') && !on('2026-09-18T10:00:00') && !on('2026-09-14T13:00:00'),
+    'and that is over soon enough',
+  );
+  same(on('2026-09-16T12:00:00', { ...fresh(), plays: 0 }).includes('new one'), true, 'the first time');
+  // The number is the right one, and nothing is said twice before all of it has been said.
+  const c = new Chat(),
+    q = { ...s, best: { ...s.best, vanlig: { score: 12450, act: 9 } }, off: { lodden: 90, prikk: 30 } },
+    d = new Date('2026-09-16T12:00:00'),
+    said: string[] = [];
+  for (let i = 0; i < 10; i++) said.push(c.next('lodden', q, d));
+  same(new Set(said).size, said.length, said.join(' '));
+  is(said.some((x) => x.includes(num(12450))) && said.some((x) => x.includes('120')), said.join(' '));
+  for (let i = 0; i < 60; i++) {
+    const x = c.next(GUESTS[i % GUESTS.length]!, q, d);
+    is(!/[{}]/.test(x) && (x.length > 3 || GUESTS[i % GUESTS.length] === 'flaks'), `«${x}»`);
+  }
 });
 done();

@@ -11,10 +11,12 @@ import type { SetName } from '../gfx/sets';
 import { disc, marks, rect, star, stroke } from '../gfx/shapes';
 import { Look, makeLook, skinMaterial, splat } from '../gfx/skin';
 import type { Actor } from '../sim/types';
+import { dummy } from '../sim/tricks';
 import { AIR } from '../sim/world';
 import { DISH, foodMesh, propMesh } from './food';
 import { iceBlock } from './ice';
 import { acrobat, ball, box, diva, flight, Moment, STANDS, Stance } from './newcomers';
+import { antics, Paper, RuseView } from './tricks';
 import { RopeView } from './rope';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -29,7 +31,7 @@ const grip = (a: Actor): number => GRIP[a.kind] ?? a.ry / a.size + 0.42;
 /** So far over the middle of whoever hangs there is the end of the rope, or of the threads: a doll has a ring on its cap, and
  *  whoever is not of wood has them tied round the head. */
 export const knot = (a: Actor): number =>
-  !a.doll ? grip(a) * a.size + 0.05 : a.kind === 'dukke' ? 0.8 * a.size : a.ry + 0.08;
+  dummy(a) ? a.ry + 0.1 : !a.doll ? grip(a) * a.size + 0.05 : a.kind === 'dukke' ? 0.8 * a.size : a.ry + 0.08;
 
 const sheet = (cuts: Cut[]): THREE.BufferGeometry => mergeGeometries(cuts.map(saw));
 let starGeo: THREE.BufferGeometry | null = null,
@@ -136,6 +138,7 @@ export class ActorView {
   /** What is left of its rope when it has been shot off; bumped into by somebody, and from which side. */ private stub: RopeView | null =
     null;
   private sore = 0;
+  private lips = 0;
   private from = 1;
   readonly at = V();
   private foot = [V(), V()];
@@ -143,6 +146,11 @@ export class ActorView {
   /** Pysen: his stopper is still in him. */ private corked = true;
   /** An acrobat on the way down from somebody's shoulders turns over once. */ private flip = 0;
   /** A foot has just come down. */ tap = false;
+  /** What it has up its sleeve; and if there is nobody at all, but only cardboard. */ private sly: RuseView | null =
+    null;
+  private paper: Paper | null = null;
+  /** The bit it is doing, and how much of it was left. */ private antic: Actor['gag'] = null;
+  private left_ = 0;
 
   /** What it wears in this set. */ readonly suit: Colours;
 
@@ -166,6 +174,7 @@ export class ActorView {
       foot: this.foot,
       step: 0,
       beat: 0,
+      free: 1 - this.hand,
     };
     if (a.kind === 'eskil') {
       this.p.out.set(0);
@@ -173,6 +182,11 @@ export class ActorView {
     }
     scene.add(this.p.group);
     this.p.group.position.set(a.x, a.y, a.z);
+    if (dummy(a)) {
+      this.paper = new Paper(a, this.p);
+      return;
+    }
+    if (a.ruse) this.sly = new RuseView(a, this.p, scene, set);
     if (a.pan) this.wearPan();
     if (a.kind === 'dusk') {
       const g = new THREE.Group(),
@@ -315,6 +329,9 @@ export class ActorView {
       this.since = 0;
     }
     this.since += dt;
+    if (a.phase !== 'hop') p.squash.to = 1;
+    if (this.paper) return this.paper.update(dt, this.at, s, this.rise);
+    p.wink[0] = p.wink[1] = 0;
     if ((p.group.visible = a.phase !== 'shade') === false) {
       this.at.set(a.x, a.y, a.z);
       return;
@@ -1053,7 +1070,7 @@ export class ActorView {
         break;
       }
     }
-    // ---- those who came later, each in its own way
+    // ---- those who came later, each in its own way; whoever has something up its sleeve; and what is silly
     const own = this.own(froz ? 0 : dt, t, s, goal, a.aimed > 0.12 && !froz && !a.ko, dance);
     if (own) {
       x += own.x ?? 0;
@@ -1066,8 +1083,10 @@ export class ActorView {
       ht = own.ht ?? ht;
       scale *= own.scale ?? 1;
       tall *= own.tall ?? 1;
-      if (own.f && !froz) f = own.f;
+      if (own.f && !froz && this.sore <= 0) f = own.f;
       if (a.kind === 'pysen') hands = 0;
+      hands = own.hands ?? hands;
+      spin ||= !!own.spin;
     }
     if (a.gag === 'ears') {
       hands = 0;
@@ -1151,9 +1170,14 @@ export class ActorView {
     p.headNod.to = hn;
     p.headTilt.to = ht;
     p.headTurn.to = hturn;
-    if (a.phase !== 'hop') p.squash.to = 1;
     this.face = f;
     p.feel(FACES[this.face]);
+    if (this.lips > 0 && !froz) {
+      // Bla, bla, bla.
+      this.lips -= dt;
+      const F = FACES[this.face];
+      p.feel({ ...F, open: Math.max(F.open, 0.35 + 0.6 * Math.abs(Math.sin(t * 15 + a.id))), smile: F.smile * 0.6 });
+    }
     // ---- cold and hot
     if (this.soot > 0 || p.look.uSoot.value > 0) {
       this.soot = Math.max(0, this.soot - dt);
@@ -1167,6 +1191,13 @@ export class ActorView {
     heat.value = damp(heat.value, spiced ? 0.75 : warm ? 1 : 0, warm ? (spiced ? 1.7 : 20) : 3, dt);
     this.freeze(froz);
     p.update(froz ? Math.min(dt, 1e-5) + 1e-6 : dt, s.real ?? dt);
+    if (this.sly) {
+      this.sly.place(this.moment, this.at, F);
+      if (this.sly.done) {
+        this.sly.dispose();
+        this.sly = null;
+      }
+    }
     if (this.seat) {
       const on = a.phase === 'hang' || a.phase === 'swoop';
       this.seat.visible = on;
@@ -1193,6 +1224,10 @@ export class ActorView {
     g.matrix.premultiply(squeeze);
     g.matrixWorldNeedsUpdate = true;
   }
+  /** It is saying something: its lips move for so many seconds. */
+  speak(s: number): void {
+    this.lips = s;
+  }
   /** It has hit the floor at so much (m/s): what is soft gives more than what is stiff. */
   landed(hard: number): void {
     const { kind } = this.a;
@@ -1202,8 +1237,13 @@ export class ActorView {
   /** What those who came later do (newcomers.ts). */
   private own(dt: number, t: number, s: Sight, goal: Moment['goal'], wary: boolean, dance: boolean): Stance | null {
     const a = this.a,
-      m = this.moment;
-    if (a.kind !== 'eskil' && a.kind !== 'aria' && a.kind !== 'pysen' && !a.tower) return null;
+      m = this.moment,
+      acts = !!a.gag && a.phase === 'hang' && !a.doll && !dance;
+    // (The same bit once more is a new one: one hiccup after another.)
+    m.beat = a.gag === this.antic && a.gagT <= this.left_ ? Math.max(m.beat + dt, 1e-6) : 0;
+    this.left_ = a.gagT;
+    if (!acts) this.antic = null;
+    if (!acts && !this.sly && a.kind !== 'eskil' && a.kind !== 'aria' && a.kind !== 'pysen' && !a.tower) return null;
     m.s = s;
     m.dt = dt;
     m.t = t;
@@ -1211,6 +1251,13 @@ export class ActorView {
     m.wary = wary;
     m.dance = dance;
     m.step = this.steps;
+    if (acts) {
+      const q = antics(m);
+      this.antic = a.gag;
+      if (q) return q;
+    }
+    const part = this.sly?.pose(m);
+    if (part) return part;
     if (a.kind === 'eskil') return box(m);
     if (a.kind === 'aria') return diva(m);
     if (a.tower) return a.phase === 'stroll' || a.phase === 'shoulders' ? acrobat(m, !s.under?.has(a.id)) : null;
@@ -1408,6 +1455,8 @@ export class ActorView {
     return this.a.held ? DISH[this.a.held].juice : this.colour;
   }
   dispose(): void {
+    this.sly?.dispose();
+    this.paper?.dispose();
     this.halo(false);
     this.stub?.dispose();
     this.stub = null;

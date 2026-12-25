@@ -46,13 +46,15 @@ export const lamps = {
   },
   uFlare: { value: new Float32Array(FLARES * 4) },
   uFlareC: { value: new Float32Array(FLARES * 3) },
+  /** One lamp on whoever is in front of the closed curtain: x, y, how wide, and how dark the rest of the house is. */
+  uFront: { value: new THREE.Vector4(0, 0, -9, 0) },
 };
 
 /** z is how far in something stands: behind the curtain (less than 1.24) is the
  *  stage, in front of it the house, and nearest to us what we hold ourselves,
  *  which is always in the light. */
 export const LAMP = /* glsl */ `
-uniform vec3 uHouse, uOut, uOutM, uKeyC, uSunD, uFlareC[${FLARES}]; uniform vec4 uSpot, uRound, uFlare[${FLARES}];
+uniform vec3 uHouse, uOut, uOutM, uKeyC, uSunD, uFlareC[${FLARES}]; uniform vec4 uSpot, uRound, uFront, uFlare[${FLARES}];
 vec3 flares() {
   vec3 s = vec3(0.0);
   for (int i = 0; i < ${FLARES}; i++) { vec4 f = uFlare[i]; if (f.w > 0.0) { float d = length(gl_FragCoord.xy - f.xy) / f.z, e = 1.6 / f.z; s += uFlareC[i] * f.w * (0.42 * (1.0 - smoothstep(1.0 - e, 1.0, d)) + 0.58 * (1.0 - smoothstep(0.60 - e, 0.60, d))); } }
@@ -61,9 +63,14 @@ vec3 flares() {
 float inSpot() { return 1.0 - smoothstep(-1.3, 1.3, length(gl_FragCoord.xy - uSpot.xy) - uSpot.z); }
 /** The lamps above are turned in on the middle of the stage: out towards the wings, and up under the roof, there is less light. */
 float wings() { return smoothstep(0.30, 1.32, length((gl_FragCoord.xy - uRound.xy) / uRound.zw)); }
+/** Before the curtain: the lamp, a paler ring round it, and the house in the dark. */
+vec3 front() {
+  float d = length(gl_FragCoord.xy - uFront.xy), s = 0.7 * (1.0 - smoothstep(-1.3, 1.3, d - uFront.z)) + 0.3 * (1.0 - smoothstep(-1.3, 1.3, d - uFront.z * 1.1));
+  return mix(vec3(1.0), mix(vec3(0.15, 0.115, 0.27), vec3(1.10, 1.06, 0.97), s), uFront.w);
+}
 /** What is painted. */
 vec3 lamp(vec3 c, float z) {
-  if (z > 6.4) return c; if (z > 1.36) return c * (uHouse + flares() * 0.5);
+  if (z > 6.4) return c * (1.0 - 0.62 * uFront.w); if (z > 1.36) return c * ((uFront.w > 0.0 ? uHouse * front() : uHouse) + flares() * 0.5);
   return c * (mix(uOut * mix(vec3(1.06, 1.05, 1.02), vec3(0.64, 0.64, 0.76), wings()), vec3(1.0, 0.97, 0.88) * uSpot.w, inSpot()) + flares());
 }
 /** Those who play stand in more light than what is painted behind them. foot: how much of the footlights reaches this place; it shows when nothing else does. */
@@ -120,6 +127,8 @@ export class Lights {
   get black(): boolean {
     return this.off > 0.5;
   }
+  /** The lamp before the curtain: where it points, how wide it is (metres), and how dark it is round it (0 .. 1). */
+  readonly front = { at: new THREE.Vector3(0, 2, 1.9), r: 0, dark: 0 };
 
   mount(name: SetName): void {
     this.set = LIGHT[name];
@@ -206,6 +215,9 @@ export class Lights {
     L.uRound.value.set(mx, my, 3.7 * p0, 5.4 * p0);
     const [sx, sy] = at(v.set(this.x.x, this.y.x, this.z));
     L.uSpot.value.set(sx, sy, r > 0.03 ? r * px(this.z) : -9, lerp(1.34, 1.0, d));
+    const F = this.front,
+      [fx, fy] = at(F.at);
+    L.uFront.value.set(fx, fy, F.r > 0.02 ? F.r * px(F.at.z) : -9, F.dark);
     // The two brightest of what flares up.
     for (const f of this.flares) f.age += dt;
     this.flares = this.flares.filter((f) => f.age < f.life);

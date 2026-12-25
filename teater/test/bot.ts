@@ -2,6 +2,7 @@ import { Dice } from '../src/core/math';
 import { canDare } from '../src/sim/director';
 import type { Actor, Ev, Mode } from '../src/sim/types';
 import { shut } from '../src/sim/floor';
+import { dummy, waves } from '../src/sim/tricks';
 import { tie } from '../src/sim/place';
 import { EYE, FOOD, World } from '../src/sim/world';
 
@@ -9,7 +10,8 @@ import { EYE, FOOD, World } from '../src/sim/world';
  *  find a target and drag, `miss` how far off the sight tends to be (metres),
  *  `wise` how often it thinks of where the one it hits will fly, or goes for
  *  the rope of those that are tough, `trim` how much of a gust it makes up for,
- *  `twig` how often it remembers that dolls are of wood, and only their threads are any good, and sees which of the shadows is the real one. */
+ *  `twig` how often it remembers that dolls are of wood, and only their threads are any good, sees which of the shadows is the real
+ *  one, and sees through a trick at once. */
 export interface Hand {
   think: number;
   miss: number;
@@ -59,18 +61,38 @@ export class Bot {
   ) {
     this.d = new Dice(seed + 5);
   }
+  /** What it has made up its mind about: is it taken in by this one? */
+  private taken = new Map<number, boolean>();
+  private falls(a: Actor): boolean {
+    let q = this.taken.get(a.id);
+    if (q === undefined) this.taken.set(a.id, (q = !this.d.chance(this.hand.twig ** 2 * 0.85)));
+    return q;
+  }
+  /** Somebody it would not think of throwing at: cardboard, the dead, and those who have surrendered; if it sees what they are. */
+  private lets(a: Actor): boolean {
+    if (dummy(a)) return !this.falls(a);
+    if (a.ko) return true;
+    if (a.ruse?.now === 'dead' && !a.ruse.out) return this.falls(a);
+    return a.ruse?.kind === 'truce' && waves(a) && !this.falls(a);
+  }
   /** Who matters most: those nearest the buns, and a boss who is on his way to them. */
   private worst(w: World): Actor | null {
     let b: Actor | null = null,
       bs = -Infinity;
     for (const a of w.actors) {
-      if ((!w.solid(a) && a.phase !== 'shade') || a.ko || a.y > 9.3 || a.frozen > 0.8 || w.behind(a)) continue;
+      if ((!w.solid(a) && a.phase !== 'shade') || this.lets(a) || a.y > 9.3 || a.frozen > 0.8 || w.behind(a)) continue;
       const s =
         (a.bun ? 30 : 0) +
         (a.phase === 'run' || a.phase === 'grab' || a.phase === 'hop' ? 20 : 0) +
         (a.phase === 'dive' ? 24 : 0) -
         // (Over the floor: how far they have come. In a tower it is the lowest one that counts.)
-        (a.stroll ? 7 - a.stroll.leg * 2.2 : a.phase === 'shoulders' ? 9 : a.y) +
+        (a.stroll
+          ? 7 - a.stroll.leg * 2.2
+          : a.phase === 'shoulders'
+            ? 9
+            : a.phase === 'creep' || a.phase === 'swoon'
+              ? 0.5 + Math.abs(a.x) * 1.3
+              : a.y) +
         (shut(a) ? -2 : a.gag === 'boo' ? 8 : a.gag === 'sing' ? 12 : a.gag === 'breath' ? 6 : 0) +
         (a.gag === 'shield' ? -8 : 0) +
         (a.gag === 'puff' || a.gag === 'hold' ? 10 : a.gag === 'inhale' ? 14 : 0) +
@@ -148,7 +170,8 @@ export class Bot {
   step(w: World, dt: number): void {
     if (w.state !== 'play') return;
     this.wait -= dt * (w.show > 0 ? 3 : 1);
-    if (this.goal && (this.goal.id < 0 || (!w.solid(this.goal) && this.goal.phase !== 'shade'))) this.goal = null;
+    if (this.goal && (this.goal.id < 0 || (!w.solid(this.goal) && this.goal.phase !== 'shade') || this.lets(this.goal)))
+      this.goal = null;
     if (this.lamp.who && this.goal && this.goal.phase !== 'shade') {
       this.lamp.who = null;
       this.goal = null;

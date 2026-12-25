@@ -1,8 +1,22 @@
 import { Member, TROUPE } from './actors/cast';
 import { STEPS, type Look } from './gfx/quality';
 import { isDay } from './sim/day';
-import { CLOTHS, cloths, FeatId, FEATS, fill, missions, newQuests, QUEST_IDS, Quests, Sent, SLOTS } from './sim/goals';
-import { Mode, MODES } from './sim/types';
+import {
+  CLOTHS,
+  cloths,
+  FeatId,
+  FEATS,
+  fill,
+  type Life,
+  missions,
+  newQuests,
+  QUEST_IDS,
+  Quests,
+  Sent,
+  SLOTS,
+  type Wise,
+} from './sim/goals';
+import { Mode, MODES, RUSE_KINDS, type RuseKind } from './sim/types';
 import { noTally, Snapshot, Tally } from './sim/world';
 import type { Lang } from './ui/text';
 
@@ -43,10 +57,15 @@ export interface Saved {
   /** Three missions for each way of playing. */ quests: Record<Mode, Quests>;
   /** The medals, and the day each was won. */ won: Partial<Record<FeatId, number>>;
   /** How many of each have been sent off. */ off: Sent;
+  /** How many times each trick has been seen through. */ wise: Wise;
   /** Which curtain hangs there. */ cloth: number;
-  /** What nobody has looked at yet: medals, curtains (c1, c2 ...) and new faces (m:pysen ...). */ news: string[];
+  /** What nobody has looked at yet: medals, curtains (c1, c2 ...), new faces (m:pysen ...) and new tricks (r:card ...). */ news: string[];
   /** How much this phone was found to manage. */ look: Look | null;
   /** So many ordinary runs one after the other have been over early. */ brief: number;
+  /** What goes wrong before the lights go up: which one is next, and when there last was one. */ joke: {
+    n: number;
+    at: number;
+  };
 }
 const KEY = 'spenn.teater.v1';
 /** The phone's own app knows how large its owner likes the print. */
@@ -78,10 +97,12 @@ export const fresh = (): Saved => ({
   quests: each(newQuests),
   won: {},
   off: {},
+  wise: {},
   cloth: 0,
   news: [],
   look: null,
   brief: 0,
+  joke: { n: 0, at: 0 },
 });
 /** Is the hard way open? It is from the first time the King is beaten in the ordinary one. */
 export const tough = (s: Saved): boolean => s.seen.includes('vrien');
@@ -94,6 +115,11 @@ export function unlock(s: Saved): boolean {
 }
 /** How somebody one has met is noted in `seen` and `news`. */
 export const face = (m: Member): string => `m:${m}`;
+/** … and one of their tricks that one has seen. */
+export const ruse = (k: RuseKind): string => `r:${k}`;
+export const knows = (s: Saved, k: RuseKind): boolean => s.seen.includes(ruse(k)) || !!s.wise[k];
+/** What the medals that take time go by. */
+export const life = (s: Saved): Life => ({ off: s.off, wise: s.wise, days: s.day.days });
 export const met = (s: Saved, m: Member): boolean => s.seen.includes(face(m)) || !!s.off[m];
 const n = (v: unknown, lo: number, hi: number, dd: number): number =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dd,
@@ -213,6 +239,8 @@ export function mend(x: unknown): Saved {
     .slice(0, 120);
   d.plays = int(s.plays);
   d.brief = int(s.brief, 99);
+  const j = obj(s.joke);
+  d.joke = { n: int(j.n, 99), at: int(j.at, 9e12) };
   d.runs = runs(s.runs, obj(x).run, 0);
   const y = obj(s.day),
     on = isDay(y.on) ? y.on : 0;
@@ -233,6 +261,11 @@ export function mend(x: unknown): Saved {
     const k = Math.max(int(o_[m]), old.includes(m) ? 1 : 0);
     if (k) d.off[m] = k;
   }
+  const v_ = obj(s.wise);
+  for (const r of RUSE_KINDS) {
+    const k = int(v_[r]);
+    if (k) d.wise[r] = k;
+  }
   d.cloth = Math.min(int(s.cloth, CLOTHS.length - 1), cloths(missions(Object.values(d.quests))) - 1);
   d.news = list(s.news)
     .filter(
@@ -241,7 +274,8 @@ export function mend(x: unknown): Saved {
         (q in d.won ||
           (q === 'vrien' && tough(d)) ||
           (/^c\d$/.test(q) && Number(q[1]) < cloths(missions(Object.values(d.quests)))) ||
-          TROUPE.some((m) => q === face(m) && met(d, m))),
+          TROUPE.some((m) => q === face(m) && met(d, m)) ||
+          RUSE_KINDS.some((k) => q === ruse(k) && knows(d, k))),
     )
     .slice(0, 40);
   // (Whoever had been past the King before there was a hard way finds it open.)

@@ -1,5 +1,5 @@
-// node test/web.mjs <run|lett|goals|dare|bosses|screens|colours|house> : the real page in a real browser,
-// with a finger on the glass. Needs a built dist/ (npm run build). The eight parts
+// node test/web.mjs <run|lett|goals|dare|bosses|front|screens|colours|house> : the real page in a real browser,
+// with a finger on the glass. Needs a built dist/ (npm run build). The nine parts
 // have nothing to do with each other and can go at the same time.
 import { lab } from '../tools/lab.mjs';
 const part = process.argv[2] ?? 'run',
@@ -865,10 +865,10 @@ if (part === 'goals') {
   );
   const won = Object.keys((await S()).won).length;
   is(
-    (await words(g, '.feat')).length === 15 &&
+    (await words(g, '.feat')).length === 16 &&
       (await words(g, '.feat.won')).length === won &&
-      (await words(g, '.page .lead'))[0] === `${won} av 15`,
-    'fifteen medals, those that are won among them',
+      (await words(g, '.page .lead'))[0] === `${won} av 16`,
+    'sixteen medals, those that are won among them',
     await words(g, '.feat.won b'),
   );
   // On the back of the medals is the ensemble: those one has met, and the shadows of the others.
@@ -913,7 +913,7 @@ if (part === 'goals') {
   w = await wall();
   is(w.on[0][0] === 'Lodden' && w.at === 'Lodden' && /naboen/i.test(w.on[0].join()), 'one can look at each of them', w);
   await click('.tabs button:nth-child(1)', 0.3);
-  is((await words(g, '.feat')).length === 15 && !(await words(g, '.who')).length, 'and turn the page back');
+  is((await words(g, '.feat')).length === 16 && !(await words(g, '.who')).length, 'and turn the page back');
   await g.run(() => window.spennBack());
   await g.pass(0.1);
   is(!(await words(g, '.menu .dot')).length && !(await S()).news.length, 'what has been looked at is no longer new');
@@ -925,7 +925,7 @@ if (part === 'goals') {
       const G = window.game,
         q = G.peek.who()[0];
       return q && q.at > 0.75 && q.at < 1.9
-        ? G.th.onScreen(new G.title.group.position.constructor(q.x, q.y, 1.9))
+        ? G.th.onScreen(new G.title.group.position.constructor(q.x, q.y, q.z))
         : null;
     });
     if (at) {
@@ -1172,7 +1172,7 @@ if (part === 'bosses') {
       [
         'kong',
         5,
-        'Kongen kommer',
+        'Kong Rap',
         'Kongen tar fart! Treff ham før han slipper seg ned.',
         'Kongen er slått!',
         async () => {
@@ -1182,7 +1182,7 @@ if (part === 'bosses') {
       [
         'snorre',
         10,
-        'Dukkeføreren kommer',
+        'Dukkefører Snorre',
         'Dukkene er av tre. Skyt av trådene deres!',
         'Dukkeføreren er slått!',
         async () => {
@@ -1219,7 +1219,7 @@ if (part === 'bosses') {
       [
         'lusken',
         15,
-        'Skyggen kommer',
+        'Skyggen Lusken',
         'Hold lyset på skyggen til den sprekker. Da kan du treffe ham.',
         'Skyggen er slått!',
         async () => {
@@ -1296,11 +1296,11 @@ if (part === 'bosses') {
     const q = await g.run(() => window.game.probe.signs[0]);
     await pull(g, q.x, q.y, q.x + 10, q.y + 10);
     let text = '';
-    for (let i = 0; i < 24 && (await boss()).state !== 'act'; i++) {
+    for (let i = 0; i < 36 && (await boss()).state !== 'act'; i++) {
       await g.pass(0.25);
-      text ||= (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') ?? '';
+      text ||= (await words(g, '.card'))[0] ?? '';
     }
-    is(text === `Akt ${n}${card}`, 'the card says who is coming', text);
+    is(text === `Akt ${n} ${card}`, 'the card says who is coming', text);
     is(await see1('a && a.y < 7.6', 9), `${kind} is there`, await boss());
     is((await boss()).boss?.kind === kind, 'it is he', await boss());
     await g.pass(0.3);
@@ -1364,6 +1364,241 @@ if (part === 'bosses') {
   }
   await g.close();
 }
+if (part === 'front') {
+  // What goes on in front of the closed curtain: the joke before the lights go up, and the bosses, one by one, in the lamp.
+  const LONG = { v: 1, set, seen: ['vanlig', 'bun'], plays: 9 },
+    front = (g) =>
+      g.run(() => {
+        const G = window.game,
+          F = G.th.stage.lights.front;
+        return {
+          on: G.th.fore.on,
+          state: G.probe.state,
+          dark: F.dark,
+          wide: F.r,
+          menu: !document.querySelector('.menu').classList.contains('away'),
+          hud: !document.querySelector('.hud').classList.contains('away'),
+          shut: G.th.stage.curtain.open.x < 0.05,
+        };
+      }),
+    /** Nobody peeks just now, and it begins again from the beginning. */
+    clearRoom = async (g) => {
+      const n = await things(g);
+      await g.run(() => window.game.peek.start());
+      return n;
+    },
+    /** Everything that hangs on the stage, when nobody happens to peek. */
+    things = (g) =>
+      g.run(() => {
+        window.game.peek.clear();
+        return window.game.th.scene.children.length;
+      });
+  const p = await lab({ q: 'low', save: LONG });
+  await p.pass(0.2);
+  let q = await front(p);
+  is(!q.on && q.menu && !q.dark, 'the clock stands still: no joke', q);
+  await p.pass(5);
+  const bare = await things(p);
+  await p.close();
+  for (const [n, who] of ['the thief', 'the missing letter', 'a full mouth'].entries()) {
+    const g = await lab({ q: 'low', save: LONG, query: `&joke=${n}` });
+    await g.pass(0.1);
+    q = await front(g);
+    is(q.on && q.dark === 1 && !q.menu && q.shut && q.state === 'menu', `${who}: at first the house is dark`, q);
+    await g.pass(1);
+    q = await front(g);
+    is(q.wide > 0.8, 'then there is a lamp', q);
+    let t = 1.1;
+    for (; (await front(g)).on && t < 9; t += 0.1) await g.pass(0.1);
+    q = await front(g);
+    is(t > 2.5 && t < 4.4, 'it is soon over', t);
+    is(q.menu && !q.dark && q.state === 'menu', 'and there is the menu, and light', q);
+    await g.pass(1.6);
+    is(await g.run(() => window.game.title.still), 'the title hangs where it should');
+    is((await things(g)) === bare, 'and nothing is left behind', [await things(g), bare]);
+    await calm(g);
+    await g.close();
+  }
+  // Whoever cannot wait need not.
+  let g = await lab({ q: 'low', save: LONG, query: '&joke=0' });
+  await g.pass(1.4);
+  await tap(g, 206, 300);
+  await g.pass(0.5);
+  q = await front(g);
+  is(!q.on && q.menu && !q.dark && q.state === 'menu', 'a touch, and it is over, and nothing else has happened', q);
+  await g.close();
+  g = await lab({ q: 'low', save: LONG, query: '&joke=1' });
+  await g.pass(1.4);
+  await pull(g, 206, 600, 206, 720);
+  is(await until(g, 'act', 6), 'and that touch may be a pull already', await see(g));
+  q = await front(g);
+  is(!q.on && !q.dark && q.hud, 'then one plays, in the light', q);
+  is((await things(g)) <= bare + 12, 'and those from before are gone', [await things(g), bare]);
+  await calm(g);
+  await g.close();
+  // Not every time one looks in.
+  g = await lab({ q: 'low', save: LONG, query: '&joke' });
+  await g.pass(0.1);
+  is((await front(g)).on, 'the first time there is one');
+  const { joke } = (await see(g)).saved;
+  is(joke.n === 1 && joke.at > 0, 'and the next will be another', joke);
+  await g.close();
+  g = await lab({ q: 'low', save: { ...LONG, joke }, query: '&joke' });
+  await g.pass(0.1);
+  is(!(await front(g)).on, 'but not at once');
+  await g.close();
+  g = await lab({ q: 'low', save: { ...LONG, joke: { n: 2, at: joke.at - 4 * 3600e3 } }, query: '&joke' });
+  await g.pass(0.1);
+  is((await front(g)).on && (await see(g)).saved.joke.n === 0, 'later there is one again', (await see(g)).saved.joke);
+  await g.close();
+  g = await lab({ q: 'low', save: { ...LONG, set: { ...set, calm: true } }, query: '&joke' });
+  await g.pass(0.1);
+  q = await front(g);
+  is(!q.on && q.menu, 'and none for whoever wants it calm', q);
+  await g.close();
+
+  // While the house waits: they peek out, and have something to say; and somebody walks about behind the curtain.
+  g = await lab({ q: 'low', save: { ...LONG, off: { lodden: 100 } } });
+  let talk = '',
+    bump = 0,
+    came = '',
+    bless = '';
+  const quiet = await clearRoom(g);
+  for (let t = 0; t < 14 && !bless; t += 0.1) {
+    await g.pass(0.1);
+    const l = await words(g, '.pop.bubble');
+    talk ||= l[0] ?? '';
+    bump = Math.max(bump, await g.run(() => window.game.th.stage.curtain.who.w));
+    came ||= l.find((x) => x.startsWith('Aa')) ?? '';
+    bless ||= l.find((x) => x === 'Prosit!') ?? '';
+  }
+  is(talk.length > 3, 'the first who peeks out says something', talk);
+  is(bump > 1.2 && came, 'somebody goes by behind the curtain, and draws his breath', [bump, came]);
+  is(bless, 'he sneezes, and somebody wishes him well');
+  is(quiet === (await things(g)), 'nobody is left behind', [quiet, await things(g)]);
+  // Food at the bulge.
+  await g.run(() => {
+    const P = window.game.peek;
+    P.clear();
+    P.turns = 0;
+    P.start();
+  });
+  for (let t = 0; t < 4 && (await g.run(() => window.game.th.stage.curtain.who.w)) < 0.9; t += 0.1) await g.pass(0.1);
+  const [found, twice2] = await g.run(() => {
+    const P = window.game.peek,
+      x = window.game.th.stage.curtain.who.x;
+    return [P.poke(x, 1.4), P.poke(x, 1.4)];
+  });
+  is(found && !twice2, 'one can hit him there, once');
+  await g.pass(1.6);
+  is((await g.run(() => window.game.th.stage.curtain.who.w)) === 0, 'and off he goes');
+  // The programme is of paper.
+  await g.run(() => {
+    const S = window.game.snd,
+      make = S.make;
+    window.rustle = [];
+    S.make = function (k, ...o) {
+      if (k === 'paper' || k === 'lay') window.rustle.push(k);
+      return make.call(this, k, ...o);
+    };
+  });
+  await g.p.click('.nook.left');
+  await g.pass(0.3);
+  await g.run(() => window.spennBack());
+  await g.pass(0.3);
+  const rustle = await g.run(() => window.rustle.join());
+  is(rustle === 'paper,lay', 'one hears a page being turned up, and put away', rustle);
+  await calm(g);
+  await g.close();
+
+  // The bosses.
+  g = await lab({ q: 'low', save: LONG });
+  await g.run(() => {
+    window.before = (n) => {
+      const G = window.game;
+      G.jump(n);
+      G.th.empty();
+      G.wd.idle();
+      G.th.stage.curtain.open.set(-0.03);
+      G.after = [];
+      G.open(n);
+    };
+  });
+  const long = [];
+  for (const [n, name, hint] of [
+    [5, 'Kong Rap', ''],
+    [10, 'Dukkefører Snorre', ''],
+    [15, 'Skyggen Lusken', ''],
+    [20, 'Kong Rap', 'nå med chili'],
+    [25, 'Dukkefører Snorre', 'nå med alle i trådene'],
+    [30, 'Skyggen Lusken', 'nå med flere skygger'],
+  ]) {
+    await g.run((n) => window.before(n), n);
+    await g.pass(0.5);
+    q = await front(g);
+    is(q.on && q.dark === 1 && !q.hud && q.shut, `act ${n}: he comes out before the curtain`, q);
+    let t = 0.5,
+      card = '',
+      out = '';
+    for (; (await front(g)).on && t < 9; t += 0.1) {
+      await g.pass(0.1);
+      card ||= (await words(g, '.card'))[0] ?? '';
+      // (Not what is on its way in or out.)
+      if (!out && t > 1.9)
+        out = await g.run(() => {
+          for (const e of document.querySelectorAll('.card.marquee:not(.gone) b')) {
+            const r = e.getBoundingClientRect();
+            if (r.left < 0 || r.right > innerWidth) return `${e.textContent} ${r.left} ${r.right}`;
+          }
+          return '';
+        });
+    }
+    long.push(t);
+    is(card === `Akt ${n} ${name}${hint ? ` ${hint}` : ''}`, 'with his name in big letters', card);
+    is(!out, 'and there is room for it', out);
+    is(await until(g, 'act', 2), 'and then up goes the curtain', await see(g));
+    await g.pass(0.5);
+    q = await front(g);
+    is(!q.on && !q.dark && q.hud, 'and there is light', q);
+    // The next time one knows him.
+    await g.run((k) => window.game.saved.seen.push(k), `m:${['kong', 'snorre', 'lusken'][(n / 5 - 1) % 3]}`);
+  }
+  is(
+    long.slice(0, 3).every((t) => t < 5.3) && long.slice(3).every((t, i) => t < long[i] - 0.8 && t < 3.6),
+    'all of it once, and after that it is short',
+    long,
+  );
+  await g.run(() => window.before(5));
+  await g.pass(0.6);
+  await tap(g, 206, 500);
+  await g.pass(0.3);
+  q = await front(g);
+  is(!q.on, 'a touch, and he gets on with it', q);
+  is((await words(g, '.card'))[0] === 'Akt 5 Kong Rap', 'but one is told who it was', await words(g, '.card'));
+  is(await until(g, 'act', 2), 'and one plays');
+  await g.run(() => window.before(10));
+  await g.pass(1.7);
+  await g.run(() => window.spennBack());
+  await g.pass(0.3);
+  is((await see(g)).paused && (await front(g)).on, 'one can stop him in the middle of it', await front(g));
+  await g.run(() => [...document.querySelectorAll('.page button')].find((b) => /meny/i.test(b.textContent)).click());
+  await g.pass(1.5);
+  q = await front(g);
+  is(q.state === 'menu' && !q.on && !q.dark && q.menu, 'and leave', q);
+  is((await things(g)) === bare, 'and nobody is left standing there', [await things(g), bare]);
+  await calm(g);
+  await g.run(() => (window.game.saved.set.calm = true));
+  await g.run(() => window.before(5));
+  await g.pass(0.5);
+  q = await front(g);
+  is(!q.on && !q.dark && q.hud, 'whoever wants it calm gets a card, as for any act', q);
+  is(
+    (await words(g, '.card'))[0]?.replace(/\u00a0/g, ' ') === 'Akt 5Kongen kommer',
+    'which says it',
+    await words(g, '.card'),
+  );
+  await g.close();
+}
 if (part === 'screens') {
   const PUFF = 'Full av luft. Ett treff, så suser han rundt og velter de andre!',
     PUFF_EN = 'Full of air. One hit and he whizzes about, bowling the others over!';
@@ -1371,6 +1606,7 @@ if (part === 'screens') {
   const ALL = 'lodden prikk klump gele flaks dusk blekk slenga abra pysen eskil aria tower kong snorre lusken'.split(
     ' ',
   );
+  const peeps = [];
   for (const [w, h, lang, big] of [
     [320, 568, 'en', true],
     [360, 640, 'no', true],
@@ -1558,6 +1794,25 @@ if (part === 'screens') {
     is((await words(g, '.toast')).length === 1, `${name}: which is there`);
     await g.run(() => window.spennBack());
     await page('the pause');
+    const edge = await g.run(() => {
+      for (const a of document.getAnimations()) if (Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish();
+      const p = document.querySelector('.page'),
+        e = p.querySelector('.peeper'),
+        l = e && [...e.querySelectorAll('.over, p')].map((x) => x.getBoundingClientRect());
+      return {
+        room: p.offsetTop / parseFloat(getComputedStyle(document.documentElement).fontSize),
+        hid: e?.getAttribute('aria-hidden'),
+        says: e?.querySelector('p').textContent,
+        top: e && Math.min(...l.map((r) => r.top)),
+        over: e && Math.max(...l.map((r) => r.bottom)) - p.getBoundingClientRect().top,
+      };
+    });
+    is(
+      edge.hid ? edge.hid === 'true' && edge.says.length > 3 && edge.top >= 0 && edge.over < 1 : edge.room < 4.75,
+      `${name}: somebody looks over the edge of it, if there is room`,
+      edge,
+    );
+    peeps.push(!!edge.hid);
     await g.run(() => window.spennBack());
     await g.run(() => {
       const w = window.game.probe.wd;
@@ -1590,6 +1845,7 @@ if (part === 'screens') {
     is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, `${name}: no errors`, g.errors);
     await g.close();
   }
+  is(peeps.includes(true) && peeps.includes(false), 'there is room on some of them, and not on all', peeps);
 }
 /** What goes wrong is written down, and can be read and copied; one picture that comes to nothing is not the end, and none at all is a
  *  new beginning. */
@@ -1690,9 +1946,22 @@ async function trouble() {
     'and if that was no help, it says so',
     await boot(),
   );
+  await g.p.addInitScript(() => {
+    window.told = [];
+    new MutationObserver(() => {
+      const s = document.querySelector('#boot .say')?.textContent;
+      if (s && s !== window.told.at(-1)) window.told.push(s);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
   await g.p.click('#boot button');
   await g.p.waitForFunction(() => !window.old && window.ready === true, null, { timeout: 60000 });
   is(true, 'and one can try again');
+  const read = await g.run(() => window.told);
+  is(
+    read.length && read.every((s) => s.length > 8 && s.includes('…')) && new Set(read).size === read.length,
+    'while one waits one reads what they are up to in there',
+    read,
+  );
   const other = g.errors.filter((e) => !/KHR_parallel|one bad picture|for ever/.test(e));
   is(!other.length, 'nothing else went wrong', other);
   await g.close();
@@ -1701,55 +1970,85 @@ if (part === 'house') {
   const { readdirSync, readFileSync } = await import('node:fs'),
     index = JSON.parse(readFileSync('src/audio/made.json', 'utf8')),
     files = readdirSync('dist/sfx').filter((f) => f.endsWith('.mp3')).length,
-    made = Object.values(index).reduce((s, f) => s + Object.keys(f).length, 0),
+    count = (l) => l.reduce((s, [, f]) => s + Object.keys(f).length, 0),
+    silly = Object.entries(index).filter(([k]) => k.endsWith('_x')),
+    base = Object.entries(index).filter(([k]) => !k.endsWith('_x')),
+    made = count(base),
     g = await lab({ w: 320, h: 640, dpr: 0.5, q: 'low' });
   await g.pass(0.5);
   // ---- the sounds lie ready, and each piece is cut where it should be
-  const had = await g.run(async (n) => {
-    const S = window.game.snd,
-      t = performance.now();
-    S.wake();
-    while (S.bufs.size < n && performance.now() - t < 20000)
-      await new Promise((k) => {
-        const m = new MessageChannel();
-        m.port1.onmessage = () => k();
-        m.port2.postMessage(0);
-      });
-    return S.bufs.size;
-  }, made + files);
-  is(had === made + files, `${made} made sounds and ${files} recorded ones`, had);
+  // (Beside what is always there: the silly half of those who are on, or were on not long ago.)
+  const fetched = (who = []) =>
+    g.run(
+      async ([n, many, who]) => {
+        const S = window.game.snd,
+          t = performance.now();
+        S.wake();
+        if (who.length) S.cast(who);
+        const want = n + [...S.heard].reduce((s, c) => s + (many[`${c}_x`] ?? 0), 0);
+        while (S.bufs.size !== want && performance.now() - t < 20000)
+          await new Promise((k) => {
+            const m = new MessageChannel();
+            m.port1.onmessage = () => k();
+            m.port2.postMessage(0);
+          });
+        return [S.bufs.size - want, S.heard.size, who.every((c) => S.heard.has(c))];
+      },
+      [made + files, Object.fromEntries(silly.map((q) => [q[0], count([q])])), who],
+    );
+  const had = await fetched();
+  is(
+    had[0] === 0 && had[1] === 8,
+    `${made} made sounds and ${files} recorded ones, and the voices of those who peek`,
+    had,
+  );
   const loops = [.../LOOPS = \[(.*?)\]/.exec(readFileSync('src/audio/made.ts', 'utf8'))[1].matchAll(/'(.*?)'/g)].map(
     (m) => m[1],
   );
-  const wrong = await g.run(
-    ([index, loops]) => {
-      const S = window.game.snd,
-        out = [];
-      for (const f of Object.values(index))
-        for (const [k, [, , loud]] of Object.entries(f)) {
-          const c = S.bufs.get(k),
-            d = c.b.getChannelData(0),
-            R = c.b.sampleRate,
-            rms = (a, b) => {
-              let s = 0;
-              const i0 = Math.max(0, Math.round(a * R)),
-                i1 = Math.min(d.length, Math.round(b * R));
-              for (let i = i0; i < i1; i++) s += d[i] * d[i];
-              return Math.sqrt(s / Math.max(1, i1 - i0)) / loud;
-            },
-            round = loops.includes(k),
-            l = [
-              rms(c.at, c.at + c.len),
-              round ? 0 : rms(c.at - 0.04, c.at - 0.006),
-              round ? 0 : rms(c.at + c.len + 0.02, c.at + c.len + 0.06),
-            ];
-          if (Math.abs(l[0] - 1) > 0.12 || l[1] > 0.04 || l[2] > 0.06) out.push([k, ...l.map((x) => +x.toFixed(3))]);
-        }
-      return out;
-    },
-    [index, loops],
-  );
+  const heard = (l) =>
+    g.run(
+      ([index, loops]) => {
+        const S = window.game.snd,
+          out = [];
+        for (const [, f] of index)
+          for (const [k, [, , loud]] of Object.entries(f)) {
+            const c = S.bufs.get(k),
+              d = c.b.getChannelData(0),
+              R = c.b.sampleRate,
+              rms = (a, b) => {
+                let s = 0;
+                const i0 = Math.max(0, Math.round(a * R)),
+                  i1 = Math.min(d.length, Math.round(b * R));
+                for (let i = i0; i < i1; i++) s += d[i] * d[i];
+                return Math.sqrt(s / Math.max(1, i1 - i0)) / loud;
+              },
+              round = loops.includes(k),
+              l = [
+                rms(c.at, c.at + c.len),
+                round ? 0 : rms(c.at - 0.04, c.at - 0.006),
+                round ? 0 : rms(c.at + c.len + 0.02, c.at + c.len + 0.06),
+              ];
+            if (Math.abs(l[0] - 1) > 0.12 || l[1] > 0.04 || l[2] > 0.06) out.push([k, ...l.map((x) => +x.toFixed(3))]);
+          }
+        return out;
+      },
+      [l, loops],
+    );
+  const wrong = await heard(base);
   is(!wrong.length, 'each is as loud as it was made, with silence before and after', wrong.slice(0, 6));
+  // ---- the silly half of a voice comes with whoever has it, and is forgotten again when others take the stage
+  const got = [];
+  for (let i = 0; i < silly.length; i += 7) {
+    const l = silly.slice(i, i + 7);
+    got.push(await fetched(l.map(([k]) => k.slice(0, -2))));
+    wrong.push(...(await heard(l)));
+  }
+  // (There is room for nine: the last ones who were there before may stay.)
+  is(
+    got.every(([d, n, all]) => !d && n <= 9 && all) && !wrong.length,
+    `${count(silly)} silly ones, fetched when they are wanted`,
+    [got, wrong.slice(0, 6)],
+  );
   // ---- the scenery is changed where nobody sees it
   await g.run(() => {
     const G = window.game;

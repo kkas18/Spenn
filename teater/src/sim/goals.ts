@@ -1,9 +1,10 @@
 import { ENSEMBLE, Member } from '../actors/cast';
 import { PERK_IDS } from './perks';
+import { RUSE_KINDS, type RuseKind } from './types';
 import type { World } from './world';
 
 /** What there is to go for besides the record: three missions at a time, each
- *  for one run, and fifteen medals that are kept for good. Nothing here draws
+ *  for one run, and sixteen medals that are kept for good. Nothing here draws
  *  from the run's own dice or changes how it goes. */
 
 // ------------------------------------------------------------ the missions
@@ -31,6 +32,7 @@ export const QUESTS = {
   saved: { goals: [2, 4, 6, 9, 12, 15], skill: true, now: (w) => w.tally.saved },
   streak: { goals: [10, 15, 22, 30, 40, 50], skill: true, now: (w) => w.bestStreak },
   bag: { goals: [1, 2, 3, 4, 5], skill: true, now: (w) => w.tally.bag },
+  wise: { goals: [2, 4, 6, 9, 12, 16], skill: true, now: (w) => w.tally.wise },
 } as const satisfies Record<string, Quest>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
@@ -185,16 +187,21 @@ export const FEATS = [
   'sharp',
   'late',
   'guest',
+  'wise',
 ] as const;
 export type FeatId = (typeof FEATS)[number];
 /** How many of each have been sent off, all in all. */
 export type Sent = Partial<Record<Member, number>>;
-/** What is remembered from run to run: who has been sent off, and on how many days the challenge of the day has been played. */
+/** … and how many times each trick has been seen through. */
+export type Wise = Partial<Record<RuseKind, number>>;
+/** What is remembered from run to run: those two, and on how many days the challenge of the day has been played. */
 export interface Life {
   off: Sent;
+  wise: Wise;
   days: number;
 }
-const gone = (l: Life): number => ENSEMBLE.filter((k) => l.off[k as Member]).length;
+const gone = (l: Life): number => ENSEMBLE.filter((k) => l.off[k as Member]).length,
+  known = (l: Life): number => RUSE_KINDS.filter((k) => l.wise[k]).length;
 /** The numbers in the rules, so the texts can say the same. */
 export const FEAT = {
   chain: 7,
@@ -205,6 +212,7 @@ export const FEAT = {
   late: 15,
   days: 7,
   cast: ENSEMBLE.length,
+  wise: RUSE_KINDS.length,
 } as const;
 const IF: Record<Exclude<FeatId, 'nose'>, (w: World, l: Life, end: boolean) => boolean> = {
   first: (w) => w.state === 'clear' || w.act.n > 1,
@@ -224,6 +232,7 @@ const IF: Record<Exclude<FeatId, 'nose'>, (w: World, l: Life, end: boolean) => b
     end && w.mode !== 'lett' && w.tally.aimed >= FEAT.shots && w.tally.missed <= w.tally.aimed * 0.1,
   late: (w) => w.act.n >= FEAT.late,
   guest: (_w, l) => l.days >= FEAT.days,
+  wise: (_w, l) => known(l) >= FEAT.wise,
 };
 /** Those that are earned now and not had before. `end`: the act is over. */
 export function earned(have: Partial<Record<FeatId, number>>, w: World, l: Life, end: boolean): FeatId[] {
@@ -239,7 +248,16 @@ export function owed(bestAct: number): FeatId[] {
 }
 /** How far one has come with those that take time: so many of so many. */
 export function part(id: FeatId, l: Life): [number, number] | null {
-  return id === 'cast' ? [gone(l), FEAT.cast] : id === 'guest' ? [Math.min(l.days, FEAT.days), FEAT.days] : null;
+  switch (id) {
+    case 'cast':
+      return [gone(l), FEAT.cast];
+    case 'guest':
+      return [Math.min(l.days, FEAT.days), FEAT.days];
+    case 'wise':
+      return [known(l), FEAT.wise];
+    default:
+      return null;
+  }
 }
 
 // ------------------------------------------------------------ the ensemble

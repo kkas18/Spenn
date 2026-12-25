@@ -3,7 +3,7 @@
  *  Pure arithmetic, so it can be checked without a loudspeaker. */
 export const RATE = 22050;
 type Curve = readonly (readonly [number, number])[];
-type Vowel = 'a' | 'æ' | 'e' | 'i' | 'o' | 'u' | 'ø' | 'm';
+export type Vowel = 'a' | 'æ' | 'e' | 'i' | 'o' | 'u' | 'ø' | 'm';
 const VOWEL: Record<Vowel, [number, number, number, number]> = {
   a: [760, 1180, 2500, 3500],
   æ: [680, 1720, 2450, 3500],
@@ -19,7 +19,7 @@ let seed = 1;
 export const reseed = (s: number): void => {
   seed = s >>> 0 || 1;
 };
-const rnd = (): number => {
+export const rnd = (): number => {
   seed ^= seed << 13;
   seed >>>= 0;
   seed ^= seed >>> 17;
@@ -164,7 +164,7 @@ export function level(a: Float32Array, to: number): Float32Array {
   for (let i = 0; i < n; i++) a[i] = a[i]! * k * Math.min(1, i / 60, (n - 1 - i) / e);
   return a;
 }
-const mix = (dur: number, parts: [Float32Array, number, number][]): Float32Array => {
+export const mix = (dur: number, parts: [Float32Array, number, number][]): Float32Array => {
   const o = new Float32Array(Math.floor(dur * RATE));
   for (const [a, t, g] of parts) {
     const s = Math.floor(t * RATE);
@@ -669,7 +669,7 @@ export function crowd(kind: 'cheer' | 'aww' | 'ooh' | 'laugh', people = 13): Flo
 // ------------------------------------------------------------------ the orchestra pit
 
 /** Struck metal: [Hz, loudness, seconds to fade]. */
-function bell(dur: number, parts: [number, number, number][], noise = 0, bend = 0): Float32Array {
+export function bell(dur: number, parts: [number, number, number][], noise = 0, bend = 0): Float32Array {
   const n = Math.floor(dur * RATE),
     o = new Float32Array(n);
   for (const [f, g, d] of parts) {
@@ -724,7 +724,7 @@ export function ding(f = 1318): Float32Array {
     0.5,
   );
 }
-function band(o: Float32Array, lo: (t: number) => number, q: number): Float32Array {
+export function band(o: Float32Array, lo: (t: number) => number, q: number): Float32Array {
   let a = 0,
     b = 0;
   for (let i = 0; i < o.length; i++) {
@@ -736,7 +736,7 @@ function band(o: Float32Array, lo: (t: number) => number, q: number): Float32Arr
   }
   return o;
 }
-const noise = (dur: number, env: (t: number) => number): Float32Array => {
+export const noise = (dur: number, env: (t: number) => number): Float32Array => {
   const o = new Float32Array(Math.floor(dur * RATE));
   for (let i = 0; i < o.length; i++) o[i] = (rnd() * 2 - 1) * env(i / RATE);
   return o;

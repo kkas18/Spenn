@@ -52,8 +52,10 @@ if await; then say ok "the page is ready after about $((i * 2)) s"; else
 fi
 # (The phone finds its network and its language while the page is loading: that is no reason to fetch it once more.)
 [ "$(opened)" -le 1 ] || { say FAIL "the page was opened $(opened) times by itself"; page | grep -E "made anew|closed by the phone"; }
-machine; sleep 26; snap 1_menu  # the title is let down first, and there is about one picture a second
 read -r W H < <(a shell wm size | tail -1 | sed 's/.*: //; s/x/ /'); [ -n "${H:-}" ] || gone "when asked for its size"
+# The first time there is a joke before the lights go up. A touch is enough to get on with it, and does not start anything.
+machine; sleep 6; snap 0_joke; a shell input tap $((W / 2)) $((H * 45 / 100))
+sleep 26; snap 1_menu  # the title is let down first, and there is about one picture a second
 playing && say FAIL "it started by itself"
 # In the menu there is nothing to go back from: there "back" is the phone's own. A game that was started from the home screen it keeps, this
 # one was not: then the page has to be fetched once more, and the title let down.

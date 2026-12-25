@@ -1,13 +1,45 @@
+import { fx } from '../core/math';
 import { kit, today } from '../sim/day';
 import type { Done, FeatId, Slot } from '../sim/goals';
+import type { Boss } from '../sim/plot';
 import type { Mode } from '../sim/types';
 import type { World } from '../sim/world';
-import { Best, Saved, Settings, tough, waits } from '../store';
+import { Best, met, Saved, Settings, tough, waits } from '../store';
 import { PERK_COLOUR } from '../view/icons';
-import { CROSS, CROWN, featPic, FINGER, GEAR, h, LOCK, perkPic, poster, questPic, sample, SHADOW, svg } from './dom';
+import {
+  CROSS,
+  CROWN,
+  die,
+  featPic,
+  FINGER,
+  GEAR,
+  h,
+  LOCK,
+  perkPic,
+  poster,
+  questPic,
+  sample,
+  SHADOW,
+  svg,
+  turnDie,
+} from './dom';
+import type { Review } from './paper';
 import type { Member } from '../actors/cast';
-import { castPage, featsPage, got, missionsPage, only, posterPage, Press, sheet, task } from './programme';
-import { clothName, dayName, featName, Key, modeName, num, questText, t } from './text';
+import {
+  castPage,
+  clipping,
+  featsPage,
+  got,
+  missionsPage,
+  only,
+  peeper,
+  posterPage,
+  Press,
+  sheet,
+  task,
+} from './programme';
+import { ANEW, STOPPED } from './chat';
+import { busy, clothName, dayName, featName, Key, modeName, num, questText, t, two } from './text';
 
 export interface Result {
   score: number;
@@ -23,6 +55,8 @@ export interface Result {
   cloth: number | null;
   /** The mission that was nearest to being done, as it stood. */ near: Slot | null;
   /** Another way of playing that might suit better. */ tip: Mode | null;
+  /** Who took the last bun, and what the paper says. */ thief: string;
+  paper: Review;
   run: World;
 }
 export interface Acts {
@@ -43,15 +77,37 @@ export interface Acts {
   /** What there is to say about this phone, and what has gone wrong on it. */ report(): string;
   copy(text: string): Promise<boolean>;
   /** Good news comes up on the screen: a mission, or a medal. */ told(medal: boolean): void;
+  /** A page is turned up, or put away. */ paper(up: boolean): void;
+  /** On the last page the score runs up, the critic's die rolls, and there it lies (`n`). */ reel(
+    what: 'count' | 'roll' | 'land',
+    n: number,
+  ): void;
 }
 
+/** These can hold on to the edge of a page (the face is high up in their portraits). */
+const NOSY: readonly Member[] = [
+  'lodden',
+  'klump',
+  'gele',
+  'blekk',
+  'prikk',
+  'abra',
+  'kong',
+  'snorre',
+  'lusken',
+  'flaks',
+];
 /** What there may be that is new, by how it is noted. */
 const News = {
   cloth: (k: string): boolean => /^c\d$/.test(k),
   face: (k: string): boolean => k.startsWith('m:'),
+  /** On the page of the ensemble: faces, and tricks. */ cast: (k: string): boolean => /^[mr]:/.test(k),
   mode: (k: string): boolean => k === 'vrien',
-  feat: (k: string): boolean => !News.cloth(k) && !News.face(k) && !News.mode(k),
+  feat: (k: string): boolean => !News.cloth(k) && !News.cast(k) && !News.mode(k),
 };
+/** So long does the score take to run up, and the die to roll. */
+const COUNT = 0.9,
+  ROLL = { from: 0.3, for: 0.85 };
 /** Everything on the screen that is print rather than play. */
 export class UI {
   private who = 'kong';
@@ -96,13 +152,23 @@ export class UI {
     if (!l.children.length) for (let i = 0; i < 9; i++) l.append(h('i'));
     [...l.children].forEach((e, i) => e.classList.toggle('on', i < k * 9 - 0.01));
   }
+  private static waiting = 0;
+  /** While one waits one is told what they are up to in there. */
+  static busy(): void {
+    let i = Math.floor(Math.random() * 60);
+    const say = (): void => document.querySelector('#boot .say')!.replaceChildren(h('span', '', busy(i++)));
+    say();
+    UI.waiting = window.setInterval(say, 1500);
+  }
   /** The house opens. The pictures of the pages come now, so that they are there when a page is opened. */
   static bootDone(): void {
+    clearInterval(UI.waiting);
     document.getElementById('boot')!.classList.add('done');
     for (const f of ['tegn', 'tepper', 'trupp', poster(today())]) new Image().src = `img/${f}.webp`;
   }
   static bootFail(k: Key, retry: boolean): void {
     const b = document.getElementById('boot')!;
+    clearInterval(UI.waiting);
     b.classList.remove('done');
     b.querySelector('.say')!.textContent = t(k);
     (b.querySelector('.lamps') as HTMLElement).hidden = true;
@@ -204,7 +270,45 @@ export class UI {
     }
     if (k !== null) this.hp.style.transform = this.lag.style.transform = `scaleX(${Math.max(0, k).toFixed(3)})`;
   }
+  /** What moves on the last page: how long it has, the score and the die, and when the next thing is due. */
+  private reel: {
+    t: number;
+    score: number;
+    total: HTMLElement;
+    dice: HTMLElement;
+    n: number;
+    side: number;
+    next: number;
+    count: number;
+  } | null = null;
+  private runReel(dt: number): void {
+    const q = this.reel!,
+      k = Math.min(1, (q.t += dt) / COUNT);
+    q.total.textContent = num(q.score * (1 - (1 - k) ** 3));
+    if (k < 1 && q.t >= q.count) {
+      q.count += 0.07;
+      this.acts.reel('count', k);
+    }
+    if (q.t >= q.next && q.t < ROLL.from + ROLL.for) {
+      if (q.next === ROLL.from) {
+        q.dice.classList.add('rolls');
+        this.acts.reel('roll', 0);
+      }
+      // (Never the same side twice, and slower and slower.)
+      q.side = 1 + ((q.side + Math.floor(Math.random() * 5)) % 6);
+      turnDie(q.dice, q.side);
+      q.next += 0.05 + 0.1 * ((q.t - ROLL.from) / ROLL.for);
+    }
+    if (q.t < ROLL.from + ROLL.for) return;
+    turnDie(q.dice, q.n);
+    q.dice.classList.remove('rolls');
+    q.dice.classList.add('lies');
+    q.total.textContent = num(q.score);
+    this.reel = null;
+    this.acts.reel('land', q.n);
+  }
   update(dt: number): void {
+    if (this.reel) this.runReel(dt);
     if (this.shown === this.to) return;
     const d = this.to - this.shown,
       s = Math.sign(d) * Math.max(1, Math.abs(d) * Math.min(1, dt * 9));
@@ -226,10 +330,44 @@ export class UI {
     setTimeout(() => e.remove(), ms);
     return e;
   }
+  /** A boss has a poster to himself: the act, his name in big letters, and what is new about him. Each has a way of his own with letters. */
+  marquee(who: Boss, act: string, name: string, news = '', ms = 2300): void {
+    this.root.querySelectorAll('.card').forEach((e) => e.remove());
+    const e = h('div', `card marquee ${who}`, h('small', '', act));
+    let i = 0;
+    for (const word of name.split(' ')) {
+      const b = h('b', '');
+      for (const c of word) {
+        const s = h('span', '', c);
+        s.style.setProperty('--i', String(i++));
+        // Which way it goes when there is a draught.
+        s.style.setProperty('--x', String(Math.round(fx.f(-70, 70))));
+        s.style.setProperty('--r', String(Math.round(fx.f(-400, 400))));
+        b.append(s);
+      }
+      b.style.setProperty('--n', String(word.length));
+      e.append(' ', b);
+    }
+    if (news) e.append(' ', h('small', 'news', news));
+    e.style.setProperty('--ms', `${ms}ms`);
+    this.root.append(e);
+    setTimeout(() => e.remove(), ms);
+  }
+  /** Off go the letters. */
+  gust(): void {
+    this.root.querySelector('.card.marquee')?.classList.add('gone');
+  }
   /** Somebody new comes on, and what to do about it. */
   fresh(name: string, tip = ''): void {
+    this.slip(t('fresh'), name, tip, '');
+  }
+  /** One of them has tried something new, and this is how to see through it. `low`: it goes on up in the ropes. */
+  trick(name: string, tip: string, low: boolean): void {
+    this.slip(t('trick'), name, tip, low ? 'trick low' : 'trick');
+  }
+  private slip(what: string, name: string, tip: string, cls: string): void {
     this.root.querySelectorAll('.fresh').forEach((e) => e.remove());
-    const e = h('div', 'fresh', h('div', '', h('small', '', t('fresh')), name), tip && h('p', '', tip)),
+    const e = h('div', `fresh ${cls}`, h('div', '', h('small', '', what), name), tip && h('p', '', tip)),
       ms = tip ? 5000 : 2600;
     e.style.setProperty('--ms', `${ms}ms`);
     this.root.append(e);
@@ -395,6 +533,7 @@ export class UI {
     return !!this.veil;
   }
   private page(make: () => HTMLElement, clear = false): void {
+    this.acts.paper(true);
     this.stack.push(make);
     this.draw(clear);
   }
@@ -404,6 +543,7 @@ export class UI {
     this.veil = null;
     const m = this.stack[this.stack.length - 1];
     this.root.classList.toggle('paged', !!m);
+    this.reel = null;
     if (!m) return;
     const p = m();
     p.classList.add('page');
@@ -411,6 +551,9 @@ export class UI {
     p.setAttribute('aria-label', p.querySelector('h2')?.textContent ?? '');
     this.veil = h('div', `veil${clear ? ' clear' : ''}`, p);
     this.root.append(this.veil);
+    // (Only if there is room for the one who looks over the edge.)
+    const who = p.querySelector<HTMLElement>('.peeper');
+    if (who && p.offsetTop < who.offsetHeight) who.remove();
     if (this.same === m) {
       p.classList.add('still');
       p.querySelector('.scroll')!.scrollTop = y;
@@ -421,6 +564,7 @@ export class UI {
   /** One page back. Says whether there was one. */
   back(): boolean {
     if (!this.stack.length) return false;
+    this.acts.paper(false);
     this.stack.pop();
     this.draw();
     return true;
@@ -442,13 +586,25 @@ export class UI {
   }
   /** Before a run is thrown away: a finger may have slipped. */
   private ask(act: number, yes: () => void): void {
+    const who = this.nosy(ANEW);
     this.page(() =>
-      sheet(
-        'ask',
-        [h('h2', '', t('askNew')), h('p', 'lead', t('askLost', { n: act }))],
-        [this.ticket('askKeep', this.close, true), this.ticket('anew', yes)],
+      who(
+        sheet(
+          'ask',
+          [h('h2', '', t('askNew')), h('p', 'lead', t('askLost', { n: act }))],
+          [this.ticket('askKeep', this.close, true), this.ticket('anew', yes)],
+        ),
       ),
     );
+  }
+  /** Somebody one has met looks over the edge of a page: the same one, with the same words, for as long as it is there. */
+  private nosy(l: readonly (readonly [string, string])[]): (p: HTMLElement) => HTMLElement {
+    const m = fx.pick([...NOSY.filter((k) => met(this.saved, k)), 'lodden' as const]),
+      i = fx.i(l.length);
+    return (p) => {
+      p.append(peeper(m, two(l[i]!)));
+      return p;
+    };
   }
   poster(): void {
     this.page(() =>
@@ -484,7 +640,7 @@ export class UI {
         if (fresh) this.star = fresh;
         this.veil?.querySelector('.scroll')?.scrollTo(0, 0);
         this.draw();
-        this.seen(to === 'feats' ? News.feat : News.face);
+        this.seen(to === 'feats' ? News.feat : News.cast);
       },
       tabs = (): HTMLElement => {
         const g = this.seg(
@@ -497,7 +653,7 @@ export class UI {
           t('feats'),
         );
         g.classList.add('tabs');
-        if (tab === 'feats' && s.news.some(News.face)) g.lastElementChild!.append(h('b', 'dot'));
+        if (tab === 'feats' && s.news.some(News.cast)) g.lastElementChild!.append(h('b', 'dot'));
         return g;
       };
     this.page(() =>
@@ -505,58 +661,71 @@ export class UI {
         ? featsPage(s, this.press, tabs(), this.close)
         : castPage(s, this.press, tabs(), this.star, (m) => (this.star = m), this.close),
     );
-    this.seen(tab === 'feats' ? News.feat : News.face);
+    this.seen(tab === 'feats' ? News.feat : News.cast);
   }
   /** Who stands in the spotlight there. */ private star: Member = 'lodden';
   pause(w: World): void {
+    const who = this.nosy(STOPPED);
     this.page(() =>
-      sheet(
-        '',
-        [
-          only(w.mode, w.day ? t('day') : ''),
-          h('h2', '', t('pause')),
-          h('p', 'lead', `${t('act', { n: w.act.n })} · ${num(w.score)}`),
-          ...this.saved.quests[w.mode].slots.map((s) => task(s, w)),
-        ],
-        [
-          this.ticket('resume', () => this.acts.resume(), true),
-          this.ticket('settings', () => this.settings()),
-          h(
-            'div',
-            'pair',
-            this.ticket('anew', () => (w.act.n > 1 ? this.ask(w.act.n, () => this.acts.again()) : this.acts.again())),
-            this.ticket('menu', () => this.acts.menu()),
-          ),
-        ],
+      who(
+        sheet(
+          '',
+          [
+            only(w.mode, w.day ? t('day') : ''),
+            h('h2', '', t('pause')),
+            h('p', 'lead', `${t('act', { n: w.act.n })} · ${num(w.score)}`),
+            ...this.saved.quests[w.mode].slots.map((s) => task(s, w)),
+          ],
+          [
+            this.ticket('resume', () => this.acts.resume(), true),
+            this.ticket('settings', () => this.settings()),
+            h(
+              'div',
+              'pair',
+              this.ticket('anew', () => (w.act.n > 1 ? this.ask(w.act.n, () => this.acts.again()) : this.acts.again())),
+              this.ticket('menu', () => this.acts.menu()),
+            ),
+          ],
+        ),
       ),
     );
   }
   over(r: Result): void {
     this.hush();
     const f = (k: Key, v: string): HTMLElement => h('div', '', h('b', '', v), h('span', '', t(k)));
-    this.page(
-      () =>
-        sheet(
-          'end',
-          [
-            only(r.run.mode, r.day ? `${t('day')} · ${dayName(r.day, true)}` : ''),
-            h('h2', '', t('over')),
-            h('p', 'lead', t('overWhy', { n: r.act })),
-            h('div', 'total', num(r.score)),
-            r.record
-              ? h('span', 'badge', t('record'))
-              : h('p', 'lead', `${t(r.day ? 'dayBest' : 'best')} ${num(r.best.score)}`),
-            h('div', 'facts', f('felled', num(r.kos)), f('hits', num(r.hits)), f('streak', num(r.streak))),
-            ...r.feats.map((id) => got(featPic(id), t('featNew'), featName(id))),
-            ...r.done.map((d) => got(questPic(d.id), t('questDone'), questText(d.id, d.goal))),
-            r.cloth !== null ? got(sample(r.cloth), t('clothNew'), clothName(r.cloth)) : null,
-            r.tip ? this.tip(r.tip) : null,
-            r.near ? h('div', 'near', h('small', '', t('questNear')), task(r.near, r.run)) : null,
-          ],
-          [this.ticket('again', () => this.acts.again(), true), this.ticket('menu', () => this.acts.menu())],
-        ),
-      true,
-    );
+    // (Once, the first time the page is shown; and not for those who want it calm.)
+    let moves = !this.saved.set.calm;
+    this.page(() => {
+      const dice = die(r.paper.dice),
+        total = h('div', 'total', num(r.score));
+      dice.setAttribute('role', 'img');
+      dice.setAttribute('aria-label', t('dice', { n: r.paper.dice }));
+      if (moves)
+        this.reel = {
+          ...{ t: 0, score: r.score, total, dice, n: r.paper.dice, side: r.paper.dice, next: ROLL.from, count: 0.05 },
+        };
+      moves = false;
+      return sheet(
+        'end',
+        [
+          only(r.run.mode, r.day ? `${t('day')} · ${dayName(r.day, true)}` : ''),
+          h('h2', 'sr', t('over')),
+          clipping(r.paper, dice),
+          h('p', 'lead', r.thief ? t('overWho', { w: r.thief, n: r.act }) : t('overWhy', { n: r.act })),
+          total,
+          r.record
+            ? h('span', 'badge', t('record'))
+            : h('p', 'lead', `${t(r.day ? 'dayBest' : 'best')} ${num(r.best.score)}`),
+          h('div', 'facts', f('felled', num(r.kos)), f('hits', num(r.hits)), f('streak', num(r.streak))),
+          ...r.feats.map((id) => got(featPic(id), t('featNew'), featName(id))),
+          ...r.done.map((d) => got(questPic(d.id), t('questDone'), questText(d.id, d.goal))),
+          r.cloth !== null ? got(sample(r.cloth), t('clothNew'), clothName(r.cloth)) : null,
+          r.tip ? this.tip(r.tip) : null,
+          r.near ? h('div', 'near', h('small', '', t('questNear')), task(r.near, r.run)) : null,
+        ],
+        [this.ticket('again', () => this.acts.again(), true), this.ticket('menu', () => this.acts.menu())],
+      );
+    }, true);
   }
   /** Another way of playing might suit whoever plays better. */
   private tip(m: Mode): HTMLElement {

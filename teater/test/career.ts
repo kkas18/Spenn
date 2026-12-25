@@ -26,7 +26,7 @@ const [, , mode = 'vanlig', who = 'casual', count = '40', first = '1'] = process
   roll = new Dice(Number(first) * 97 + 3);
 const q = newQuests(),
   won: Partial<Record<FeatId, number>> = {},
-  life: Life = { off: {}, days: 0 },
+  life: Life = { off: {}, wise: {}, days: 0 },
   tries: Record<string, number> = {},
   done: Record<string, number> = {},
   at: number[] = [],
@@ -41,6 +41,8 @@ for (let i = 1; i <= N; i++) {
   const look = (end: boolean): void => {
     here.push(...reach(q, w, () => roll.f()));
     for (const [m, n] of w.felled) life.off[m] = (life.off[m] ?? 0) + n;
+    for (const [k, n] of w.wise) life.wise[k] = (life.wise[k] ?? 0) + n;
+    w.wise.clear();
     w.felled.clear();
     for (const f of earned(won, w, life, end)) won[f] = i;
   };

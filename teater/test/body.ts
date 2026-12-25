@@ -3,6 +3,7 @@ import { Dice, TAU } from '../src/core/math';
 import { type Body, calm, FIRM, ground, inertia, loose, meet, reach, sail, SOFT, STUFF, tied } from '../src/sim/body';
 import type { Actor } from '../src/sim/types';
 import { G } from '../src/sim/place';
+import { dummy } from '../src/sim/tricks';
 import { MASS, STEP, World } from '../src/sim/world';
 import { HANDS, play } from './bot';
 import { done, is, it } from './check';
@@ -251,14 +252,19 @@ it('in the thick of it: whoever is knocked off is on the floor and gone in good 
     let t = 0;
     const step = w.update.bind(w);
     w.update = (h: number): void => {
+      // (The world goes by whole steps of its own: now two of them, now three.)
+      const before = w.time;
       step(h);
+      const dt = w.time - before;
       t += h;
+      if (!dt) return;
       for (const a of w.actors) {
-        if (a.id < 0 || !a.ko) continue;
+        // (Cardboard counts for nobody from the start: see test/tricks.ts.)
+        if (a.id < 0 || !a.ko || dummy(a)) continue;
         is(Number.isFinite(a.x + a.y + a.angle + a.spin), `${a.kind} is nowhere`);
         is(a.y > 0.1 && Math.abs(a.x) < 4.2, `${a.kind} at ${a.x.toFixed(1)}, ${a.y.toFixed(1)}`);
         // (Not so fast that it is only a blur. Full of air is another matter: it turns where it goes.)
-        const round = Math.abs(a.angle - (turned.get(a.id) ?? a.angle)) / h;
+        const round = Math.abs(a.angle - (turned.get(a.id) ?? a.angle)) / dt;
         if (a.hot > 0) air.add(a.id);
         else if (air.delete(a.id)) turned.delete(a.id);
         else {

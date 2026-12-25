@@ -32,7 +32,7 @@ const NIGHT = '#0c0719',
 export const SMOKE = '#3a2a78';
 
 /** One shadow: the same bones as he has himself, drawn in one dark colour. */
-class Wraith {
+export class Wraith {
   readonly u: Shade = { uFray: { value: 0.012 }, uFlat: { value: 0 }, uGrin: { value: 1 }, uAlpha: { value: 1 } };
   readonly p: Puppet;
   readonly grow = new Spring(0, 190, 13);

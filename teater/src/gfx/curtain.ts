@@ -127,7 +127,7 @@ const CLOTH = /* glsl */ `
 #include <common>
 #include <shadowmap_pars_vertex>
 uniform float uOpen, uTime, uLag, uSide, uW, uH, uIn;
-uniform vec4 uHit[4];
+uniform vec4 uHit[4], uWho;
 varying vec3 vCloth; varying vec2 vAt;
 void main() {
   vec2 q = vec2(position.x + 0.5, 0.5 - position.y); float o = uOpen, d = q.y, f = q.x * 9.0 * 6.2831853;
@@ -138,6 +138,9 @@ void main() {
   for (int i = 0; i < 4; i++) {
     vec4 h = uHit[i]; if (h.w <= 0.0) continue; vec2 g = vec2(x * uSide - h.x, y - h.y); float r = length(g), a = h.w * exp(-h.z * 2.4), w = sin(r * 5.0 - h.z * 15.0) * exp(-r * 0.7) * smoothstep(h.z * 7.0 + 0.6, h.z * 7.0, r);
     push += a * (2.6 * w - 3.2 * exp(-r * r * 2.6) * cos(h.z * 12.0)); g *= a * w * 0.22 / max(r, 0.1); x += g.x * uSide; y += g.y;
+  }
+  if (uWho.w > 0.0) {                                                             // somebody behind it: the folds part over him, lit towards the middle
+    vec2 g = vec2(x * uSide - uWho.x, (y - uWho.y) * uWho.z); float a = uWho.w * exp(-1.7 * dot(g, g)); push += a * (0.25 - 2.3 * dot(g, vec2(clamp(uWho.x, -1.0, 1.0), -0.75))); x += g.x * uSide * a * 0.55; y += max(0.0, 0.35 - y) * a * 0.35;
   }
   vCloth = vec3(q.x * 9.0, d, push); vec3 transformed = vec3(x * uSide, y, z); vAt = transformed.xy;
   #include <project_vertex>
@@ -152,6 +155,8 @@ export class Curtain {
   readonly open = new Spring(0, 30, 9.6);
   private lag = [new Spring(0, 34, 3.6), new Spring(0, 34, 3.6)];
   private hits = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 9, 0));
+  /** Somebody behind it: where, how high up, one over how tall for his width, and how hard he presses (0: nobody). */
+  readonly who = new THREE.Vector4(0, 1, 0.7, 0);
   private u: { uOpen: { value: number }; uLag: { value: number } }[] = [];
   private was = 0;
   private sweep = 0;
@@ -170,6 +175,7 @@ export class Curtain {
         uH: { value: h },
         uIn: { value: inner },
         uHit: { value: this.hits },
+        uWho: { value: this.who },
         uHem: { value: 1 },
       };
       const mesh = new THREE.Mesh(

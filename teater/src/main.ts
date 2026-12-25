@@ -8,19 +8,20 @@ import { Beat, dots, Governor, guess, Quality, STEPS, TIERS } from './gfx/qualit
 import { initShared } from './gfx/skin';
 import type { SetName } from './gfx/sets';
 import { today } from './sim/day';
-import { canDare, isBoss, setOf, twists } from './sim/director';
+import { canDare, heads, isBoss, setOf, twists } from './sim/director';
 import { bossOf } from './sim/plot';
 import { cloths, Done, earned, FeatId, mark, missions, nearest, owed, reach } from './sim/goals';
 import { isTreat } from './sim/perks';
-import type { Ev, Mode, Offer, PerkId, Shot } from './sim/types';
+import type { Ev, Mode, Offer, PerkId, Ruse, RuseKind, Shot } from './sim/types';
 import { Snapshot, World } from './sim/world';
-import { Best, face, met, read, Runs, Saved, store, tough, turn, unlock, waits, write } from './store';
+import { Best, face, life, met, read, ruse, Runs, Saved, store, tough, turn, unlock, waits, write } from './store';
 import {
   bossHint,
   clothName,
   coming,
   dareName,
   getLang,
+  newTrick,
   num,
   perkName,
   perkText,
@@ -28,16 +29,22 @@ import {
   setName,
   t,
   twistName,
+  ruseName,
+  ruseTip,
   whoName,
   whoTip,
 } from './ui/text';
+import { review } from './ui/paper';
 import { Popups } from './ui/popups';
+import { Chat } from './ui/chat';
 import { UI } from './ui/ui';
 import { DISH } from './view/food';
 import { perkIcon, PERK_COLOUR, twistIcon } from './view/icons';
-import { Peek } from './view/peek';
+import { GUESTS, Peek } from './view/peek';
+import { entrance } from './view/forestage';
 import { Theatre } from './view/theatre';
 import { Dare, Sign, Title } from './view/title';
+import { JOKES, prelude } from './view/prelude';
 import { warm } from './view/warm';
 
 /** What the phone's own app can do for the page. */
@@ -52,11 +59,15 @@ interface Host {
 }
 const host = (window as unknown as { SpennHost?: Host }).SpennHost;
 type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'fallen' | 'over';
+/** So long after one joke before the lights go up (ms) is it before there is another. */
+const REST = 3 * 3600e3;
 /** Whoever has reached this act before knows how it is done: the first acts lose no time. */
 const KNOWN = 6;
 /** A run that ends in one of the first acts was a short one, and one that gets here has been far. */
 const EARLY = 3,
   FAR = 10;
+/** When the joke of each trick is over, and it is time to say what that was. (The bush is told of when it comes in.) */
+const TOLD: Partial<Record<RuseKind, Ruse['now']>> = { swoon: 'peep', truce: 'flag', card: 'flop', bluff: 'slide' };
 interface Finger {
   x: number;
   y: number;
@@ -70,6 +81,7 @@ class Game {
   private snd = new Sound();
   private ui!: UI;
   private air = new Popups(document.getElementById('air')!);
+  private chat = new Chat();
   private title!: Title;
   private peek!: Peek;
   private signs: Sign[] = [];
@@ -110,6 +122,8 @@ class Game {
     cloth: number | null;
   } = { done: [], feats: [], cloth: null };
   private looked = 0;
+  /** Who took a bun last, and what this run has been taken in by. */ private thief: Member | 'dukke' | null = null;
+  private fooled: RuseKind[] = [];
   private aim = { on: false, pull: 0, x: 0, y: 0 };
   private ptr: { id: number; x: number; y: number; far: number; up: boolean; told: boolean } | null = null;
   private lastTap = 0;
@@ -123,7 +137,7 @@ class Game {
     setLang(this.saved.set.lang);
     document.documentElement.lang = getLang();
     UI.lamps(0);
-    document.querySelector('#boot .say')!.textContent = t('loading');
+    UI.busy();
     const canvas = document.getElementById('stage') as HTMLCanvasElement;
     try {
       this.r = new THREE.WebGLRenderer({
@@ -148,6 +162,8 @@ class Game {
     const q = new URLSearchParams(location.search).get('q') as Quality['name'] | null;
     this.gov = q ? new Governor(q, true) : pin === 'auto' ? this.auto() : new Governor(pin, true);
     initShared();
+    // In the app of its own it may make itself heard before it is touched: then there is sound from the first moment.
+    if (host) this.snd.wake();
     const tier = TIERS[this.gov.tier];
     try {
       await Promise.all([
@@ -163,9 +179,15 @@ class Game {
     setDetail(tier.light);
     this.th = new Theatre(r, tier, this.snd, this.air);
     this.title = new Title(this.th.scene);
-    this.peek = new Peek(this.th.scene, this.th.stage.curtain);
+    this.peek = new Peek(this.th.house);
+    this.peek.remark = (k) => (this.state === 'menu' ? this.chat.next(k, this.saved, new Date()) : '');
+    this.peek.onSneeze = (x) => {
+      this.title.blow(x);
+      this.th.stage.please(0.35);
+    };
     this.th.buzz = (ms) => this.buzz(ms);
     this.snd.others = () => host?.music?.() ?? false;
+    this.th.onGust = () => this.ui.gust();
     this.th.onInk = () => {
       if (!this.saved.seen.includes('wipe')) {
         this.saved.seen.push('wipe');
@@ -178,7 +200,9 @@ class Game {
         press: () => {
           this.snd.wake();
           this.snd.play('click', { gain: 0.6 });
+          this.buzz(8);
         },
+        paper: (up) => this.snd.make(up ? 'paper' : 'lay', { gain: up ? 0.5 : 0.42, gap: 120 }),
         goOn: () => this.start(true),
         anew: () => this.start(false),
         mode: (m) => this.setMode(m),
@@ -197,6 +221,7 @@ class Game {
         save: () => write(this.saved),
         report: () => this.report(),
         copy: (s) => this.copy(s),
+        reel: (what, n) => this.reel(what, n),
         told: (medal) => {
           this.snd.play(medal ? 'harp' : 'reveal', { gain: medal ? 0.9 : 0.8 });
           this.th.stage.please(0.5);
@@ -219,6 +244,7 @@ class Game {
     UI.lamps(1);
     this.listen();
     this.toMenu(true);
+    this.overture();
     this.last = performance.now();
     if (!new URLSearchParams(location.search).has('still')) requestAnimationFrame((n) => this.frame(n));
     setTimeout(() => {
@@ -335,12 +361,39 @@ class Game {
     this.title.show(true);
     this.peek.clear();
     this.peek.start();
+    this.snd.cast(GUESTS);
     this.ui.hudOn(false);
     this.ui.hint(null);
     this.drawMenu();
     this.snd.tune(true);
     this.acted = false;
     if (!first) this.later(1.0, () => this.hang(false));
+  }
+  /** The first thing one sees is not the menu, but what the lamp finds before the house is lit (see view/prelude.ts). Not every time
+   *  one looks in, and not for whoever wants it calm. */
+  private overture(): void {
+    const { saved: s, th } = this,
+      q = new URLSearchParams(location.search),
+      now = Date.now();
+    let n = s.joke.n;
+    // (`joke=1`: that one, whatever is said below. `joke` alone: as always, though the clock stands still.)
+    if (q.get('joke')) n = Number(q.get('joke'));
+    else if ((q.has('still') && !q.has('joke')) || s.set.calm || Math.abs(now - s.joke.at) < REST) return;
+    s.joke = { n: (n + 1) % JOKES, at: now };
+    write(s);
+    this.ui.menu(false);
+    this.peek.clear();
+    this.snd.tune(false);
+    th.fore.play(
+      prelude(th.house, this.title, n),
+      () => this.state === 'menu' && this.peek.start(),
+      () => {
+        if (this.state !== 'menu') return;
+        this.drawMenu();
+        this.snd.tune(true);
+        th.stage.please(0.7);
+      },
+    );
   }
   private drawMenu(): void {
     turn(this.saved, today());
@@ -393,6 +446,7 @@ class Game {
         return true;
       }
     }
+    if (s.z < 1.6) this.peek.poke(s.x, s.y);
     return false;
   }
   private splash(s: Shot, c: string): void {
@@ -435,7 +489,10 @@ class Game {
       this.wd.no = s.plays;
     }
     if (this.state === 'over') this.won = { done: [], feats: [], cloth: null };
+    this.thief = null;
+    this.fooled = [];
     this.ui.shut();
+    this.th.fore.clear();
     this.title.show(false);
     this.peek.stop();
     this.ui.menu(false);
@@ -466,6 +523,7 @@ class Game {
       bad = twists(n, this.wd.seed, this.wd.mode, this.wd.dared),
       dared = this.wd.dared && canDare(n, this.wd.mode);
     this.ui.stake(false);
+    if (boss && !this.saved.set.calm) return this.entrance(n);
     this.later(0.12, () => {
       this.ui.card(
         t('act', { n }),
@@ -491,6 +549,32 @@ class Game {
     });
     this.later(boss ? 1.8 : 0.95, () => this.play(n));
   }
+  /** A boss does not just turn up. He comes out before the curtain first, and has the lamp to himself: all of it the first
+   *  time one meets him, the end of it after that. A touch is enough to get on with it. */
+  private entrance(n: number): void {
+    const who = bossOf(n),
+      again = n > 15;
+    let told = false;
+    const name = (): void => {
+      told = true;
+      this.ui.marquee(who, t('act', { n }), whoName(who), again ? newTrick(who) : '');
+      this.snd.make('ooh', { gain: 0.4, gap: 0 });
+      this.th.stage.please(0.4);
+    };
+    this.ui.hudOn(false);
+    this.peek.clear();
+    this.snd.cast([who, ...(who === 'snorre' ? (['dukke'] as const) : [])]);
+    this.snd.make('off', { gain: 0.35 });
+    this.snd.make('roll', { gain: 0.8, delay: 0.05 });
+    this.th.fore.play(entrance(this.th.house, who, !this.saved.seen.includes(`m:${who}`), name, [t('pardon')]), () => {
+      if (!told) name();
+      this.ui.hudOn(true);
+      this.th.stage.curtain.open.to = 1;
+      this.snd.make('drape', { gain: 0.7 });
+      this.th.stage.please(0.8);
+      this.later(0.8, () => this.play(n));
+    });
+  }
   /** The unfinished runs of this kind: the ordinary ones, or those of the day. */
   private get runs(): Runs {
     return (this.wd.day ? this.saved.day : this.saved).runs;
@@ -503,7 +587,10 @@ class Game {
     this.wd.begin(n);
     this.state = 'act';
     this.ui.playing(true);
-    this.total = this.wd.act.cues.reduce((s, c) => s + c.n, 0) || 1;
+    const { cues } = this.wd.act;
+    this.total = cues.reduce((s, c) => s + heads(c), 0) || 1;
+    // (Their voices are to be there before they are. Snorre brings his dolls.)
+    this.snd.cast(cues.flatMap((c) => (c.kind === 'snorre' ? [c.kind, 'dukke'] : [c.kind])));
     this.hurt = this.wd.plate;
     this.helped = 0;
     const a = this.wd.act;
@@ -682,11 +769,17 @@ class Game {
     this.visit();
     this.reap(true);
     const near = nearest(this.saved.quests[wd.mode], wd)?.s ?? null,
-      tip = this.tip();
+      tip = this.tip(),
+      { thief } = this,
+      paper = review({
+        ...{ mode: wd.mode, day: wd.day, act: wd.act.n, hits: wd.hits, streak: wd.bestStreak, tally: { ...wd.tally } },
+        ...{ score: Math.floor(wd.score), before: old, thief, fooled: this.fooled },
+      });
     this.note(true);
     write(this.saved);
     this.ui.hint(null);
     this.ui.king(null);
+    if (!rec) this.later(1.25, () => this.snd.make('trombone', { gain: 0.55 }));
     this.later(1.7, () => {
       this.th.stage.curtain.close();
       this.snd.make('drape', { gain: 0.6 });
@@ -712,15 +805,26 @@ class Game {
         near,
         tip,
         run: wd,
+        thief: thief ? whoName(thief) : '',
+        paper,
       });
-      if (rec) {
-        this.snd.play('record', { gain: 0.9 });
-        this.th.cannons(50);
-        this.th.bits.rain(80);
-        this.th.stage.please(1);
-      }
+      if (this.saved.set.calm) this.reel('land', paper.dice);
     };
     this.later(2.7, () => (this.hang() ? this.later(2.1, show) : show()));
+  }
+  /** On the last page: the score runs up, the critic throws his die, and the house has something to say to that. */
+  private reel(what: 'count' | 'roll' | 'land', n: number): void {
+    const { snd, th } = this;
+    if (what === 'count') return snd.play('count', { gain: 0.16, rate: 0.8 + 0.7 * n, gap: 50 });
+    if (what === 'roll') return snd.make('rattle', { gain: 0.5 });
+    snd.make('dice', { gain: 0.8 });
+    if (n === 6) {
+      snd.play('record', { gain: 0.9, delay: 0.1 });
+      th.cannons(50);
+      th.bits.rain(80);
+    } else if (n === 5) snd.make('cheer', { gain: 0.5, delay: 0.12, gap: 0 });
+    else if (n <= 2) snd.make('giggles', { gain: 0.3, delay: 0.2 });
+    th.stage.please([0, 0, 0.1, 0.2, 0.4, 0.8, 1][n]!);
   }
   /** Somebody whom another way of playing might suit better is told so, once: after a few runs in a row that were over early, or one that
    *  went far. */
@@ -765,11 +869,13 @@ class Game {
       got = reach(s.quests[w.mode], w);
     for (const [m, n] of w.felled) s.off[m] = (s.off[m] ?? 0) + n;
     w.felled.clear();
+    for (const [k, n] of w.wise) s.wise[k] = (s.wise[k] ?? 0) + n;
+    w.wise.clear();
     for (const d of got) {
       this.won.done.push(d);
       this.ui.done(d);
     }
-    for (const id of earned(s.won, w, { off: s.off, days: s.day.days }, end)) this.award(id);
+    for (const id of earned(s.won, w, life(s), end)) this.award(id);
     if (!got.length) return;
     const n = missions(Object.values(s.quests)),
       had = cloths(n - got.length),
@@ -995,6 +1101,7 @@ class Game {
     if (e.isPrimary) this.forget();
     this.snd.wake();
     if (this.state === 'menu') this.snd.tune(true);
+    if (!this.paused) this.th.fore.skip();
     const f: Finger = { x: e.clientX, y: e.clientY, t: this.when(e) },
       last = [...this.fingers].pop();
     this.fingers.set(e.pointerId, f);
@@ -1260,7 +1367,7 @@ class Game {
     }
     if (this.state === 'act') {
       const left =
-        w.act.cues.reduce((s, c) => s + c.n, 0) + w.actors.filter((a) => !a.ko && !a.small && !a.doll).length;
+        w.act.cues.reduce((s, c) => s + heads(c), 0) + w.actors.filter((a) => !a.ko && !a.small && !a.doll).length;
       this.ui.act(w.act.n, 1 - left / this.total);
       this.ui.points(Math.floor(w.score));
       this.ui.streak(w.mult);
@@ -1299,6 +1406,18 @@ class Game {
     this.saved.seen.push('deep');
     this.later(0.5, () => this.state === 'act' && this.say(t('hintDeep'), 3.8, 'low'));
   }
+  /** Once for each of their tricks: what that was, and how to see through it. (Whoever is being introduced comes first.) */
+  private trick(k: RuseKind, wait: number, tries = 5): void {
+    const { seen } = this.saved;
+    if (seen.includes(ruse(k))) return;
+    this.later(wait, () => {
+      if (this.state !== 'act' || this.wd.show > 0 || seen.includes(ruse(k))) return;
+      if (this.ui.talks) return tries > 0 ? this.trick(k, 1.1, tries - 1) : undefined;
+      seen.push(ruse(k));
+      this.saved.news.push(ruse(k));
+      this.ui.trick(ruseName(k), ruseTip(k), k === 'truce');
+    });
+  }
   private event(e: Ev): void {
     this.th.handle(e, this.wd);
     switch (e.t) {
@@ -1314,6 +1433,7 @@ class Game {
       case 'enter': {
         const a = this.wd.find(e.id);
         if (!a) break;
+        if (a.ruse?.kind === 'screen') this.trick('screen', 1.2);
         if (!e.first || a.boss) {
           if (e.first) this.meets(a.kind as Member);
           break;
@@ -1331,6 +1451,19 @@ class Game {
         // What to do about it is said until it has been done. (In showtime, and when there is a boss, that is what it is about.)
         if (this.wd.act.n > 1 && this.wd.show <= 0 && !this.wd.actors.some((o) => o.boss) && !this.saved.off[m])
           this.ui.fresh(whoName(m), whoTip(m));
+        break;
+      }
+      case 'ruse':
+        if (TOLD[e.kind] === e.now) this.trick(e.kind, 0.45);
+        // For the papers.
+        if (e.now === 'grab' || e.now === 'shame' || (e.now === 'torn' && this.wd.shots.length))
+          this.fooled.push(e.kind);
+        break;
+      case 'grab':
+      case 'stolen':
+      case 'scorch': {
+        const a = this.wd.find(e.id);
+        if (a) this.thief = a.tower ? 'tower' : (a.kind as Member | 'dukke');
         break;
       }
       case 'score':

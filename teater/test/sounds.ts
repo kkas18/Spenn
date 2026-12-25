@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import index from '../src/audio/made.json';
-import { LOOPS, MADE } from '../src/audio/made';
+import { LOOPS, MADE, SILLY } from '../src/audio/made';
 import * as S from '../src/audio/synth';
 /** Every made sound: finite, not too loud, silent at both ends, and lying in the files as it is made now (else: run
  *  tools/sounds.mjs). With a folder as argument it writes them as wav too. */
@@ -10,8 +10,9 @@ let bad = 0,
   secs = 0;
 const t0 = performance.now(),
   loud: [string, number][] = [],
+  ALL = [...MADE, ...SILLY],
   kept = new Map(Object.values(index).flatMap((f) => Object.entries(f as Record<string, number[]>)));
-for (const [n, make] of MADE) {
+for (const [n, make] of ALL) {
   const a = make();
   let p = 0,
     e = 0,
@@ -59,9 +60,9 @@ for (const [n, make] of MADE) {
     writeFileSync(`${dir}/${n.replace(':', '_')}.wav`, b);
   }
 }
-if (kept.size !== MADE.length) {
+if (kept.size !== ALL.length) {
   bad++;
-  console.log(`${kept.size} sounds in the files, and ${MADE.length} made`);
+  console.log(`${kept.size} sounds in the files, and ${ALL.length} made`);
 }
 // Everybody is to be heard equally well: the king no less than the smallest one.
 const ls = loud.map((q) => q[1]),
@@ -78,6 +79,6 @@ if (db > 3) {
   );
 } else console.log(`voices within ${db.toFixed(1)} dB`);
 console.log(
-  `${MADE.length} sounds, ${secs.toFixed(1)} s of them made in ${(performance.now() - t0).toFixed(0)} ms, ${bad} bad`,
+  `${ALL.length} sounds, ${secs.toFixed(1)} s of them made in ${(performance.now() - t0).toFixed(0)} ms, ${bad} bad`,
 );
 if (bad) process.exit(1);

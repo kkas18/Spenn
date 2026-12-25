@@ -4,6 +4,35 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v11.0 – Lurere fiender, og mye mer å le av
+
+- **Fem knep.** Monstrene har begynt å jukse, ett nytt knep om gangen fra akt 1 til 8, og alltid med noe som
+  avslører dem:
+  - *Dødsscenen:* han dør så vakkert han kan, med en blomst på magen, og kryper mot bollene når du ser bort.
+  - *Busken som går:* den sniker seg bare når du ikke sikter på den, og kan ikke la være å nyse.
+  - *Hvitt flagg:* den mener det. La den klatre hjem, så klapper salen. Skyter du, buer den.
+  - *Pappfiguren:* flat, stiv og helt uinteressert i boller. Abra setter igjen en av seg selv.
+  - *Falskt flagg:* det er ikke et flagg. Det er en truse.
+- **Knepboka** på baksiden av medaljene viser knepene du har gjennomskuet. Nytt oppdrag og en ny medalje hører til.
+- **Mye mer tull mens de venter på tur:** de nyser, hikker, gjesper, rekker tunge, danser, småprater, og gjemmer
+  seg ved å holde seg for øynene.
+- **172 nye lyder**, alle laget for spillet: latter, prat, hikk og nys i hver sin stemme, promper, kazoo,
+  gresshopper, trombone når bollene er borte. Alle lydene fra før er der fortsatt, uendret.
+- **Avisa kommer etter hver runde.** «Bolleposten» anmelder kvelden din med overskrift og terningkast, etter det
+  som faktisk skjedde: lurt av en busk, skarp som en ostehøvel, eller tomt fat.
+- **Resultatsiden** sier hvem som tok den siste bollen, teller opp poengene og lar terningen rulle.
+- **Sjefene kommer ut foran teppet.** Salen blir mørk, en lyskaster finner dem, og navnet dundrer ned bokstav for
+  bokstav. Kong Rap raper sitt eget navn av plakaten, Snorre heiser sitt i tråder, og Lusken må man lete etter.
+  Ett trykk hopper over. Andre gang du møter dem er det kort.
+- **Noe går galt før forestillingen.** Når du åpner spillet, får du én av tre korte vitser foran teppet: tyven som
+  får skiltet i hodet, bokstaven som mangler, og Klumpen med munnen full. De kan hoppes over, og de kommer ikke igjen
+  før det har gått noen timer.
+- **Liv i menyen.** De som titter fram, har noe å si, også om klokka, årstiden og rekorden din. Noen går bak teppet
+  og nyser. Mens spillet er på pause, titter en av dem over kanten av siden.
+- **Små ting som hører med:** sidene høres ut som papir, alle knapper gir etter når du trykker, og ventesiden
+  forteller hva de driver med der inne.
+- **Rettet:** det ene tauet til Kong Rap ble hengende igjen på scenen når du gikk til menyen midt i akten hans.
+
 ## v10.1 – Skarpt bilde
 
 - **Spillet tegnes med skjermens egne piksler.** Før ble bildet tegnet i 450–900 piksler og blåst opp. Nå

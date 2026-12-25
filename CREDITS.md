@@ -64,5 +64,5 @@ Gluten (Etcetera Type Co.) and Nunito (Vernon Adams et al.), from google/fonts, 
 - Engine: three.js (threejs.org), MIT licence. Bundled with esbuild (MIT).
 - Figures, scenery, icon and the monsters' voices are made for this game: figures
   written as shapes in `teater/art/` and built in Blender, scenery and the way
-  everything is drawn in `teater/src/gfx/`, voices made by
-  `teater/src/audio/synth.ts`.
+  everything is drawn in `teater/src/gfx/`, voices and all the silly sounds made
+  by `teater/src/audio/synth.ts` and `silly.ts` (arithmetic, no recordings).

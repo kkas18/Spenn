@@ -34,7 +34,9 @@ export type Phase =
   | 'shade' // when he has put the lamps out: nothing but a shadow, and food goes through it
   | 'bare' // the light has burst it, and there he hangs, paddling with his ears
   | 'stroll' // over the floor from the wings, with a stop here and there (floor.ts)
-  | 'shoulders'; // on top of somebody who does
+  | 'shoulders' // on top of somebody who does
+  | 'creep' // over the floor too, but behind a painted bush, and only when nobody looks (tricks.ts)
+  | 'swoon'; // dead, for as long as anybody looks (tricks.ts)
 
 export type Gag =
   | 'wave'
@@ -60,7 +62,46 @@ export type Gag =
   | 'crank'
   | 'boo' // the box is about to open; here he is
   | 'breath'
-  | 'sing'; // and the diva takes a deep breath, and lets go
+  | 'sing' // and the diva takes a deep breath, and lets go
+  | 'ham' // dies for the gallery
+  | 'flag' // surrenders, or so it says
+  | 'sniff'
+  | 'sneeze' // something tickles its nose; and there it comes
+  | 'strain'
+  | 'toot' // has had too many beans
+  | 'hic'
+  | 'yawn'
+  | 'jig'
+  | 'hide'; // has the hiccups; cannot keep its eyes open; dances; is not there, for it has its hands before its eyes
+
+/** What some of them are up to, and nobody is meant to see through (tricks.ts): which trick, which part of it, for how long
+ *  now and how long all in all, for how long somebody has looked, and whether it has been found out. */
+export const RUSE_KINDS = ['swoon', 'screen', 'truce', 'card', 'bluff'] as const;
+export type RuseKind = (typeof RUSE_KINDS)[number];
+export interface Ruse {
+  kind: RuseKind;
+  now:
+    | 'wait' // nobody knows yet
+    | 'walk'
+    | 'still'
+    | 'sneeze'
+    | 'burst'
+    | 'caught' // sneaks, is a bush, cannot be one any longer, stands there and has nothing to hide behind
+    | 'act'
+    | 'drop'
+    | 'dead'
+    | 'peep' // is hit, goes down, is dead, has a look
+    | 'flag'
+    | 'climb'
+    | 'slide' // waves; goes home; has been joking
+    | 'torn'
+    | 'flop'; // was cardboard all the time
+  t: number;
+  T: number;
+  eyed: number;
+  out: boolean;
+  /** How wide and high it is when it stands, and how far up its middle is then. */ body: [number, number, number];
+}
 
 /** What a boss is up to (bosses.ts): which part of its number, how long it has been at it and is to be, how many hits it
  *  still takes to stop it, which number it is in the row, where it set off, and whether the moment that counts is over. */
@@ -207,6 +248,7 @@ export interface Actor {
   tower?: number;
   under?: number;
   /** Bosses only. */ plot?: Plot;
+  /** Those with something up their sleeve. */ ruse?: Ruse;
   /** Dolls only: of wood, so only their threads can be hit to any purpose. */ doll?: Doll;
 }
 
@@ -302,7 +344,10 @@ export type Label =
   | 'lit'
   | 'tower'
   | 'note'
-  | 'knock';
+  | 'knock'
+  | 'bluff'
+  | 'spared'
+  | 'shame';
 
 export type Ev =
   | { t: 'act'; n: number }
@@ -320,7 +365,15 @@ export type Ev =
       ko: boolean;
       power: number;
     }
-  | { t: 'block'; id: number; food: Food; x: number; y: number; z: number; by: 'pan' | 'umbrella' | 'box' }
+  | {
+      t: 'block';
+      id: number;
+      food: Food;
+      x: number;
+      y: number;
+      z: number;
+      by: 'pan' | 'umbrella' | 'box' | 'screen' | 'card';
+    }
   | { t: 'splat'; food: Food; x: number; y: number; z: number; on: 'back' | 'floor' | 'curtain' }
   | { t: 'boom'; food: Food; x: number; y: number; z: number; r: number }
   | { t: 'cut'; ids: number[]; food: Food; x: number; y: number; z: number } // a rope torn off above somebody's hands
@@ -373,6 +426,7 @@ export type Ev =
   | { t: 'peek'; id: number }
   | { t: 'laugh'; id: number }
   | { t: 'gag'; id: number; gag: Gag }
+  | { t: 'ruse'; id: number; kind: RuseKind; now: Ruse['now'] | 'grab' | 'shame' } // the next part of a trick (and: it got there with it; that was not nice)
   | { t: 'gold' } // so many hits in a row: a golden tomato is on its way
   | { t: 'show'; on: true }
   | { t: 'show'; on: false; n: number; score: number } // so many were sent off, for so many points

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CREATURES } from '../actors/models';
 import { drop } from '../gfx/keep';
 import { motes } from '../gfx/sets';
+import { scheme } from '../sim/tricks';
 import type { Offer } from '../sim/types';
 import { World } from '../sim/world';
 import { ActorView } from './actor';
@@ -26,6 +27,14 @@ export async function warm(th: Theatre): Promise<void> {
   for (const [i, k] of CREATURES.entries()) {
     const a = make.make(k, (i % 5) - 2);
     a.y = 3 + (i % 4);
+    a.phase = 'fall';
+    views.push(new ActorView(a, g, 'natt', 0));
+  }
+  // … and what they have up their sleeves: one cut out of cardboard, one behind a bush, one with a flag.
+  for (const k of ['card', 'screen', 'truce'] as const) {
+    const a = make.make('lodden', 0);
+    scheme(a, k);
+    a.y = 3;
     a.phase = 'fall';
     views.push(new ActorView(a, g, 'natt', 0));
   }

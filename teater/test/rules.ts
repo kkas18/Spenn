@@ -762,7 +762,7 @@ it('what the sight shows is what happens', () => {
     met = 0,
     ropes = 0,
     cut = 0;
-  for (let s = 1; s <= 24; s++)
+  for (let s = 1; s <= 48; s++)
     for (const n of [4, 7, 9]) {
       const w = new World(s * 17),
         d = new Dice(s * 3 + n),
@@ -821,6 +821,19 @@ it('what the sight shows is what happens', () => {
   is(fall > 150 && pc(fell, fall) >= 80, 'falls');
   is(into > 25 && pc(met, into) >= 75, 'into that one');
   is(ropes > 50 && pc(cut, ropes) >= 88, 'ropes');
+});
+it('whoever comes down under an umbrella sails in, and does not jump to where he is to be', () => {
+  for (let s = 1; s <= 30; s++) {
+    const w = new World(s * 13);
+    w.begin(1);
+    w.actors.length = 0;
+    (w as unknown as Inside).enter('dusk', s % 2 ? 1 : -0.6);
+    const a = w.actors[0]!;
+    for (let t = 0; t < 1; t += STEP) {
+      w.update(STEP);
+      is(Math.abs(a.vx) < 2, `he goes sideways at ${a.vx.toFixed(1)} m/s`);
+    }
+  }
 });
 it('a rope shot off: everybody on it comes down, however tough, and looks at the end of it on the way', () => {
   const { w } = stage([]);

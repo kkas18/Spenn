@@ -3,7 +3,7 @@ import { CAST, Member } from '../actors/cast';
 import type { Creature } from '../actors/models';
 import { boss as chief, bossOf, isBoss } from './bosses';
 import { LANES, ROWS } from './place';
-import type { Mode, Twist } from './types';
+import type { Mode, RuseKind, Twist } from './types';
 export { bossOf, isBoss };
 
 /** Who comes on, when and where: `gap` is the wait after the one before, `row`
@@ -17,7 +17,10 @@ export interface Cue {
   row: number;
   peek: boolean;
   /** Three of them on each other's shoulders, over the floor. */ tower?: boolean;
+  /** What it has up its sleeve (tricks.ts). */ ruse?: RuseKind;
 }
+/** How many monsters it is. (Of cardboard: none.) */
+export const heads = (c: Cue): number => (c.ruse === 'card' ? 0 : c.n);
 export interface Act {
   n: number;
   cues: Cue[];
@@ -125,6 +128,68 @@ const FIRST: Record<number, [Creature, number, number, number, number?][]> = {
     ['prikk', 0.6, 1, 3],
   ],
 };
+/** The first tricks, each in its own act: which of those above has it up its sleeve. The very last one of the very first act dies on the
+ *  stage, and does not. */
+const FIRST_RUSE: Record<number, [number, RuseKind]> = {
+  1: [5, 'swoon'],
+  2: [4, 'screen'],
+  3: [8, 'swoon'],
+  4: [6, 'truce'],
+};
+/** And later on: from which act, how often next to each other, and who can do it. (The first two times one meets the flag it is meant.) */
+export const RUSES: Record<RuseKind, { from: number; often: number; by: readonly Creature[] }> = {
+  swoon: { from: 1, often: 1.1, by: ['lodden', 'slenga', 'klump'] },
+  screen: { from: 2, often: 1.3, by: ['lodden', 'klump', 'gele'] },
+  truce: { from: 4, often: 0.8, by: ['lodden', 'gele', 'klump'] },
+  card: { from: 6, often: 1.1, by: ['lodden', 'klump', 'gele', 'slenga'] },
+  bluff: { from: 8, often: 1, by: ['lodden', 'slenga', 'klump'] },
+};
+/** So many tricks there are in an act: one from act six on, and one more at each of these. */
+const MORE_RUSES = [8, 12, 17];
+/** Gives some of those in an act something up their sleeves, and puts in one or two of cardboard. */
+function plotting(n: number, cues: Cue[], d: Dice, easy: boolean): void {
+  const kinds = (Object.keys(RUSES) as RuseKind[]).filter((k) => RUSES[k].from <= n);
+  let left = 1 + MORE_RUSES.filter((k) => n >= k).length;
+  if (easy) left = Math.min(left, 2);
+  // What is new comes first, and surely.
+  const fresh = kinds.find((k) => RUSES[k].from === n);
+  for (let was: RuseKind | null = null; left > 0; left--) {
+    let k: RuseKind = fresh && !was ? fresh : kinds[0]!;
+    if (!fresh || was) {
+      const l = kinds.filter((q) => q !== was);
+      let r = d.f(l.reduce((s, q) => s + RUSES[q].often, 0));
+      k = l.find((q) => (r -= RUSES[q].often) < 0) ?? l[0]!;
+    }
+    was = k;
+    // Not the first of the evening, for that one has the stage to itself; and one of cardboard is never the last, for there
+    // should be somebody to laugh at whoever falls for it.
+    const by = RUSES[k].by,
+      from = k === 'card' ? 2 : 1,
+      l = cues.flatMap((c, i) =>
+        i >= from && c.n === 1 && !c.peek && !c.tower && !c.ruse && by.includes(c.kind) ? [i] : [],
+      );
+    if (!l.length) continue;
+    const at = d.pick(l),
+      c = cues[at]!;
+    if (k === 'card') {
+      const lane = d.i(5);
+      cues.splice(at, 0, {
+        ...c,
+        kind: d.pick(by),
+        gap: c.gap * 0.6,
+        x: LANES[lane]! * ROWS[c.row]!.wide,
+        ruse: 'card',
+      });
+    } else {
+      c.ruse = k;
+      // (Whoever wants to die for the gallery has to be seen from there.)
+      if (k === 'swoon' && c.row > 1) {
+        c.x *= ROWS[1]!.wide / ROWS[c.row]!.wide;
+        c.row = 1;
+      }
+    }
+  }
+}
 /** How dear each one is when an act is put together. */
 const COST: Partial<Record<Creature, number>> = {
   lodden: 1,
@@ -198,7 +263,11 @@ export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = 
   };
   if (FIRST[n])
     return act(
-      FIRST[n]!.map(([k, g, l, r, m]) => cue(k, g * (brisk || hard ? BRISK : 1.2), l, r, m)),
+      FIRST[n]!.map(([k, g, l, r, m], i) => {
+        const [at, ruse] = FIRST_RUSE[n]!,
+          c = cue(k, g * (brisk || hard ? BRISK : 1.2), l, i === at ? Math.min(r, 1) : r, m);
+        return i === at ? { ...c, ruse } : c;
+      }),
       false,
       n >= 2,
     );
@@ -264,5 +333,7 @@ export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = 
     if (fresh && at > 1 && !cues.slice(1).some((c) => c.kind === fresh))
       cues.splice(at, 0, cue(fresh, cues[at]!.gap, d.pick([1, 3]), row(fresh)));
   }
-  return act(cues, false, d.chance(0.6));
+  const pinata = d.chance(0.6);
+  plotting(n, cues, new Dice(d.i(1e9)), easy);
+  return act(cues, false, pinata);
 }
