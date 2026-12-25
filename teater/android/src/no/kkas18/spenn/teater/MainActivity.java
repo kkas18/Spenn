@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.media.AudioManager;
@@ -69,6 +70,8 @@ public class MainActivity extends Activity {
     private volatile String gone = "";
     /** Wants to hear of "back" (from Android 13 the phone has to be told so beforehand). */
     private Object back;
+    /** How the phone was set the last time we heard of it. */
+    private Configuration was;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -85,7 +88,16 @@ public class MainActivity extends Activity {
         p.preferredRefreshRate = 60f;
         getWindow().setAttributes(p);
         listen();
+        was = new Configuration(getResources().getConfiguration());
         open();
+    }
+
+    /** The phone was turned, got a new wallpaper, another language … Nothing here depends on it: the page sees for itself how large it is. */
+    @Override
+    public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        Log.i(TAG, "goes on, though the phone has changed: 0x" + Integer.toHexString(was.diff(now))); // test/phone.sh changes it in an act, and reads this
+        was = new Configuration(now);
     }
 
     private void listen() {
@@ -183,7 +195,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        // Nothing the phone changes on the way (AndroidManifest.xml: configChanges) is to cost anybody the act. test/phone.sh reads this.
+        // It should not happen (AndroidManifest.xml: configChanges): the page has to be opened anew, and the act begins again. test/phone.sh reads this.
         if (isChangingConfigurations()) Log.w(TAG, "the window is made anew, 0x" + Integer.toHexString(getChangingConfigurations()));
         if (web != null) web.destroy();
         super.onDestroy();

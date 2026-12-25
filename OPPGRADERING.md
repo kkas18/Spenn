@@ -1557,3 +1557,56 @@ en kant bruker på å gå fra lyst til mørkt, og lavt er skarpt:
 | Bokstaver og spretterten der | 3,0 og 2,6 punkter | 2,1 og 1,7 |
 | Tegnet i, på de beste telefonene | 1030 × 2287, blåst opp | 1082 × 2402 |
 | Bokstaver og spretterten der | 2,3 og 2,1 punkter | 2,0 og 1,7 |
+
+### Lydene
+
+Alle 424 er regnet ut av koden, og en test måler hver av dem: at den er sterk nok, men ikke for sterk, at den er
+stille i begge ender så det ikke smeller, og at filene er det koden lager. Monstrene er like lette å høre alle
+sammen, innenfor 1,7 dB. Med alt på en gang i sju akter, showtime medregnet, ble lyden aldri klippet. Ingen har
+**hørt** på dem: de er målt og sett på som bilder.
+
+Bare stemmene til dem som er på scenen, holdes klare. Det tar 23 MB minne, mot 20 før, og opptil 9 til under en akt.
+
+### Ytelse
+
+Det prosessoren bruker på ett bilde på middels grafikk, over et minutt spill i hver akt, begge utgavene annenhver
+gang på samme maskin:
+
+| Akt | v10.1 | v11.0 | Figurer på scenen |
+|---|---|---|---|
+| 3 | 1,85 ms | 1,40 ms | 8,2 → 5,0 |
+| 12 | 2,82 ms | 2,99 ms | 16,1 → 17,6 |
+| 17 | 2,79 ms | 3,10 ms | 18,6 → 19,3 |
+
+(Maskinen var omtrent halvparten så rask som da «Trinn 12» ble målt, så tallene kan ikke sammenlignes med dem der.)
+
+| Der siden og spillet deler ett simulert skjermkort | v10.1 | v11.0 |
+|---|---|---|
+| Fra spillet åpnes til man kan spille | 3,9 s | 3,8 s |
+| Bilder i sekundet i menyen | 2,6 | 2,3 |
+| Bilder i sekundet i akt 3 | 2,4 | 2,3 |
+
+### Tester
+
+62 regeltester, 21 for knepene, 21 for oppdrag og medaljer, 16 for monstrene fra akt 15 og ut, 8 for fysikken, 12 for
+tempoet i tegningen, 12 for tekst og lagring, 5 for feilloggen, 5 for butikksiden, 424 lyder og 531 sjekker i
+nettleser. Appen prøves på to simulerte telefoner, med Android 14 og 16.
+
+Feil som ble funnet på veien:
+
+- **Øynene på ventesiden gjorde ventetiden lengre.** De beveget seg hele tiden, så telefonen tegnet hele tiden,
+  og oppstarten på de simulerte telefonene gikk fra omtrent 15 til 80 sekunder. Nå hopper de fra blikk til blikk,
+  og ventetiden er 16–20 sekunder. Testen på telefon gir feil hvis den blir over 60.
+- **Et nytt bakgrunnsbilde kostet en akt.** Android henter fargene sine fra bakgrunnsbildet og sier fra til alle
+  apper. De som ikke har sagt at de tåler det, blir lukket og åpnet på nytt. Nå sier appen at den tåler alt telefonen
+  kan endre på, og testen bytter utseende på telefonen midt i en akt.
+- **Et trykk som hoppet over åpningsvitsen, startet også spillet,** og i «Lett» kastet det mat på sjefen.
+- **Knepene gjorde spillet en akt lettere,** for ingen kom på scenen mens en av dem lå der og spilte død.
+- **Det ene tauet til Kong Rap** ble hengende igjen når man gikk til menyen midt i akten hans.
+
+### Gjenstår
+
+- Spillet er **ikke prøvd på en fysisk telefon**, og ingen har hørt lydene. Rapporten under «Er det noe som ikke
+  virker?» i innstillingene viser hvor jevnt det har gått, så den som prøver, kan sende tallene.
+- **Google Play:** utviklerkonto, tolv testere i to uker og skjemaene er det bare eieren som kan ordne. Alt annet
+  ligger klart, med [en veiledning steg for steg](teater/store/README.md).

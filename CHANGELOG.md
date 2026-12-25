@@ -32,6 +32,9 @@ og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 st
 - **Små ting som hører med:** sidene høres ut som papir, alle knapper gir etter når du trykker, og ventesiden
   forteller hva de driver med der inne.
 - **Rettet:** det ene tauet til Kong Rap ble hengende igjen på scenen når du gikk til menyen midt i akten hans.
+- **Rettet (Android):** akten går ikke lenger tapt når telefonen bytter farger, for eksempel etter et nytt
+  bakgrunnsbilde.
+- **Bildene til butikken** er tatt på nytt, med et eget om knepene.
 
 ## v10.1 – Skarpt bilde
 

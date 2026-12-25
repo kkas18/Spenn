@@ -24,7 +24,8 @@ const CAST = 'lodden prikk klump gele flaks dusk blekk slenga abra pysen eskil a
   ),
   BIG = 760;
 /** The eight pictures: what stands above, what is behind it (one of the curtains), who looks on (from the left, and how tall), and
- *  the moment: an act, its dice, and how many seconds somebody has played it. */
+ *  the moment: an act, its dice, and how many seconds somebody has played it. Or a scene put together for the picture: who comes on,
+ *  with which trick, and when the first of them is hit. */
 const SHOTS = [
   {
     says: { no: 'Dra, sikt|og slipp!', en: 'Pull, aim,|let go!' },
@@ -37,14 +38,22 @@ const SHOTS = [
     who: [['prikk', -60, 330]],
   },
   {
-    says: { no: 'Velt den ene|med den andre', en: 'Topple one|with another' },
-    cloth: 4,
-    act: 7,
-    seed: 28,
-    at: 9.75,
-    score: 14380,
+    says: { no: 'De jukser!', en: 'They cheat!' },
+    cloth: 1,
+    act: 9,
+    seed: 2,
+    at: 4.75,
+    score: 24380,
     perks: { cherry: 1 },
-    who: [['pysen', 760, 340]],
+    scene: [
+      { kind: 'klump', x: -1.2, ruse: 'swoon' },
+      { kind: 'slenga', x: 0.7, ruse: 'bluff', gap: 0.3 },
+      { kind: 'lodden', x: 1.2, ruse: 'screen', gap: 0.6 },
+      { kind: 'gele', x: -0.3, ruse: 'card', gap: 0.2 },
+      { kind: 'dusk', x: 0.9, row: 2, gap: 0.9 },
+    ],
+    hit: 1,
+    who: [['lusken', -60, 380]],
   },
   {
     says: { no: 'Slå Kong Rap', en: 'Beat King Burp' },
@@ -57,14 +66,14 @@ const SHOTS = [
     who: [],
   },
   {
-    says: { no: 'Og så går|lyset …', en: 'And then the|lights go out …' },
-    cloth: 1,
-    act: 8,
-    seed: 5,
-    at: 12,
-    score: 19640,
+    says: { no: 'Velt den ene|med den andre', en: 'Topple one|with another' },
+    cloth: 4,
+    act: 7,
+    seed: 8,
+    at: 15,
+    score: 14380,
     perks: { cherry: 1 },
-    who: [['lusken', -50, 400]],
+    who: [['pysen', 760, 340]],
   },
   {
     says: { no: 'Showtime!', en: 'Showtime!' },
@@ -74,7 +83,7 @@ const SHOTS = [
     at: 18.75,
     score: 48210,
     perks: { cherry: 2 },
-    who: [['aria', 770, 420]],
+    who: [['aria', 735, 420]],
   },
   {
     says: { no: 'Velg din|neste rett', en: 'Choose your|next dish' },
@@ -107,6 +116,7 @@ const KINDS = [...CAST, 'dukke'],
       ...['vanlig', 'lett', 'vrien', 'bun', 'wipe', 'deep', 'dry', 'gold', 'dark', 'storm', 'moon'],
       ...KINDS,
       ...KINDS.map((k) => `m:${k}`),
+      ...['swoon', 'screen', 'truce', 'card', 'bluff'].map((k) => `r:${k}`),
     ],
     off: Object.fromEntries(KINDS.map((k) => [k, 9])),
     plays: 40,
@@ -164,6 +174,24 @@ const cloths = async () => {
   }
   await g.close();
 };
+/** Somebody shoots straight at the first who came on. */
+const shoot = () => {
+  const G = window.game,
+    w = G.probe.wd,
+    h = 1 / 60,
+    a = w.actors[0],
+    { x, y, z } = w.eye,
+    k = z / (z - a.z);
+  w.reload = 0;
+  for (let i = 0; i < 12; i++) {
+    w.aim = { on: true, x: x + (a.x + a.vx * 0.3 - x) * k, y: Math.max(0.5, y + (a.y - y) * k) };
+    G.aim = { ...w.aim, pull: i / 12 };
+    G.pass(h, h);
+    window.__tick(h);
+  }
+  w.release();
+  G.aim.on = w.aim.on = false;
+};
 // ---- a moment of the game
 const moment = async (lang, n, s) => {
   const g = await lab({ w: 360, h: 640, dpr: 3, q: 'high', save: save(lang), date: '2026-12-26T18:00:00' });
@@ -184,6 +212,16 @@ const moment = async (lang, n, s) => {
         for (const a of w.actors) a.gone = true;
       });
       await g.pass(6.2);
+    } else if (s.scene) {
+      await g.run((l) => {
+        const w = window.game.probe.wd;
+        w.act.cues = l.map((c) => ({ gap: 0, n: 1, row: 1, peek: false, ...c }));
+        w.act.twist = [];
+      }, s.scene);
+      for (let t = 0; t < s.at; t += 0.25) {
+        if (t === s.hit) await g.run(shoot);
+        await g.pass(0.25, 60);
+      }
     } else for (let t = 0; t < s.at; t += 0.25) await g.play(0.25);
   } else {
     await g.pass(3);

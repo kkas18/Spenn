@@ -34,6 +34,7 @@ page() { grep "/Spenn " "$OUT/logcat.txt"; }
 opened() { page | grep -c " opens the page"; }
 ready() { page | awk '/ opens the page/ { n++; r = 0 } / ready/ { r = n } END { exit !r }'; }  # the page that was opened last has got ready
 await() { for i in $(seq 1 100); do ready && break; [ $((i % 10)) = 0 ] && { there || gone "while the page was loading"; }; sleep 2; done; ready; }
+changes() { page | grep -cE "though the phone has changed: 0x[89a-f][0-9a-f]{7}"; }  # how often its looks were changed under us
 playing() { page | grep -E "stays lit|may go dark" | tail -1 | grep -q "stays lit"; }  # the screen stays lit during an act, and only then
 
 date > "$OUT/began"
@@ -53,7 +54,7 @@ else
   mute && gone "when its browser engine was to start (200 s without a line from it)"
   say FAIL "the page never got ready"; why
 fi
-# (The phone finds its network and its language while the page is loading: that is no reason to fetch it once more.)
+# (The phone finds its network, its language and its colours while the page is loading: that is no reason to fetch it once more.)
 [ "$(opened)" -le 1 ] || { say FAIL "the page was opened $(opened) times by itself"; page | grep -E "made anew|closed by the phone"; }
 read -r W H < <(a shell wm size | tail -1 | sed 's/.*: //; s/x/ /'); [ -n "${H:-}" ] || gone "when asked for its size"
 # The first time there is a joke before the lights go up. A touch is enough to get on with it, and does not start anything.
@@ -75,6 +76,15 @@ sleep 24; snap 2_act
 for i in 1 2 3; do a shell input swipe $((W / 2)) $((H * 60 / 100)) $((W * (40 + i * 5) / 100)) $((H * 84 / 100)) 500; sleep 4; done; snap 3_play
 there || gone "while playing"
 [ "$(front)" -ge 1 ] && say ok "still in front" || say FAIL "not in front any more"
+# People change their wallpaper, and the phone takes its colours from it: every app is told, and those that do not say that they can take it
+# are closed and opened anew. The same happens when the phone's own letters are changed, and that can be done from here.
+looks=$(a shell cmd overlay list android | tr -d '\r' | sed -n 's/^\[ \] //p' | grep -E "theme\.font|display\.cutout" | sort -r | head -1); was=$(opened); heard=1
+for how in enable disable; do
+  n=$(changes); a shell cmd overlay $how "$looks"; for i in $(seq 1 15); do [ "$(changes)" -gt "$n" ] && break; sleep 2; done
+  [ "$(changes)" -gt "$n" ] || { heard=; say FAIL "the app never heard that the phone changed its looks ($how $looks)"; a shell cmd overlay list android; page | tail -4; }
+done
+if [ "$(opened)" != "$was" ] || ! playing; then say FAIL "the act was lost when the phone changed its looks ($looks)"
+elif [ -n "$heard" ]; then say ok "goes on when the phone changes its looks ($looks)"; fi
 a shell input keyevent 4; sleep 6; snap 4_pause; [ "$(front)" -ge 1 ] && say ok "back does not close the app" || say FAIL "back closed the app in the middle of an act"
 playing && say FAIL "back did not pause" || say ok "back pauses"
 a shell input keyevent 3; sleep 3; a shell am start -n "$APP/.MainActivity" > /dev/null; sleep 5; snap 5_again; [ "$(front)" -ge 1 ] && say ok "comes back after the home button" || say FAIL "did not come back"

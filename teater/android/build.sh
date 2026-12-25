@@ -12,7 +12,7 @@ OUT=$(realpath -m "${1:-../build/spenn-teater.apk}"); AAB=${2:+$(realpath -m "$2
 NAME=$(node -p "require('../package.json').version")
 MIN=24; TARGET=36
 SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:?no Android SDK}}
-TOOLS=$(ls -d "$SDK"/build-tools/3[5-9]* | sort -V | tail -1); JAR=$(ls -d "$SDK"/platforms/android-$TARGET*/android.jar | sort -V | head -1)
+TOOLS=$(ls -d "$SDK"/build-tools/3[6-9]* | sort -V | tail -1); JAR=$(ls -d "$SDK"/platforms/android-$TARGET*/android.jar | sort -V | head -1)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 test -s ../dist/main.js || { echo "Build the page first: npm run build"; exit 1; }
 mkdir -p "$T/assets" "$T/classes" "$(dirname "$OUT")"; cp -r ../dist "$T/assets/www"
