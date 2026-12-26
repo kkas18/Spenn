@@ -33,6 +33,7 @@ import {
 } from '../src/sim/goals';
 import { Dice } from '../src/core/math';
 import { noPerks, PERK_IDS, PERKS } from '../src/sim/perks';
+import { GIGS, WON } from '../src/sim/tour';
 import { Mode, MODES, PerkId, RUSE_KINDS } from '../src/sim/types';
 import { CAST, ENSEMBLE, TROUPE } from '../src/actors/cast';
 import type { Creature } from '../src/actors/models';
@@ -230,7 +231,7 @@ it('missions and medals never change how the run goes', () => {
             w,
             e.some((x) => x.t === 'over'),
           );
-          earned(won, w, { off: {}, wise: {}, days: 0 }, false);
+          earned(won, w, { off: {}, wise: {}, days: 0, tour: [] }, false);
           nearest(q, w);
         });
       same([with_.w.score, with_.act, with_.acts], [plain.w.score, plain.act, plain.acts], `seed ${s} ${m}`);
@@ -459,7 +460,7 @@ it('curtains: one from the start, and each new one takes more', () => {
 // ------------------------------------------------------------ the medals
 
 it('each medal is won by just what it says, and by no less', () => {
-  const life: Life = { off: {}, wise: {}, days: 0 },
+  const life: Life = { off: {}, wise: {}, days: 0, tour: [] },
     get = (f: (w: World) => void, end = false, l = life, m: Mode = 'vanlig'): FeatId[] => {
       const w = new World(1, m);
       w.act.n = 1;
@@ -568,31 +569,54 @@ it('each medal is won by just what it says, and by no less', () => {
     'chef',
   );
   same(
-    get(() => {}, false, { off: all, wise: {}, days: 0 }),
+    get(() => {}, false, { off: all, wise: {}, days: 0, tour: [] }),
     ['cast'],
     'cast',
   );
   same(
-    get(() => {}, false, { off: { ...all, aria: 0, tower: 9, snorre: 9 }, wise: {}, days: FEAT.days - 1 }),
+    get(() => {}, false, { off: { ...all, aria: 0, tower: 9, snorre: 9 }, wise: {}, days: FEAT.days - 1, tour: [] }),
     [],
     'one of them never, six days',
   );
   same(
-    get(() => {}, false, { off: {}, wise: {}, days: FEAT.days }),
+    get(() => {}, false, { off: {}, wise: {}, days: FEAT.days, tour: [] }),
     ['guest'],
     'guest',
   );
   const tricks = Object.fromEntries(RUSE_KINDS.map((k) => [k, 1]));
   same(
-    get(() => {}, false, { off: {}, wise: tricks, days: 0 }),
+    get(() => {}, false, { off: {}, wise: tricks, days: 0, tour: [] }),
     ['wise'],
     'wise',
   );
   same(
-    get(() => {}, false, { off: {}, wise: { ...tricks, bluff: 0, swoon: 9 }, days: 0 }),
+    get(() => {}, false, { off: {}, wise: { ...tricks, bluff: 0, swoon: 9 }, days: 0, tour: [] }),
     [],
     'one of the tricks never',
   );
+  const road = (n: number, k = WON, both = false): number[][] =>
+    Array.from({ length: both ? 2 : 1 }, (_, m) =>
+      Array.from({ length: GIGS }, (_, i) => (i % 3 === m && i < n * 3 ? k : 0)),
+    );
+  for (const [tour, want, why] of [
+    [road(6), [], 'on tour: six places'],
+    [road(7, WON - 1), [], 'on tour: nowhere did it go well'],
+    [road(7), ['road'], 'on tour: all seven'],
+    [road(1, 6), ['six'], 'a six'],
+    [road(1, 5), [], 'a five'],
+    [[Array(GIGS).fill(6)], ['six', 'road', 'gilt'], 'all of them sixes'],
+    [[Array(GIGS).fill(6).fill(5, 20)], ['six', 'road'], 'all but one'],
+    [
+      [Array(GIGS).fill(6).fill(4, 9), Array(GIGS).fill(6).fill(4, 0, 9)],
+      ['six', 'road'],
+      'all of them, but some in one way of playing and some in another',
+    ],
+  ] as [number[][], FeatId[], string][])
+    same(
+      get(() => {}, false, { off: {}, wise: {}, days: 0, tour }),
+      want,
+      why,
+    );
   const aim =
     (a: number, b: number) =>
     (w: World): void => {
@@ -645,7 +669,7 @@ it('somebody good wins all that can be won by shooting in a dozen runs', () => {
       for (const f of earned(
         won,
         w,
-        { off, wise, days: 0 },
+        { off, wise, days: 0, tour: [] },
         e.some((x) => x.t === 'clear' || x.t === 'over'),
       ))
         won[f] = i;
@@ -655,7 +679,9 @@ it('somebody good wins all that can be won by shooting in a dozen runs', () => {
       .map(([k, v]) => `${k} ${v}`)
       .join('  ')}`,
   );
-  for (const f of FEATS) if (!['nose', 'sharp', 'guest'].includes(f)) is(won[f], `${f} was not won`);
+  // (Those of the road are won on the road.)
+  for (const f of FEATS)
+    if (!['nose', 'sharp', 'guest', 'six', 'road', 'gilt'].includes(f)) is(won[f], `${f} was not won`);
 });
 it('everybody on the page of the ensemble has three stars to win, one after the other', () => {
   for (const m of TROUPE) {

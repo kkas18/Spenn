@@ -50,13 +50,35 @@ Hver femte akt kommer en sjef, og de tre bytter på:
 Fra akt 20 kommer de igjen med noe nytt: Kong Rap har spist chili, Snorre har fått resten av ensemblet
 i trådene, og Lusken skjuler seg blant skygger av de andre.
 
+### På turné
+
+Teateret reiser til sju steder, med tre kvelder på hvert. En kveld er tre akter som tar et par
+minutter til sammen, og den kan vinnes: har du en bolle igjen etter tredje akt, er forestillingen din.
+
+| Sted | Det som er spesielt der |
+|---|---|
+| Samfunnshuset | Luker i gulvet. Skyt på spaken, så åpner de seg under dem som løper |
+| Skogteateret | Vinden tar med seg maten. Siktet viser hvor den lander |
+| Ferga | Skipet gynger. Alle svinger samme vei, og bollene sklir |
+| Gruva | Mørkt. Siktet er den eneste lykta |
+| Karamellfabrikken | Bollene kjører frem og tilbake på et bånd |
+| Månen | Nesten ingenting veier noe |
+| Slottet | En sjef i siste akt, og alle tre på søndag |
+
+Lokalavisa gir terningkast: fire for å vinne, én til for alle bollene og én til for det publikum roper etter. Tre
+seire på samme sted gir en ny sprettert, tre seksere gir gullstempel. Terningene gjelder hver måte å spille på for
+seg, men et sted som er åpnet, er åpent i alle tre.
+
+**Hurtigstart:** har du nådd akt 8, kan en vanlig runde begynne i akt 6, og siden i akt 11 og 16. Da velger du én av
+tre ferdige sekker med oppgraderinger.
+
 ### Noe å gå etter
 
 - **Dagens utfordring:** den samme forestillingen for alle på samme dag, med to ting å starte
   med og en egen rekord. En vanlig runde som venter, blir ikke rørt.
 - **Oppdrag:** tre om gangen, og hvert gjelder én runde. De gir nye tepper til scenen, åtte i
   alt. På oppdragssiden velger du hvilket som skal henge der.
-- **Prestasjoner:** seksten medaljer du beholder.
+- **Prestasjoner:** nitten medaljer du beholder.
 - **Ensemblet:** portrett av alle seksten, hva man gjør med dem, og tre stjerner hver. Den du ikke
   har møtt, er en skygge.
 - **Knepboka:** de fem knepene, og hva som avslører dem.
@@ -82,12 +104,12 @@ brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og 
 
 | Mappe | Innhold |
 |---|---|
-| `src/sim/` | Reglene: tau, kast, vekt og fall (`body.ts`: lovene for det som faller, spretter og ruller), akter og vrier, monstrenes oppførsel, knepene (`tricks.ts`), sjefene (`kong.ts`, `snorre.ts`, `lusken.ts`), oppgraderinger, dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
-| `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet, dukkeførerens bod og skyggen. Det som skjer foran det lukkede teppet: sjefene som presenterer seg (`forestage.ts`), vitsene når spillet åpnes (`prelude.ts`) og de som titter fram i menyen (`peek.ts`) |
-| `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), lyset (`light.ts`), uværet, kulissene i malte lag, søl, røyk og kameraet |
+| `src/sim/` | Reglene: tau, kast, vekt og fall (`body.ts`: lovene for det som faller, spretter og ruller), akter og vrier, monstrenes oppførsel, knepene (`tricks.ts`), sjefene (`kong.ts`, `snorre.ts`, `lusken.ts`), oppgraderinger, turneen (`tour.ts`), hurtigstarten (`start.ts`), dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
+| `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet, dukkeførerens bod og skyggen. Det som skjer foran det lukkede teppet: sjefene som presenterer seg (`forestage.ts`), vitsene når spillet åpnes (`prelude.ts`), de som bukker etter en seier (`bows.ts`) og de som titter fram i menyen (`peek.ts`). Det som hører til på turneen: spaken, lukene og båndet (`road.ts`) og sprettertene (`slings.ts`) |
+| `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), lyset (`light.ts`), uværet, kulissene i malte lag (stedene på turneen i `venues.ts`), søl, røyk og kameraet |
 | `src/actors/` | Hvem som er hvem, og hvordan ansikt, armer og bein beveger seg |
-| `src/audio/` | Lyder: stemmene og de lagde lydene ligger ferdige i `public/sfx/made/`, resten er korte opptak. Det tullete ligger for seg (`silly.ts`), og hentes for dem som skal på scenen. Endrer du en lyd i `synth.ts`, `silly.ts` eller `made.ts`, lager `node tools/sounds.mjs` filene på nytt (krever ffmpeg) |
-| `src/ui/` | Meny, innstillinger, sidene om dagens utfordring, oppdrag og medaljer, avisa (`paper.ts`), småpraten i menyen (`chat.ts`) og ordene på skjermen, på norsk og engelsk |
+| `src/audio/` | Lyder: stemmene og de lagde lydene ligger ferdige i `public/sfx/made/`, resten er korte opptak. Det tullete ligger for seg (`silly.ts`), og hentes for dem som skal på scenen. Hilsenene fra stedene er i `places.ts`. Endrer du en lyd i `synth.ts`, `silly.ts`, `places.ts` eller `made.ts`, lager `node tools/sounds.mjs` filene på nytt (krever ffmpeg) |
+| `src/ui/` | Meny, innstillinger, sidene om dagens utfordring, turneen (`touring.ts`, og alt som står der i `places.ts`), oppdrag og medaljer, avisa (`paper.ts`), småpraten i menyen (`chat.ts`) og ordene på skjermen, på norsk og engelsk |
 | `art/` | Figurene og rekvisittene, skrevet som former i Python og bygd i Blender (se `art/README.md`) |
 | `android/` | Appen: én skjerm rundt siden, uten andre biblioteker |
 | `store/` | Siden i Google Play: tekster og bilder på norsk og engelsk, personvernerklæringen, og [veien dit steg for steg](store/README.md) |
@@ -116,11 +138,12 @@ npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, vrie
 | `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig, og den som sikter, kommer lenger enn den som bare skyter fort. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen. Fysikken holder det siktet lover. Hver sjef har sine egne tester |
 | `test/goals.ts` | Dagens utfordring er lik for alle på samme dag. Oppdragene låser seg aldri og rører ikke rundens terninger. Hver medalje kan vinnes, og bare når den er fortjent |
 | `test/tricks.ts` | Knepene: at hvert av dem kan gjennomskues, at ingen av dem låser akten, og at de teller riktig |
+| `test/tour.ts` | Turneen: at samme kveld er den samme hver gang, at spaken, gyngingen og båndet gjør det de skal, at hver kveld kan vinnes og gi en sekser, og at den er passe vanskelig for et barn, en vanlig spiller og en ivrig. Og hurtigstarten: at den som begynner lenger ute, kommer omtrent like langt |
 | `test/words.ts` | Lagret fremgang tåler skadet innhold, alt er skrevet på begge språk, og avisa skriver bare det som er sant |
 | `test/faults.ts` | Feilloggen i innstillingene: hva som skrives ned, at det aldri blir mye, og at skadet innhold ikke stopper noe |
-| `test/sounds.ts` | Hver av de 424 lagde lydene: ingen klipping, ingen klikk, stemmene like sterke, og filene stemmer med koden |
+| `test/sounds.ts` | Hver av de 431 lagde lydene: ingen klipping, ingen klikk, stemmene like sterke, og filene stemmer med koden |
 | `test/pace.ts` | Bildene: roligere tegning når telefonen sliter, tilbake til finere når den klarer det, og aldri mer enn omtrent 60 bilder i sekundet |
-| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i ni deler: `run`, `lett`, `goals`, `dare`, `bosses`, `front` (det som skjer foran teppet), `screens`, `colours` og `house` (lydene, kulissebyttet, at ingenting hoper seg opp i minnet, og hva som skjer når noe går galt). Alle delene passer også på at ingen skyggelegger lages mens noen spiller, for det gir rykk. `SLOW=6` foran gjør maskinen seks ganger tregere |
+| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i ti deler: `run`, `lett`, `goals`, `dare`, `bosses`, `front` (det som skjer foran teppet), `screens`, `colours`, `tour` og `house` (lydene, kulissebyttet, at ingenting hoper seg opp i minnet, og hva som skjer når noe går galt). Alle delene passer også på at ingen skyggelegger lages mens noen spiller, for det gir rykk. `SLOW=6` foran gjør maskinen seks ganger tregere |
 | `test/colours.mjs` | Delen `colours`: hver drakt målt mot hver kulisse den brukes i, så ingen forsvinner i bakgrunnen |
 | `test/store.ts` | Siden i Google Play: at tekstene får plass, at bildene har riktig størrelse, og at det som står om spillet, stemmer |
 | `test/career.ts` | Ingen test, men en måling: hvor fort oppdrag, tepper og medaljer kommer for den som spiller runde etter runde |

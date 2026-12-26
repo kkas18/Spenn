@@ -7,8 +7,9 @@ import type { Creature } from '../actors/models';
 export type Food = 'tomat' | 'cherry' | 'pai' | 'iskrem' | 'melon' | 'chili' | 'rakett' | 'gull';
 export type Mode = 'vanlig' | 'lett' | 'vrien';
 export const MODES: readonly Mode[] = ['vanlig', 'lett', 'vrien'];
-/** What can go wrong with an act: the lamps go out, there is a storm, or nothing weighs anything. */
-export type Twist = 'dark' | 'storm' | 'moon';
+/** What can go wrong with an act: the lamps go out, there is a storm, or nothing weighs anything. And only on tour (tour.ts):
+ *  there are trapdoors beside the buns and a lever that opens them, the theatre is at sea, or the buns ride on a belt. */
+export type Twist = 'dark' | 'storm' | 'moon' | 'hatch' | 'sea' | 'belt';
 
 export type Phase =
   | 'hang' // on a rope, on its way down
@@ -239,6 +240,7 @@ export interface Actor {
   side: 1 | -1;
   /** In a hurry to get on: how far down it comes before it takes its time (0: no hurry). */
   rush: number;
+  /** Came in by the door, and is on tiptoe until it is near enough to make a run for it. */ sly?: boolean;
   /** Its rope is gone, and it has not quite understood yet: so long it looks at what is left of it. */
   gape: number;
   /** Knocked off: into whom it flies, and how long until it is there (0: nobody). */
@@ -286,7 +288,7 @@ export interface Shot {
 
 export interface Thing {
   id: number;
-  kind: 'sekk' | 'panne' | 'pinata' | 'gong' | 'bolle' | 'krone' | 'lue';
+  kind: 'sekk' | 'panne' | 'pinata' | 'gong' | 'bolle' | 'krone' | 'lue' | 'spak';
   x: number;
   y: number;
   z: number;
@@ -347,7 +349,8 @@ export type Label =
   | 'knock'
   | 'bluff'
   | 'spared'
-  | 'shame';
+  | 'shame'
+  | 'trap';
 
 export type Ev =
   | { t: 'act'; n: number }
@@ -405,6 +408,10 @@ export type Ev =
   | { t: 'brush'; x: number; y: number; k: number } // swung into the curtain at the side
   | { t: 'dark'; on: boolean } // the lamps go out, or come back
   | { t: 'gust'; to: number } // it begins to blow (to the right: more than 0), or falls calm (0)
+  | { t: 'hatch'; on: boolean } // the trapdoors beside the buns fall open, or shut again
+  | { t: 'sink'; id: number } // and down through one of them somebody goes
+  | { t: 'roll'; to: number } // the ship leans the other way now
+  | { t: 'belt'; to: number } // the belt with the buns sets off (to the right: more than 0), or stops (0)
   | { t: 'static'; id: number }
   | { t: 'bolt'; id: number; x: number; y: number; z: number } // lightning is on its way to somebody (0: nobody), and strikes
   | { t: 'gong' }

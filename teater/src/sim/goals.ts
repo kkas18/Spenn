@@ -1,10 +1,11 @@
 import { ENSEMBLE, Member } from '../actors/cast';
 import { PERK_IDS } from './perks';
+import { bestOf, gigNo, GIGS, NIGHTS, PLACES, type Throws, WON } from './tour';
 import { RUSE_KINDS, type RuseKind } from './types';
 import type { World } from './world';
 
 /** What there is to go for besides the record: three missions at a time, each
- *  for one run, and sixteen medals that are kept for good. Nothing here draws
+ *  for one run, and nineteen medals that are kept for good. Nothing here draws
  *  from the run's own dice or changes how it goes. */
 
 // ------------------------------------------------------------ the missions
@@ -18,10 +19,12 @@ interface Quest {
   skill: boolean;
   now(w: World): number;
 }
+/** How far one has got. (To begin further on is not to have got there: one act has to be behind one.) */
+const far = (w: World): number => (w.from < 2 || w.act.n > w.from ? w.act.n : 0);
 export const QUESTS = {
   kos: { goals: [20, 40, 70, 110, 160, 220, 300], skill: false, now: (w) => w.kos },
   score: { goals: [1000, 2500, 5000, 10000, 17500, 27500, 40000], skill: false, now: (w) => Math.floor(w.score) },
-  act: { goals: [3, 5, 7, 9, 11, 13], skill: false, now: (w) => w.act.n },
+  act: { goals: [3, 5, 7, 9, 11, 13], skill: false, now: (w) => far(w) },
   clean: { goals: [2, 3, 5, 7, 9, 11], skill: false, now: (w) => w.tally.clean },
   shows: { goals: [1, 2, 3, 4, 5, 6], skill: false, now: (w) => w.tally.shows },
   king: { goals: [1, 2, 3], skill: false, now: (w) => w.tally.kings },
@@ -135,7 +138,7 @@ export function reach(q: Quests, w: World, roll?: () => number): Done[] {
 }
 /** Remembers how near each came. At the end of a run those that have been there too long go. */
 export function mark(q: Quests, w: World, ended: boolean, roll?: () => number): void {
-  q.far = Math.max(q.far, w.act.n);
+  q.far = Math.max(q.far, far(w));
   for (let i = 0; i < q.slots.length; i++) {
     const s = q.slots[i]!;
     if (!counts(s, w)) continue;
@@ -188,6 +191,9 @@ export const FEATS = [
   'late',
   'guest',
   'wise',
+  'six',
+  'road',
+  'gilt',
 ] as const;
 export type FeatId = (typeof FEATS)[number];
 /** How many of each have been sent off, all in all. */
@@ -199,9 +205,16 @@ export interface Life {
   off: Sent;
   wise: Wise;
   days: number;
+  /** What the papers on tour have thrown, for each way of playing. */ tour: readonly Throws[];
 }
 const gone = (l: Life): number => ENSEMBLE.filter((k) => l.off[k as Member]).length,
-  known = (l: Life): number => RUSE_KINDS.filter((k) => l.wise[k]).length;
+  known = (l: Life): number => RUSE_KINDS.filter((k) => l.wise[k]).length,
+  /** So many places on tour where it has gone well, and so many sixes in one way of playing. */
+  seen = (l: Life): number => {
+    const best = bestOf(l.tour);
+    return PLACES.filter((p) => NIGHTS.some((k) => best[gigNo({ place: p, night: k })]! >= WON)).length;
+  },
+  sixes = (l: Life): number => Math.max(0, ...l.tour.map((t) => t.filter((n) => n >= 6).length));
 /** The numbers in the rules, so the texts can say the same. */
 export const FEAT = {
   chain: 7,
@@ -224,15 +237,20 @@ const IF: Record<Exclude<FeatId, 'nose'>, (w: World, l: Life, end: boolean) => b
   chain: (w) => w.tally.most >= FEAT.chain,
   air: (w) => w.tally.high >= FEAT.air,
   // Every act so far, from the first one on.
-  clean: (w, _l, end) => end && w.state === 'clear' && w.act.n >= FEAT.clean && w.tally.clean >= w.act.n,
-  chef: (w) => PERK_IDS.some((k) => k !== 'bun' && w.perks[k] >= FEAT.stars),
+  clean: (w, _l, end) =>
+    end && !w.gig && w.from < 2 && w.state === 'clear' && w.act.n >= FEAT.clean && w.tally.clean >= w.act.n,
+  // (Not with what somebody else has packed.)
+  chef: (w) => !w.gig && w.from < 2 && PERK_IDS.some((k) => k !== 'bun' && w.perks[k] >= FEAT.stars),
   cast: (_w, l) => gone(l) >= FEAT.cast,
   // In Lett the food finds its way by itself.
   sharp: (w, _l, end) =>
     end && w.mode !== 'lett' && w.tally.aimed >= FEAT.shots && w.tally.missed <= w.tally.aimed * 0.1,
-  late: (w) => w.act.n >= FEAT.late,
+  late: (w) => far(w) >= FEAT.late,
   guest: (_w, l) => l.days >= FEAT.days,
   wise: (_w, l) => known(l) >= FEAT.wise,
+  six: (_w, l) => sixes(l) > 0,
+  road: (_w, l) => seen(l) >= PLACES.length,
+  gilt: (_w, l) => sixes(l) >= GIGS,
 };
 /** Those that are earned now and not had before. `end`: the act is over. */
 export function earned(have: Partial<Record<FeatId, number>>, w: World, l: Life, end: boolean): FeatId[] {
@@ -255,6 +273,10 @@ export function part(id: FeatId, l: Life): [number, number] | null {
       return [Math.min(l.days, FEAT.days), FEAT.days];
     case 'wise':
       return [known(l), FEAT.wise];
+    case 'road':
+      return [seen(l), PLACES.length];
+    case 'gilt':
+      return [sixes(l), GIGS];
     default:
       return null;
   }

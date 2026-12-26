@@ -19,6 +19,11 @@ export const LIGHT: Record<SetName, SetLight> = {
   slott: { sun: [0.6, 0.62, 0.5], key: '#ffe6da', house: [0.16, 0.12, 0.3] },
   hav: { sun: [-0.55, 0.68, 0.48], key: '#fff8e4', house: [0.18, 0.18, 0.32] },
   godteri: { sun: [-0.55, 0.68, 0.48], key: '#fff4f0', house: [0.26, 0.15, 0.28] },
+  hall: { sun: [0.6, 0.62, 0.5], key: '#fff0d0', house: [0.25, 0.15, 0.2] },
+  dekk: { sun: [-0.6, 0.56, 0.56], key: '#ffe6c4', house: [0.19, 0.14, 0.3] },
+  gruve: { sun: [-0.52, 0.72, 0.46], key: '#e8ecff', house: [0.13, 0.1, 0.26] },
+  fabrikk: { sun: [-0.56, 0.66, 0.5], key: '#ffeed6', house: [0.25, 0.13, 0.19] },
+  krater: { sun: [0.6, 0.62, 0.5], key: '#dff0ff', house: [0.12, 0.11, 0.3] },
 };
 type Three = readonly [number, number, number];
 /** What is left outside the follow spot: of what is painted, of those who play, and of the house (in an ordinary act that is up to the set). */

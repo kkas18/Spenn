@@ -6,6 +6,9 @@ export const TOP = 11.4,
   EDGE = 2.75,
   SIDE = 3.1;
 export const PLATE = { x: 0, y: 0.62, z: 1.3 },
+  /** On tour: the trapdoors to either side of the buns (their middle, half as wide, from and to how far in), and the lever that opens them. */
+  TRAP = { x: 1.02, wide: 0.52, from: 0.3, to: 1.7 },
+  LEVER = { x: -2.05, y: 1.18, z: -0.75, r: 0.5 },
   SLING = { x: 0, y: 1.55, z: 7.35 },
   EYE = { y: 6, z: 16 };
 /** Snorre's bridge: where his middle is when he stands on it, the board in front of him (from, to, half as wide), how

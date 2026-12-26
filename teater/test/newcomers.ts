@@ -439,7 +439,10 @@ it('the four colours of a set are shared evenly by those on the stage, and those
     'all who hang in one rope',
   );
   same(come('kong'), -1, 'the king has only the clothes he came in');
-  for (const set of ['natt', 'skog', 'slott', 'hav', 'godteri'] as const) {
+  for (const set of [
+    ...(['natt', 'skog', 'slott', 'hav', 'godteri'] as const),
+    ...(['hall', 'dekk', 'gruve', 'fabrikk', 'krater'] as const),
+  ]) {
     const l = [0, 1, 2, 3].map((k) => dress('lodden', 0, set, k).a);
     same(new Set(l).size, 4, `four colours in ${set}`);
   }

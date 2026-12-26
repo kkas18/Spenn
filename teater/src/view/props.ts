@@ -10,6 +10,7 @@ import { shared } from '../gfx/skin';
 import { PLATE } from '../sim/world';
 import type { Thing } from '../sim/types';
 import { propMesh } from './food';
+import { Lever } from './road';
 import { RopeView } from './rope';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
@@ -30,6 +31,7 @@ export class Plate {
   private t = 0;
   private candle = new Candle();
   private lit = 0;
+  private lie = 0;
   /** Where its flame is. */ get flame(): THREE.Vector3 {
     return this.candle.at;
   }
@@ -126,25 +128,38 @@ export class Plate {
   jolt(k: number): void {
     this.wob.kick(k);
   }
-  /** `shut`: how far the curtain is drawn. It closes behind the plate, which is moved nearer to the lamps out of its folds. `dark`: somebody has put a candle there. `light`: nothing weighs anything, and the buns would rather be elsewhere. */
-  update(dt: number, bits: Bits, scared: number, shut: number, dark = false, wind = 0, light = 0): void {
+  /** `shut`: how far the curtain is drawn. It closes behind the plate, which is moved nearer to the lamps out of its folds. `dark`: somebody has put a candle there. `light`: nothing weighs anything, and the buns would rather be elsewhere. `on`: where it stands, and how high (on tour that is not always on the floor). `heel`: how far the ship leans. */
+  update(
+    dt: number,
+    bits: Bits,
+    scared: number,
+    shut: number,
+    dark = false,
+    wind = 0,
+    light = 0,
+    on = { x: PLATE.x, y: 0 },
+    heel = 0,
+  ): void {
     this.lit = damp(this.lit, dark ? 1 : 0, dark ? 7 : 5, dt);
     this.candle.update(dt, this.lit, this.at, scared, wind);
-    this.at.set(PLATE.x, 0.14 * shut, PLATE.z + 0.62 * shut);
+    this.at.set(on.x, on.y + 0.14 * shut, PLATE.z + 0.62 * shut);
     this.group.position.copy(this.at);
     this.t += dt;
-    const w = this.wob.step(dt, 0);
-    this.group.rotation.z = w * 0.05 + scared * 0.03 * Math.sin(this.t * 38);
+    const w = this.wob.step(dt, 0),
+      lie = (this.lie = damp(this.lie, heel, 5, dt));
+    this.group.rotation.z = -lie * 0.35 + w * 0.05 + scared * 0.03 * Math.sin(this.t * 38);
     this.group.scale.set(1 - w * 0.02, 1 + w * 0.04, 1);
     this.buns.forEach((m, i) => {
       const s = this.pops[i]!.step(dt, 1);
       this.spot(i, this.buns.length, v);
+      // (Whoever sits on top slides the furthest.)
+      v.x += lie * (0.25 + 1.1 * Math.max(0, v.y - 0.45));
       m.position.lerp(v, m.position.lengthSq() === 0 ? 1 : 1 - Math.exp(-10 * dt));
       m.position.y =
         v.y +
         0.02 * Math.sin(this.t * 30 + i) * scared +
         light * (0.2 + 0.09 * Math.sin(this.t * 1.7 + i * 2.1)) * (1 + 0.5 * v.y);
-      m.rotation.z = this.tilt[i % 3]! + light * 0.3 * Math.sin(this.t * 1.1 + i * 1.7);
+      m.rotation.z = this.tilt[i % 3]! - lie * 1.2 + light * 0.3 * Math.sin(this.t * 1.1 + i * 1.7);
       m.scale.setScalar(0.86 * s);
     });
     for (const b of this.back) {
@@ -270,12 +285,14 @@ export class ThingView {
   private glow = 0;
   private t = 0;
   private flat = 0;
+  /** That is what it is: a lever. */ readonly lever: Lever | null = null;
   constructor(
     readonly th: Thing,
     scene: THREE.Object3D,
   ) {
     if (th.kind === 'krone') this.body = crown();
     else if (th.kind === 'lue') this.body = beret();
+    else if (th.kind === 'spak') this.body = (this.lever = new Lever()).group;
     else if (th.kind === 'gong') {
       this.body = propMesh('gong');
       this.body.scale.setScalar(1.0);
@@ -293,6 +310,7 @@ export class ThingView {
     }
   }
   hit(x: number): void {
+    this.lever?.hit(this.th.x - x);
     this.swing.kick((this.th.x - x) * 6 + (Math.random() - 0.5) * 3);
     this.glow = 1;
   }
@@ -302,6 +320,7 @@ export class ThingView {
     this.glow = Math.max(0, this.glow - dt * 2);
     const s = this.swing.step(dt, 0);
     this.mesh.position.set(t.x, t.y, t.z);
+    if (this.lever) return this.lever.update(dt);
     // The gong rings: the plate shivers, wider and flatter in turn.
     if (t.kind === 'gong') {
       const q = this.glow * Math.sin(this.t * 62);

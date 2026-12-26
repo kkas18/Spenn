@@ -24,12 +24,20 @@ export interface Lent {
   /** His lips move (seconds). */ lips(a: Actor, s: number): void;
 }
 /** What a bush is made of, where it stands, and what it takes itself for. */
-const LEAVES: Record<SetName, { k: number; c: string[]; wet: boolean; says: 'bush' | 'wave' | 'candy' }> = {
+const LEAVES: Record<
+  SetName,
+  { k: number; c: string[]; wet: boolean; says: 'bush' | 'wave' | 'candy' | 'net' | 'stone' }
+> = {
   natt: { k: K.leaf, c: ['#3cc49a', '#1f8f7a', '#bfe6a0', '#ffffff'], wet: false, says: 'bush' },
   skog: { k: K.leaf, c: ['#f0903a', '#c85a2a', '#ffc85a', '#ff4a5e'], wet: false, says: 'bush' },
   slott: { k: K.leaf, c: ['#4fa8a0', '#2f7484', '#ff9ab4', '#ffd0dc'], wet: false, says: 'bush' },
   hav: { k: K.drop, c: ['#5fd0ea', '#eafcff', '#2aa0d4', '#a9ecf8'], wet: true, says: 'wave' },
   godteri: { k: K.candy, c: ['#ffc4e2', '#ff8fc4', '#fff27a', '#5fc8e0'], wet: false, says: 'candy' },
+  hall: { k: K.leaf, c: ['#5cc8a0', '#48b494', '#1f6f70', '#f0685f'], wet: false, says: 'bush' },
+  dekk: { k: K.leaf, c: ['#4fb0a8', '#2f7f86', '#e8d8a8', '#ff7058'], wet: false, says: 'net' },
+  gruve: { k: K.candy, c: ['#9a88c4', '#74649e', '#86f2f2', '#e8a8ff'], wet: false, says: 'stone' },
+  fabrikk: { k: K.candy, c: ['#ff7a6a', '#5fcab8', '#ffbf6e', '#fff0d8'], wet: false, says: 'candy' },
+  krater: { k: K.candy, c: ['#d0c8e6', '#a098cc', '#ff9ae0', '#8a82ba'], wet: false, says: 'stone' },
 };
 /** How long it is quiet on the ropes before somebody says something, and before he gets an answer (seconds). */
 const SMALLTALK = [3.6, 7.4] as const,

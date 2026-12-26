@@ -4,6 +4,30 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v12.0 – På turné
+
+- **Turneen.** Teateret pakker vogna og reiser til sju steder. Hvert sted har tre kvelder, fredag til søndag, og hver
+  kveld er tre akter som tar et par minutter. **Her kan du vinne:** har du en bolle igjen når teppet går ned etter tredje
+  akt, er forestillingen din. Tre av dem kommer ut og bukker.
+- **Hvert sted har sin egen vri:**
+  - *Samfunnshuset:* luker i gulvet, og en spak du skyter på for å åpne dem.
+  - *Skogteateret:* vinden tar med seg maten.
+  - *Ferga:* hele skipet gynger. Alle svinger samme vei, og alt som faller, ruller ned til den lave siden.
+  - *Gruva:* det er mørkt, og siktet er den eneste lykta.
+  - *Karamellfabrikken:* bollene kjører frem og tilbake på et bånd.
+  - *Månen:* nesten ingenting veier noe. De du treffer, faller oppover.
+  - *Slottet:* der bor sjefene, og de slipper ingen gjennom siste akt gratis.
+- **Lokalavisa gir terningkast.** Fire for å vinne, én til for alle bollene i behold og én til for det publikum roper
+  etter den kvelden, for eksempel tre monstre rett i kjelleren. Målet er en sekser på alle de tjueén kveldene.
+- **Sju nye spretterter.** Vinner du alle tre kveldene et sted, får du spretterten derfra. De er like gode som din egen,
+  men penere. Tre seksere på samme sted gir gullstempel på postkortet.
+- **Hurtigstart.** Har du vært langt nok, kan den vanlige runden begynne i akt 6, 11 eller 16, med en sekk noen andre har
+  pakket: Konditoren, Skarpskytteren eller Kjøkkensjefen.
+- **Noen lister seg inn døra** på siden i stedet for å fire seg ned, og på turneen må du passe på begge deler.
+- **Tre nye medaljer** og sju nye lyder: hvert sted hilser på sin måte.
+- **En forestilling på turné rører ingenting:** runden som venter, rekorden og oppdragene er der når du kommer hjem.
+- **Bedre lys på bildene** av figurene, teppene og plakatene for dagen.
+
 ## v11.0 – Lurere fiender, og mye mer å le av
 
 - **Fem knep.** Monstrene har begynt å jukse, ett nytt knep om gangen fra akt 1 til 8, og alltid med noe som

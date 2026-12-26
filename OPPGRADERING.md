@@ -27,7 +27,8 @@ Stabilitet og spillfølelse kommer først, deretter bilde og lyd, så utvidelser
 | 10 | Nytt spill, tegnet i 2D med dybde: Spenn Teater (v9.0), med dagens utfordring, oppdrag og prestasjoner (v9.1) | Ferdig. Se «Trinn 10» |
 | 11 | Lys, vekt og tre sjefer i Spenn Teater (v9.2) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 11» |
 | 12 | Alle fem trinnene fra revisjon 9: feil rettet, jevnere flyt, sikting som lønner seg, nye ansikter, dybde og farger, ekte fysikk, «Vrien», klar for Google Play (v9.3–v10.0.1) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 12» |
-| 13 | Skarpt bilde, lurere og tullete fiender, 172 nye lyder og alt det rundt spillet: sjefer foran teppet, åpningsvitser, avisanmeldelse, liv i menyen (v10.1–v11.0) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 13» nederst |
+| 13 | Skarpt bilde, lurere og tullete fiender, 172 nye lyder og alt det rundt spillet: sjefer foran teppet, åpningsvitser, avisanmeldelse, liv i menyen (v10.1–v11.0) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 13» |
+| 14 | Alle seks forslagene fra desember: turné og hurtigstart, tyven som kommer tilbake, oppskrifter, din egen lyd, to på én telefon, bilde i avisa (v12.0–v12.5) | Turné og hurtigstart er ferdig (v12.0). Se «Trinn 14» nederst |
 
 Rekkefølgen følger det du har bedt om underveis. Etter v8.0 ba du om et visuelt løft og
 et spill man vil spille om og om igjen, så det visuelle (trinn 2) og det som får deg til
@@ -1636,3 +1637,70 @@ Feil som ble funnet på veien:
   som fikk tastetrykket.
 - **Google Play:** utviklerkonto, tolv testere i to uker og skjemaene er det bare eieren som kan ordne. Alt annet
   ligger klart, med [en veiledning steg for steg](teater/store/README.md).
+
+## Trinn 14: alle seks forslagene (v12.0–v12.5)
+
+Du spurte om ideer til forbedringer og fikk seks forslag, i den rekkefølgen de ville gjort mest for spillet. Svaret
+var «Bygg alle». Hvert av dem blir en egen utgave, så det som er ferdig, kan spilles mens resten bygges.
+
+| | Forslag | Hva det skulle rette på | Status |
+|---|---|---|---|
+| 1 | Turné og hurtigstart (v12.0) | Man kan aldri vinne: hver runde slutter med at bollene er borte. Premiene tar fort slutt, og starten er for rolig for gode spillere | Ferdig |
+| 2 | Tyven kommer tilbake (v12.1) | En bolle som er borte, er bare borte | Gjenstår |
+| 3 | Oppskrifter og kokebok (v12.2) | Tolv oppgraderinger blir fort kjent | Gjenstår |
+| 4 | Din egen lyd (v12.3) | Det morsomste er det man har laget selv | Gjenstår |
+| 5 | To på én telefon (v12.4) | Spillet er bare for én om gangen | Gjenstår |
+| 6 | Bilde i Bolleposten (v12.5) | Det som var morsomt, er borte når runden er over | Gjenstår |
+
+### Turneen (v12.0)
+
+Sju steder, tre kvelder på hvert, tre akter hver kveld. En kveld er vunnet når tredje akt er over og det ligger igjen
+en bolle. Lokalavisa kaster terningen: fire for seieren, én til for alle bollene i behold, og én til for det publikum
+roper etter akkurat den kvelden. Den som taper, får så mange øyne som akten hen kom til.
+
+Tallene er fra testspillere (roboter), 60 forsøk for den vanlige og 30 for de andre, i prosent av forsøkene, fredag –
+lørdag – søndag:
+
+| Sted | Vrien der | Vanlig spiller vinner | … og får en sekser | Barn i «Lett» vinner | Ivrig får en sekser |
+|---|---|---|---|---|---|
+| Samfunnshuset | luker i gulvet og en spak | 100 – 80 – 87 | 40 – 10 – 17 | 100 – 93 – 90 | 63 – 53 – 17 |
+| Skogteateret | vind | 88 – 90 – 73 | 27 – 35 – 15 | 100 – 100 – 97 | 97 – 83 – 80 |
+| Ferga | alt gynger | 70 – 88 – 73 | 17 – 47 – 22 | 97 – 100 – 97 | 83 – 70 – 73 |
+| Gruva | mørkt | 85 – 72 – 63 | 35 – 12 – 7 | 93 – 100 – 90 | 80 – 77 – 37 |
+| Karamellfabrikken | bollene på bånd | 68 – 95 – 78 | 25 – 27 – 15 | 93 – 100 – 93 | 73 – 30 – 40 |
+| Månen | nesten ingen tyngde | 82 – 87 – 67 | 20 – 35 – 10 | 87 – 87 – 93 | 87 – 60 – 17 |
+| Slottet | sjefene | 75 – 68 – 63 | 17 – 13 – 18 | 80 – 97 – 100 | 23 – 60 – 20 |
+
+I snitt vinner den vanlige spilleren 79 % av forestillingene og får en sekser i 22 %. Den aktive spilletiden for en
+kveld som vinnes, er rundt 80 sekunder, og for et barn i «Lett» rundt 130. En egen test passer på at hver eneste kveld kan
+gi en sekser.
+
+Det som er bestemt om turneen:
+
+- **Den rører ingenting annet.** En runde som venter, blir liggende. Rekorden, oppdragene og tipsene teller bare den
+  vanlige runden. Medaljer for noe man gjør, og stjernene i ensemblet, teller begge steder.
+- **Den kan ikke settes til side.** En kveld er så kort at den som går, begynner den på nytt.
+- **Et sted som er åpnet, er åpent i alle tre måtene å spille på.** Terningene er for hver måte.
+- **Sprettertene er bare pynt.** De sju som kan vinnes, skyter akkurat som din egen.
+- **Alt det nye på scenen følger de samme naturlovene som før.** Når ferga heller, heller tyngdekraften med den: maten
+  faller, tauene svinger og de som ligger nede, ruller mot den lave siden. Maten kastes likevel dit siktet er.
+
+### Hurtigstart (v12.0)
+
+Den som har nådd akt 8, kan begynne en vanlig runde i akt 6, den som har nådd akt 13, i akt 11, og fra akt 18 i akt 16.
+Sekken som følger med, har like mange oppgraderinger som en som hadde spilt seg dit. Poengene begynner på null, så
+rekorden er fortsatt vanskelig å slå.
+
+### Den vanlige runden
+
+Den er den samme som i v11.0. Tjue runder er spilt av testspillerne i begge utgavene, og alt som skjedde i dem, er likt.
+Det er også manuset til de første 45 aktene i 40 forskjellige runder i hver av de tre måtene. Hvor langt man kommer,
+står i tabellen under «Trinn 13».
+
+### Tester
+
+20 tester for turneen og hurtigstarten er nye, og nettlesertestene har fått en egen del der turneen spilles med en finger
+på skjermen: fra billetten i menyen til avisa dagen etter, med seier, tap, ny sprettert og en runde som venter. Alle
+de nye sidene er med i testen av fem skjermformer, og alle draktene er målt mot de fem nye kulissene. Til sammen er
+det 699 sjekker i nettleser og 431 lyder.
+

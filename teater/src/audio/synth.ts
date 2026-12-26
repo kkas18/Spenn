@@ -2,7 +2,8 @@
  *  temper), a house full of people, and the instruments of a small theatre.
  *  Pure arithmetic, so it can be checked without a loudspeaker. */
 export const RATE = 22050;
-type Curve = readonly (readonly [number, number])[];
+/** What something is at which time; in between it goes straight from one to the next. */
+export type Curve = readonly (readonly [number, number])[];
 export type Vowel = 'a' | 'æ' | 'e' | 'i' | 'o' | 'u' | 'ø' | 'm';
 const VOWEL: Record<Vowel, [number, number, number, number]> = {
   a: [760, 1180, 2500, 3500],
@@ -27,7 +28,7 @@ export const rnd = (): number => {
   seed >>>= 0;
   return seed / 4294967296;
 };
-const at = (c: Curve, t: number): number => {
+export const at = (c: Curve, t: number): number => {
   if (t <= c[0]![0]) return c[0]![1];
   for (let i = 1; i < c.length; i++)
     if (t <= c[i]![0]) {

@@ -182,6 +182,7 @@ float grain() {
     if (far < best) { best = far; along = run + clamp(t, 0.0, 1.0) * l; off = (q.x * d.y - q.y * d.x) / l; } run += l;
   }
   if (vRest.y < -0.02) off = vRest.x;
+  if (uPattern.x > 8.5) return crisp(sin(along * uPattern.z + off * 9.0) - 0.1);    // … or a stick of rock
   vec2 k = (vRest.xy - vec2(-0.045, -0.24)) * vec2(1.0, 0.62); float r = length(k), eye = crisp(0.016 - abs(r - 0.034)) + crisp(0.012 - r);
   off += sign(k.x) * 0.045 * exp(-r * r * 180.0) + 0.012 * sin(along * 7.0 + 1.7 * sign(vRest.x));
   float u = off * 21.0 + 0.5, id = floor(u); vec4 n = texture2D(tNoise, vec2(along * 0.42 + id * 0.37 + sign(vRest.x) * 0.11, id * 0.173));
@@ -193,7 +194,7 @@ vec3 creatureColour() {
   vec3 a = uA, b = uB;
   // A print in the third colour. x: 1 spots, 2 stripes, 3 hearts, 4 a melon's
   // rind, 5 the seams of an umbrella, 6 a sailor's shirt and the trousers under it, 7 the panels of a ball, 8 the grain in
-  // the slingshot's wood; y: how strong; z: scale; w: on the first (0) or the second colour (1).
+  // the slingshot's wood, 9 the same branch in sugar; y: how strong; z: scale; w: on the first (0) or the second colour (1).
   if (uPattern.y > 0.0) {
     vec2 q = vec2(atan(vRest.x, vRest.z) * 0.95, vRest.y) * uPattern.z; q.x += floor(q.y) * 0.5; vec2 g = fract(q) - 0.5; float k;
     if (uPattern.x < 1.5) k = crisp(0.30 - length(g + (n.xy - 0.5) * 0.35));

@@ -25,6 +25,7 @@ export class Eye {
   private readonly tilt = new Tilt();
   readonly push = new Spring(0, 60, 9);
   readonly roll = new Spring(0, 90, 9);
+  /** On board: how far the ship leans (radians, to the right). One's own seat leans with it, and one feels a little of that. */ heel = 0;
   calm = false;
   constructor() {
     this.cam.updateProjectionMatrix = () => this.lens(0, 0);
@@ -86,7 +87,7 @@ export class Eye {
       VIEW.camY + this.lean.y * (this.calm ? 0.22 : 0.45) + (Math.sin(t * 0.31) * 0.1 + this.tilt.y * 0.8) * sway,
       VIEW.camZ - this.push.step(dt, 0),
     );
-    this.cam.rotation.set(0, 0, sway * this.roll.step(dt, 0) * 0.05);
+    this.cam.rotation.set(0, 0, sway * (this.roll.step(dt, 0) * 0.05 + this.heel * 0.25));
     this.cam.updateMatrixWorld();
     this.lens(x.step(dt, 0) * sway, y.step(dt, 0) * sway);
   }

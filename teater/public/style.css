@@ -211,6 +211,40 @@ p {
 .between .way {
   opacity: 0;
 }
+/* What they would like to see tonight, and how much of it they have seen. */
+.wish {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: max-content;
+  margin-top: 0.42rem;
+  font-size: 1.12rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.wish .medal {
+  --d: 1.95rem;
+  text-shadow: none;
+}
+.wish .tick {
+  right: -0.4rem;
+  bottom: -0.25rem;
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.wish .tick svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+.wish.met b {
+  color: var(--gold);
+}
+.wish.hop .medal {
+  animation: hop 0.26s;
+}
+.wish.hop2 .medal {
+  animation: hop2 0.26s;
+}
 .way i {
   display: block;
   height: 100%;
@@ -381,6 +415,79 @@ p {
   display: inline-block;
   animation: letter 0.5s cubic-bezier(0.2, 1.9, 0.4, 1) both;
   animation-delay: calc(var(--i) * 34ms);
+}
+/* On tour, before the closed curtain: where one is, what they play tonight, and on a slip under it what the audience would like to
+   see. (`--w`: letters in the longest word.) */
+.card.placard {
+  top: 34%;
+  display: block;
+  width: min(94vw, 25rem);
+  white-space: normal;
+}
+.card.placard > small {
+  margin-bottom: 0.5rem;
+}
+.card.placard b,
+.card.placard b:not(:last-of-type) {
+  display: inline-block;
+  margin: 0 0.11em 0.04em;
+  font-size: min(3.7rem, calc(132vw / var(--w, 9)));
+  line-height: 1.02;
+}
+.placard .wants {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: max-content;
+  max-width: min(90vw, 20.5rem);
+  margin: 0.95rem auto 0;
+  padding: 0.5rem 1.1rem 0.55rem 0.55rem;
+  border-radius: 0.5rem;
+  color: var(--ink);
+  background: linear-gradient(#fff6e4, #fbe4bf);
+  box-shadow:
+    0 0 0 0.13rem var(--ink),
+    0 0.24rem 0 0.13rem #2a0610a0;
+  text-shadow: none;
+  text-align: left;
+  transform: rotate(-1.2deg);
+  animation: slip var(--ms) both;
+}
+.placard .wants .medal {
+  --d: 3.4rem;
+  margin: -0.9rem 0;
+}
+.placard .wants small {
+  margin: 0;
+  font: 900 0.8rem/1.15 Nunito;
+  color: var(--red-ink);
+  text-shadow: none;
+  animation: none;
+}
+.placard .wants p {
+  font: 800 1.08rem/1.12 Gluten;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+@keyframes slip {
+  0%,
+  16% {
+    transform: translateY(1.4rem) rotate(3deg) scale(0.7);
+    opacity: 0;
+  }
+  23% {
+    transform: rotate(-2.6deg) scale(1.05);
+    opacity: 1;
+  }
+  27%,
+  92% {
+    transform: rotate(-1.2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-1.2deg);
+    opacity: 0;
+  }
 }
 /* Somebody new: the name on a ribbon, and on a slip of paper under it what to do about it. */
 .fresh {
@@ -699,46 +806,66 @@ p {
   bottom: 23.5%;
   transform: translateX(-50%);
   width: min(94%, 25rem);
-  display: flex;
-  justify-content: center;
-  gap: 0.7rem;
-}
-.menu .go .ticket {
-  font-size: min(1.4rem, 5.6vw);
-  min-height: 3.7rem;
-  padding-inline: 1.7rem;
-  text-wrap: balance;
-}
-/* A run waits: on with it, and above that ticket, away from the middle of the stage, a small one for another. */
-.menu .go.two {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.55rem 0.7rem;
+  gap: 0.6rem 0.7rem;
 }
-.menu .go.two .ticket {
-  grid-area: 2 / 1;
+.menu .go .ticket {
   min-width: 0;
   font-size: min(1.3rem, 5.4vw);
-  padding-inline: 1.2rem;
   min-height: 4rem;
+  padding-inline: 1.2rem;
+  text-wrap: balance;
 }
-.menu .go.two .daily {
+/* Two large ones beside each other. What else there is, is smaller and above them, and keeps away from the middle of the stage:
+   that is where the buns are. */
+.menu .go .left {
+  grid-area: 2 / 1;
+}
+.menu .go .right {
   grid-area: 2 / 2;
 }
-.menu .go.two .ticket:last-child {
-  grid-area: 1 / 1;
-  justify-self: start;
+.menu .go .up {
+  grid-row: 1;
   font-size: min(1.08rem, 4.6vw);
   padding-inline: 1.35rem;
   min-height: max(2.7rem, 48px);
 }
-/* The day's own dish, stuck on the corner of the ticket. */
-.menu .daily .medal {
+.menu .go .up.left {
+  justify-self: start;
+}
+.menu .go .up.right {
+  justify-self: end;
+}
+/* The day's own dish, and where the tour has come to, stuck on the corners of their tickets. */
+.menu .go .medal {
   --d: 2.7rem;
   position: absolute;
-  right: -0.35rem;
+  right: -0.15rem;
   top: -1.25rem;
   transform: rotate(9deg);
+}
+.menu .go .left .medal {
+  right: auto;
+  left: -0.25rem;
+  transform: rotate(-9deg);
+}
+/* (A run waits, and there is another ticket right above.) */
+.menu .go .daily.low .medal {
+  top: auto;
+  right: -0.25rem;
+  bottom: -1.8rem;
+}
+.menu .go .up.trip {
+  padding-inline: 1.1rem 2.75rem;
+}
+.menu .go .trip .dot {
+  top: -0.45rem;
+  right: 0.3rem;
+}
+.menu .go .up.trip .dot {
+  right: auto;
+  left: -0.1rem;
 }
 .menu .prompt {
   position: absolute;
@@ -894,12 +1021,22 @@ summary:active {
   inset: 8.5%;
   border-radius: 50%;
   background:
-    url(img/tegn.webp) var(--x) var(--y) / 800% 500%,
+    url(img/tegn.webp) var(--x) var(--y) / 800% var(--h),
     repeating-conic-gradient(#ffffff30 0 15deg, #0000 15deg 30deg),
     var(--c);
   box-shadow:
     0 0 0 0.07rem #6b2414,
     inset 0 0.1rem 0.16rem #0005;
+}
+/* … or a place, as it is on its postcard. */
+.medal.scene .view {
+  position: absolute;
+  inset: 8.5%;
+  width: 83%;
+  height: 83%;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.07rem #6b2414;
 }
 .bar {
   height: 0.62rem;
@@ -1187,7 +1324,7 @@ summary:active {
 .story .head {
   font-family: Gluten;
   font-weight: 900;
-  font-size: min(1.62rem, 7vw);
+  font-size: min(1.62rem, calc((100vw - 10.9rem) / var(--w) / 0.79));
   line-height: 0.98;
   text-wrap: balance;
 }
@@ -1399,13 +1536,20 @@ summary:active {
 }
 .cloths {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.75rem 0.55rem;
   margin: 0.9rem 0 0.4rem;
+}
+/* Large print on a narrow phone: three beside each other, so that the names have room. */
+@media (max-width: 480px) {
+  html.big .cloths {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .cloth {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: start;
   gap: 0.3rem;
@@ -1454,6 +1598,354 @@ summary:active {
   top: -0.35rem;
   right: auto;
   left: -0.3rem;
+}
+/* A sling (img/sprett.webp). */
+.sample.sling {
+  background-image: url(img/sprett.webp);
+}
+/* ---- the tour: the road through seven places, each with its postcard (img/sted-*.webp) */
+.road {
+  position: relative;
+  margin: 2.1rem -0.35rem 0.9rem;
+}
+.road > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.road > svg path {
+  fill: none;
+  stroke: #d8a262;
+  stroke-width: 6.4;
+  stroke-linecap: round;
+}
+.road > svg path.dots {
+  stroke: #fff3d6;
+  stroke-width: 0.9;
+  stroke-dasharray: 2.6 3.2;
+}
+.stop {
+  position: absolute;
+  width: 46.5%;
+  padding: 0.34rem 0.34rem 0.42rem;
+  border-radius: 0.35rem;
+  background: #fffaf0;
+  box-shadow:
+    0 0 0 0.1rem #4a0d1c66,
+    0 0.24rem 0 0.06rem #4a0d1c40;
+  transform: translate(-50%, -50%) rotate(var(--r));
+  transition: transform 0.09s;
+}
+.stop:active {
+  transform: translate(-50%, calc(-50% + 0.12rem)) rotate(var(--r)) scale(0.985);
+}
+.pic {
+  position: relative;
+  display: block;
+}
+.pic .view {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 0.22rem;
+  background: #7d3a4c;
+}
+.stop > b:not(.dot) {
+  display: block;
+  margin: 0.26rem 0 0.22rem;
+  font-family: Gluten;
+  font-weight: 800;
+  font-size: min(0.9rem, 3.5vw);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.dice {
+  display: flex;
+  justify-content: center;
+  gap: 0.28rem;
+}
+.dice .die {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin: 0;
+  transform: none;
+}
+.dice .none,
+.night > .none {
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 0.13rem dashed #4a0d1c5c;
+  border-radius: 0.3rem;
+}
+.stop.shut {
+  background: #ecd3aa;
+  box-shadow: 0 0 0 0.1rem #4a0d1c40;
+}
+.shut .pic .view,
+.town.shut .bill .view {
+  filter: brightness(0.42) saturate(0.5);
+}
+.pic .lock,
+.bill > .lock {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.2rem;
+  height: 2.2rem;
+  transform: translate(-50%, -54%);
+}
+.stop.here {
+  box-shadow:
+    0 0 0 0.12rem var(--ink),
+    0 0 0 0.34rem var(--gold),
+    0 0 0 0.44rem var(--ink);
+}
+/* It stands on the edge of the card. */
+.wagon {
+  position: absolute;
+  left: 0.7rem;
+  bottom: calc(100% - 0.26rem);
+  width: 3.1rem;
+  filter: drop-shadow(0 0.12rem 0 #4a0d1c55);
+}
+.wagon svg {
+  display: block;
+  width: 100%;
+  animation: jolts 0.9s ease-in-out infinite;
+}
+@keyframes jolts {
+  30% {
+    transform: translateY(-0.1rem) rotate(-1.5deg);
+  }
+  65% {
+    transform: translateY(0) rotate(1.2deg);
+  }
+}
+.stamp {
+  position: absolute;
+  right: 0.1rem;
+  top: -0.6rem;
+  transform: rotate(11deg);
+}
+.stamp .medal {
+  --d: 2.4rem;
+}
+.stop .dot {
+  top: -0.4rem;
+  right: auto;
+  left: -0.4rem;
+  min-width: 1.05rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  padding: 0;
+}
+.tour .facts {
+  grid-template-columns: 1fr 1fr;
+}
+/* One place, and its three evenings. */
+.town .stamp {
+  right: 0.1rem;
+  top: -0.5rem;
+}
+.town .stamp .medal {
+  --d: 3.5rem;
+}
+.nights {
+  display: grid;
+  gap: 0.5rem;
+}
+.night {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.5rem 0.8rem 0.55rem 0.7rem;
+  border-radius: 0.6rem;
+  text-align: left;
+  background: #fffaf0;
+  box-shadow:
+    0 0 0 0.1rem #4a0d1c4d,
+    0 0.2rem 0 0.05rem #4a0d1c33;
+  transition: transform 0.09s;
+}
+button.night:active {
+  transform: translateY(0.14rem);
+}
+.night .die {
+  width: 2.7rem;
+  height: 2.7rem;
+  margin: 0;
+  transform: rotate(-5deg);
+}
+.night > .none {
+  flex: none;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-width: 0.16rem;
+  border-radius: 0.55rem;
+}
+.night > div {
+  flex: 1;
+  min-width: 0;
+}
+.night small {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--red-ink);
+}
+.night small i {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.night b {
+  display: block;
+  font-family: Gluten;
+  font-weight: 800;
+  font-size: 1.16rem;
+  line-height: 1.12;
+}
+.night p {
+  font-size: 0.88rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.night.shut {
+  background: #4a0d1c12;
+  box-shadow: none;
+}
+.night.shut b,
+.night.shut p {
+  color: var(--ink-soft);
+}
+.night .lock {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+/* How the evening went, line by line. */
+.marks {
+  display: grid;
+  gap: 0.42rem;
+  margin: 0.2rem 0 0.5rem;
+}
+.marks > div {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.marks p {
+  flex: 1;
+  font-weight: 800;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.marks .tick {
+  flex: none;
+}
+.marks .no .tick {
+  background: none;
+  box-shadow: inset 0 0 0 0.16rem #4a0d1c4d;
+}
+.marks .no p {
+  color: var(--ink-soft);
+}
+.marks .medal {
+  --d: 2.1rem;
+}
+.marks .no .medal {
+  filter: grayscale(0.7);
+  opacity: 0.65;
+}
+.slow .marks > div {
+  animation: remarks 0.32s calc(0.3s + var(--i) * 0.26s) cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  transform-origin: 0 50%;
+}
+.show .total {
+  font-size: 3.2rem;
+}
+/* ---- the play from further on, with a bag that somebody has packed */
+.page .ask {
+  margin: 0.7rem 0 0.35rem;
+  text-align: center;
+  font-weight: 900;
+  font-size: 0.92rem;
+  color: var(--red-ink);
+}
+.from {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
+  background: #4a0d1c1c;
+}
+.from button {
+  padding-inline: min(0.85rem, 3.3vw);
+  font-size: min(1rem, 4.1vw);
+  white-space: nowrap;
+  color: var(--ink);
+}
+.from button[aria-disabled='true'] {
+  color: var(--ink-soft);
+}
+.bags {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.1rem 0.15rem;
+}
+.bag {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.55rem 0.7rem 0.6rem 0.85rem;
+  border-radius: 0.7rem;
+  text-align: left;
+  background: #fffaf0;
+  box-shadow: 0 0 0 0.1rem #4a0d1c4d;
+}
+.bag[aria-checked='true'] {
+  box-shadow:
+    0 0 0 0.12rem var(--ink),
+    0 0 0 0.3rem var(--gold),
+    0 0 0 0.4rem var(--ink);
+}
+.bag > div > b {
+  font-family: Gluten;
+  font-weight: 800;
+  font-size: 1.12rem;
+  line-height: 1.1;
+}
+.bag p {
+  font-size: 0.86rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.inside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: min(0.4rem, 1.3vw);
+}
+.inside .medal {
+  --d: min(2.05rem, 7.9vw);
+}
+.inside .medal b {
+  position: absolute;
+  right: -0.25rem;
+  bottom: -0.25rem;
+  padding: 0 0.2rem;
+  border-radius: 1rem;
+  background: var(--ink);
+  color: #fff;
+  font: 900 0.68rem/1.15 Nunito;
 }
 /* The poster of the day (img/dag-*.webp). */
 .day .bill {
@@ -1591,7 +2083,7 @@ summary:active {
 }
 .feat:not(.won) .medal i {
   background:
-    url(img/tegn.webp) var(--x) var(--y) / 800% 500%,
+    url(img/tegn.webp) var(--x) var(--y) / 800% var(--h),
     #e8cfa8;
   filter: brightness(0.42) sepia(1) hue-rotate(-38deg) saturate(1.1) opacity(0.5);
   box-shadow: none;
@@ -2303,7 +2795,7 @@ input[type='range']::-moz-range-thumb {
     font-size: 1.25rem;
   }
   .page .ticket.main {
-    min-height: 3.2rem;
+    min-height: max(3.2rem, 48px);
     font-size: 1.5rem;
   }
   .page .stack {
@@ -2335,6 +2827,9 @@ input[type='range']::-moz-range-thumb {
   .page .stack > .pair,
   .page .stack > :only-child {
     grid-column: 1 / -1;
+  }
+  .page.show .stack > .pair {
+    grid-column: auto;
   }
   .page .ticket.main {
     font-size: 1.25rem;

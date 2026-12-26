@@ -394,12 +394,22 @@ export class Flat {
     this.group.position.copy(at);
   }
   /** The wind leans on it (what stands gives a little, what hangs gives more). */ lean = 0;
+  /** What it stands on, if that is not the stage itself: the sea. */ on: THREE.Object3D | null = null;
   hit(x: number, power = 1): void {
     this.tip.kick(-1.5 * power);
     this.turn.kick((x - this.at.x) * 0.9 * power);
   }
   /** Whether this place (on the stage) is on one of its sheets. */
   has(x: number, y: number): boolean {
+    const o = this.on;
+    if (o?.rotation.z) {
+      const c = Math.cos(o.rotation.z),
+        s = Math.sin(o.rotation.z),
+        dx = x - o.position.x,
+        dy = y - o.position.y;
+      x = dx * c + dy * s;
+      y = dy * c - dx * s;
+    }
     const px = x - this.group.position.x,
       py = y - this.group.position.y;
     return this.cuts.some(

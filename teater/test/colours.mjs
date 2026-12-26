@@ -8,7 +8,8 @@ import { lab } from '../tools/lab.mjs';
 const all = process.argv[2] === 'all',
   js = await build({
     stdin: {
-      contents: "export { CAST } from './src/actors/cast'; export { dress } from './src/actors/dress';",
+      contents:
+        "export { CAST } from './src/actors/cast'; export { dress } from './src/actors/dress'; export { TOUR } from './src/sim/tour';",
       resolveDir: process.cwd(),
       loader: 'ts',
     },
@@ -17,10 +18,18 @@ const all = process.argv[2] === 'all',
     format: 'esm',
     logLevel: 'error',
   });
-const { CAST, dress } = await import(
+const { CAST, dress, TOUR } = await import(
   `data:text/javascript;base64,${Buffer.from(js.outputFiles[0].contents).toString('base64')}`
 );
 const ACT = { natt: 1, skog: 3, slott: 5, hav: 7, godteri: 9 },
+  /** The sets there are only on tour, and who may come on there. */ ROAD = Object.fromEntries(
+    Object.entries(TOUR)
+      .filter(([, v]) => !(v.set in ACT))
+      .map(([place, v]) => [
+        v.set,
+        { place, cast: new Set(['lodden', ...v.shows.flatMap((s) => s.cast.map(([k]) => k))]) },
+      ]),
+  ),
   NEAR = 0.13,
   MOST = 20,
   t0 = Date.now();
@@ -46,10 +55,13 @@ const g = await lab({
     },
   }),
   ground = {};
-for (const [set, n] of Object.entries(ACT)) {
+for (const [set, n] of [...Object.entries(ACT), ...Object.entries(ROAD).map(([set, r]) => [set, r.place])]) {
   await g.run((n) => {
-    window.game.jump(n, { cherry: 1 }, 'vanlig', 11);
-    window.game.probe.wd.act.twist = [];
+    const G = window.game;
+    if (typeof n === 'number') G.jump(n, { cherry: 1 }, 'vanlig', 11);
+    else G.tour({ place: n, night: 0 });
+    // (In the mine it is as bright as it gets where the lamp is.)
+    G.probe.wd.act.twist = [];
   }, n);
   await g.pass(n === 5 ? 1.6 : 4.5);
   await g.run(() => {
@@ -80,7 +92,7 @@ for (const [set, n] of Object.entries(ACT)) {
     ground[set].push(LAB(lin(px[i] / 255), lin(px[i + 1] / 255), lin(px[i + 2] / 255)));
 }
 await g.close();
-const sets = Object.keys(ACT),
+const sets = [...Object.keys(ACT), ...Object.keys(ROAD)],
   pad = (s, n) => String(s).padStart(n);
 console.log(`${''.padEnd(12)}${sets.map((s) => pad(s, 9)).join('')}`);
 let bad = 0,
@@ -97,7 +109,7 @@ for (const kind of Object.keys(CAST))
     console.log(
       `${`${kind} ${k < 0 ? '' : k}`.padEnd(12)}${sets
         .map((s) => {
-          const worn = (HOME[kind] ?? sets).includes(s);
+          const worn = s in ROAD ? ROAD[s].cast.has(kind) : (HOME[kind] ?? sets).includes(s);
           if (!worn && !all) return pad('-', 9);
           const v = hex(dress(kind, 0, s, k)[MOSTLY[kind] ?? 'a']),
             p =

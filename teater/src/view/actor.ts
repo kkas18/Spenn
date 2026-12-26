@@ -993,6 +993,23 @@ export class ActorView {
         lean = -Math.sin(this.steps * TAU) * 0.1;
         nod = 0.12;
         p.wag = 0.9;
+        if (a.sly) {
+          // On tiptoe: knees up, paws in front, half turned to us, and a look about to see whether anybody has noticed.
+          const was = this.steps;
+          this.steps = (this.steps + dt * 0.9) % 1;
+          if (!froz) p.walk = this.steps;
+          this.tap = Math.floor(this.steps * 2) !== Math.floor(was * 2);
+          y += 0.09 * Math.abs(w) * k;
+          lean = 0.05 * w - 0.1 * a.side;
+          nod = 0.22;
+          yaw = a.yaw * 0.62;
+          p.squash.to = 1 + 0.06 * Math.cos(this.steps * TAU * 2);
+          for (const i of [0, 1]) goal(i, side(i) * 0.34, 0.08 + 0.13 * w * side(i), R + 0.3, 0.5 * side(i));
+          p.gaze.set(0.85 * Math.sin(t * 1.9 + a.id), 0.1, 0.7);
+          f = 'sly';
+          break;
+        }
+        this.tap = false;
         if (a.phase === 'run') {
           goal(0, side(0) * (R + 0.22), 0.05 + 0.12 * w, 0.3 + 0.35 * w);
           goal(1, side(1) * (R + 0.22), 0.05 - 0.12 * w, 0.3 - 0.35 * w);

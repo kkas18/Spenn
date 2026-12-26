@@ -16,9 +16,10 @@ import { Splats } from '../gfx/splats';
 import { Storm } from '../gfx/storm';
 import { WALL } from '../gfx/boxes';
 import { Stage } from '../gfx/stage';
-import type { Actor, Ev, Food, Rope, Scenery } from '../sim/types';
+import type { Actor, Ev, Food, Rope, Scenery, Twist } from '../sim/types';
 import { SHOW } from '../sim/revue';
 import { dummy } from '../sim/tricks';
+import { LEVER, TRAP } from '../sim/place';
 import { BACK, MASS, PLATE, TOP, World } from '../sim/world';
 import type { Popups } from '../ui/popups';
 import { beaten, label, shout, t as T } from '../ui/text';
@@ -29,6 +30,7 @@ import { stopper } from './newcomers';
 import { Forestage, type House } from './forestage';
 import { Jokes } from './jokes';
 import { Hatches, Hooks, Plate, ThingView } from './props';
+import { Belt, Doors } from './road';
 import { RopeView } from './rope';
 import { Shades } from './shades';
 import { Sight3, Sling } from './sling';
@@ -57,6 +59,8 @@ interface Fling {
 
 /** The whole performance: takes what the rules say has happened and makes it
  *  worth looking at. */
+/** Nothing is wrong with it. */
+const NONE: readonly Twist[] = [];
 /** The glitter of what is golden. */
 const GOLD = ['#ffe27a', '#fff6c8', '#ffb52e'],
   /** Ropes are ropes: the colours are for those who hang in them. */ HEMP = ['#dcb884', '#e6cda0', '#cda470'];
@@ -73,6 +77,9 @@ export class Theatre {
   readonly plate: Plate;
   private hatches: Hatches;
   private hooks: Hooks;
+  /** What there is in the floor of the village hall, and what the buns ride on in the factory; where they are on it. */ private doors: Doors;
+  private belt: Belt;
+  private tray = { x: PLATE.x, y: 0 };
   private shades = new Shades();
   private said = new Map<string, number>();
   readonly actors = new Map<number, ActorView>();
@@ -151,6 +158,8 @@ export class Theatre {
     this.plate = new Plate(this.scene);
     this.hatches = new Hatches(this.scene);
     this.hooks = new Hooks(this.scene);
+    this.doors = new Doors(this.scene);
+    this.belt = new Belt(this.scene);
     this.post.u.tLens.value = this.lens.tex;
     this.storm = new Storm(this.scene, q.name === 'low' ? 60 : q.name === 'mid' ? 100 : 150);
     this.s = {
@@ -326,6 +335,11 @@ export class Theatre {
           return;
         }
         if (a.under) return; // (whoever carries it speaks for them all)
+        if (a.sly) {
+          // (The door says what it does not want said.)
+          snd.play('creak', { x: a.x, gain: 0.32, rate: 1.45, gap: 700 });
+          return;
+        }
         if (dummy(a) || a.phase === 'creep') {
           // (Not a sound from this one. That should make one think.)
           if (a.rope) snd.play('creak', { x: a.x, gain: 0.35, gap: 400 });
@@ -707,13 +721,13 @@ export class Theatre {
       }
       case 'scorch': {
         // And there goes one of the buns, burnt to a crisp.
-        const p = V(PLATE.x, PLATE.y + 0.35, PLATE.z + 0.2);
+        const p = V(wd.buns.x, PLATE.y + 0.35, PLATE.z + 0.2);
         this.plate.jolt(7);
         stage.lights.flare(p, 2.6, '#ff8a3a', 1, 0.7);
         bits.flame(p, 14, 0.34);
         bits.crumbs(p, 14, ['#1d1216', '#3a2420', '#5a3322'], 1.1, 0.07);
         bits.puff(p, 9, '#4a3a44', 0.32, 1.6, { up: 1.3, life: 1.1 });
-        this.word(v.set(PLATE.x, 1.7, 1), shout('burnt'), 14);
+        this.word(v.set(wd.buns.x, 1.7, 1), shout('burnt'), 14);
         snd.make('sizzle', { gain: 0.9, gap: 0 });
         snd.make('aww', { gain: 0.6, delay: 0.25, gap: 600 });
         snd.play('lose', { gain: 0.35, gap: 1500 });
@@ -941,6 +955,51 @@ export class Theatre {
         }
         break;
       }
+      // ---- on tour
+      case 'hatch': {
+        this.doors.open(e.on);
+        if (!e.on) {
+          snd.play('wood', { gain: 0.8, rate: 0.85, gap: 0 });
+          snd.play('thud', { gain: 0.5, gap: 0 });
+          break;
+        }
+        snd.play('wood', { x: LEVER.x, gain: 0.9, gap: 0 });
+        snd.play('metal', { x: LEVER.x, gain: 0.35, rate: 1.3, gap: 0 });
+        snd.play('creak', { gain: 0.6, rate: 1.2, delay: 0.03, gap: 0 });
+        snd.play('breach', { gain: 0.3, rate: 1.25, delay: 0.05, gap: 0 });
+        for (const q of [1, -1]) bits.dust(v.set(wd.buns.x + q * TRAP.x, 0, 1), TRAP.wide, 3, 0.16, 1.6);
+        eye.bang(0.16);
+        this.buzz(24);
+        break;
+      }
+      case 'sink': {
+        // It stands on nothing for a moment, and then it finds that out. What it lands on is a long way down.
+        const a = at(e.id);
+        if (!a) return;
+        snd.say(a.kind, 'wow', a.x, 0.7, a.small);
+        snd.say(a.kind, 'fall', a.x, 0.8, a.small, a.id);
+        snd.make('down', { x: a.x, gain: 0.4, delay: 0.16, gap: 60 });
+        snd.play('breach', { x: a.x, gain: 0.4, rate: 0.62, delay: 0.78, gap: 90 });
+        snd.make('crowdlaugh', { gain: 0.5, delay: 0.85, gap: 1500 });
+        this.look(v.set(a.x, 0.6, a.z), 1.1);
+        stage.please(0.3);
+        this.drag(0.2, 0.6);
+        this.buzz(26);
+        break;
+      }
+      case 'roll':
+        // Everything that is made of wood has something to say about it.
+        snd.play('creak', { x: e.to * 1.6, gain: 0.5, rate: 0.62, gap: 0 });
+        snd.play('whoosh', { x: e.to * 2, gain: 0.3, rate: 0.42, gap: 0 });
+        this.plate.jolt(2.5);
+        break;
+      case 'belt':
+        if (e.to) {
+          snd.make('clonk', { gain: 0.5, rate: 0.8, gap: 0 });
+          snd.play('creak', { gain: 0.3, rate: 1.7, gap: 0 });
+        } else snd.play('wood', { x: wd.buns.x, gain: 0.45, rate: 0.7, gap: 0 });
+        this.plate.jolt(e.to ? 4 : -4);
+        break;
       case 'gust':
         if (e.to) {
           stage.curtain.hit(e.to > 0 ? -3 : 3, 5, 0.8 * Math.abs(e.to));
@@ -1026,7 +1085,7 @@ export class Theatre {
         snd.play('whoosh', { x: 0, gain: 1, rate: 0.75, delay: 0.42, gap: 0 });
         snd.say(a.kind, 'yay', a.x, 1);
         snd.make('ooh', { gain: 0.6, delay: 0.1, gap: 0 });
-        this.lines(0.9, v.set(PLATE.x, PLATE.y + 0.8, 0));
+        this.lines(0.9, v.set(wd.buns.x, PLATE.y + 0.8, 0));
         break;
       }
       case 'brake': {
@@ -1148,7 +1207,7 @@ export class Theatre {
               m.x + fx.f(-0.25, 0.25),
               m.y + fx.f(-0.15, 0.15),
               m.z,
-              (PLATE.x + fx.f(-0.5, 0.5) - m.x) / T,
+              (wd.buns.x + fx.f(-0.5, 0.5) - m.x) / T,
               (PLATE.y + fx.f(0, 0.6) - m.y) / T,
               (PLATE.z - m.z) / T,
               fx.f(0.26, 0.5),
@@ -1460,6 +1519,7 @@ export class Theatre {
     for (const a of wd.actors) if (a.under) this.under.add(a.under);
     s.under = this.under;
     s.time = this.time;
+    s.plate.x = wd.buns.x;
     s.real = dt;
     s.heed = Math.max(0, s.heed - dt);
     s.aimX = wd.aim.x;
@@ -1476,7 +1536,7 @@ export class Theatre {
         this.actors.set(a.id, vw);
       }
       vw.update(wdt, s);
-      if (vw.tap && a.phase === 'creep') snd.make('tip', { x: a.x, gain: 0.42, gap: 60 });
+      if (vw.tap && (a.phase === 'creep' || a.sly)) snd.make('tip', { x: a.x, gain: 0.42, gap: 60 });
       else if (vw.tap && a.kind === 'eskil') snd.play('wood', { x: a.x, gain: 0.13, rate: 1.5, gap: 90 });
       else if (vw.tap) snd.play('thud', { x: a.x, gain: 0.16, rate: 1.3, gap: 90 });
       if (a.rope && !a.doll && (a.phase === 'hang' || a.phase === 'swoop')) {
@@ -1696,6 +1756,7 @@ export class Theatre {
         tv = new ThingView(q, this.scene);
         this.things.set(q.id, tv);
       }
+      if (tv.lever) tv.lever.ready = wd.lever;
       tv.update(wdt, party);
     }
     for (const [id, tv] of this.things)
@@ -1709,25 +1770,35 @@ export class Theatre {
         !a.ko &&
         (a.phase === 'run' || a.phase === 'grab' || a.phase === 'dive' || a.phase === 'hop' || a.phase === 'eat')
       )
-        near = Math.max(near, 1 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 3.5) + 0.3);
+        near = Math.max(near, 1 - clamp(Math.hypot(a.x - wd.buns.x, a.z - PLATE.z) / 3.5) + 0.3);
       else if (a.phase === 'swoop' && !a.plot?.over) near = 1;
       else if (a.phase === 'creep' || (a.phase === 'swoon' && a.y < 1.2))
-        near = Math.max(near, 0.9 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 2.6));
+        near = Math.max(near, 0.9 - clamp(Math.hypot(a.x - wd.buns.x, a.z - PLATE.z) / 2.6));
       else if (a.phase === 'stroll' && !a.ko && a.stroll!.leg > 1)
-        near = Math.max(near, 1 - clamp(Math.hypot(a.x - PLATE.x, a.z - PLATE.z) / 3));
+        near = Math.max(near, 1 - clamp(Math.hypot(a.x - wd.buns.x, a.z - PLATE.z) / 3));
       else if (a.boss && a.gag === 'swing' && !a.ko) near = Math.max(near, clamp(Math.abs(a.rope?.th ?? 0) * 2.2));
       else if (a.doll && !a.ko && (a.doll.job === 'down' || a.doll.job === 'take'))
         near = Math.max(near, clamp(1.6 - a.y * 0.4));
     if (this.umbra) near = Math.max(near, this.umbra.gutter);
     this.plate.set(Math.max(0, wd.plate - this.plate.coming));
+    const shut = ease.io(1 - clamp((stage.curtain.open.x - 0.22) / 0.4)),
+      there = wd.gig ? wd.twistsFor(1) : NONE,
+      { tray } = this;
+    this.doors.update(wdt, there.includes('hatch'));
+    tray.x += clamp(wd.buns.x - tray.x, -4 * dt, 4 * dt);
+    tray.y = this.belt.update(dt, there.includes('belt'), tray.x) * (1 - shut);
+    if (stage.set) stage.set.heel = wd.heel;
+    this.eye.heel = damp(this.eye.heel, wd.heel, 6, dt);
     this.plate.update(
       wdt,
       bits,
       clamp(near),
-      ease.io(1 - clamp((stage.curtain.open.x - 0.22) / 0.4)),
+      shut,
       stage.lights.dark > 0,
       wd.wind + 0.8 * stage.lights.gutter * Math.sin(this.time * 19),
       Puppet.light,
+      tray,
+      wd.heel,
     );
     stage.lights.candle.copy(this.plate.flame);
     this.hatches.update(wdt);
@@ -1902,7 +1973,7 @@ export class Theatre {
         const k =
           1 +
           (a.bun ? 40 : 0) +
-          (after ? 30 - Math.hypot(a.x - PLATE.x, a.z - PLATE.z) : 0) +
+          (after ? 30 - Math.hypot(a.x - wd.buns.x, a.z - PLATE.z) : 0) +
           (a.boss && a.phase !== 'bridge' ? 20 : 0) +
           (a.gag ? 5 : 0) +
           (a.ruse && a.ruse.now !== 'wait' && !dummy(a) ? 12 : 0) +

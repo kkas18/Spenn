@@ -5,8 +5,9 @@ import type { Creature } from './models';
 import type { Colours } from './puppet';
 
 /** What the ensemble wears. Each set has four colours for those who play in it, chosen to go with each other and to stand
- *  out from what is painted behind: warm ones in the blue night and by the sea, cool ones in the autumn wood and among
- *  the sweets, and both in the king's castle, where he is the only one in purple. All are about as light and about as
+ *  out from what is painted behind: warm ones in the blue night, by the sea, down in the mine and on the moon, cool ones
+ *  in the autumn wood, among the sweets, in the warm village hall and by the ovens, and both on the ferry in the evening
+ *  and in the king's castle, where he is the only one in purple. All are about as light and about as
  *  strong as the others (lightness .56 to .89 and strength .12 to .2 in OKLCH), so nobody shouts louder than the rest.
  *  Whoever stands two places on in the list goes best with a colour, and is what it is trimmed with. */
 type Cloth = readonly [colour: string, light: string, deep: string];
@@ -40,6 +41,36 @@ const CLOTH: Record<SetName, readonly [Cloth, Cloth, Cloth, Cloth]> = {
     ['#436de3', '#e3f3fe', '#3e3777'], // blueberry
     ['#8d4bcd', '#f8eaff', '#433675'], // grape
     ['#f0de4d', '#f7f2cf', '#643500'], // lemon
+  ],
+  hall: [
+    ['#4a84ea', '#e0f3fe', '#343a79'], // cornflower
+    ['#ef69a2', '#feebed', '#602a5c'], // rose
+    ['#29bbbc', '#d4fbeb', '#00476c'], // lagoon
+    ['#a676e5', '#f6ecfe', '#433675'], // lilac
+  ],
+  dekk: [
+    ['#29bbbc', '#d4fbeb', '#00476c'], // lagoon
+    ['#b9db53', '#f1f3d1', '#025032'], // kiwi
+    ['#436de3', '#e3f3fe', '#3e3777'], // blueberry
+    ['#fad03e', '#f8f1cf', '#6e2b04'], // sun
+  ],
+  gruve: [
+    ['#f8bf39', '#f9f1cf', '#6e2b04'], // honey
+    ['#65deb5', '#d7fae6', '#004b59'], // mint
+    ['#fc7d4c', '#feedd7', '#6e253b'], // ember
+    ['#f67fa3', '#feebeb', '#632958'], // flamingo
+  ],
+  fabrikk: [
+    ['#0dbfc1', '#d2fbee', '#00476c'], // turquoise
+    ['#f0de4d', '#f7f2cf', '#643500'], // lemon
+    ['#53a0eb', '#def5fe', '#333b79'], // sky
+    ['#a676e5', '#f6ecfe', '#433675'], // lilac
+  ],
+  krater: [
+    ['#fb7153', '#feedd7', '#6e253b'], // coral
+    ['#fad03e', '#f8f1cf', '#6e2b04'], // sun
+    ['#65deb5', '#d7fae6', '#004b59'], // mint
+    ['#f67fa3', '#feebeb', '#632958'], // flamingo
   ],
 };
 const CREAM = '#fff4e4',
@@ -127,7 +158,8 @@ export function dress(kind: Creature, suit: number, set: SetName, k: number): Co
     case 'eskil':
       return wears(trim, third, { iris: thirdDeep, brow: thirdDeep });
     case 'aria':
-      return { ...own, a: CREAM, b: half(a, deep, 0.55), c: a, iris: trim, brow: CREAM };
+      // (On the moon the night itself is as dark as her gown would be.)
+      return { ...own, a: CREAM, b: half(a, deep, set === 'krater' ? 0.3 : 0.55), c: a, iris: trim, brow: CREAM };
     default:
       return wears(light, deep);
   }

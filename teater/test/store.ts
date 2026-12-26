@@ -5,7 +5,9 @@ import { TROUPE } from '../src/actors/cast';
 import { FEATS } from '../src/sim/goals';
 import { PERK_IDS } from '../src/sim/perks';
 import { BOSSES } from '../src/sim/plot';
+import { NIGHTS, PLACES } from '../src/sim/tour';
 import { RUSE_KINDS } from '../src/sim/types';
+import { placeName } from '../src/ui/places';
 import { modeName, setLang, whoName } from '../src/ui/text';
 /** What the shop is given (store/): as long and as large as it may be, the same in both languages, and true of the game. */
 const read = (f: string): string => readFileSync(`store/${f}`, 'utf8').trim(),
@@ -48,8 +50,8 @@ it('the name and the line below it keep to the rules: no shouting, no prices, no
 
 it('what is said about the game is so', () => {
   const N = {
-    no: { 3: 'tre', 5: 'fem', 12: 'tolv', 15: 'femten', 16: 'seksten' },
-    en: { 3: 'three', 5: 'five', 12: 'twelve', 15: 'fifteen', 16: 'sixteen' },
+    no: { 3: 'tre', 5: 'fem', 7: 'sju', 12: 'tolv', 16: 'seksten', 19: 'nitten' },
+    en: { 3: 'three', 5: 'five', 7: 'seven', 12: 'twelve', 16: 'sixteen', 19: 'nineteen' },
   } as Record<string, Record<number, string>>;
   for (const [dir, l] of LANGS) {
     setLang(l);
@@ -65,12 +67,16 @@ it('what is said about the game is so', () => {
         `${dir}: nobody is called that: ${s}`,
       );
     for (const b of BOSSES) is(long.includes(whoName(b)), `${dir}: ${whoName(b)} is not mentioned`);
+    for (const p of ['hall', 'ferry', 'mine', 'sweets', 'moon'] as const)
+      is(all.includes(placeName(p).replaceAll('\u00ad', '').toLowerCase()), `${dir}: ${placeName(p)} is not mentioned`);
     for (const [n, what] of [
       [BOSSES.length, l === 'no' ? 'sjefer' : 'bosses'],
       [PERK_IDS.length, l === 'no' ? 'oppgraderinger' : 'upgrades'],
       [FEATS.length, l === 'no' ? 'medaljer' : 'medals'],
       [TROUPE.length, l === 'no' ? 'figurer' : 'characters'],
       [RUSE_KINDS.length, l === 'no' ? 'knep' : 'tricks'],
+      [PLACES.length, l === 'no' ? 'steder' : 'places'],
+      [NIGHTS.length, l === 'no' ? 'kvelder' : 'evenings'],
     ] as const)
       is(all.includes(`${N[l]![n]} ${what}`), `${dir}: there are ${n} ${what}`);
   }

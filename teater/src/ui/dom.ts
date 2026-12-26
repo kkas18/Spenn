@@ -2,6 +2,7 @@ import { Member, TROUPE } from '../actors/cast';
 import { kit } from '../sim/day';
 import { CLOTHS, FEATS, FeatId, QuestId } from '../sim/goals';
 import { PERK_IDS } from '../sim/perks';
+import { type Place, PLACES, type WishId } from '../sim/tour';
 import { type PerkId, RUSE_KINDS, type RuseKind } from '../sim/types';
 
 /** Small helpers for the pages, and the drawings that are used on them. */
@@ -32,6 +33,9 @@ export const LOCK =
   '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.600 11V7.800a4.400 4.400 0 0 1 8.800 0V11" fill="none" stroke="#f0c9a8" stroke-width="2.600" stroke-linecap="round"/><rect x="4.400" y="10.400" width="15.200" height="11" rx="2.800" fill="#ffc247"/><path d="M12 14.800v2.600" stroke="#4a0d1c" stroke-width="2.600" stroke-linecap="round"/></svg>';
 export const FINGER =
   '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M19 4a5 5 0 015 5v15l12 3.500c4 1.200 6 4 5.500 8L39.500 47c-.8 4.500-4 7-8.500 7h-7c-3.500 0-6-1.300-8-4L6 36c-1.700-2.300-1.400-5 .6-6.500 2-1.500 4.400-1.200 6.200.6L14 31.400V9a5 5 0 015-5z" fill="#fff6e6" stroke="#4a0d1c" stroke-width="3" stroke-linejoin="round"/></svg>';
+/** What the theatre travels in: a caravan with a curtain, and somebody who looks out. */
+export const WAGON =
+  '<svg viewBox="0 0 64 48" aria-hidden="true"><g stroke="#4a0d1c" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M52 36h9" fill="none"/><path d="M7 13.500C17 9.500 43 9.500 53 13.500l1 22.500H6z" fill="#e2344f"/><path d="M6.600 28h47l.4 8H6z" fill="#ffc247"/><path d="M3 14.500C12 6 48 6 57 14.500 47 11.500 13 11.500 3 14.500z" fill="#ffd97a"/><path d="M13 17h21v13H13z" fill="#2a1c66"/><path d="M41 17h8v19h-8z" fill="#0f8f8a"/></g><path d="M16.500 30.200c0-6 3-9.400 7-9.400s7 3.400 7 9.400z" fill="#ff8a5c"/><circle cx="21" cy="25.500" r="2.500" fill="#fff"/><circle cx="26.500" cy="25.500" r="2.500" fill="#fff"/><circle cx="21.600" cy="25.700" r="1.100" fill="#1c0e26"/><circle cx="27.100" cy="25.700" r="1.100" fill="#1c0e26"/><path d="M13 17h5.500c-.5 5-2 8.500-5.500 11zM34 17h-5.500c.5 5 2 8.500 5.500 11z" fill="#ff6a7c" stroke="#4a0d1c" stroke-width="1.600" stroke-linejoin="round"/><g fill="#fff1d8" stroke="#4a0d1c" stroke-width="2.600"><circle cx="17" cy="38.500" r="6"/><circle cx="43" cy="38.500" r="6"/></g><circle cx="17" cy="38.500" r="1.700" fill="#4a0d1c"/><circle cx="43" cy="38.500" r="1.700" fill="#4a0d1c"/></svg>';
 const TICK =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.600l4.700 4.700L19.300 7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const tick = (): HTMLElement => h('span', 'tick', svg(TICK));
@@ -61,13 +65,15 @@ export const SHEET: readonly string[] = [
   'far',
   'saved',
   'streak',
+  'trap',
+  'rope',
   ...PERK_IDS.map((k) => `p-${k}`),
   ...RUSE_KINDS.map((k) => `r-${k}`),
 ];
 export const ACROSS = 8;
 const DOWN = Math.ceil(SHEET.length / ACROSS);
 /** The enamel behind each of them. */
-const BEHIND: Record<FeatId | 'kos' | 'score' | 'far' | 'saved' | 'streak', string> = {
+const BEHIND: Record<FeatId | 'kos' | 'score' | 'far' | 'saved' | 'streak' | 'trap' | 'rope', string> = {
   first: '#2f9c96',
   nose: '#8a5cd0',
   mouth: '#3b6bd0',
@@ -84,11 +90,16 @@ const BEHIND: Record<FeatId | 'kos' | 'score' | 'far' | 'saved' | 'streak', stri
   late: '#3d4fb4',
   guest: '#e09a2e',
   wise: '#5a35b0',
+  six: '#2f9c96',
+  road: '#3b6bd0',
+  gilt: '#8a2f6a',
   kos: '#3b63b8',
   score: '#8a5cd0',
   far: '#3fa05a',
   saved: '#2f9c96',
   streak: '#4b7fe0',
+  trap: '#8a5cd0',
+  rope: '#3d8fd8',
 };
 /** Some missions show the same as a medal does. */
 const SHOWS: Record<QuestId, keyof typeof BEHIND> = {
@@ -114,11 +125,17 @@ function medal(name: string, colour: string, cls = ''): HTMLElement {
     e = h('span', `medal ${cls}`, p);
   p.style.setProperty('--x', `${((i % ACROSS) / (ACROSS - 1)) * 100}%`);
   p.style.setProperty('--y', `${(Math.floor(i / ACROSS) / (DOWN - 1)) * 100}%`);
+  p.style.setProperty('--h', `${DOWN * 100}%`);
   p.style.setProperty('--c', colour);
   return e;
 }
 export const featPic = (id: FeatId, cls = ''): HTMLElement => medal(id, BEHIND[id], cls);
 export const questPic = (id: QuestId, cls = ''): HTMLElement => medal(SHOWS[id], BEHIND[SHOWS[id]], cls);
+/** What an audience on tour would like to see: most of it is what a mission may ask for. */
+export function wishPic(id: WishId, cls = ''): HTMLElement {
+  const k = id === 'gulps' ? 'burp' : id === 'trap' || id === 'rope' ? id : SHOWS[id];
+  return medal(k, BEHIND[k], cls);
+}
 const TRICK: Record<RuseKind, string> = {
   swoon: '#d8486a',
   screen: '#3fa05a',
@@ -141,6 +158,20 @@ export function portrait(m: Member): HTMLElement {
 export function sample(i: number): HTMLElement {
   const e = h('i', 'sample');
   e.style.setProperty('--x', `${(i / (CLOTHS.length - 1)) * 100}%`);
+  return e;
+}
+/** … and of a sling: the one everybody has, and then the one from each place (public/img/sprett.webp). */
+export function sling(i: number): HTMLElement {
+  const e = h('i', 'sample sling');
+  e.style.setProperty('--x', `${(i / PLACES.length) * 100}%`);
+  return e;
+}
+/** A picture of a place on the tour (public/img/sted-*.webp). */
+export const placePic = (p: Place): string => `sted-${p}`;
+export function view(p: Place): HTMLImageElement {
+  const e = h('img', 'view');
+  e.src = `img/${placePic(p)}.webp`;
+  e.alt = '';
   return e;
 }
 /** The poster of a day shows what its dish does (public/img/dag-*.webp). */

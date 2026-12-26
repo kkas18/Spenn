@@ -1,7 +1,7 @@
 import { Dice } from '../core/math';
 import { CAST, Member } from '../actors/cast';
 import type { Creature } from '../actors/models';
-import { boss as chief, bossOf, isBoss } from './bosses';
+import { type Boss, boss as chief, bossOf, isBoss } from './bosses';
 import { LANES, ROWS } from './place';
 import type { Mode, RuseKind, Twist } from './types';
 export { bossOf, isBoss };
@@ -18,6 +18,7 @@ export interface Cue {
   peek: boolean;
   /** Three of them on each other's shoulders, over the floor. */ tower?: boolean;
   /** What it has up its sleeve (tricks.ts). */ ruse?: RuseKind;
+  /** Does not come down on a rope, but in by the door, on tiptoe (only on tour). */ door?: boolean;
 }
 /** How many monsters it is. (Of cardboard: none.) */
 export const heads = (c: Cue): number => (c.ruse === 'card' ? 0 : c.n);
@@ -29,6 +30,10 @@ export interface Act {
   pinata: boolean;
   /** What is wrong with it, and whether the player asked for that. */ twist: readonly Twist[];
   dared: boolean;
+  /** On tour the acts are few: as hard as which act of the play it is (none: as its own number says), and how much a boss
+   *  takes next to what he would take there. */
+  as?: number;
+  tough?: number;
 }
 
 /** Those who like to hide behind the scenery. */
@@ -147,9 +152,9 @@ export const RUSES: Record<RuseKind, { from: number; often: number; by: readonly
 /** So many tricks there are in an act: one from act six on, and one more at each of these. */
 const MORE_RUSES = [8, 12, 17];
 /** Gives some of those in an act something up their sleeves, and puts in one or two of cardboard. */
-function plotting(n: number, cues: Cue[], d: Dice, easy: boolean): void {
+function plotting(n: number, cues: Cue[], d: Dice, easy: boolean, many?: number): void {
   const kinds = (Object.keys(RUSES) as RuseKind[]).filter((k) => RUSES[k].from <= n);
-  let left = 1 + MORE_RUSES.filter((k) => n >= k).length;
+  let left = many ?? 1 + MORE_RUSES.filter((k) => n >= k).length;
   if (easy) left = Math.min(left, 2);
   // What is new comes first, and surely.
   const fresh = kinds.find((k) => RUSES[k].from === n);
@@ -218,17 +223,20 @@ export const debut = (m: Member): number => {
 /** So many acts apart one more at a time may be about, and the waits get shorter still, once everything else has stopped rising. */
 const LATE = { from: 14, cap: 3, gap: 0.96 };
 
-/** How much of the waiting in the first acts is left for somebody who knows them. */
-const BRISK = 0.5;
-/** So many more come on in the first acts of Vrien. */
-const FULLER = 0.2;
-export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = [], dared = false, brisk = false): Act {
-  const easy = mode === 'lett',
-    hard = mode === 'vrien',
-    deep = depth(n, mode),
-    late = Math.max(0, deep - LATE.from),
-    cap = Math.min((easy ? 5 : 11) + Math.min(3, Math.floor(late / LATE.cap)), (easy ? 2 : 4) + Math.floor(deep / 2));
-  const cue = (kind: Creature, gap: number, lane: number, row: number, k = 1): Cue => {
+/** So many may be about at a time, so far on. */
+const most = (deep: number, easy: boolean): number =>
+  Math.min(
+    (easy ? 5 : 11) + Math.min(3, Math.floor(Math.max(0, deep - LATE.from) / LATE.cap)),
+    (easy ? 2 : 4) + Math.floor(deep / 2),
+  );
+/** So much there is of an act, and so long to wait between two of them. */
+const plenty = (deep: number): number => 11 + deep * 2.6 + Math.max(0, deep - 6) * 1.2,
+  waits = (deep: number): number => Math.max(0.34, 1.9 - deep * 0.135) * LATE.gap ** Math.max(0, deep - LATE.from);
+/** Puts somebody down on the list: who, how long after the one before, which lane and which row. */
+type Call = (kind: Creature, gap: number, lane: number, row: number, k?: number) => Cue;
+const caller =
+  (d: Dice, easy: boolean): Call =>
+  (kind, gap, lane, row, k = 1) => {
     const peek = row > 2,
       r = Math.min(row, 2);
     return {
@@ -240,15 +248,128 @@ export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = 
       peek,
     };
   };
-  /** Somewhat more often near than far, and never the same row three times running. */
+/** Somewhat more often near than far, and never the same row three times running. */
+function placer(d: Dice): (kind: Creature) => number {
   let rows: number[] = [];
-  const row = (kind: Creature): number => {
+  return (kind) => {
     if (PEEKERS.includes(kind) && kind !== 'klump' && d.chance(0.2)) return 3;
     let r = d.pick([0, 0, 0, 1, 1, 1, 2, 2]);
     if (rows.length > 1 && rows.every((q) => q === r)) r = (r + 1 + d.i(2)) % 3;
     rows = [...rows.slice(-1), r];
     return r;
   };
+}
+/** A boss comes on first, and so many little ones to help him, now and then. */
+function court(who: Boss, act: number, much: number, deep: number, d: Dice, easy: boolean): Cue[] {
+  const cue = caller(d, easy),
+    cues: Cue[] = [{ kind: who, gap: 0.6, x: 0, n: 1, row: 0, peek: false }],
+    // (In Lusken's dark they come fewer at a time: there it is he one has to look out for.)
+    alone = who === 'lusken';
+  for (let i = 0; i < much; i++)
+    cues.push(
+      cue(
+        d.pick(act > 5 ? (['lodden', 'prikk', 'flaks', 'dusk'] as const) : (['lodden', 'prikk', 'flaks'] as const)),
+        easy ? 7.5 : (i ? Math.max(2.2, 4.8 - deep * 0.11) : 6) * (alone ? 1.6 : 1),
+        d.pick([0, 4]),
+        i % 2,
+        alone ? 1 + (act > 20 ? i % 2 : 0) : i % 2 ? 1 : 3,
+      ),
+    );
+  return cues;
+}
+/** So many of them, and so many at a time. */
+const courtiers = (act: number, easy: boolean): number => (easy ? 2 : 5) + Math.floor(act / 5) * (easy ? 2 : 3),
+  crowd = (deep: number, easy: boolean): number =>
+    easy ? most(deep, easy) : Math.min(most(deep, easy), 4 + Math.floor(deep / 10));
+
+/** What is on when it is not the play itself, but a show on tour (tour.ts). */
+export interface Bill {
+  /** As hard as this act of the play, and how long next to it. */ as: number;
+  size: number;
+  /** Who is in it, and how often next to each other. */ cast: readonly (readonly [Member, number])[];
+  /** Who comes on first, and has the stage to itself for a while. */ star?: Exclude<Member, 'tower'>;
+  /** How many have something up their sleeve, and how many of the others come in by the door (0 .. 1). */ ruses: number;
+  door: number;
+  /** Whose act it is, if it is a boss, and how much he takes next to what he would take in the play. */ boss?: Boss;
+  tough?: number;
+}
+/** Puts together an act for a show on tour. */
+export function stage(n: number, b: Bill, d: Dice, mode: Mode, twist: readonly Twist[]): Act {
+  const easy = mode === 'lett',
+    deep = depth(b.as, mode),
+    rest = { n, twist, dared: false, as: b.as };
+  if (b.boss) {
+    const much = Math.max(2, Math.round(courtiers(b.as, easy) * b.size));
+    return {
+      ...rest,
+      cues: court(b.boss, b.as, much, deep, d, easy),
+      cap: crowd(deep, easy),
+      boss: true,
+      pinata: false,
+      tough: b.tough ?? 1,
+    };
+  }
+  const cue = caller(d, easy),
+    row = placer(d),
+    gap = waits(deep),
+    all = b.cast.reduce((s, [, k]) => s + k, 0),
+    cues: Cue[] = [];
+  const draw = (): Member => {
+    let r = d.f(all);
+    return (b.cast.find(([, k]) => (r -= k) < 0) ?? b.cast[0]!)[0];
+  };
+  let left = plenty(deep) * b.size,
+    was: Member | null = null,
+    lane = 2;
+  const few: Partial<Record<Member, number>> = {};
+  if (b.star) {
+    cues.push(cue(b.star, 0, d.pick([1, 3]), 0, b.star === 'prikk' ? 3 : 1));
+    left -= COST[b.star]!;
+    few[(was = b.star)] = 1;
+  }
+  while (left > 0) {
+    let k = draw();
+    if (k === was) k = draw();
+    // (One of these is a joy, and three of them at a time are not.)
+    few[k] = (few[k] ?? 0) + 1;
+    if (few[k]! > (RARE[k] ?? Infinity)) k = 'lodden';
+    was = k;
+    let l = d.i(5);
+    if (l === lane) l = (l + 2) % 5;
+    lane = l;
+    const wait = cues.length ? gap * d.f(0.55, 1.4) * (cues.length === 1 && b.star ? 2.2 : 1) : 0;
+    if (k === 'tower') {
+      left -= TOWER.cost;
+      cues.push({ ...cue('lodden', wait, d.pick([0, 4]), 1), tower: true });
+    } else {
+      left -= COST[k]!;
+      cues.push(cue(k, wait, l, row(k), k === 'prikk' ? 3 : 1));
+    }
+  }
+  plotting(b.as, cues, new Dice(d.i(1e9)), easy, b.ruses);
+  // (Not the first of them: that one is to be seen.)
+  cues.forEach((c, i) => {
+    if (i && b.door > 0 && !c.ruse && !c.peek && !c.tower && WALKERS.includes(c.kind) && d.chance(b.door))
+      c.door = true;
+  });
+  return { ...rest, cues, cap: most(deep, easy), boss: false, pinata: d.chance(0.5) };
+}
+/** Those who have legs to come in on. */
+const WALKERS: readonly Creature[] = ['lodden', 'klump', 'prikk', 'gele', 'slenga', 'abra', 'blekk'];
+/** Of these there are never more than so many in one act on tour. */
+const RARE: Partial<Record<Member, number>> = { blekk: 3, aria: 2, tower: 1, abra: 4 };
+
+/** How much of the waiting in the first acts is left for somebody who knows them. */
+const BRISK = 0.5;
+/** So many more come on in the first acts of Vrien. */
+const FULLER = 0.2;
+export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = [], dared = false, brisk = false): Act {
+  const easy = mode === 'lett',
+    hard = mode === 'vrien',
+    deep = depth(n, mode),
+    cap = most(deep, easy),
+    cue = caller(d, easy),
+    row = placer(d);
   const pool = (Object.keys(COST) as Creature[]).filter((k) => CAST[k].from <= n);
   /** Those who dare get more of them, in between the others. */
   const act = (cues: Cue[], boss: boolean, pinata: boolean): Act => {
@@ -271,27 +392,11 @@ export function write(n: number, d: Dice, mode: Mode, twist: readonly Twist[] = 
       false,
       n >= 2,
     );
-  const cues: Cue[] = [],
-    boss = isBoss(n);
-  if (boss) {
-    cues.push({ kind: bossOf(n), gap: 0.6, x: 0, n: 1, row: 0, peek: false });
-    const k = Math.floor(n / 5);
-    // (In Lusken's dark they come fewer at a time: there it is he one has to look out for.)
-    const alone = bossOf(n) === 'lusken';
-    for (let i = 0; i < (easy ? 2 + k * 2 : 5 + k * 3); i++)
-      cues.push(
-        cue(
-          d.pick(n > 5 ? (['lodden', 'prikk', 'flaks', 'dusk'] as const) : (['lodden', 'prikk', 'flaks'] as const)),
-          easy ? 7.5 : (i ? Math.max(2.2, 4.8 - deep * 0.11) : 6) * (alone ? 1.6 : 1),
-          d.pick([0, 4]),
-          i % 2,
-          alone ? 1 + (n > 20 ? i % 2 : 0) : i % 2 ? 1 : 3,
-        ),
-      );
-    return { ...act(cues, true, false), ...(easy ? {} : { cap: Math.min(cap, 4 + Math.floor(deep / 10)) }) };
-  }
-  let left = 11 + deep * 2.6 + Math.max(0, deep - 6) * 1.2;
-  const gap = Math.max(0.34, 1.9 - deep * 0.135) * LATE.gap ** late,
+  if (isBoss(n))
+    return { ...act(court(bossOf(n), n, courtiers(n, easy), deep, d, easy), true, false), cap: crowd(deep, easy) };
+  const cues: Cue[] = [];
+  let left = plenty(deep);
+  const gap = waits(deep),
     tower = (g: number): Cue => ({ ...cue('lodden', g, d.pick([0, 4]), 1), tower: true });
   let was: Creature | null = null,
     lane = 2,

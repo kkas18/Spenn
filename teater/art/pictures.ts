@@ -8,8 +8,10 @@ import { CAST, Member, TROUPE } from '../src/actors/cast';
 import { Creature, CREATURES, loadModels, model, PROPS, setDetail } from '../src/actors/models';
 import { FaceName, Puppet } from '../src/actors/puppet';
 import { Cut, hard, P2, paintMaterial, saw, soft } from '../src/gfx/boards';
+import { VIEW } from '../src/gfx/camera';
 import { Curtain, LOOKS } from '../src/gfx/curtain';
-import { Lamp } from '../src/gfx/sets';
+import { Lamp } from '../src/gfx/backdrop';
+import { lamps } from '../src/gfx/light';
 import { disc, marks, star, stroke } from '../src/gfx/shapes';
 import { initShared, makeLook, shared, skinMaterial } from '../src/gfx/skin';
 import { LEADS } from '../src/sim/day';
@@ -18,6 +20,9 @@ import { ACROSS, ROW, SHEET } from '../src/ui/dom';
 import { propMesh, rocketMesh } from '../src/view/food';
 import { perkIcon, PERK_COLOUR } from '../src/view/icons';
 import { Plate } from '../src/view/props';
+import { Sling } from '../src/view/sling';
+import { WEARS } from '../src/view/slings';
+import { World } from '../src/sim/world';
 import { Paper, props } from '../src/view/tricks';
 
 const S = 480,
@@ -403,6 +408,56 @@ const [bush, pole, hanky, pants, flower] = props('natt') as [
   THREE.Mesh,
   THREE.Mesh,
 ];
+/** A die: how large, its colours, and what it shows. */
+function cube(r: number, top: string, low: string, pip: string, n: 6 | 5 = 6): Cut[] {
+  const k = r * 0.82,
+    e = r * 0.56,
+    dots = n === 6 ? [-1, 1].flatMap((x) => [-1, 0, 1].map((y) => [x, y] as const)) : [];
+  return [
+    {
+      shape: soft(
+        [
+          [-r, k],
+          [-k, r],
+          [k, r],
+          [r, k],
+          [r, -k],
+          [k, -r],
+          [-k, -r],
+          [-r, -k],
+        ],
+        6,
+      ),
+      ...{ top, low, z: 0, line: 0.06, lit: 0.05 },
+    },
+    {
+      shape: dots.map(([x, y]) => disc(r * 0.185, x * e, y * e, 26)),
+      ...{ top: pip, low: pip, z: 0.03, line: 0.028, lit: 0 },
+    },
+    marks([stroke(-r * 0.42, r * 0.86, r * 0.62, r * 0.09, 0.03, 0.04)], '#ffffff', 0.04),
+  ];
+}
+/** Half a wreath: leaves along a bow, from the foot and up. */
+const laurel = (s: number): Cut[] =>
+  Array.from({ length: 7 }, (_, i): Cut[] => {
+    const a = -Math.PI / 2 + s * (0.32 + i * 0.36),
+      x = Math.cos(a) * 0.76,
+      y = Math.sin(a) * 0.76,
+      leaf = (d: number): THREE.Shape => {
+        const t = a + s * (Math.PI / 2 + d * 0.72);
+        return stroke(
+          x + Math.cos(t) * 0.12 + Math.cos(a) * d * 0.05,
+          y + Math.sin(t) * 0.12 + Math.sin(a) * d * 0.05,
+          0.3,
+          0.135,
+          t,
+          0,
+        );
+      };
+    return [
+      { shape: [leaf(-1), leaf(1)], top: i % 2 ? '#8fe08a' : '#7ad07c', low: '#1f8a54', z: 0.02 * i, line: 0.032 },
+    ];
+  }).flat();
 /** They are seen through a round hole, 2 across: what matters stays inside it, and what goes on is cut off by the rim. */
 const PICS: Record<string, (g: THREE.Group) => void> = {
   // The tricks (sim/tricks.ts), and the medal for seeing through all of them.
@@ -468,6 +523,223 @@ const PICS: Record<string, (g: THREE.Group) => void> = {
     });
     put(g, pole.clone(), 1.7, 0.28, -0.36, 0.95, [0, 0, -0.06]);
     put(g, pants, 1.08, 0.32, 0.5, 1.0, [0, 0, -0.1]);
+  },
+  // The tour (sim/tour.ts): its three medals, and two of the things an audience can wish for.
+  six: (g) => {
+    somebody(g, 'lodden', 'glad', {
+      ...{ s: 0.98, x: 0.02, y: 0.33, suit: 1, look: [0, -0.55] },
+      arms: (s) => [s * 0.66, 0.1, 0.9],
+    });
+    const d = flat(...cube(0.6, '#e8324e', '#a01440', '#fff6e4'));
+    d.position.set(0, -0.44, 0.8);
+    d.rotation.z = -0.13;
+    g.add(d);
+    for (const s of [1, -1]) {
+      const p = flat({
+        shape: soft([
+          [s * 0.56, 0.0],
+          [s * 0.68, 0.12],
+          [s * 0.54, 0.2],
+          [s * 0.38, 0.12],
+          [s * 0.42, -0.02],
+        ]),
+        ...{ top: '#4ab4ee', low: '#2a86cc', z: 1.0, line: 0.045, lit: 0 },
+      });
+      g.add(p);
+    }
+  },
+  road: (g) => {
+    somebody(g, 'prikk', 'glad', { s: 0.86, x: -0.12, y: 0.1, suit: 0, look: [0.35, 0], arms: up });
+    const box = hard([
+        [-0.86, 0.5],
+        [0.72, 0.5],
+        [0.78, -0.5],
+        [-0.9, -0.5],
+      ]),
+      hole = new THREE.Path([
+        new THREE.Vector2(-0.6, 0.36),
+        new THREE.Vector2(0.34, 0.36),
+        new THREE.Vector2(0.34, -0.1),
+        new THREE.Vector2(-0.6, -0.1),
+      ]);
+    box.holes.push(hole);
+    const wheel = (x: number): Cut[] => [
+        { shape: disc(0.25, x, -0.56, 40), top: '#ffcf5a', low: '#d9862a', z: 0.09, line: 0.05 },
+        { shape: disc(0.15, x, -0.56, 30), top: '#7c3f26', low: '#54271a', z: 0.1, line: 0.03, lit: 0 },
+        marks([stroke(x, -0.56, 0.4, 0.05, 0.4, 0), stroke(x, -0.56, 0.4, 0.05, 1.97, 0)], '#ffcf5a', 0.11),
+        { shape: disc(0.06, x, -0.56, 20), top: '#ffe89a', low: '#e8a03a', z: 0.12, line: 0.025, lit: 0 },
+      ],
+      hang = (s: number, x: number): THREE.Shape =>
+        soft(
+          [
+            [x, 0.38],
+            [x - s * 0.24, 0.38],
+            [x - s * 0.17, 0.16],
+            [x - s * 0.03, -0.1],
+            [x + s * 0.02, -0.12],
+          ],
+          4,
+        ),
+      wagon = flat(
+        { shape: box, top: '#ef3e58', low: '#b3183f', z: 0.02, line: 0.055 },
+        { shape: [hang(-1, -0.6), hang(1, 0.34)], top: '#ffd873', low: '#ee9a30', z: 0.0, line: 0.035 },
+        {
+          shape: hard([
+            [-0.68, -0.09],
+            [0.42, -0.09],
+            [0.42, -0.2],
+            [-0.68, -0.2],
+          ]),
+          ...{ top: '#ffe08a', low: '#e8952a', z: 0.05, line: 0.035 },
+        },
+        {
+          shape: hard([
+            [0.47, 0.34],
+            [0.68, 0.34],
+            [0.7, -0.44],
+            [0.47, -0.44],
+          ]),
+          ...{ top: '#25b0a8', low: '#0d7672', z: 0.05, line: 0.035 },
+        },
+        {
+          shape: soft(
+            [
+              [-1.02, 0.46],
+              [-0.8, 0.66],
+              [-0.1, 0.8],
+              [0.62, 0.68],
+              [0.92, 0.46],
+              [0.7, 0.46],
+              [-0.1, 0.55],
+              [-0.8, 0.46],
+            ],
+            5,
+          ),
+          ...{ top: '#ffe08a', low: '#f0a03a', z: 0.07, line: 0.05 },
+        },
+        ...wheel(-0.5),
+        ...wheel(0.42),
+      ),
+      dark = flat({ shape: disc(0.7, -0.12, 0.1, 30), top: '#33206e', low: '#23134e', z: -0.75, line: 0, lit: 0 });
+    wagon.position.set(0.03, 0, 0.9);
+    wagon.rotation.z = 0.05;
+    g.add(dark, wagon);
+  },
+  gilt: (g) => {
+    const w = flat(...laurel(1), ...laurel(-1)),
+      d = flat(...cube(0.45, '#ffe068', '#e88a22', '#8a2c14'));
+    w.position.set(0, 0.02, 0);
+    d.position.set(0, 0.04, 0.5);
+    d.rotation.z = 0.12;
+    g.add(w, d, flat(gold(0.12, -0.02, 0.74, 0.8, 0.1)));
+  },
+  trap: (g) => {
+    somebody(g, 'lodden', 'scream', { s: 0.94, y: -0.1, suit: 0, look: [0, 0.75], arms: up });
+    const rim = (z: number, low: boolean): Cut[] => [
+        {
+          shape: hard(
+            low
+              ? [
+                  [-1.1, -0.36],
+                  [-0.72, -0.36],
+                  [-0.84, -0.7],
+                  [0.84, -0.7],
+                  [0.72, -0.36],
+                  [1.1, -0.36],
+                  [1.1, -1.1],
+                  [-1.1, -1.1],
+                ]
+              : [
+                  [-1.1, -0.14],
+                  [1.1, -0.14],
+                  [1.1, -0.8],
+                  [-1.1, -0.8],
+                ],
+          ),
+          ...{ top: low ? '#e8a463' : '#d9935a', low: low ? '#b06a3e' : '#b06a3e', z, line: 0.045 },
+        },
+      ],
+      front = flat(
+        ...rim(0, true),
+        marks(
+          [
+            stroke(0, -0.86, 2.2, 0.03, 0, 0),
+            stroke(-0.96, -0.52, 0.3, 0.025, 0.02, 0),
+            stroke(0.96, -0.52, 0.3, 0.025, -0.02, 0),
+          ],
+          '#8a4c2c',
+          0.02,
+        ),
+      ),
+      back = flat(...rim(0, false), {
+        shape: hard([
+          [-0.7, -0.24],
+          [0.7, -0.24],
+          [0.86, -0.72],
+          [-0.86, -0.72],
+        ]),
+        ...{ top: '#2a0d2e', low: '#160618', z: 0.02, line: 0.045, lit: 0 },
+      });
+    back.position.z = -0.8;
+    front.position.z = 0.9;
+    g.add(
+      back,
+      front,
+      flat(
+        speed([
+          [-0.62, 0.66, 0.4, 1.57],
+          [0.62, 0.66, 0.4, 1.57],
+          [-0.8, 0.42, 0.26, 1.57],
+          [0.8, 0.42, 0.26, 1.57],
+        ]),
+      ),
+    );
+  },
+  rope: (g) => {
+    const strand = (y0: number, y1: number, x: number, lean = 0): Cut[] => {
+        const n = Math.max(2, Math.round((y1 - y0) / 0.13));
+        return [
+          {
+            shape: hard([
+              [x - 0.065 + lean, y1],
+              [x + 0.065 + lean, y1],
+              [x + 0.065, y0],
+              [x - 0.065, y0],
+            ]),
+            ...{ top: '#f2cf94', low: '#d9a765', z: 0, line: 0.045 },
+          },
+          marks(
+            Array.from({ length: n }, (_, i) =>
+              stroke(x + lean * ((i + 0.5) / n), y0 + ((y1 - y0) * (i + 0.5)) / n, 0.17, 0.032, 0.75, 0),
+            ),
+            '#a06a38',
+            0.01,
+          ),
+        ];
+      },
+      frayed = (x: number, y: number, s: number): Cut => ({
+        shape: [-1, 0, 1].map((k) => stroke(x + k * 0.055, y + s * 0.07, 0.2, 0.05, Math.PI / 2 - s * k * 0.42, 0)),
+        ...{ top: '#ffe6b4', low: '#d9a765', z: 0.02, line: 0.032, lit: 0 },
+      }),
+      top = flat(...strand(0.84, 1.12, 0.1), frayed(0.1, 0.84, -1)),
+      own = flat(...strand(-0.2, 0.42, -0.02, -0.06), frayed(-0.08, 0.42, 1));
+    somebody(g, 'gele', 'scared', {
+      ...{ s: 0.92, x: 0.0, y: -0.52, suit: 0, look: [0.1, 0.95] },
+      arms: (s) => [-0.04 + s * 0.05, 0.2 + s * 0.05, 0.1],
+    });
+    own.position.z = -0.35;
+    g.add(
+      top,
+      own,
+      flat(
+        gold(0.11, -0.42, 0.62, 1.3, 0.2),
+        gold(0.09, 0.5, 0.6, 1.3, -0.2),
+        speed([
+          [-0.72, 0.16, 0.34, 1.57],
+          [0.74, 0.16, 0.34, 1.57],
+        ]),
+      ),
+    );
   },
   first: (g) => {
     g.add(
@@ -1428,6 +1700,8 @@ void (async () => {
   r.shadowMap.enabled = true;
   r.shadowMap.type = THREE.PCFShadowMap;
   initShared();
+  // (There are no wings here: everything stands in the middle of the light.)
+  lamps.uRound.value.set(0, 0, 1e6, 1e6);
   await loadModels([...CREATURES, ...PROPS, 'maane'], () => {});
   setDetail(false);
   const sheet = document.createElement('canvas'),
@@ -1527,6 +1801,35 @@ void (async () => {
       d.drawImage(r.domElement, i * W, 0, W, H);
     }
   }
+  // … and of the slings, as one holds them.
+  const arms = document.createElement('canvas'),
+    f = arms.getContext('2d')!;
+  arms.width = WEARS.length * W;
+  arms.height = H;
+  f.imageSmoothingQuality = 'high';
+  if (all) {
+    const scene = new THREE.Scene(),
+      sling = new Sling(scene),
+      wd = new World(1),
+      high = 1.03,
+      cam = new THREE.OrthographicCamera((-high * W) / H, (high * W) / H, high, -high, 0.1, 40),
+      eye = V(0, VIEW.camY, 16);
+    cam.position.set(0, 1.08, 20);
+    scene.add(cam, new THREE.DirectionalLight('#ffffff', 1));
+    wd.idle();
+    for (let i = 0; i < WEARS.length; i++) {
+      sling.dress(i);
+      for (let t = 0; t < 2; t += 1 / 60) sling.update(1 / 60, wd, 0, 0, 5, 0, eye);
+      r.render(scene, cam);
+      const l = f.createRadialGradient((i + 0.5) * W, H * 0.44, 0, (i + 0.5) * W, H * 0.44, H * 0.62);
+      l.addColorStop(0, '#c65a72');
+      l.addColorStop(0.6, '#7d1f45');
+      l.addColorStop(1, '#3d0d2c');
+      f.fillStyle = l;
+      f.fillRect(i * W, 0, W, H);
+      f.drawImage(r.domElement, i * W, 0, W, H);
+    }
+  }
   // The posters, 8 to 5.
   const PW = 960,
     PH = 600,
@@ -1564,6 +1867,7 @@ void (async () => {
     names: SHEET,
     sheet: sheet.toDataURL(ask.has('png') ? 'image/png' : 'image/webp', 0.9),
     cloth: cloth.toDataURL(ask.has('png') ? 'image/png' : 'image/webp', 0.88),
+    arms: arms.toDataURL(ask.has('png') ? 'image/png' : 'image/webp', 0.88),
     troupe: troupe.toDataURL(ask.has('png') ? 'image/png' : 'image/webp', 0.88),
     ready: true,
   });

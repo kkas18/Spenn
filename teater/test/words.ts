@@ -1,12 +1,30 @@
 import { done, is, it, same } from './check';
 Object.assign(globalThis, { matchMedia: undefined });
-import { fresh, knows, mend, met, Saved, tough, turn, unlock, waits } from '../src/store';
+import {
+  fresh,
+  given,
+  knows,
+  life,
+  mend,
+  met,
+  opened,
+  Saved,
+  SLINGS,
+  slung,
+  throws,
+  tough,
+  turn,
+  unlock,
+  waits,
+} from '../src/store';
 import { TROUPE } from '../src/actors/cast';
 import { CLOTHS, FEATS, newQuests, QUEST_IDS, QUESTS } from '../src/sim/goals';
 import { noPerks, PERK_IDS, PERKS } from '../src/sim/perks';
 import { Dice } from '../src/core/math';
 import { noTally } from '../src/sim/world';
-import { RUSE_KINDS } from '../src/sim/types';
+import { MODES, RUSE_KINDS } from '../src/sim/types';
+import { gigAt, gigNo, GIGS, NIGHTS, PLACES, wishOf, WON } from '../src/sim/tour';
+import { PACK_IDS } from '../src/sim/start';
 import {
   beaten,
   bossHint,
@@ -37,6 +55,21 @@ import { BOSSES } from '../src/sim/plot';
 import { ANEW, BLESS, Chat, COMING, OCCASIONS, OWN, STOPPED } from '../src/ui/chat';
 import { GUESTS } from '../src/view/peek';
 import { type Angle, ARCHIVE, BYLINES, type Evening, review, stories, throwFor } from '../src/ui/paper';
+import {
+  nightName,
+  notice,
+  packName,
+  packWhat,
+  paperName,
+  placeAbout,
+  placeAt,
+  placeName,
+  showName,
+  shout as wish,
+  slingName,
+  wishText,
+  written,
+} from '../src/ui/places';
 /** What is written, and what is remembered. */
 it('anything odd in what was saved is replaced', () => {
   const d = JSON.stringify(fresh());
@@ -99,7 +132,7 @@ it('what is sound is kept, to the letter', () => {
     day: 0,
     tally: { ...noTally(), far: 3, most: 4 },
   };
-  s.runs.vanlig = { ...s.runs.lett, mode: 'vanlig', act: 9, no: 10 };
+  s.runs.vanlig = { ...s.runs.lett, mode: 'vanlig', act: 9, no: 10, from: 6 };
   s.day = {
     on: 20261223,
     best: { vanlig: { score: 900, act: 5 }, lett: { score: 0, act: 0 }, vrien: { score: 70, act: 2 } },
@@ -118,10 +151,16 @@ it('what is sound is kept, to the letter', () => {
     most: { king: 0, streak: 8 },
   };
   s.won = { first: 20261220, nose: 20261223 };
+  s.tour.vanlig.dice[0] = 4;
+  s.tour.vanlig.dice[1] = s.tour.vanlig.dice[2] = 5;
+  s.tour.vanlig.top[0] = 5120;
+  s.tour.lett.dice[3] = 6;
+  s.gig = 3;
+  s.sling = 1;
   s.off = { lodden: 120, gele: 3, tower: 1 };
   s.wise = { swoon: 7, card: 1 };
   s.cloth = 1;
-  s.news = ['nose', 'c2', 'm:tower', 'r:card'];
+  s.news = ['nose', 'c2', 'm:tower', 'r:card', opened(1), given(1)];
   const back = mend(JSON.parse(JSON.stringify(s)));
   for (const k of Object.keys(s) as (keyof Saved)[]) same(back[k], s[k], k);
   same(back, s, 'there and back');
@@ -177,6 +216,7 @@ it('what was saved by an earlier version is taken along, and the new things star
     [fresh().day, fresh().quests, {}, {}, {}, 0, 0],
     'what is new',
   );
+  same([m.tour, m.gig, m.sling, throws(m)], [fresh().tour, 0, 0, Array(GIGS).fill(0)], 'the tour begins at the hall');
   // It was known who had been sent off, but not how many.
   const was = mend(JSON.parse(JSON.stringify({ ...old, cast: ['gele', 'gele', 'drage', 3] })));
   same([was.off, met(was, 'gele'), met(was, 'aria')], [{ gele: 1 }, true, false], 'one of each is what is certain');
@@ -240,6 +280,34 @@ it('nothing in the new parts can be made up or broken', () => {
     bestStreak: 1,
     time: 1,
   };
+  // On tour: no more than a six, and no sling that has not been given to one.
+  const six = Array(GIGS).fill(6),
+    road = bad({ tour: { vanlig: { dice: [7, -1, 2.9, 'x', null, 5], top: [1e12, -4, 'y', 80.6] }, lett: 'nei' } });
+  same(road.tour.vanlig.dice.slice(0, 7), [6, 0, 2, 0, 0, 5, 0], 'throws');
+  is(road.tour.vanlig.top[0]! >= 1e6 && road.tour.vanlig.top[1] === 0 && road.tour.vanlig.top[3] === 80, 'points');
+  same([road.tour.vanlig.dice.length, road.tour.vanlig.top.length], [GIGS, GIGS], 'so many evenings');
+  same(road.tour.lett, fresh().tour.lett, 'and no odd ones');
+  same([bad({ gig: 99 }).gig, bad({ gig: -2 }).gig, bad({ gig: 'x' }).gig], [GIGS - 1, 0, 0], 'where one was');
+  same([bad({ sling: 3 }).sling, bad({ sling: 99 }).sling], [0, 0], 'a sling that is not ours');
+  const all = bad({ sling: 7, tour: { lett: { dice: six } } });
+  same(
+    [all.sling, all.tour.vanlig.dice[0], throws(all), life(all).tour.length],
+    [7, 0, six, MODES.length],
+    'a sling may be won in any way of playing',
+  );
+  for (let i = 0; i < SLINGS; i++) {
+    const s = fresh(),
+      p = PLACES[i - 1];
+    same(slung(s, i), i === 0, `sling ${i} to begin with`);
+    if (!p) continue;
+    for (const night of NIGHTS) s.tour[MODES[night]!].dice[gigNo({ place: p, night })] = WON;
+    same(
+      Array.from({ length: SLINGS + 1 }, (_, k) => slung(s, k)),
+      Array.from({ length: SLINGS + 1 }, (_, k) => k === 0 || k === i),
+      `what ${p} gives`,
+    );
+  }
+  same(bad({ news: [opened(1), given(1), opened(99), given(99)] }).news, [], 'news of what is still shut');
   const nobody = { vanlig: null, lett: null, vrien: null },
     day = (d: number) => ({ day: { on: 20261223, runs: { vanlig: { ...run, day: d } } } });
   same(bad({ runs: { vanlig: { ...run, day: 20261223 } } }).runs, nobody, 'a run of the day is no ordinary run');
@@ -459,6 +527,85 @@ it('every story can be told, nothing is told that is not so, and never the same 
     }
   }
   setLang('no');
+});
+it('on tour: every place has a name, a paper and stories of its own, and all of it fits', () => {
+  for (const l of ['no', 'en'] as const) {
+    setLang(l);
+    const heads: string[] = [],
+      texts: string[] = [];
+    for (const p of PLACES) {
+      const fits = (s: string, a: number, b: number): void =>
+        is(s.length >= a && s.length <= b && !/undefined|[{}]/.test(s), `${l} ${p}: «${s}» (${s.length})`);
+      fits(placeName(p), 4, 20);
+      fits(placeAt(p), 6, 26);
+      fits(placeAbout(p), 20, 90);
+      fits(paperName(p), 6, 24);
+      fits(slingName(p), 6, 22);
+      is(/[.!]$/.test(placeAbout(p)), placeAbout(p));
+      for (const [h, t] of written(p)) {
+        fits(h, 8, 34);
+        fits(t, 12, 66);
+        is(!/[.]$/.test(h) && /[.!?»"]$/.test(t), `${l} ${p}: «${h}» «${t}»`);
+        heads.push(h);
+        texts.push(t);
+      }
+      is(written(p).length >= 8, `${l} ${p}: ${written(p).length} stories`);
+    }
+    same([new Set(heads).size, new Set(texts).size], [heads.length, texts.length], `${l}: nothing twice`);
+    same(nightName(0), l === 'no' ? 'Fredag' : 'Friday', 'the first evening');
+    same(new Set(NIGHTS.map((k) => nightName(k))).size, 3, 'three evenings');
+    same(nightName(2, true), l === 'no' ? 'søndag' : 'Sunday', 'in a sentence');
+    const shows = Array.from({ length: GIGS }, (_, i) => showName(gigAt(i)));
+    same(new Set(shows).size, GIGS, 'different shows');
+    for (const s of shows) is(s.length >= 5 && s.length <= 34, `${l}: «${s}» (${s.length})`);
+    for (const m of MODES)
+      for (let i = 0; i < GIGS; i++) {
+        const g = gigAt(i),
+          s = wishText(g, m),
+          { goal } = wishOf(g, m);
+        is(s.length >= 10 && s.length <= 46 && !/undefined|NaN|[.!]$/.test(s), `${l}: «${s}» (${s.length})`);
+        is(goal === 1 || s.includes(String(goal)), `${l}: «${s}» does not say how many`);
+        same(wish(g, m), `${s}!`, 'what they shout');
+      }
+    same(new Set([null, ...PLACES].map(slingName)).size, SLINGS, 'different slings');
+    for (const k of PACK_IDS)
+      is(packName(k).length <= 18 && packWhat(k).length <= 40 && packWhat(k).length > 8, `${l} ${k}: «${packWhat(k)}»`);
+  }
+  setLang('no');
+});
+it('the paper there says what was so, and is not at a loss for words the next time', () => {
+  for (const p of PLACES) {
+    const said: Record<string, string[]> = {};
+    for (const [won, whole, wish] of [
+      [false, false, false],
+      [false, false, true],
+      [true, false, false],
+      [true, true, false],
+      [true, false, true],
+      [true, true, true],
+    ] as const)
+      for (let n = 0; n < 4; n++) {
+        const dice = won ? WON + Number(whole) + Number(wish) : 2,
+          r = notice({ place: p, night: 1 }, { won, whole, wish, dice }, n);
+        same(r.dice, dice, p);
+        is(r.by.length > 3 && r.by.length <= 24, `«${r.by}»`);
+        (said[`${won ? 'won' : 'lost'} ${won && whole} ${won && wish}`] ??= []).push(r.head);
+      }
+    const l = Object.values(said).map((x) => new Set(x));
+    same(l.length, 5, 'five kinds of evening');
+    same(
+      l.reduce((n, s) => n + s.size, 0),
+      new Set(l.flatMap((s) => [...s])).size,
+      `${p}: each says its own`,
+    );
+    is(said['lost false false']![0] !== said['lost false false']![1], `${p}: the same twice running when it was lost`);
+    is(said['won true true']![0] !== said['won true true']![1], `${p}: the same twice running after a six`);
+    same(
+      l.reduce((n, s) => n + s.size, 0),
+      written(p).length,
+      `${p}: every story is told some time`,
+    );
+  }
 });
 it('while the house is got ready there is something to read, in both languages', () => {
   for (const lang of ['no', 'en'] as const) {

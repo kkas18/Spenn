@@ -1,5 +1,7 @@
 import type { Creature } from '../actors/models';
 import { CAST } from '../actors/cast';
+import { PLACES } from '../sim/tour';
+import { HELLO } from './places';
 import * as Z from './silly';
 import * as S from './synth';
 
@@ -7,6 +9,7 @@ import * as S from './synth';
  *  last, or those after it would come out a little different. They are made once, here (`node tools/sounds.mjs`), and
  *  travel with the game as sound files: worked out on the phone they made the first act stutter. */
 export const MADE: [string, () => Float32Array][] = [];
+export const ROAD = 'road';
 /** The silly ones, in files of their own: those of a voice are only fetched when somebody is on who has that voice. */
 export const SILLY: [string, () => Float32Array][] = [];
 
@@ -159,6 +162,8 @@ SILLY.push(
   ['giggles', Z.giggles],
   ['roar', Z.roar],
 );
+// What each place on tour says when one comes there. (They too are in a file of their own, which only whoever goes on tour fetches.)
+for (const p of PLACES) SILLY.push([`${ROAD}:${p}_0`, HELLO[p]]);
 
 /** Those that go round and round. */
 export const LOOPS = ['applause', 'wind', 'aria', 'hall'];

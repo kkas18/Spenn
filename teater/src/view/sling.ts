@@ -9,6 +9,7 @@ import type { Food } from '../sim/types';
 import { EYE, GILT, SLING, World } from '../sim/world';
 import { DISH, foodMesh, propMesh } from './food';
 import { Strand } from './rope';
+import { trinkets, wear, WEARS } from './slings';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   v = V(),
@@ -20,42 +21,42 @@ const Z = 7,
 /** The middle of the fork as it looks on the play's own plane. */
 const FORK = EYE.y + ((1.41 - EYE.y) * EYE.z) / (EYE.z - Z);
 
+const cutOut = (cuts: Cut[]): THREE.BufferGeometry => mergeGeometries(cuts.map(saw));
 const sheet = (cuts: Cut[]): THREE.Mesh => {
-  const m = new THREE.Mesh(mergeGeometries(cuts.map(saw)), paintMaterial());
+  const m = new THREE.Mesh(cutOut(cuts), paintMaterial());
   m.receiveShadow = false;
   return m;
 };
 /** The leather, a hammock seen from behind, and the cushion the next one waits on. */
-const leather = (): THREE.Mesh =>
-  sheet([
-    {
-      shape: soft(
-        [
-          [-0.3, 0.1],
-          [-0.22, -0.1],
-          [0, -0.21],
-          [0.22, -0.1],
-          [0.3, 0.1],
-          [0.17, 0.0],
-          [0, -0.045],
-          [-0.17, 0.0],
-        ],
-        5,
-      ),
-      top: '#a8622f',
-      low: '#743a1c',
-      line: 0.022,
-    },
-    marks(
+const leather = ([top, low, thread]: readonly [string, string, string]): Cut[] => [
+  {
+    shape: soft(
       [
-        stroke(-0.13, -0.095, 0.1, 0.016, -0.45, 0),
-        stroke(0, -0.128, 0.1, 0.016, 0, 0),
-        stroke(0.13, -0.095, 0.1, 0.016, 0.45, 0),
+        [-0.3, 0.1],
+        [-0.22, -0.1],
+        [0, -0.21],
+        [0.22, -0.1],
+        [0.3, 0.1],
+        [0.17, 0.0],
+        [0, -0.045],
+        [-0.17, 0.0],
       ],
-      '#f0c48a',
-      0.01,
+      5,
     ),
-  ]);
+    top,
+    low,
+    line: 0.022,
+  },
+  marks(
+    [
+      stroke(-0.13, -0.095, 0.1, 0.016, -0.45, 0),
+      stroke(0, -0.128, 0.1, 0.016, 0, 0),
+      stroke(0.13, -0.095, 0.1, 0.016, 0.45, 0),
+    ],
+    thread,
+    0.01,
+  ),
+];
 const cushion = (): THREE.Mesh =>
   sheet([
     {
@@ -101,7 +102,8 @@ export class Sling {
   readonly group = new THREE.Group();
   private branch: THREE.Mesh;
   private bands: Strand[] = [];
-  private pouch = leather();
+  private pouch = sheet(leather(WEARS[0]!.hide));
+  private readonly on = trinkets();
   private at = REST.clone();
   private vel = V();
   private goal = REST.clone();
@@ -124,16 +126,32 @@ export class Sling {
     this.branch = propMesh('sprettert');
     this.branch.position.set(0, 0.55, Z);
     this.branch.castShadow = false;
+    this.branch.add(this.on);
     this.group.add(this.branch, this.pouch, this.cushion);
     this.cushion.position.set(1.02, 0.3, Z);
     for (let i = 0; i < 2; i++) {
-      const b = new Strand('#e0442f', 0.055, false);
+      const b = new Strand(WEARS[0]!.rubber, 0.055, false);
       b.u.uLine.value = 0.02;
       this.bands.push(b);
       this.group.add(b.mesh);
     }
     scene.add(this.group);
   }
+  /** Which of them it is: the one everybody has (0), or one that was given on tour. */
+  dress(i: number): void {
+    if (i === this.worn) return;
+    this.worn = i;
+    const W = WEARS[i]!,
+      { geo, coat, on } = wear(i);
+    this.branch.geometry = geo;
+    this.branch.material = coat;
+    this.on.visible = !!on;
+    if (on) this.on.geometry = on;
+    this.pouch.geometry.dispose();
+    this.pouch.geometry = cutOut(leather(W.hide));
+    for (const b of this.bands) b.u.uCol.value.set(W.rubber);
+  }
+  private worn = 0;
   /** `half`: half the width that is seen, for each unit away. */
   fit(half: number): void {
     this.half = half * (EYE.z - Z);

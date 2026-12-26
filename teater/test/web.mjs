@@ -1,5 +1,5 @@
-// node test/web.mjs <run|lett|goals|dare|bosses|front|screens|colours|house> : the real page in a real browser,
-// with a finger on the glass. Needs a built dist/ (npm run build). The nine parts
+// node test/web.mjs <run|lett|goals|dare|bosses|front|screens|colours|tour|house> : the real page in a real browser,
+// with a finger on the glass. Needs a built dist/ (npm run build). The ten parts
 // have nothing to do with each other and can go at the same time.
 import { lab } from '../tools/lab.mjs';
 import { launch, serve } from '../tools/shot.mjs';
@@ -103,7 +103,11 @@ if (part === 'run') {
   is(s.state === 'menu', 'starts in the menu', s);
   is(soon < 0.1 && (await clear()) > 0.95, 'the words wait until the title hangs still', [soon, await clear()]);
   is((await words(g, '.menu .prompt'))[0] === 'Dra og slipp for å starte', 'says what to do');
-  is((await words(g, '.menu .go .ticket')).join() === 'Dagens utfordring', 'nothing to go on with the first time');
+  is(
+    (await words(g, '.menu .go .ticket')).join() === 'Dagens utfordring,Turné',
+    'nothing to go on with the first time',
+    await words(g, '.menu .go .ticket'),
+  );
   const calm = () =>
     g.run(() => [document.querySelector('.still')?.getAttribute('aria-checked'), window.game.th.soft].join());
   is((await calm()) === 'false,false', 'a camera that keeps still is offered', await calm());
@@ -355,7 +359,7 @@ if (part === 'run') {
   is((await words(g, '.page h2'))[0] === 'Paused', 'no: back to the pause', await words(g, '.page h2'));
   await g.p.click('.page .pair .ticket:nth-child(2)');
   await g.pass(1.2);
-  await g.p.click('.menu .go .ticket:last-child');
+  await g.p.click('.menu .go .ticket:has-text("New run")');
   is((await words(g, '.page h2'))[0] === 'Start over?', 'and from the menu', await words(g, '.page *'));
   await g.run(() => window.spennBack());
   is(
@@ -666,7 +670,7 @@ if (part === 'goals') {
         };
       });
   is(
-    (await words(g, '.menu .go .ticket')).join() === 'Dagens utfordring' &&
+    (await words(g, '.menu .go .ticket')).join() === 'Dagens utfordring,Turné' &&
       (await words(g, '.nook')).join() === 'Oppdrag,Prestasjoner',
     'all three are there the first time',
     await words(g, '.menu button'),
@@ -866,10 +870,10 @@ if (part === 'goals') {
   );
   const won = Object.keys((await S()).won).length;
   is(
-    (await words(g, '.feat')).length === 16 &&
+    (await words(g, '.feat')).length === 19 &&
       (await words(g, '.feat.won')).length === won &&
-      (await words(g, '.page .lead'))[0] === `${won} av 16`,
-    'sixteen medals, those that are won among them',
+      (await words(g, '.page .lead'))[0] === `${won} av 19`,
+    'nineteen medals, those that are won among them',
     await words(g, '.feat.won b'),
   );
   // On the back of the medals is the ensemble: those one has met, and the shadows of the others.
@@ -914,10 +918,16 @@ if (part === 'goals') {
   w = await wall();
   is(w.on[0][0] === 'Lodden' && w.at === 'Lodden' && /naboen/i.test(w.on[0].join()), 'one can look at each of them', w);
   await click('.tabs button:nth-child(1)', 0.3);
-  is((await words(g, '.feat')).length === 16 && !(await words(g, '.who')).length, 'and turn the page back');
+  is((await words(g, '.feat')).length === 19 && !(await words(g, '.who')).length, 'and turn the page back');
   await g.run(() => window.spennBack());
   await g.pass(0.1);
-  is(!(await words(g, '.menu .dot')).length && !(await S()).news.length, 'what has been looked at is no longer new');
+  is(
+    (await words(g, '.menu .dot')).join() === '!' &&
+      (await words(g, '.trip .dot')).length === 1 &&
+      !(await S()).news.length,
+    'what has been looked at is no longer new, and the tour still is',
+    await words(g, '.menu .dot'),
+  );
   // A nose in the menu. It has to be out far enough to be hit.
   await click('.seg button:nth-child(2)');
   for (let i = 0; i < 60 && !(await S()).won.nose && (await see(g)).state === 'menu'; i++) {
@@ -1661,7 +1671,16 @@ if (part === 'screens') {
         },
         won: { king: 20261220 },
         off: Object.fromEntries(ALL.map((k, i) => [k, i % 3 ? 88 * i : 0])),
-        news: ['c3', 'king'],
+        news: ['c3', 'king', 't5', 's3'],
+        // A long way along the road, with a bit of everything.
+        tour: {
+          vanlig: {
+            dice: [6, 6, 6, 4, 5, 1, 4, 4, 5, 6, 4, 4, 5, 5, 0, 2, 0, 0, 0, 0, 0],
+            top: [123450, 99990, 88880, 77770, 66660, 0, 0, 0, 0, 0, 0, 0, 123456, 98760, 0, 0, 0, 0, 0, 0, 0],
+          },
+        },
+        gig: 13,
+        sling: 3,
         cloth: 3,
         run: {
           v: 1, // as version 9 kept it: it is taken along
@@ -1785,6 +1804,23 @@ if (part === 'screens') {
       is(!cut.length, `${name}: there is room for what is said about each of them`, cut);
       await g.run(() => window.spennBack());
     }
+    // The road, one of the places there, and the bags for whoever is in a hurry.
+    await g.p.click('.menu .trip');
+    await g.pass(0.5);
+    await page('the road');
+    await g.p.click('.stop:nth-of-type(5)');
+    await g.pass(0.3);
+    await page('one of the places');
+    is((await g.p.$$('.night')).length === 3, `${name}: with its three evenings`);
+    await g.run(() => window.spennBack());
+    await g.run(() => window.spennBack());
+    await g.p.click('.menu .go .left.up');
+    await g.pass(0.3);
+    await g.p.click('.from button:nth-child(3)');
+    await g.pass(0.2);
+    await page('the quick start');
+    is((await g.p.$$('.bag')).length === 3, `${name}: with three bags`, await words(g, '.page *'));
+    await g.run(() => window.spennBack());
     await g.p.click('.gear');
     await g.pass(0.5);
     await page('settings');
@@ -1868,6 +1904,35 @@ if (part === 'screens') {
       return [y, r.top, r.bottom].map(Math.round);
     });
     is(over[0] < over[1] || over[0] > over[2], `${name}: which does not hide his face`, over);
+    // An evening on tour: what they wish for, and a paper with as much in it as there can be.
+    await g.run(() => window.game.toMenu());
+    await g.pass(1.2);
+    await g.run(() => window.game.travel({ place: 'sweets', night: 2 }));
+    await g.pass(1);
+    await page('the playbill');
+    await until(g, 'act', 9);
+    await g.pass(0.5);
+    await page('an act on tour');
+    await g.run(() => window.spennBack());
+    await page('the pause there');
+    await g.run(() => window.spennBack());
+    await g.run(() => {
+      const w = window.game.probe.wd;
+      w.act.n = 3;
+      w.act.cues = [];
+      w.actors = [];
+      w.score = 123456;
+      w.quiet = 0.89;
+      window.game.saved.set.calm = true; // nobody bows
+    });
+    is(await until(g, 'over', 12), `${name}: it is won`, await see(g));
+    await g.pass(0.5);
+    await page('the paper there');
+    is(
+      (await words(g, '.page .got')).length >= 1,
+      `${name}: with the news of what was won`,
+      await words(g, '.page .got'),
+    );
     is(!g.errors.filter((e) => !/KHR_parallel/.test(e)).length, `${name}: no errors`, g.errors);
     await g.close();
   }
@@ -1998,6 +2063,407 @@ async function trouble() {
   is(!moves.length && glances.length > 1, 'and two eyes look about, but nothing moves by itself', [moves, glances]);
   const other = g.errors.filter((e) => !/KHR_parallel|one bad picture|for ever/.test(e));
   is(!other.length, 'nothing else went wrong', other);
+  await g.close();
+}
+if (part === 'tour') {
+  await road();
+  await places();
+  await quick();
+}
+/** Off on tour from the menu: an evening that goes well, one that does not, and what comes of three good ones. */
+async function road() {
+  const run = {
+      v: 1,
+      mode: 'vanlig',
+      act: 4,
+      score: 900,
+      plate: 2,
+      perks: {},
+      seed: 5,
+      hits: 9,
+      shots: 13,
+      kos: 7,
+      bestStreak: 3,
+      time: 90,
+      no: 3,
+      day: 0,
+      tally: {},
+    },
+    g = await lab({
+      q: 'low',
+      save: {
+        v: 1,
+        set: { ...set, calm: false },
+        seen: ['vanlig', 'bun'],
+        plays: 3,
+        best: { vanlig: { score: 5000, act: 5 } },
+        runs: { vanlig: run },
+      },
+    }),
+    S = async () => (await see(g)).saved,
+    gig = () =>
+      g.run(() => {
+        const w = window.game.probe.wd;
+        return [w.gig?.place, w.gig?.night, w.act.n].join(' ');
+      }),
+    /** Everybody is off, and the act is over. */
+    off = (o = {}) =>
+      g.run((o) => {
+        const w = window.game.probe.wd;
+        Object.assign(w, o);
+        w.act.cues = [];
+        w.actors = [];
+        w.shots = [];
+        w.quiet = 0.89;
+      }, o),
+    /** The whole show, from where the first act begins. */
+    show = async (o) => {
+      for (let n = 1; n <= 3; n++) {
+        if (!(await until(g, 'act', 9))) return `act ${n} does not begin: ${(await see(g)).state}`;
+        await g.pass(0.4);
+        await off(n === 3 ? o : {});
+        if (n === 3) return (await until(g, 'bows', 9)) ? '' : `nobody bows: ${(await see(g)).state}`;
+        if (!(await until(g, 'choose', 9))) return `no signs after act ${n}: ${(await see(g)).state}`;
+        await g.pass(1.4);
+        const q = await g.run(() => window.game.probe.signs[0]);
+        await tap(g, q.x, q.y);
+        await g.pass(0.3);
+      }
+      return '';
+    };
+  await g.pass(1.2);
+  is(
+    (await words(g, '.menu .go .ticket')).map((x) => x.replace('!', '')).join() ===
+      'Fortsett fra akt 4,Dagens utfordring,Ny runde,Turné',
+    'the menu has the tour, beside the run that waits',
+    await words(g, '.menu .go .ticket'),
+  );
+  is((await words(g, '.menu .trip .dot')).join() === '!', 'and it is new', await words(g, '.menu .trip *'));
+  await g.p.click('.menu .trip');
+  await g.pass(0.5);
+  const stops = () =>
+    g.p.$$eval('.stop', (l) =>
+      l.map((e) => `${e.querySelector('b').textContent.replaceAll('\u00ad', '')}${e.matches('.shut') ? ' shut' : ''}`),
+    );
+  is(
+    (await stops()).join() ===
+      'Samfunnshuset,Skogteateret shut,Ferga shut,Gruva shut,Karamellfabrikken shut,Månen shut,Slottet shut',
+    'the road: seven places, and the first one is open',
+    await stops(),
+  );
+  is(
+    (await g.p.$$('.stop .wagon')).length === 1 && (await g.p.$$('.stop.here .wagon')).length === 1,
+    'the wagon stands there',
+  );
+  is(
+    (await words(g, '.facts b')).join() === '0 av 21,0 av 21' && (await g.p.$$('.cloths .cloth.shut')).length === 7,
+    'nothing is won yet',
+    await words(g, '.facts *'),
+  );
+  // One that is shut says what opens it.
+  await g.p.click('.stop:nth-of-type(3)');
+  is(
+    (await words(g, '.page .lead')).some((x) => /Skogteateret/.test(x)) && !(await g.p.$$('button.night')).length,
+    'one may look at a place that is shut',
+    await words(g, '.page *'),
+  );
+  await g.run(() => window.spennBack());
+  await g.p.click('.stop:nth-of-type(1)');
+  is(
+    (await words(g, '.night b')).join() === 'Loddens store luketrøbbel,Prikkene kommer,Bingokveld med Klumpen' &&
+      (await g.p.$$('button.night')).length === 1,
+    'three evenings at the hall, and Friday is open',
+    await words(g, '.night *'),
+  );
+  is(
+    (await words(g, '.night p'))[0] === 'Publikum roper: Send 3 monstre rett i kjelleren!',
+    'one sees what they would like to see',
+    await words(g, '.night p'),
+  );
+  await g.p.click('button.night');
+  is(await until(g, 'act', 9), 'off one goes');
+  is((await gig()) === 'hall 0 1', 'to the hall on a Friday', await gig());
+  await g.pass(0.4);
+  let s = await S();
+  is(s.runs.vanlig?.act === 4 && s.runs.vanlig.score === 900, 'the run that waits is still there', s.runs);
+  is(
+    (await words(g, '.hud .wish, .hud .want')).length > 0 || (await g.p.$$('.hud .medal')).length > 0,
+    'what they wish for is on the screen',
+    await g.run(() => document.querySelector('.hud').innerHTML.slice(0, 600)),
+  );
+  // ---- the lever
+  const e = await g.run(() => {
+    const w = window.game.probe.wd,
+      t = w.things.find((x) => x.kind === 'spak'),
+      [x, y] = window.game.th.onScreen(new window.game.title.group.position.constructor(t.x, t.y, t.z));
+    return { x, y };
+  });
+  is(e.x > 0 && e.x < 412 && e.y > 0 && e.y < 892, 'the lever is in the picture', e);
+  // ---- the pause says what this is
+  await g.run(() => window.spennBack());
+  is(
+    (await words(g, '.page .eyebrow')).join().includes('Samfunnshuset · Fredag') &&
+      (await words(g, '.page .lead'))[0].startsWith('Akt 1 av 3') &&
+      (await words(g, '.page .task')).length === 1,
+    'the pause says where one is, and what they wish for',
+    await words(g, '.page *'),
+  );
+  await g.p.click('.page .main');
+  await g.pass(0.3);
+  // ---- it goes well: all of the buns, and what they had wished for
+  await g.run(() => (window.game.probe.wd.tally.trap = 3));
+  const how = await show({});
+  is(!how, 'three acts, with two signs to choose in between, and then they bow', how);
+  is(!(await words(g, '.page')).length, 'there is no page in front of it');
+  await tap(g, 200, 400);
+  is(await until(g, 'over', 14), 'and then comes the paper', await see(g));
+  await g.pass(1.5);
+  s = await S();
+  is(
+    s.tour.vanlig.dice[0] === 6 && s.tour.lett.dice[0] === 0 && s.tour.vanlig.top[0] >= 0,
+    'a six is a six',
+    s.tour.vanlig,
+  );
+  is(
+    (await words(g, '.page .marks p')).join() ===
+      'Alle tre aktene er spilt,Alle bollene ligger der ennå,Send 3 monstre rett i kjelleren' &&
+      (await g.p.$$('.marks .yes')).length === 3,
+    'three marks',
+    await words(g, '.page .marks *'),
+  );
+  const news = await words(g, '.page .got');
+  is(
+    news.some((x) => x.includes('Skogteateret')) && news.some((x) => x.includes('Terningkast seks')),
+    'the next place is open, and there is a medal',
+    news,
+  );
+  is(
+    s.runs.vanlig?.act === 4 && s.best.vanlig.score === 5000 && s.best.vanlig.act === 5 && s.gig === 0,
+    'neither the run that waits nor the record has changed',
+    [s.runs, s.best],
+  );
+  is(s.news.includes('t1') && s.won.six > 0, 'it is remembered', [s.news, s.won]);
+  // ---- on to the next evening, and there it goes wrong
+  is(
+    (await words(g, '.page .main'))[0].includes('lørdag'),
+    'the ticket goes on to Saturday',
+    await words(g, '.page .ticket'),
+  );
+  await g.p.click('.page .main');
+  is(await until(g, 'act', 9), 'Saturday');
+  is((await gig()) === 'hall 1 1', 'at the same place', await gig());
+  await g.pass(0.5);
+  await g.run(() => {
+    const w = window.game.probe.wd;
+    w.plate = 0;
+    w.stolen = 3;
+    w.state = 'over';
+    w.events.push({ t: 'over' });
+  });
+  is(await until(g, 'over', 12), 'the buns are gone');
+  await g.pass(1.5);
+  s = await S();
+  is(s.tour.vanlig.dice[1] === 1, 'a one, for the first act', s.tour.vanlig.dice);
+  is(
+    (await words(g, '.page .main'))[0] === 'Prøv igjen' && !(await words(g, '.page .got')).length,
+    'one may try again',
+    await words(g, '.page *'),
+  );
+  // ---- three good evenings: a sling of one's own
+  for (const night of [1, 2]) {
+    await g.run((night) => window.game.travel({ place: 'hall', night }), night);
+    const w = await show({ stolen: 1, plate: 2 });
+    is(!w, `evening ${night + 1}`, w);
+    await tap(g, 200, 400);
+    await until(g, 'over', 14);
+    await g.pass(1);
+  }
+  s = await S();
+  is(
+    s.tour.vanlig.dice.slice(0, 3).join() === '6,4,4' && s.sling === 1 && s.news.includes('s1'),
+    'three good evenings give a sling, and it is on at once',
+    [s.tour.vanlig.dice, s.sling, s.news],
+  );
+  is(
+    (await words(g, '.page .got')).some((x) => x.includes('Festspretterten')),
+    'which the paper tells of',
+    await words(g, '.page .got'),
+  );
+  await g.p.click('.page .ticket:has-text("Turné")');
+  await g.pass(1.2);
+  is(
+    (await see(g)).state === 'menu' && (await stops()).filter((x) => x.endsWith('shut')).length === 5,
+    'back on the road, two places are open',
+    await stops(),
+  );
+  is(
+    (await words(g, '.stop .dot')).length === 1 && (await words(g, '.cloths .dot')).length === 1,
+    'the news have a dot',
+    [await words(g, '.stop .dot'), await words(g, '.cloths .dot')],
+  );
+  const worn = () => g.run(() => [window.game.saved.sling, window.game.th.sling.worn ?? -1].join());
+  await g.p.click('.cloths .cloth:nth-child(1)');
+  await g.pass(0.3);
+  is((await S()).sling === 0, 'one may take the old one again', [await worn(), (await S()).sling]);
+  await g.p.click('.cloths .cloth:nth-child(2)');
+  await g.pass(0.3);
+  is((await S()).sling === 1, 'and the new one', await worn());
+  // ---- and away from it all
+  is(await g.run(() => window.spennBack()), 'back');
+  await g.pass(0.4);
+  is(
+    !(await words(g, '.page')).length && (await words(g, '.menu .go .main'))[0] === 'Fortsett fra akt 4',
+    'in the menu the old run waits as it did',
+    await words(g, '.menu .go *'),
+  );
+  is(!(await words(g, '.menu .trip .dot')).length, 'and what one has seen is no longer new', (await S()).news);
+  // To give up in the middle costs nothing.
+  await g.run(() => window.game.travel({ place: 'woods', night: 0 }));
+  await until(g, 'act', 9);
+  await g.pass(0.4);
+  is((await gig()) === 'woods 0 1', 'in the woods', await gig());
+  await g.run(() => window.spennBack());
+  await g.p.click('.page .pair .ticket:nth-child(2)');
+  await g.pass(1.2);
+  s = await S();
+  is(
+    (await see(g)).state === 'menu' && s.tour.vanlig.dice[3] === 0 && s.runs.vanlig?.act === 4 && s.gig === 3,
+    'gone home early: nothing is written, and the wagon stands there next time',
+    [s.tour.vanlig.dice, s.runs, s.gig],
+  );
+  await calm(g);
+  await g.close();
+}
+/** Every place: what is painted there and what there is about it is up, and nothing had to be made ready while one looks. */
+async function places() {
+  const g = await lab({ w: 320, h: 640, q: 'low', save: { v: 1, set, seen: ['vanlig', 'bun'], plays: 3 } }),
+    WHAT = {
+      hall: (w) => w.things.some((t) => t.kind === 'spak'),
+      woods: (w) => w.act.twist.includes('storm'),
+      ferry: (w) => Math.abs(w.heel) > 0.03,
+      mine: (w) => w.dark,
+      sweets: (w) => Math.abs(w.buns.x) > 0.1,
+      moon: (w) => w.moon,
+      castle: (w) => !w.act.twist.length,
+    },
+    seen = [];
+  await g.pass(0.5);
+  for (const [i, [place, f]] of Object.entries(WHAT).entries()) {
+    const night = i % 3;
+    await g.run(([place, night]) => window.game.tour({ place, night }), [place, night]);
+    await g.play(4.5, { think: 0.3, rest: 0.15 });
+    await g.run(() => window.game.show());
+    const r = await g.run(
+      ([f]) => {
+        const w = window.game.probe.wd;
+        return [new Function('w', `return (${f})(w)`)(w), w.shotsFired, window.game.mounted];
+      },
+      [f.toString()],
+    );
+    is(r[0] && r[1] > 2, `${place}: what there is about it is there`, r);
+    seen.push(r[2]);
+  }
+  is(new Set(seen).size === 7, 'seven different sets', seen);
+  // The bosses at the castle, and those who bow.
+  for (const [night, n] of [
+    [0, 3],
+    [1, 3],
+    [2, 3],
+  ]) {
+    await g.run(([night, n]) => window.game.tour({ place: 'castle', night }, n), [night, n]);
+    await g.play(3, { think: 0.3, rest: 0.15 });
+    await g.run(() => {
+      window.game.show();
+      const w = window.game.probe.wd;
+      w.act.cues = [];
+      w.actors = [];
+      w.quiet = 0.89;
+    });
+    is(await until(g, 'bows', 9), `the castle, evening ${night + 1}: they bow`, await see(g));
+    for (let t = 0; t < 7 && (await see(g)).state === 'bows'; t += 0.5) {
+      await g.pass(0.5);
+      await g.run(() => window.game.show());
+    }
+    is(await until(g, 'over', 9), 'and go', await see(g));
+  }
+  for (let i = 0; i < 8; i++) {
+    await g.run((i) => window.game.th.sling.dress(i), i);
+    await g.pass(0.1);
+    await g.run(() => window.game.show());
+  }
+  await calm(g);
+  await g.close();
+}
+/** Into the play further on: for those who have been there, with a bag. */
+async function quick() {
+  const g = await lab({
+      q: 'low',
+      lang: 'en',
+      save: {
+        v: 1,
+        set: { ...set, lang: 'en' },
+        seen: ['vanlig', 'bun'],
+        plays: 9,
+        best: { vanlig: { score: 9000, act: 13 }, lett: { score: 10, act: 3 } },
+      },
+    }),
+    bags = () => words(g, '.bag b:first-child');
+  await g.pass(1.2);
+  is(
+    (await words(g, '.menu .go .ticket')).map((x) => x.replace('!', '')).join() ===
+      'Daily challenge,Quick start,On tour',
+    'whoever has been far may begin further on',
+    await words(g, '.menu .go .ticket'),
+  );
+  await g.p.click('.menu .ticket:has-text("Quick start")');
+  await g.pass(0.4);
+  const from = () =>
+    g.p.$$eval('.from button', (l) =>
+      l.map(
+        (e) =>
+          `${e.textContent}${e.getAttribute('aria-disabled') === 'true' ? ' shut' : ''}${e.getAttribute('aria-checked') === 'true' ? ' *' : ''}`,
+      ),
+    );
+  is((await from()).join() === 'Act 1,Act 6,Act 11 *,Act 16 shut', 'as far on as one may', await from());
+  is((await bags()).join() === 'The Pastry Cook,The Sharpshooter,The Head Chef', 'three bags', await bags());
+  await g.p.click('.from button:nth-child(4)', { force: true });
+  is(
+    (await words(g, '.page .lead')).some((x) => /18/.test(x) && /16/.test(x)),
+    'what is shut says what opens it',
+    await words(g, '.page .lead'),
+  );
+  await g.p.click('.from button:nth-child(2)');
+  await g.p.click('.bag:nth-child(2)');
+  is((await words(g, '.page .main'))[0].includes('6'), 'from act six', await words(g, '.page .ticket'));
+  await g.p.click('.page .main');
+  is(await until(g, 'act', 9), 'off it goes');
+  const s = await see(g);
+  is(
+    s.act === 6 && s.perks === 5 && s.score === 0 && (await g.run(() => window.game.probe.wd.from)) === 6,
+    'act six, with five upgrades and no points',
+    s,
+  );
+  is(s.saved.runs.vanlig?.from === 6, 'and that is what waits', s.saved.runs);
+  // In Easy she has not been far enough.
+  await g.run(() => window.spennBack());
+  await g.p.click('.page .pair .ticket:nth-child(2)');
+  await g.pass(1.2);
+  await g.p.click('.menu .ticket:has-text("New run")');
+  await g.pass(0.4);
+  is(
+    (await words(g, '.page .lead'))[0] === 'Your run in act 6 will be lost.' && (await from()).length === 4,
+    'a new one asks first, and offers the same',
+    await words(g, '.page *'),
+  );
+  await g.run(() => window.spennBack());
+  await g.p.click('.modes button:nth-child(1)');
+  await g.pass(0.3);
+  is(
+    !(await words(g, '.menu .go .ticket')).some((x) => /Quick start/.test(x)),
+    'in Easy it is not there yet',
+    await words(g, '.menu .go .ticket'),
+  );
+  await calm(g);
   await g.close();
 }
 if (part === 'house') {

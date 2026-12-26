@@ -16,6 +16,8 @@ import {
   SLOTS,
   type Wise,
 } from './sim/goals';
+import { STARTS } from './sim/start';
+import { bestOf, conquered, GIGS, placeOpen, PLACES, type Throws } from './sim/tour';
 import { Mode, MODES, RUSE_KINDS, type RuseKind } from './sim/types';
 import { noTally, Snapshot, Tally } from './sim/world';
 import type { Lang } from './ui/text';
@@ -34,6 +36,11 @@ export interface Settings {
 export interface Best {
   score: number;
   act: number;
+}
+/** What has come of the twenty-one evenings on tour: the best throw of the papers there, and the most points. */
+export interface Tour {
+  dice: number[];
+  top: number[];
 }
 /** An unfinished run for each way of playing. */
 export type Runs = Record<Mode, Snapshot | null>;
@@ -59,6 +66,9 @@ export interface Saved {
   /** How many of each have been sent off. */ off: Sent;
   /** How many times each trick has been seen through. */ wise: Wise;
   /** Which curtain hangs there. */ cloth: number;
+  /** The evenings on tour, and which of them one was at last. */ tour: Record<Mode, Tour>;
+  gig: number;
+  /** Which sling is in use: 0 is the one everybody has, and then one from each place in turn. */ sling: number;
   /** What nobody has looked at yet: medals, curtains (c1, c2 ...), new faces (m:pysen ...) and new tricks (r:card ...). */ news: string[];
   /** How much this phone was found to manage. */ look: Look | null;
   /** So many ordinary runs one after the other have been over early. */ brief: number;
@@ -73,7 +83,8 @@ const phone = globalThis as { SpennHost?: { scale?(): number } };
 /** One of something for each way of playing. */
 const each = <T>(f: () => T): Record<Mode, T> => ({ vanlig: f(), lett: f(), vrien: f() }),
   none = (): Record<Mode, Best> => each(() => ({ score: 0, act: 0 })),
-  noRuns = (): Runs => each(() => null);
+  noRuns = (): Runs => each(() => null),
+  noTour = (): Tour => ({ dice: Array<number>(GIGS).fill(0), top: Array<number>(GIGS).fill(0) });
 /** A run worth going on with: one that has come further than the first act. */
 export const waits = (r: Snapshot | null): Snapshot | null => (r && r.act > 1 ? r : null);
 export const fresh = (): Saved => ({
@@ -99,6 +110,9 @@ export const fresh = (): Saved => ({
   off: {},
   wise: {},
   cloth: 0,
+  tour: each(noTour),
+  gig: 0,
+  sling: 0,
   news: [],
   look: null,
   brief: 0,
@@ -119,7 +133,20 @@ export const face = (m: Member): string => `m:${m}`;
 export const ruse = (k: RuseKind): string => `r:${k}`;
 export const knows = (s: Saved, k: RuseKind): boolean => s.seen.includes(ruse(k)) || !!s.wise[k];
 /** What the medals that take time go by. */
-export const life = (s: Saved): Life => ({ off: s.off, wise: s.wise, days: s.day.days });
+export const life = (s: Saved): Life => ({
+  off: s.off,
+  wise: s.wise,
+  days: s.day.days,
+  tour: MODES.map((m) => s.tour[m].dice),
+});
+/** What is open on tour goes by the best there is, whichever way it was played. */
+export const throws = (s: Saved): Throws => bestOf(MODES.map((m) => s.tour[m].dice));
+/** So many slings there are, and is this one of them ours? */
+export const SLINGS = PLACES.length + 1;
+export const slung = (s: Saved, i: number): boolean => i === 0 || (i < SLINGS && conquered(throws(s), PLACES[i - 1]!));
+/** How a place that has opened, and a sling that has been won, are noted in `news`. */
+export const opened = (i: number): string => `t${i}`,
+  given = (i: number): string => `s${i}`;
 export const met = (s: Saved, m: Member): boolean => s.seen.includes(face(m)) || !!s.off[m];
 const n = (v: unknown, lo: number, hi: number, dd: number): number =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dd,
@@ -161,8 +188,10 @@ function run(x: unknown): Snapshot | null {
   const tally = noTally(),
     t = obj(r.tally);
   for (const k of Object.keys(tally) as (keyof Tally)[]) tally[k] = int(t[k]);
+  const { from, ...rest } = r;
   return {
-    ...r,
+    ...rest,
+    ...(STARTS.some((k) => k === from && k <= r.act) ? { from: from! } : {}),
     hits: n(r.hits, 0, 1e9, 0),
     shots: n(r.shots, 0, 1e9, 0),
     kos: n(r.kos, 0, 1e9, 0),
@@ -267,6 +296,14 @@ export function mend(x: unknown): Saved {
     if (k) d.wise[r] = k;
   }
   d.cloth = Math.min(int(s.cloth, CLOTHS.length - 1), cloths(missions(Object.values(d.quests))) - 1);
+  for (const m of MODES) {
+    const o = obj(obj(s.tour)[m]),
+      [dice, top] = [list(o.dice), list(o.top)];
+    d.tour[m] = { dice: d.tour[m].dice.map((_, i) => int(dice[i], 6)), top: d.tour[m].top.map((_, i) => int(top[i])) };
+  }
+  d.gig = int(s.gig, GIGS - 1);
+  d.sling = int(s.sling, SLINGS - 1);
+  if (!slung(d, d.sling)) d.sling = 0;
   d.news = list(s.news)
     .filter(
       (q): q is string =>
@@ -274,6 +311,9 @@ export function mend(x: unknown): Saved {
         (q in d.won ||
           (q === 'vrien' && tough(d)) ||
           (/^c\d$/.test(q) && Number(q[1]) < cloths(missions(Object.values(d.quests)))) ||
+          PLACES.some(
+            (p, i) => (q === opened(i) && placeOpen(throws(d), p)) || (q === given(i + 1) && slung(d, i + 1)),
+          ) ||
           TROUPE.some((m) => q === face(m) && met(d, m)) ||
           RUSE_KINDS.some((k) => q === ruse(k) && knows(d, k))),
     )

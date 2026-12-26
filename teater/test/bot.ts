@@ -1,7 +1,8 @@
 import { Dice } from '../src/core/math';
-import { canDare } from '../src/sim/director';
-import type { Actor, Ev, Mode } from '../src/sim/types';
+import type { Actor, Ev, Mode, Thing } from '../src/sim/types';
 import { shut } from '../src/sim/floor';
+import { TRAP } from '../src/sim/place';
+import type { WishId } from '../src/sim/tour';
 import { dummy, waves } from '../src/sim/tricks';
 import { tie } from '../src/sim/place';
 import { EYE, FOOD, World } from '../src/sim/world';
@@ -55,11 +56,41 @@ export class Bot {
   private d: Dice;
   /** With the lamp on a shadow: how long until it is there, until it looks up again, and which of them it takes for the real one. */ private lamp =
     { find: 0, look: 0, who: null as { x: number; y: number; gone?: number } | null };
+  /** On its way to the lever, on tour where there is one, or to a sandbag. */ private pull: Thing | null = null;
+  /** What it is after, besides sending them off. */ wish: WishId | null = null;
   constructor(
     private hand: Hand,
     seed: number,
   ) {
     this.d = new Dice(seed + 5);
+  }
+  /** The lever, if it is worth a shot: somebody stands where the floor will be gone, or is about to. (Or a sandbag with somebody under it, if that is the wish.) */
+  private lever(w: World): Thing | null {
+    if (this.wish === 'bag')
+      return (
+        w.things.find(
+          (t) =>
+            t.kind === 'sekk' &&
+            t.state === 'rest' &&
+            t.r > 0 &&
+            w.actors.some(
+              (a) => !a.ko && w.solid(a) && Math.abs(a.x - t.x) < 0.45 && a.z < 0.5 && a.z > -1.2 && a.y < 5,
+            ),
+        ) ?? null
+      );
+    if (!w.act.twist.includes('hatch') || w.hatch.open > 0 || w.hatch.rest > 0.4) return null;
+    const n = w.actors.filter((a) => {
+      const x = Math.abs(a.x - w.buns.x);
+      return (
+        !a.ko &&
+        ((a.phase === 'grab' && a.t < 0.2) ||
+          (a.phase === 'run' && x < TRAP.x + 1.5 && a.z > -1.5) ||
+          (a.phase === 'hop' && x < TRAP.x + 1 && a.z > -1))
+      );
+    }).length;
+    return n && this.d.chance(n > 1 || this.wish === 'trap' ? 0.95 * this.hand.twig : 0.7 * this.hand.twig)
+      ? (w.things.find((t) => t.kind === 'spak') ?? null)
+      : null;
   }
   /** What it has made up its mind about: is it taken in by this one? */
   private taken = new Map<number, boolean>();
@@ -81,7 +112,19 @@ export class Bot {
       bs = -Infinity;
     for (const a of w.actors) {
       if ((!w.solid(a) && a.phase !== 'shade') || this.lets(a) || a.y > 9.3 || a.frozen > 0.8 || w.behind(a)) continue;
+      // (And whoever wants the King to lose his breath leaves him alone until he takes one.)
+      if (
+        this.wish === 'gulps' &&
+        a.kind === 'kong' &&
+        !w.tally.gulps &&
+        a.gag !== 'inhale' &&
+        !a.bun &&
+        !(a.plot!.need > 0)
+      )
+        continue;
       const s =
+        // (Whoever wants to see them go down the hatch lets them come.)
+        (this.wish === 'trap' && !a.bun && a.y - a.foot < 0.2 && w.hatch.rest < 1 ? -45 : 0) +
         (a.bun ? 30 : 0) +
         (a.phase === 'run' || a.phase === 'grab' || a.phase === 'hop' ? 20 : 0) +
         (a.phase === 'dive' ? 24 : 0) -
@@ -123,10 +166,17 @@ export class Bot {
       this.cut = w.show <= 0 && this.d.chance(this.hand.twig);
       return;
     }
-    if (this.hand.wise <= 0 || !this.d.chance(this.hand.wise) || w.show > 0 || g.ko) return;
+    if (this.wish !== 'rope' && (this.hand.wise <= 0 || !this.d.chance(this.hand.wise))) return;
+    if (w.show > 0 || g.ko) return;
     const kg = FOOD[w.next].kg,
       on = g.rope ? w.actors.filter((o) => o.rope === g.rope).length : 0;
-    if (g.rope && !g.boss && g.phase === 'hang' && g.y < 8 && (on > 1 || g.hp > 1) && this.d.chance(0.5)) {
+    if (
+      g.rope &&
+      !g.boss &&
+      g.phase === 'hang' &&
+      g.y < 8 &&
+      (this.wish === 'rope' || ((on > 1 || g.hp > 1) && this.d.chance(0.5)))
+    ) {
       this.cut = true;
       return;
     }
@@ -187,6 +237,29 @@ export class Bot {
       }
       this.lamp.look = 0.6;
     }
+    if (!this.goal && !this.pull && w.show <= 0) {
+      this.pull = this.lever(w);
+      if (this.pull) {
+        const a = this.d.f(6.28),
+          r = this.hand.miss * 0.6 * Math.sqrt(this.d.f());
+        this.off = [Math.cos(a) * r, Math.sin(a) * r];
+        this.aimT = 0;
+      }
+    }
+    if (this.pull) {
+      const { x, y, z } = this.pull,
+        s = EYE.z / (EYE.z - z);
+      w.aim.on = this.wait < DOWN * this.hand.think;
+      w.aim.x = x * s + this.off[0];
+      w.aim.y = EYE.y + (y - EYE.y) * s + this.off[1];
+      this.aimT += dt;
+      if (this.wait <= 0 && this.aimT > 0.12 && w.reload < 0.2) {
+        w.release();
+        this.wait = this.hand.think * this.d.f(0.8, 1.25);
+        this.pull = null;
+      }
+      return;
+    }
     if (!this.goal) {
       this.goal = this.worst(w);
       this.aimT = 0;
@@ -234,7 +307,8 @@ export interface Played {
   events: Record<string, number>;
   stuck: string | null;
 }
-/** Plays a whole run (or up to `max` acts); `w`: another evening than the ordinary one of this seed; `dare`: how often it asks for a harder act. */
+/** Plays a whole run (or up to `max` acts, and on tour as many as there are); `w`: another evening than the ordinary one of this seed;
+ *  `dare`: how often it asks for a harder act; `wish`: what it is after on tour. */
 export function play(
   seed: number,
   hand: Hand,
@@ -243,10 +317,12 @@ export function play(
   watch?: (w: World, e: Ev[]) => void,
   w = new World(seed, mode),
   dare = 0,
+  wish: WishId | null = null,
 ): Played {
   const bot = new Bot(hand, seed),
     out: Played = { act: 0, acts: [], w, events: {}, stuck: null },
     d = new Dice(seed + 77);
+  bot.wish = wish;
   for (let n = 1; n <= max; n++) {
     const plate = w.plate,
       score = w.score;
@@ -272,12 +348,12 @@ export function play(
     out.act = n;
     out.acts.push({ n, secs: t, lost: plate - w.plate, score: w.score - score });
     // Between two acts the same happens as in the game (main.ts, offer and open): what is lost there has to be lost here.
-    if (w.state === 'over') break;
+    if (w.state === 'over' || w.last) break;
     const o = w.offer();
     w.idle();
     w.act.n = n;
     if (o.length) w.take(d.pick(o));
-    if (dare > 0 && canDare(n + 1, mode) && d.chance(dare)) w.dared = true;
+    if (dare > 0 && w.daresFor(n + 1) && d.chance(dare)) w.dared = true;
     w.idle();
     w.act.n = n + 1;
     w.drain();

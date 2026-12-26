@@ -24,13 +24,17 @@ export interface Inside {
   ): void;
 }
 /** An empty stage with these on it, hanging still at the height given: kind, x, y, row. */
-export function stage(list: [Creature, number, number, number][], mode: Mode = 'vanlig'): { w: World; a: Actor[] } {
-  const w = new World(7, mode);
+export function stage(
+  list: [Creature, number, number, number][],
+  mode: Mode = 'vanlig',
+  w = new World(7, mode),
+): { w: World; a: Actor[] } {
   w.begin(1);
   w.act.cues.length = 0;
   w.act.cues.push({ kind: 'lodden', gap: 999, x: 0, n: 1, row: 0, peek: false });
   (w as unknown as { cueT: number }).cueT = 999;
-  w.things.length = 0;
+  // (The lever belongs to the house.)
+  w.things = w.things.filter((t) => t.kind === 'spak');
   for (const [kind, x, y, row] of list) {
     (w as unknown as Inside).enter(kind, x, 1, row);
     const a = w.actors[w.actors.length - 1]!;

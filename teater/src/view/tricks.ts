@@ -170,6 +170,140 @@ const COVER: Record<SetName, () => Cut[]> = {
       0.031,
     ),
   ],
+  // (On tour one takes what there is.)
+  hall: () => [
+    ...clump(1.6, 0.98, '#1f6f70', '#5cc8a0', 41).map((c) => ({ ...c, y: 0.24 })),
+    {
+      shape: hard([
+        [-0.5, 0.42],
+        [0.5, 0.42],
+        [0.38, 0],
+        [-0.38, 0],
+      ]),
+      top: '#f0685f',
+      low: '#a83048',
+      z: 0.03,
+    },
+    { shape: rect(1.12, 0.13, 0, 0.36), top: '#ff8a7a', low: '#c84458', z: 0.04, line: 0.02 },
+  ],
+  dekk: () => [
+    ...clump(1.75, 1.08, '#1f6878', '#4fb0a8', 43),
+    marks(
+      Array.from({ length: 9 }, (_, i) =>
+        stroke(-0.5 + (i % 3) * 0.48, 0.3 + Math.floor(i / 3) * 0.24, 0.52, 0.022, i % 2 ? 0.7 : -0.7, 0.05),
+      ),
+      '#e8d8a8',
+      0.026,
+    ),
+    ...[
+      [-0.5, 0.42],
+      [0.06, 0.88],
+      [0.52, 0.36],
+    ].map(([x, y]): Cut => ({ shape: disc(0.12, x, y, 18), top: '#ff7058', low: '#b83450', z: 0.03, line: 0.018 })),
+  ],
+  gruve: () => [
+    ...(
+      [
+        [0.2, 0.86, 0.13, '#86f2f2', '#2f8fc0'],
+        [-0.1, 1.0, 0.12, '#e8a8ff', '#8a4ac8'],
+      ] as const
+    ).map(([x, h, w, a, b]): Cut => ({
+      shape: hard([
+        [x - w, 0.3],
+        [x - w, h - 0.02],
+        [x, h + 0.16],
+        [x + w, h - 0.05],
+        [x + w, 0.3],
+      ]),
+      top: a,
+      low: b,
+      line: 0.018,
+    })),
+    {
+      shape: hard([
+        [-0.86, 0],
+        [-0.8, 0.46],
+        [-0.52, 0.8],
+        [-0.22, 0.72],
+        [-0.02, 0.9],
+        [0.34, 0.78],
+        [0.62, 0.62],
+        [0.84, 0.3],
+        [0.86, 0],
+      ]),
+      top: '#9a88c4',
+      low: '#4e4078',
+      z: 0.02,
+    },
+    marks(
+      [stroke(-0.45, 0.5, 0.3, 0.05, 0.5), stroke(0.15, 0.6, 0.26, 0.05, -0.3), stroke(0.42, 0.3, 0.3, 0.05, 0.2)],
+      '#74649e',
+      0.03,
+    ),
+  ],
+  fabrikk: () => [
+    ...clump(1.75, 1.08, '#c86a3c', '#ffbf6e', 47),
+    ...(
+      [
+        [-0.42, 0.42, '#ff7a6a'],
+        [0.12, 0.76, '#5fcab8'],
+        [0.46, 0.34, '#fff0d8'],
+        [-0.08, 0.26, '#ffe07a'],
+      ] as const
+    ).flatMap(([x, y, c], i): Cut[] => [
+      {
+        shape: [-1, 1].map((q) =>
+          hard([
+            [x + q * 0.12, y],
+            [x + q * 0.26, y + 0.1],
+            [x + q * 0.26, y - 0.1],
+          ]),
+        ),
+        top: mix(c, '#ffffff', 0.4),
+        low: c,
+        z: 0.03 + i * 0.004,
+        line: 0.014,
+      },
+      { shape: disc(0.13, x, y, 18), top: mix(c, '#ffffff', 0.2), low: c, z: 0.034 + i * 0.004, line: 0.016 },
+    ]),
+  ],
+  krater: () => [
+    { shape: rect(0.07, 0.4, 0.34, 0.8), top: '#7fe0b8', low: '#3f9f98', line: 0.016 },
+    ...daisy(0.34, 1.24, 0.16, 0.01, '#ff9ae0', '#ffffff'),
+    marks([disc(0.03, 0.33, 1.24, 10)], '#1c1440', 0.03),
+    {
+      shape: soft(
+        [
+          [-0.88, 0],
+          [-0.8, 0.52],
+          [-0.42, 0.94],
+          [0.1, 1.0],
+          [0.6, 0.78],
+          [0.86, 0.36],
+          [0.88, 0],
+        ],
+        6,
+      ),
+      top: '#d0c8e6',
+      low: '#7c74ac',
+      z: 0.02,
+    },
+    ...(
+      [
+        [-0.38, 0.56, 0.17],
+        [0.18, 0.72, 0.12],
+        [0.4, 0.34, 0.16],
+        [-0.12, 0.26, 0.11],
+      ] as const
+    ).map(([x, y, r]): Cut => ({
+      shape: disc(r, x, y, 20),
+      top: '#8a82ba',
+      low: '#a098cc',
+      z: 0.03,
+      line: 0.012,
+      lit: 0,
+    })),
+  ],
 };
 const heart = (r: number, x: number, y: number): THREE.Shape =>
   soft(
@@ -251,6 +385,7 @@ const flower = (): Cut[] => [
   ...daisy(0, 0.5, 0.17, 0.01, '#fff4fb', '#ffb52e'),
 ];
 
+export const bloom = (): THREE.Mesh => piece('flower', flower);
 /** All that can be needed on a stage with this set on it, so that nobody has to cut it out while the play is on. */
 export function props(set: SetName): THREE.Mesh[] {
   return [
@@ -258,7 +393,7 @@ export function props(set: SetName): THREE.Mesh[] {
     piece('pole', () => [pole(0.66)]),
     piece('hanky', hanky),
     piece('pants', pants),
-    piece('flower', flower),
+    bloom(),
   ];
 }
 
@@ -490,7 +625,7 @@ export class RuseView {
       this.prop = piece(`cover ${set}`, COVER[set]);
       this.prop.position.set(a.x, 0.12, a.z + 0.32);
       this.high = clamp((a.foot + (p.ex.eyes?.[0]?.[1] ?? 0.2) * a.size - 0.34) / 1.0, 0.6, 1.15);
-    } else if (k === 'swoon') this.prop = piece('flower', flower);
+    } else if (k === 'swoon') this.prop = bloom();
     else {
       this.prop = k === 'truce' ? piece('hanky', hanky) : piece('pants', pants);
       this.pole = piece('pole', () => [pole(0.66)]);

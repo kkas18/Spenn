@@ -14,6 +14,11 @@ const GRADE: Record<SetName, Grade> = {
   slott: { c: 0.88, l: -0.04 },
   hav: { c: 0.95, l: -0.035 },
   godteri: { c: 0.88, l: -0.03 },
+  hall: { c: 0.86, l: -0.035 },
+  dekk: { c: 0.9, l: -0.035 },
+  gruve: { c: 0.92, l: -0.03 },
+  fabrikk: { c: 0.85, l: -0.035 },
+  krater: { c: 0.92, l: -0.04 },
 };
 
 /** From red, green and blue as light to lightness and two ways of colour, and back. */

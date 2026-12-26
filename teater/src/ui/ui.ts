@@ -2,6 +2,8 @@ import { fx } from '../core/math';
 import { kit, today } from '../sim/day';
 import type { Done, FeatId, Slot } from '../sim/goals';
 import type { Boss } from '../sim/plot';
+import { type PackId, startsFor } from '../sim/start';
+import { type Gig, type Place, PLACES, type Verdict, type WishId, wishOf } from '../sim/tour';
 import type { Mode } from '../sim/types';
 import type { World } from '../sim/world';
 import { Best, met, Saved, Settings, tough, waits } from '../store';
@@ -16,12 +18,17 @@ import {
   h,
   LOCK,
   perkPic,
+  placePic,
   poster,
   questPic,
   sample,
   SHADOW,
+  sling,
   svg,
+  tick,
   turnDie,
+  view,
+  wishPic,
 } from './dom';
 import type { Review } from './paper';
 import type { Member } from '../actors/cast';
@@ -38,6 +45,8 @@ import {
   sheet,
   task,
 } from './programme';
+import { nightName, type Notice, paperName, placeAt, placeName, slingName, wishText } from './places';
+import { type Hurry, hurryPage, marks, nextStop, progress, tourPage, townPage, wishTask } from './touring';
 import { ANEW, STOPPED } from './chat';
 import { busy, clothName, dayName, featName, Key, modeName, num, questText, t, two } from './text';
 
@@ -59,10 +68,34 @@ export interface Result {
   paper: Review;
   run: World;
 }
+/** … and what came of an evening on tour. */
+export interface Outcome {
+  gig: Gig;
+  mode: Mode;
+  v: Verdict;
+  /** The act it ended in, how many of the buns are gone, and how much they have seen of what they wished for. */ act: number;
+  ate: number;
+  seen: number;
+  paper: Notice;
+  score: number;
+  /** The most there has been for this show, and is this more? */ best: number;
+  record: boolean;
+  /** Who took the last bun. */ thief: string;
+  feats: FeatId[];
+  /** The places that would like to see it now, the sling that was given for it, and is there a stamp of gold? */
+  places: Place[];
+  sling: number | null;
+  gold: boolean;
+  /** Where to go from here. */ next: Gig | null;
+}
 export interface Acts {
   press(): void;
   goOn(): void;
   /** Another run, though one is waiting. */ anew(): void;
+  /** … that begins further on. */ hurry(from: number, bag: PackId): void;
+  /** Somebody looks at the road. */ road(): void;
+  /** To this evening on tour. */ travel(g: Gig): void;
+  /** This sling, please. */ sling(i: number): void;
   mode(m: Mode): void;
   /** Another run, in another way. */ other(m: Mode): void;
   resume(): void;
@@ -103,7 +136,8 @@ const News = {
   face: (k: string): boolean => k.startsWith('m:'),
   /** On the page of the ensemble: faces, and tricks. */ cast: (k: string): boolean => /^[mr]:/.test(k),
   mode: (k: string): boolean => k === 'vrien',
-  feat: (k: string): boolean => !News.cloth(k) && !News.cast(k) && !News.mode(k),
+  /** On the road: a place that has opened, a sling. */ tour: (k: string): boolean => /^[ts]\d$/.test(k),
+  feat: (k: string): boolean => !News.cloth(k) && !News.cast(k) && !News.mode(k) && !News.tour(k),
 };
 /** Where the two eyes on the page one waits at look, one after the other. */
 const GLANCES = ['left', 'left', 'right', 'shut', 'you', 'you', 'shut', 'right'];
@@ -120,6 +154,8 @@ export class UI {
   private twice = h('em', 'twice', '×2');
   private way = h('i');
   private bar = h('div', 'king');
+  /** What the audience on tour would like to see. */ private chip = h('div', 'wish');
+  private chipKey = '';
   private hp = h('i');
   private lag = h('s');
   private menuEl = h('div', 'menu away');
@@ -139,11 +175,11 @@ export class UI {
     private acts: Acts,
     private saved: Saved,
   ) {
-    const l = h('div', 'points', this.pts, this.mult),
+    const l = h('div', '', h('div', 'points', this.pts, this.mult), this.chip),
       r = h('div', 'where', this.twice, this.where, h('div', 'way', this.way));
     this.hud.append(l, r);
     this.bar.append(svg(CROWN), h('div', 'hp', this.lag, this.hp));
-    this.bar.hidden = this.twice.hidden = true;
+    this.bar.hidden = this.twice.hidden = this.chip.hidden = true;
     root.append(this.hud, this.bar, this.menuEl);
     this.mult.hidden = true;
     this.pts.textContent = '0';
@@ -185,7 +221,8 @@ export class UI {
   static bootDone(): void {
     UI.rest();
     document.getElementById('boot')!.classList.add('done');
-    for (const f of ['tegn', 'tepper', 'trupp', poster(today())]) new Image().src = `img/${f}.webp`;
+    for (const f of ['tegn', 'tepper', 'trupp', 'sprett', poster(today()), ...PLACES.map(placePic)])
+      new Image().src = `img/${f}.webp`;
   }
   static bootFail(k: Key, retry: boolean): void {
     const b = document.getElementById('boot')!;
@@ -270,10 +307,26 @@ export class UI {
     this.mult.textContent = `×${m}`;
     this.mult.className = `mult m${m}`;
   }
-  act(n: number, k: number): void {
-    const s = t('act', { n });
+  /** Which act it is, and how much of it is over; and is it one of three? */
+  act(n: number, k: number, few = false): void {
+    const s = few ? progress(n) : t('act', { n });
     if (this.where.textContent !== s) this.where.textContent = s;
     this.way.style.transform = `scaleX(${Math.max(0, Math.min(1, k)).toFixed(3)})`;
+  }
+  /** On tour: what the audience would like to see, and how much of it they have seen. (null: nothing in particular.) */
+  wish(id: WishId | null, n = 0, goal = 1): void {
+    const k = id ? `${id} ${n} ${goal}` : '';
+    if (k === this.chipKey) return;
+    const more = !!id && this.chipKey.startsWith(`${id} `),
+      met = n >= goal;
+    this.chipKey = k;
+    this.chip.hidden = !id;
+    if (!id) return;
+    this.chip.className = `wish${met ? ' met' : ''}${more ? (n % 2 ? ' hop' : ' hop2') : ''}`;
+    this.chip.replaceChildren(
+      h('span', 'seal', wishPic(id), met ? tick() : null),
+      h('b', '', t('ofGoal', { n, m: goal })),
+    );
   }
   /** Points count twice in this act. */
   stake(on: boolean): void {
@@ -354,8 +407,26 @@ export class UI {
   }
   /** A boss has a poster to himself: the act, his name in big letters, and what is new about him. Each has a way of his own with letters. */
   marquee(who: Boss, act: string, name: string, news = '', ms = 2300): void {
-    this.root.querySelectorAll('.card').forEach((e) => e.remove());
-    const e = h('div', `card marquee ${who}`, h('small', '', act));
+    const e = this.lettered(`card marquee ${who}`, act, name);
+    if (news) e.append(' ', h('small', 'news', news));
+    this.raise(e, ms);
+  }
+  /** The bill outside: where, what they play tonight, and what the audience would like to see. */
+  placard(where: string, title: string, id: WishId, wish: string, ms: number): void {
+    const e = this.lettered('card marquee placard', where, title);
+    e.style.setProperty('--w', String(Math.max(...title.split(' ').map((w) => w.length))));
+    e.append(' ', h('div', 'wants', wishPic(id), h('div', '', h('small', '', t('wants')), h('p', '', wish))));
+    this.raise(e, ms);
+  }
+  private raise(e: HTMLElement, ms: number): void {
+    this.root.querySelectorAll('.card').forEach((q) => q.remove());
+    e.style.setProperty('--ms', `${ms}ms`);
+    this.root.append(e);
+    setTimeout(() => e.remove(), ms);
+  }
+  /** Word by word, and every letter for itself. */
+  private lettered(cls: string, above: string, name: string): HTMLElement {
+    const e = h('div', cls, h('small', '', above));
     let i = 0;
     for (const word of name.split(' ')) {
       const b = h('b', '');
@@ -370,10 +441,7 @@ export class UI {
       b.style.setProperty('--n', String(word.length));
       e.append(' ', b);
     }
-    if (news) e.append(' ', h('small', 'news', news));
-    e.style.setProperty('--ms', `${ms}ms`);
-    this.root.append(e);
-    setTimeout(() => e.remove(), ms);
+    return e;
   }
   /** Off go the letters. */
   gust(): void {
@@ -504,22 +572,50 @@ export class UI {
       d = this.ticket('day', () => this.acts.poster());
     d.classList.add('daily');
     d.prepend(perkPic(lead, PERK_COLOUR[lead]));
+    // Below: on with the run that waits, or off on tour, and the challenge of the day. Above them, small, and away from the middle of the
+    // stage where the buns are: what else there is.
+    const count = (k: (typeof News)[keyof typeof News]): number => s.news.filter(k).length,
+      quick = startsFor(best.act).length > 0,
+      trip = this.ticket('tour', () => this.tour()),
+      on_ = (b: HTMLElement, at: string): HTMLElement => {
+        b.classList.add(...at.split(' '));
+        return b;
+      },
+      seen = s.seen.includes('tour');
+    trip.append(h('span', 'medal scene', view(nextStop(s).place)));
+    if (count(News.tour) || (!seen && s.plays > 0))
+      trip.append(h('b', 'dot', count(News.tour) ? String(count(News.tour)) : '!'));
     M.append(
       h(
         'div',
-        `go${run ? ' two' : ''}`,
-        run ? this.ticket('goOn', () => this.acts.goOn(), true, { n: run.act }) : null,
-        d,
-        run ? this.ticket('newRun', () => this.ask(run.act, () => this.acts.anew())) : null,
+        'go',
+        run
+          ? on_(
+              this.ticket('goOn', () => this.acts.goOn(), true, { n: run.act }),
+              'left',
+            )
+          : null,
+        on_(d, run ? 'right low' : 'right'),
+        run
+          ? on_(
+              this.ticket('newRun', () => (quick ? this.begin(run.act) : this.ask(run.act, () => this.acts.anew()))),
+              'left up',
+            )
+          : quick
+            ? on_(
+                this.ticket('hurry', () => this.begin(0)),
+                'left up',
+              )
+            : null,
+        on_(trip, run ? 'right up trip' : 'left trip'),
       ),
     );
     const nook = (side: string, pic: HTMLElement, k: Key, news: number, f: () => void): void => {
-        const b = h('button', `nook ${side}`, pic, h('span', '', t(k)), news ? h('b', 'dot', String(news)) : null);
-        if (news) b.setAttribute('aria-label', `${t(k)}. ${t('unseen', { n: news })}`);
-        this.tap(b, f);
-        M.append(b);
-      },
-      count = (k: (typeof News)[keyof typeof News]): number => s.news.filter(k).length;
+      const b = h('button', `nook ${side}`, pic, h('span', '', t(k)), news ? h('b', 'dot', String(news)) : null);
+      if (news) b.setAttribute('aria-label', `${t(k)}. ${t('unseen', { n: news })}`);
+      this.tap(b, f);
+      M.append(b);
+    };
     nook('left', featPic('sharp'), 'quests', count(News.cloth), () => this.missions());
     nook('right', featPic('first'), 'feats', count(News.feat), () => this.feats());
     const modes = this.seg<Mode>(
@@ -560,7 +656,7 @@ export class UI {
     this.draw(clear);
   }
   private draw(clear = false): void {
-    const y = this.veil?.querySelector('.scroll')?.scrollTop ?? 0;
+    if (this.same) this.read.set(this.same, this.veil?.querySelector('.scroll')?.scrollTop ?? 0);
     this.veil?.remove();
     this.veil = null;
     const m = this.stack[this.stack.length - 1];
@@ -576,13 +672,20 @@ export class UI {
     // (Only if there is room for the one who looks over the edge.)
     const who = p.querySelector<HTMLElement>('.peeper');
     if (who && p.offsetTop < who.offsetHeight) who.remove();
-    if (this.same === m) {
-      p.classList.add('still');
-      p.querySelector('.scroll')!.scrollTop = y;
+    if (this.same === m) p.classList.add('still');
+    // As far down as one had read; and the first time, down to where one is on the road.
+    const s = p.querySelector('.scroll')!,
+      here = s.querySelector('.here');
+    let y = this.read.get(m) ?? 0;
+    if (here && !this.read.has(m)) {
+      const [a, b] = [s.getBoundingClientRect(), here.getBoundingClientRect()];
+      y = b.top - a.top - (a.height - b.height) / 2;
     }
+    s.scrollTop = y;
     this.same = m;
   }
   private same: (() => HTMLElement) | null = null;
+  private read = new WeakMap<() => HTMLElement, number>();
   /** One page back. Says whether there was one. */
   back(): boolean {
     if (!this.stack.length) return false;
@@ -607,14 +710,14 @@ export class UI {
     if (!this.menuEl.classList.contains('away')) this.menu(true);
   }
   /** Before a run is thrown away: a finger may have slipped. */
-  private ask(act: number, yes: () => void): void {
+  private ask(act: number, yes: () => void, show = false): void {
     const who = this.nosy(ANEW);
     this.page(() =>
       who(
         sheet(
           'ask',
-          [h('h2', '', t('askNew')), h('p', 'lead', t('askLost', { n: act }))],
-          [this.ticket('askKeep', this.close, true), this.ticket('anew', yes)],
+          [h('h2', '', t('askNew')), h('p', 'lead', show ? t('askShow') : t('askLost', { n: act }))],
+          [this.ticket(show ? 'askStay' : 'askKeep', this.close, true), this.ticket('anew', yes)],
         ),
       ),
     );
@@ -628,6 +731,58 @@ export class UI {
       return p;
     };
   }
+  /** The road, with everybody one can call on. */
+  tour(): void {
+    const s = this.saved;
+    this.acts.road();
+    if (!s.seen.includes('tour')) {
+      s.seen.push('tour');
+      this.acts.save();
+      if (!this.menuEl.classList.contains('away')) this.menu(true);
+    }
+    this.page(() =>
+      tourPage(
+        s,
+        this.press,
+        {
+          travel: (g) => this.acts.travel(g),
+          town: (p) => this.town(p),
+          sling: (i) => {
+            this.acts.sling(i);
+            this.draw();
+          },
+        },
+        this.close,
+      ),
+    );
+    this.seen(News.tour);
+  }
+  private town(p: Place): void {
+    this.page(() => townPage(this.saved, p, this.press, (g) => this.acts.travel(g), this.close));
+  }
+  /** Another run, from the beginning or from further on. `lost`: the act of the one that is thrown away for it. */
+  private begin(lost: number): void {
+    const s = this.saved,
+      l = startsFor(s.best[s.mode].act),
+      q: Hurry = { from: lost ? 1 : l[l.length - 1]!, bag: this.bag };
+    this.page(() =>
+      hurryPage(
+        s,
+        this.press,
+        q,
+        (...a) => this.seg(...a),
+        () => this.draw(),
+        () => {
+          this.bag = q.bag;
+          if (q.from > 1) this.acts.hurry(q.from, q.bag);
+          else this.acts.anew();
+        },
+        lost,
+        this.close,
+      ),
+    );
+  }
+  /** The bag that was taken the last time. */ private bag: PackId = 'baker';
   poster(): void {
     this.page(() =>
       posterPage(
@@ -693,10 +848,10 @@ export class UI {
         sheet(
           '',
           [
-            only(w.mode, w.day ? t('day') : ''),
+            only(w.mode, w.gig ? this.there(w.gig) : w.day ? t('day') : ''),
             h('h2', '', t('pause')),
-            h('p', 'lead', `${t('act', { n: w.act.n })} · ${num(w.score)}`),
-            ...this.saved.quests[w.mode].slots.map((s) => task(s, w)),
+            h('p', 'lead', `${w.gig ? progress(w.act.n) : t('act', { n: w.act.n })} · ${num(w.score)}`),
+            ...(w.gig ? [wishTask(w.gig, w.mode, w)] : this.saved.quests[w.mode].slots.map((s) => task(s, w))),
           ],
           [
             this.ticket('resume', () => this.acts.resume(), true),
@@ -704,8 +859,10 @@ export class UI {
             h(
               'div',
               'pair',
-              this.ticket('anew', () => (w.act.n > 1 ? this.ask(w.act.n, () => this.acts.again()) : this.acts.again())),
-              this.ticket('menu', () => this.acts.menu()),
+              this.ticket('anew', () =>
+                w.act.n > 1 ? this.ask(w.act.n, () => this.acts.again(), !!w.gig) : this.acts.again(),
+              ),
+              this.ticket(w.gig ? 'tour' : 'menu', () => this.acts.menu()),
             ),
           ],
         ),
@@ -747,6 +904,71 @@ export class UI {
         ],
         [this.ticket('again', () => this.acts.again(), true), this.ticket('menu', () => this.acts.menu())],
       );
+    }, true);
+  }
+  /** «The Village Hall · Friday». */
+  private there(g: Gig): string {
+    return `${placeName(g.place)} · ${nightName(g.night)}`;
+  }
+  /** The morning after an evening on tour: what the paper there says, and what came of it. */
+  evening(r: Outcome): void {
+    this.hush();
+    const { v, gig, mode, act, ate, seen } = r,
+      { id, goal } = wishOf(gig, mode);
+    let moves = !this.saved.set.calm;
+    this.page(() => {
+      const dice = die(v.dice),
+        total = h('div', 'total', num(r.score));
+      dice.setAttribute('role', 'img');
+      dice.setAttribute('aria-label', t('dice', { n: v.dice }));
+      if (moves)
+        this.reel = {
+          ...{ t: 0, score: r.score, total, dice, n: v.dice, side: v.dice, next: ROLL.from, count: 0.05 },
+        };
+      const page = sheet(
+        `end show${moves ? ' slow' : ''}`,
+        [
+          only(mode, this.there(gig)),
+          h('h2', 'sr', t(v.won ? 'showWon' : 'over')),
+          clipping(r.paper, dice, paperName(gig.place)),
+          v.won ? null : h('p', 'lead', r.thief ? t('overWho', { w: r.thief, n: act }) : t('overWhy', { n: act })),
+          marks([
+            [v.won, v.won ? t('showDone') : t('showLost', { n: act })],
+            ...(v.won
+              ? [[v.whole, v.whole ? t('bunsAll') : ate === 1 ? t('bunsOne') : t('bunsLost', { n: ate })] as const]
+              : []),
+            [v.wish, `${wishText(gig, mode)}${v.wish ? '' : ` (${t('ofGoal', { n: seen, m: goal })})`}`],
+          ]),
+          total,
+          r.record
+            ? h('span', 'badge', t('record'))
+            : r.best > r.score
+              ? h('p', 'lead', `${t('best')} ${num(r.best)}`)
+              : null,
+          ...r.places.map((p) => got(h('span', 'medal scene', view(p)), t('townNew'), placeName(p))),
+          r.sling !== null ? got(sling(r.sling), t('slingNew'), slingName(PLACES[r.sling - 1] ?? null)) : null,
+          r.gold ? got(featPic('gilt'), t('goldNew'), t('goldWhy', { w: placeAt(gig.place) })) : null,
+          ...r.feats.map((k) => got(featPic(k), t('featNew'), featName(k))),
+        ],
+        v.won
+          ? [
+              r.next
+                ? this.ticket('next', () => this.acts.travel(r.next!), true, {
+                    w: r.next.place === gig.place ? nightName(r.next.night, true) : placeName(r.next.place),
+                  })
+                : null,
+              h(
+                'div',
+                'pair',
+                this.ticket('encore', () => this.acts.again()),
+                this.ticket('tour', () => this.acts.menu()),
+              ),
+            ]
+          : [this.ticket('retry', () => this.acts.again(), true), this.ticket('tour', () => this.acts.menu())],
+      );
+      moves = false;
+      page.querySelector('.marks')!.lastElementChild!.append(wishPic(id));
+      return page;
     }, true);
   }
   /** Another way of playing might suit whoever plays better. */
@@ -804,7 +1026,22 @@ export class UI {
           'ul',
           'fine',
           ...(
-            ['how1', 'how10', 'how8', 'how2', 'how11', 'how3', 'how4', 'how12', 'how9', 'how5', 'how6', 'how7'] as const
+            [
+              'how1',
+              'how10',
+              'how8',
+              'how2',
+              'how11',
+              'how3',
+              'how4',
+              'how12',
+              'how9',
+              'how13',
+              'how14',
+              'how5',
+              'how6',
+              'how7',
+            ] as const
           ).map((k) => h('li', '', t(k))),
         ),
       );

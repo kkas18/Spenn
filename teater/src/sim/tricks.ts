@@ -96,7 +96,7 @@ export function creep(w: World, a: Actor, h: number, still: boolean): void {
     case 'walk': {
       r.eyed = Math.max(0, r.eyed - h * 0.4);
       if (seen) return now(w, a, 'still', SCREEN.calm);
-      const dx = (0.62 + a.rx * 0.5) * a.side - a.x,
+      const dx = w.buns.x + (0.62 + a.rx * 0.5) * a.side - a.x,
         dz = 0.95 - a.z,
         d = Math.hypot(dx, dz);
       if (d < 0.06) {
@@ -107,7 +107,7 @@ export function creep(w: World, a: Actor, h: number, still: boolean): void {
         return;
       }
       if (r.t % (STEPS[0] + STEPS[1]) > STEPS[0]) return;
-      const v = pace(w, a, SCREEN);
+      const v = pace(w, a, SCREEN) * w.slope(dx);
       a.vx = (dx / d) * v;
       a.vz = (dz / d) * v;
       a.x += a.vx * h;
@@ -135,7 +135,7 @@ export function creep(w: World, a: Actor, h: number, still: boolean): void {
 }
 /** How fast it goes when it goes. */
 function pace(w: World, a: Actor, o: { walk: number; each: number; most: number }): number {
-  return Math.min(o.most, o.walk + o.each * (w.act.n - 1)) * (w.mode === 'lett' ? EASY : 1) * (a.lit > 0.12 ? 0.5 : 1);
+  return Math.min(o.most, o.walk + o.each * (w.like - 1)) * (w.mode === 'lett' ? EASY : 1) * (a.lit > 0.12 ? 0.5 : 1);
 }
 /** Nothing is left but to run for it. */
 function off(a: Actor): void {
@@ -232,7 +232,7 @@ export function swoon(w: World, a: Actor, h: number, still: boolean): void {
     case 'walk': {
       r.eyed = Math.max(0, r.eyed - h * 0.4);
       if (seen) return dead(w, a);
-      const dx = 0.8 * a.side - a.x,
+      const dx = w.buns.x + 0.8 * a.side - a.x,
         dz = 0.95 - a.z,
         d = Math.hypot(dx, dz);
       if (d < 0.06) {

@@ -37,6 +37,7 @@ export interface Turn {
   at(t: number, dt: number): Lamp;
   /** What the lamp closes on, and how small it stops for a moment. */ readonly face: () => Lamp;
   /** No lamp closes on this one, and it begins in the dark: afterwards the lights go on in the whole house. */ readonly lights?: boolean;
+  /** How dark the rest of the house is meanwhile (it is quite dark, if nothing is said). */ readonly dark?: number;
   dispose(): void;
 }
 /** The lamp closes: so fast, stops round the face for so long, and is out. (The lights go up in so many seconds.) */
@@ -175,7 +176,7 @@ export class Forestage {
     while (this.cues.length && this.cues[0]![0] <= this.t) this.cues.shift()![1]();
     if (this.turn !== q) return;
     let [x, y, r] = q.at(this.t, dt);
-    F.dark = q.lights ? 1 : Math.min(1, this.open / 0.22);
+    F.dark = q.lights ? 1 : Math.min(q.dark ?? 1, this.open / 0.22);
     r *= ease.back(clamp(((q.lights ? this.t : this.open) - (q.lights ? 0 : 0.12)) / 0.34));
     const t = this.t - q.end;
     if (t > 0 && q.lights) {
@@ -189,6 +190,7 @@ export class Forestage {
     } else if (t > 0) {
       const [fx2, fy, fr] = q.face(),
         k = ease.io(t / SHUT.close);
+      F.dark = lerp(F.dark, 1, k);
       x = lerp(x, fx2, k);
       y = lerp(y, fy, k);
       r = lerp(r, fr, k) * (1 - ease.in((t - SHUT.close - SHUT.wait) / SHUT.out));

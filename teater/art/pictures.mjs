@@ -1,4 +1,5 @@
-// node art/pictures.mjs: draws the pictures of the medals, missions, upgrades, curtains and ensemble, and the posters of the day.
+// node art/pictures.mjs: draws the pictures of the medals, missions, upgrades, curtains, slings and ensemble, and the posters of the
+// day. (The postcards from the tour are taken in the game itself: art/cards.mjs.)
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +40,7 @@ if (!bad)
   for (const [k, f] of [
     ['sheet', 'tegn'],
     ['cloth', 'tepper'],
+    ['arms', 'sprett'],
     ['troupe', 'trupp'],
   ]) {
     const d = Buffer.from((await p.evaluate(`window.${k}`)).split(',')[1], 'base64'),

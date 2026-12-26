@@ -8,13 +8,47 @@ import { Beat, dots, Governor, guess, Quality, STEPS, TIERS } from './gfx/qualit
 import { initShared } from './gfx/skin';
 import type { SetName } from './gfx/sets';
 import { today } from './sim/day';
-import { canDare, heads, isBoss, setOf, twists } from './sim/director';
-import { bossOf } from './sim/plot';
+import { heads, twists } from './sim/director';
+import type { Boss } from './sim/plot';
 import { cloths, Done, earned, FeatId, mark, missions, nearest, owed, reach } from './sim/goals';
 import { isTreat } from './sim/perks';
-import type { Ev, Mode, Offer, PerkId, Ruse, RuseKind, Shot } from './sim/types';
-import { Snapshot, World } from './sim/world';
-import { Best, face, life, met, read, ruse, Runs, Saved, store, tough, turn, unlock, waits, write } from './store';
+import type { Ev, Mode, Offer, PerkId, Ruse, RuseKind, Shot, Twist } from './sim/types';
+import type { PackId } from './sim/start';
+import {
+  conquered,
+  type Gig,
+  gigNo,
+  golden,
+  type Night,
+  onward,
+  type Place,
+  placeOpen,
+  PLACES,
+  TOUR,
+  verdict,
+  wished,
+  wishOf,
+} from './sim/tour';
+import { BODY, Snapshot, World } from './sim/world';
+import {
+  Best,
+  face,
+  given,
+  life,
+  met,
+  opened,
+  read,
+  ruse,
+  Runs,
+  Saved,
+  store,
+  throws,
+  tough,
+  turn,
+  unlock,
+  waits,
+  write,
+} from './store';
 import {
   bossHint,
   clothName,
@@ -33,11 +67,14 @@ import {
   ruseTip,
   whoName,
   whoTip,
+  type Key,
 } from './ui/text';
 import { review } from './ui/paper';
 import { Popups } from './ui/popups';
 import { Chat } from './ui/chat';
-import { UI } from './ui/ui';
+import { nightName, notice, placeName, showName, shout } from './ui/places';
+import { type Outcome, UI } from './ui/ui';
+import { bows, type Three } from './view/bows';
 import { DISH } from './view/food';
 import { perkIcon, PERK_COLOUR, twistIcon } from './view/icons';
 import { GUESTS, Peek } from './view/peek';
@@ -58,7 +95,7 @@ interface Host {
   /** Is there anything to go back from? */ back?(any: boolean): void;
 }
 const host = (window as unknown as { SpennHost?: Host }).SpennHost;
-type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'fallen' | 'over';
+type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'bows' | 'fallen' | 'over';
 /** So long after one joke before the lights go up (ms) is it before there is another. */
 const REST = 3 * 3600e3;
 /** Whoever has reached this act before knows how it is done: the first acts lose no time. */
@@ -73,6 +110,38 @@ interface Finger {
   y: number;
   t: number;
 }
+/** What there is to know about what is wrong with an act, the first time. */
+const HINT = {
+  dark: 'hintDark',
+  storm: 'hintStorm',
+  moon: 'hintMoon',
+  hatch: 'hintHatch',
+  sea: 'hintSea',
+  belt: 'hintBelt',
+} as const satisfies Record<Twist, Key>;
+/** A run nobody has seen before. */
+const chance = (): number => Math.floor(Math.random() * 1e9) + 1;
+/** Who comes out to bow after an evening on tour: a boss in the middle, if there was one, and two or three of those who were in it
+ *  and have something to stand on. */
+function callers(place: Place, night: Night): Three {
+  const show = TOUR[place].shows[night],
+    boss = Object.values(show.boss ?? {}).pop(),
+    l = show.cast.map(([m]) => m as Three[number]).filter((m) => ON_FEET.has(m)),
+    [a, b, c] = [...new Set([...l, 'lodden', 'klump', 'prikk'] as Three[number][])];
+  if (boss) return [a!, boss, b!];
+  // The largest of them stands in the middle, and is the easiest to hit.
+  const [x, y, z] = [a!, b!, c!].sort((p, q) => BODY[q][1] - BODY[p][1]);
+  return [y!, x!, z!];
+}
+const ON_FEET: ReadonlySet<Three[number]> = new Set([
+  'lodden',
+  'klump',
+  'prikk',
+  'gele',
+  'slenga',
+  'abra',
+  'blekk',
+] as const);
 /** What was done when (seconds from the page was asked for) before the doors opened. */
 const startLog = (): string =>
   performance
@@ -216,6 +285,10 @@ class Game {
         paper: (up) => this.snd.make(up ? 'paper' : 'lay', { gain: up ? 0.5 : 0.42, gap: 120 }),
         goOn: () => this.start(true),
         anew: () => this.start(false),
+        hurry: (from, bag) => this.hurry(from, bag),
+        road: () => this.snd.pack(),
+        travel: (g) => this.travel(g),
+        sling: (i) => this.arm(i),
         mode: (m) => this.setMode(m),
         other: (m) => {
           this.saved.mode = m;
@@ -247,6 +320,7 @@ class Game {
         this.saved.news.push(id);
       }
     this.th.stage.curtain.dress(this.saved.cloth);
+    this.th.sling.dress(this.saved.sling);
     this.size();
     this.apply();
     this.set('natt');
@@ -375,6 +449,8 @@ class Game {
     this.th.mount(name, easy);
   }
   private toMenu(first = false): void {
+    // (Whoever comes home from an evening on tour is still on the road.)
+    const away = !first && this.state !== 'menu' && !!this.wd.gig;
     if (this.state !== 'boot' && this.state !== 'menu') this.note(false);
     this.won = { done: [], feats: [], cloth: null };
     this.after = [];
@@ -400,6 +476,7 @@ class Game {
     this.snd.tune(true);
     this.acted = false;
     if (!first) this.later(1.0, () => this.hang(false));
+    if (away) this.ui.tour();
   }
   /** The first thing one sees is not the menu, but what the lamp finds before the house is lit (see view/prelude.ts). Not every time
    *  one looks in, and not for whoever wants it calm. */
@@ -498,7 +575,7 @@ class Game {
 
   /** `on`: from where it was left, if it was. `day`: the challenge of the day, which has runs and records of its own. */
   private start(on: boolean, day = false): void {
-    if (this.state !== 'menu' && this.state !== 'over') return;
+    if (!this.free) return;
     const s = this.saved,
       d = today();
     if (day && s.day.on !== d) {
@@ -506,20 +583,34 @@ class Game {
       this.poster();
       return;
     } // midnight has passed: there is another one now
+    const run = on ? waits((day ? s.day : s).runs[s.mode]) : null;
+    if (run) return this.raise(World.load(run), run.act, run);
+    const wd = day ? World.of(d, s.mode) : new World(chance(), s.mode);
+    // Whoever has been this far before need not be shown the ropes again. (The show of the day is the same for everybody.)
+    wd.brisk = !day && (s.mode === 'vrien' || s.best[s.mode].act >= KNOWN);
+    this.raise(wd, 1);
+  }
+  /** The play from a later act on, with a bag that somebody else has packed. */
+  private hurry(from: number, bag: PackId): void {
+    if (this.free) this.raise(World.hurry(from, bag, chance(), this.saved.mode), from);
+  }
+  /** An evening on tour. What waits at home is left as it is. */
+  private travel(g: Gig): void {
+    if (!this.free) return;
+    this.saved.gig = gigNo(g);
+    this.raise(World.on(g, this.saved.mode), 1);
+  }
+  /** In the menu, or on the last page: from there one can go anywhere. */
+  private get free(): boolean {
+    return this.state === 'menu' || this.state === 'over';
+  }
+  /** Out of the menu, or off the last page, and in behind the curtain. `kept`: the run that is taken up again. */
+  private raise(wd: World, n: number, kept?: Snapshot): void {
     this.snd.wake();
     this.snd.tune(false);
-    const run = on ? waits((day ? s.day : s).runs[s.mode]) : null;
-    let n = 1;
-    s.plays++;
-    if (run) {
-      this.wd = World.load(run);
-      n = run.act;
-    } else {
-      this.wd = day ? World.of(d, s.mode) : new World(Math.floor(Math.random() * 1e9) + 1, s.mode);
-      // Whoever has been this far before need not be shown the ropes again. (The show of the day is the same for everybody.)
-      this.wd.brisk = !day && (s.mode === 'vrien' || s.best[s.mode].act >= KNOWN);
-      this.wd.no = s.plays;
-    }
+    this.saved.plays++;
+    if (!kept) wd.no = this.saved.plays;
+    this.wd = wd;
     if (this.state === 'over') this.won = { done: [], feats: [], cloth: null };
     this.thief = null;
     this.fooled = [];
@@ -531,7 +622,7 @@ class Game {
     this.ui.points(this.wd.score, true);
     this.ui.streak(1);
     // Left while the signs were hanging there: they are still there.
-    if (run?.pick) {
+    if (kept?.pick) {
       this.wd.act.n = n - 1;
       this.ui.hudOn(true);
       this.ui.act(n - 1, 0);
@@ -543,32 +634,78 @@ class Game {
     this.state = 'opening';
     this.wd.idle();
     this.wd.act.n = n;
-    this.set(setOf(n));
+    this.set(this.wd.setFor(n));
+    const { gig } = this.wd;
     this.park({ ...this.wd.save(), act: n });
     write(this.saved);
-    this.ui.hudOn(true);
+    this.ui.hudOn(!gig || n > 1);
     this.ui.between(false);
-    this.ui.act(n, 0);
+    this.ui.act(n, 0, !!gig);
+    this.wish();
     this.ui.streak(this.wd.mult);
     this.ui.points(this.wd.score, true);
-    const boss = isBoss(n),
-      bad = twists(n, this.wd.seed, this.wd.mode, this.wd.dared),
-      dared = this.wd.dared && canDare(n, this.wd.mode);
     this.ui.stake(false);
-    if (boss && !this.saved.set.calm) return this.entrance(n);
-    this.later(0.12, () => {
-      this.ui.card(
-        t('act', { n }),
-        boss
-          ? coming(bossOf(n))
-          : dared
-            ? t('dared', { w: twistName(bad).toLowerCase() })
-            : bad.length
-              ? twistName(bad)
-              : setName(setOf(n)),
-        boss ? 2300 : bad.length ? 2100 : 1800,
-        boss ? 'gold' : bad.length ? `twist${dared ? ' dare' : ''}` : '',
+    if (gig && n === 1) this.announce(gig, () => this.lift(n, true));
+    else this.lift(n);
+  }
+  /** What is on tonight stands on a bill before the closed curtain: where, what they play, and what the audience would like to
+   *  see. Whoever has just read it is not kept waiting. */
+  private announce(g: Gig, then: () => void): void {
+    const no = gigNo(g),
+      s = this.read === no ? 1.7 : 3.1;
+    this.read = no;
+    this.peek.clear();
+    this.later(0.1, () => {
+      const { id } = wishOf(g, this.wd.mode);
+      this.ui.placard(
+        `${placeName(g.place)} · ${nightName(g.night)}`,
+        showName(g),
+        id,
+        shout(g, this.wd.mode),
+        s * 1000,
       );
+      if (s > 2) this.snd.greet(g.place);
+      this.snd.make('ooh', { gain: 0.35, delay: s > 2 ? 2.1 : 0.4, gap: 0 });
+      this.th.stage.please(0.5);
+    });
+    this.later(s, () => {
+      this.ui.hudOn(true);
+      then();
+    });
+  }
+  /** The last bill one has read. */ private read = -1;
+  /** On tour: how much they have seen of what they wished for. */
+  private wish(): void {
+    const { gig, mode } = this.wd;
+    if (!gig) return this.ui.wish(null);
+    const { id, goal } = wishOf(gig, mode);
+    this.ui.wish(id, wished(gig, this.wd), goal);
+  }
+  /** `told`: it has just been said what is on. */
+  private lift(n: number, told = false): void {
+    const { gig, mode } = this.wd,
+      boss = this.wd.bossFor(n),
+      bad = this.wd.twistsFor(n),
+      dared = this.wd.dared && this.wd.daresFor(n);
+    if (boss && !this.saved.set.calm) return this.entrance(n, boss);
+    this.later(0.12, () => {
+      if (gig && !boss) {
+        const met = wished(gig, this.wd) >= wishOf(gig, mode).goal;
+        if (!told)
+          this.ui.card(this.wd.last ? t('actLast') : t('act', { n }), met ? t('wantsMet') : shout(gig, mode), 1900);
+      } else
+        this.ui.card(
+          t('act', { n }),
+          boss
+            ? coming(boss)
+            : dared
+              ? t('dared', { w: twistName(bad).toLowerCase() })
+              : bad.length
+                ? twistName(bad)
+                : setName(this.wd.setFor(n)),
+          boss ? 2300 : bad.length ? 2100 : 1800,
+          boss ? 'gold' : bad.length ? `twist${dared ? ' dare' : ''}` : '',
+        );
       if (bad.includes('storm')) this.snd.make('thunder', { gain: 0.6, delay: 0.1 });
       this.snd.make(boss ? 'roll' : 'drape', { gain: boss ? 0.8 : 0.7 });
       if (!boss) this.snd.play('intro', { gain: 0.8, delay: 0.05 });
@@ -583,9 +720,8 @@ class Game {
   }
   /** A boss does not just turn up. He comes out before the curtain first, and has the lamp to himself: all of it the first
    *  time one meets him, the end of it after that. A touch is enough to get on with it. */
-  private entrance(n: number): void {
-    const who = bossOf(n),
-      again = n > 15;
+  private entrance(n: number, who: Boss): void {
+    const again = n > 15;
     let told = false;
     const name = (): void => {
       told = true;
@@ -611,8 +747,9 @@ class Game {
   private get runs(): Runs {
     return (this.wd.day ? this.saved.day : this.saved).runs;
   }
+  /** (A show on tour is never left half done: what waits at home stays there.) */
   private park(r: Snapshot | null): void {
-    this.runs[this.wd.mode] = r;
+    if (!this.wd.gig) this.runs[this.wd.mode] = r;
   }
   private play(n: number): void {
     this.th.empty();
@@ -632,7 +769,7 @@ class Game {
         this.saved.seen.push(k);
         this.later(1.9, () => {
           if (this.state === 'act') {
-            this.say(t(({ dark: 'hintDark', storm: 'hintStorm', moon: 'hintMoon' } as const)[k]), 4.2, 'low');
+            this.say(t(HINT[k]), 4.2, 'low');
           }
         });
         break;
@@ -654,9 +791,10 @@ class Game {
     this.park({ ...this.wd.save(), act: n + 1, pick: true });
     this.keep();
     this.visit();
+    const end = this.wd.last ? this.judge(this.wd.gig!) : null;
     this.reap(true);
     this.note(false);
-    if (isBoss(n) && this.wd.mode !== 'lett' && unlock(this.saved)) this.ui.opened('vrien');
+    if (this.wd.bossFor(n) && this.wd.mode !== 'lett' && unlock(this.saved)) this.ui.opened('vrien');
     write(this.saved);
     this.later(0.15, () => this.ui.card(t('clear'), sub, 1850, 'gold'));
     this.later(0.7, () => this.ui.playing(false));
@@ -664,19 +802,20 @@ class Game {
       this.th.stage.curtain.close();
       this.snd.make('drape', { gain: 0.6 });
     });
+    if (end) return this.later(2.0, () => this.bow(end));
     // Behind the curtain the next scenery is put up before the signs come: both at once would be felt.
     this.later(1.93, () => {
       this.th.empty();
-      if (this.th.stage.curtain.shut) this.set(setOf(n + 1));
+      if (this.th.stage.curtain.shut) this.set(this.wd.setFor(n + 1));
     });
     this.later(2.0, () => (this.hang() ? this.later(2.0, () => this.offer()) : this.offer()));
   }
   private offer(): void {
     const wd = this.wd,
       list = wd.offer(),
-      more = canDare(wd.act.n + 1, wd.mode);
+      more = wd.daresFor(wd.act.n + 1);
     this.th.empty();
-    this.set(setOf(wd.act.n + 1));
+    this.set(wd.setFor(wd.act.n + 1));
     const n = wd.act.n;
     wd.idle();
     wd.act.n = n;
@@ -786,14 +925,79 @@ class Game {
     return (this.wd.day ? this.saved.day : this.saved).best[this.wd.mode];
   }
   private keep(): boolean {
+    if (this.wd.gig) return false;
     const b = this.board,
       rec = this.wd.score > b.score;
     b.score = Math.max(b.score, Math.floor(this.wd.score));
     b.act = Math.max(b.act, this.wd.act.n);
     return rec;
   }
+  /** An evening on tour is over. The paper there has thrown its die, and what came of it is kept. */
+  private judge(gig: Gig): Outcome {
+    const s = this.saved,
+      wd = this.wd,
+      no = gigNo(gig),
+      own = s.tour[wd.mode],
+      was = throws(s),
+      gold = golden(own.dice, gig.place),
+      v = verdict(gig, wd),
+      score = Math.floor(wd.score),
+      best = own.top[no]!;
+    own.dice[no] = Math.max(own.dice[no]!, v.dice);
+    own.top[no] = Math.max(best, score);
+    const all = throws(s),
+      places = PLACES.filter((p) => placeOpen(all, p) && !placeOpen(was, p)),
+      sling = PLACES.findIndex((p) => conquered(all, p) && !conquered(was, p)) + 1 || null;
+    for (const p of places) s.news.push(opened(PLACES.indexOf(p)));
+    if (sling) {
+      s.news.push(given(sling));
+      this.arm(sling);
+    }
+    return {
+      ...{ gig, mode: wd.mode, v, act: wd.act.n, ate: wd.stolen, seen: wished(gig, wd), score, places, sling },
+      ...{ best: own.top[no]!, record: best > 0 && score > best, feats: this.won.feats },
+      ...{ thief: this.thief ? whoName(this.thief) : '', paper: notice(gig, v, s.plays) },
+      ...{ gold: !gold && golden(own.dice, gig.place), next: onward(all, own.dice, gig) },
+    };
+  }
+  /** It went well, and so three of them have to come out and bow. (Not for whoever wants it calm.) */
+  private bow(o: Outcome): void {
+    if (this.saved.set.calm) return this.evening(o);
+    const { place, night } = o.gig,
+      k = `${gigNo(o.gig)}`,
+      who = callers(place, night);
+    this.state = 'bows';
+    this.th.empty();
+    this.ui.hudOn(false);
+    this.snd.cast(who);
+    this.th.stage.please(1.2);
+    this.th.fore.play(bows(this.th.house, who, this.bowed.has(k)), () => this.evening(o));
+    this.bowed.add(k);
+  }
+  /** For these they have bowed already since the doors opened. */ private bowed = new Set<string>();
+  /** The morning after, on tour. */
+  private evening(o: Outcome): void {
+    this.home();
+    this.ui.evening(o);
+    if (this.saved.set.calm) this.reel('land', o.v.dice);
+  }
+  /** The stage is empty, and the last page is about to be turned up. */
+  private home(): void {
+    const n = this.wd.act.n;
+    this.th.empty();
+    this.wd.idle();
+    this.wd.act.n = n;
+    this.state = 'over';
+    this.ui.hudOn(false);
+    this.peek.start(true);
+  }
   private fell(): void {
     this.state = 'fallen';
+    if (this.wd.gig) {
+      const o = this.judge(this.wd.gig);
+      this.reap(true);
+      return this.down_(o.record, () => this.evening(o));
+    }
     const wd = this.wd,
       old = this.board.score,
       rec = this.keep() && old > 0;
@@ -808,27 +1012,13 @@ class Game {
         ...{ score: Math.floor(wd.score), before: old, thief, fooled: this.fooled },
       });
     this.note(true);
-    write(this.saved);
-    this.ui.hint(null);
-    this.ui.king(null);
-    if (!rec) this.later(1.25, () => this.snd.make('trombone', { gain: 0.55 }));
-    this.later(1.7, () => {
-      this.th.stage.curtain.close();
-      this.snd.make('drape', { gain: 0.6 });
-    });
-    const show = (): void => {
-      const n = wd.act.n;
-      this.th.empty();
-      wd.idle();
-      wd.act.n = n;
-      this.state = 'over';
-      this.ui.hudOn(false);
-      this.peek.start(true);
+    this.down_(rec, () => {
+      this.home();
       this.ui.over({
         score: Math.floor(wd.score),
         best: this.board,
         record: rec,
-        act: n,
+        act: wd.act.n,
         hits: wd.hits,
         kos: wd.kos,
         streak: wd.bestStreak,
@@ -841,7 +1031,18 @@ class Game {
         paper,
       });
       if (this.saved.set.calm) this.reel('land', paper.dice);
-    };
+    });
+  }
+  /** The buns are gone, and down comes the curtain. A record is no time for a sad trombone. */
+  private down_(record: boolean, show: () => void): void {
+    write(this.saved);
+    this.ui.hint(null);
+    this.ui.king(null);
+    if (!record) this.later(1.25, () => this.snd.make('trombone', { gain: 0.55 }));
+    this.later(1.7, () => {
+      this.th.stage.curtain.close();
+      this.snd.make('drape', { gain: 0.6 });
+    });
     this.later(2.7, () => (this.hang() ? this.later(2.1, show) : show()));
   }
   /** On the last page: the score runs up, the critic throws his die, and the house has something to say to that. */
@@ -877,7 +1078,8 @@ class Game {
     return once('lett', s.brief >= 3 && s.best.vanlig.act < KNOWN) ?? once('vrien', n >= FAR && tough(s));
   }
   private again(): void {
-    const day = !!this.wd.day;
+    const day = !!this.wd.day,
+      { gig } = this.wd;
     this.park(null);
     if (this.state !== 'over') {
       this.note(true);
@@ -889,7 +1091,8 @@ class Game {
     this.paused = false;
     this.clearSigns();
     this.air.clear();
-    this.start(false, day);
+    if (gig) this.travel(gig);
+    else this.start(false, day);
   }
 
   // ------------------------------------------------------------ what there is to go for
@@ -898,7 +1101,8 @@ class Game {
   private reap(end = false): void {
     const s = this.saved,
       w = this.wd,
-      got = reach(s.quests[w.mode], w);
+      // (On tour it is the audience that has a wish.)
+      got = w.gig ? [] : reach(s.quests[w.mode], w);
     for (const [m, n] of w.felled) s.off[m] = (s.off[m] ?? 0) + n;
     w.felled.clear();
     for (const [k, n] of w.wise) s.wise[k] = (s.wise[k] ?? 0) + n;
@@ -927,7 +1131,7 @@ class Game {
   }
   /** Remembers how near the missions came. */
   private note(ended: boolean): void {
-    mark(this.saved.quests[this.wd.mode], this.wd, ended);
+    if (!this.wd.gig) mark(this.saved.quests[this.wd.mode], this.wd, ended);
   }
   /** Counts the days on which the challenge of the day was played: an act of it, or to its end. */
   private visit(): void {
@@ -956,6 +1160,14 @@ class Game {
     this.th.stage.curtain.dress(i, secs);
     this.snd.make('drape', { gain: 0.6 });
     this.snd.play('harp', { gain: 0.6, delay: 0.1 });
+    this.dirty = true;
+  }
+
+  /** This sling from now on. */
+  private arm(i: number): void {
+    this.saved.sling = i;
+    write(this.saved);
+    this.th.sling.dress(i);
     this.dirty = true;
   }
 
@@ -1029,8 +1241,7 @@ class Game {
   }
   private pause(on: boolean): void {
     if (on === this.paused) return;
-    if (on && (this.state === 'menu' || this.state === 'over' || this.state === 'boot' || this.state === 'fallen'))
-      return;
+    if (on && ['menu', 'over', 'boot', 'bows', 'fallen'].includes(this.state)) return;
     this.paused = on;
     this.dirty = true;
     this.forget();
@@ -1058,7 +1269,8 @@ class Game {
       return true;
     }
     if (this.state === 'menu') return false;
-    if (this.state === 'fallen') return true;
+    if (this.state === 'bows') this.th.fore.skip();
+    if (this.state === 'fallen' || this.state === 'bows') return true;
     this.pause(true);
     return true;
   }
@@ -1160,7 +1372,7 @@ class Game {
       /* a quick tap is over already, and counts all the same */
     }
     // One of them aims: another finger, or the edge of a hand, changes nothing.
-    if (this.aim.on || this.state === 'boot' || this.state === 'over') return;
+    if (this.aim.on || this.state === 'boot' || this.state === 'bows' || this.state === 'over') return;
     // Two at once: perhaps a tap with both. One that has lain there for a while is a hand at rest, and not in the way.
     if (last && f.t - last[1].t < 150) {
       this.two = { ids: new Set([last[0], e.pointerId]), t: f.t };
@@ -1410,7 +1622,8 @@ class Game {
     if (this.state === 'act') {
       const left =
         w.act.cues.reduce((s, c) => s + heads(c), 0) + w.actors.filter((a) => !a.ko && !a.small && !a.doll).length;
-      this.ui.act(w.act.n, 1 - left / this.total);
+      this.ui.act(w.act.n, 1 - left / this.total, !!w.gig);
+      if (w.gig) this.wish();
       this.ui.points(Math.floor(w.score));
       this.ui.streak(w.mult);
       const k = w.actors.find((a) => a.boss);
@@ -1522,8 +1735,8 @@ class Game {
       case 'huff':
       case 'haul':
       case 'shade': {
-        const k = bossOf(this.wd.act.n);
-        if (!this.saved.seen.includes(k)) {
+        const k = this.wd.bossFor(this.wd.act.n);
+        if (k && !this.saved.seen.includes(k)) {
           this.saved.seen.push(k);
           this.say(bossHint(k), 4.0, 'low');
         }
@@ -1590,15 +1803,27 @@ class Game {
   }
   /** For the tests and pictures: jump into an act with these upgrades. */
   jump(n: number, perks: Partial<Record<PerkId, number>> = {}, mode: Mode = 'vanlig', seed = 7): void {
+    this.bare();
+    this.wd = new World(seed, mode);
+    Object.assign(this.wd.perks, perks);
+    this.into(n);
+  }
+  /** … or into an act of a show on tour. */
+  tour(gig: Gig, n = 1, mode: Mode = 'vanlig'): void {
+    this.bare();
+    this.wd = World.on(gig, mode);
+    this.into(n);
+  }
+  private bare(): void {
     this.after = [];
     this.ui.shut();
     this.ui.menu(false);
     this.title.show(false);
     this.peek.clear();
     this.clearSigns();
-    this.wd = new World(seed, mode);
-    Object.assign(this.wd.perks, perks);
-    this.set(setOf(n));
+  }
+  private into(n: number): void {
+    this.set(this.wd.setFor(n));
     this.th.stage.curtain.open.set(1);
     this.ui.hudOn(true);
     this.play(n);

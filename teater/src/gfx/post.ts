@@ -20,7 +20,10 @@ void main() {
     vec2 q = (vUv - uAt) * vec2(uWide, 1.0); float d = length(q); vec2 u = q / max(d, 1e-3); u += (1.0 - step(1e-4, abs(u))) * 1e-4;
     float n = 60.0, a = (atan(q.y, q.x) / 6.2831853 + 0.5) * n, i = floor(a), k = floor(uTime * 24.0), h = hash(i + k * 3.7), g = hash(i * 1.9 + k);
     vec2 e = (step(vec2(0.0), u) - uAt) * vec2(uWide, 1.0) / u; float edge = min(e.x, e.y), in_ = edge * clamp((uKick - 0.12) / 0.55, 0.0, 1.0) * (0.16 + 0.32 * h);
-    over(vec3(1.0, 0.98, 0.92), crisp((d - edge + in_) / max(in_, 1e-3) * (0.16 + 0.28 * g) - abs(a - i - 0.5)) * step(0.22, g) * 0.92);
+    // (How soft its edge is goes by the size of a dot. Asked how much this changes from one dot to the next, the card would answer for two
+    // wedges at once where they meet, and draw a hair between them.)
+    float s = (0.16 + 0.28 * g) / max(in_, 1e-3), w = min(0.8 * fwidth(d) * (s + n / 6.2831853 / max(d, 1e-3)), 0.3);
+    over(vec3(1.0, 0.98, 0.92), smoothstep(-w, w, (d - edge + in_) * s - abs(a - i - 0.5)) * step(0.22, g) * 0.92);
   }
   if (uLens > 0.0) {
     vec4 l = texture2D(tLens, vUv); vec3 paint = l.rgb / max(l.a, 0.02); float k = l.a - 0.26;

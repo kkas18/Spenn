@@ -59,19 +59,23 @@ export function task(s: Slot, w: World | null): HTMLElement {
 export const got = (pic: HTMLElement, small: string, text: string): HTMLElement =>
   h('div', 'task got', h('span', 'seal', pic, tick()), h('div', '', h('small', '', small), h('p', '', text)));
 
-/** Cut out of the paper: what it says about the evening, and the die. */
-export const clipping = (r: Review, dice: HTMLElement): HTMLElement =>
-  h(
+/** Cut out of the paper (ours, or the one they have there): what it says about the evening, and the die. */
+export function clipping(r: Pick<Review, 'head' | 'text' | 'by'>, dice: HTMLElement, name = t('paper')): HTMLElement {
+  const head = h('p', 'head', r.head);
+  // (The longest word has to find room beside the die.)
+  head.style.setProperty('--w', String(Math.max(8, ...r.head.split(' ').map((w) => w.length))));
+  return h(
     'div',
     'clip',
     h(
       'div',
       '',
-      h('div', 'mast', h('small', '', t('onStage')), h('b', '', t('paper')), h('small', '', dayName(today(), true))),
-      h('div', 'story', h('div', '', h('p', 'head', r.head), h('p', '', r.text)), dice),
+      h('div', 'mast', h('small', '', t('onStage')), h('b', '', name), h('small', '', dayName(today(), true))),
+      h('div', 'story', h('div', '', head, h('p', '', r.text)), dice),
       h('small', 'by', t('critic', { n: r.by })),
     ),
   );
+}
 
 /** A page: what is on it can be moved up and down if it is long, and the buttons below stay where they are. */
 export const sheet = (cls: string, on: Kid[], foot: Kid[] = []): HTMLElement =>

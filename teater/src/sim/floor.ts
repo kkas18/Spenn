@@ -78,6 +78,8 @@ function gather(w: World, a: Actor, [ready, on]: readonly [number, number] = NUM
     a.face = 'wow';
   }
 }
+/** So far from the middle of the plate one stands to take a bun. */
+const beside = (a: Actor): number => 0.62 + a.rx * 0.5;
 /** On to the next stop. */
 function on(w: World, a: Actor): void {
   const s = a.stroll!,
@@ -89,7 +91,7 @@ function on(w: World, a: Actor): void {
     s.x = to[0] * a.side + w.dice.f(-0.2, 0.2);
     s.z = to[1];
   } else {
-    s.x = (0.62 + a.rx * 0.5) * (a.x < 0 ? -1 : 1);
+    s.x = w.buns.x + beside(a) * (a.x < w.buns.x ? -1 : 1);
     s.z = 0.95;
   }
 }
@@ -107,10 +109,13 @@ export function stroll(w: World, a: Actor, h: number, still: boolean): void {
   }
   s.t += h;
   if (s.now === 'walk') {
+    // (The buns may be on their way somewhere else by now.)
+    const last = s.leg >= STOPS.length;
+    if (last) s.x = w.buns.x + beside(a) * (a.x < w.buns.x ? -1 : 1);
     const dx = s.x - a.x,
       dz = s.z - a.z,
       d = Math.hypot(dx, dz),
-      v = Math.min(FASTEST, w.pace(a) * WALK[who(a)]);
+      v = Math.min(FASTEST, w.pace(a) * WALK[who(a)]) * w.slope(dx);
     a.yaw = clamp(dx * 1.4, -0.75, 0.75);
     if (d > v * h + 0.01) {
       a.vx = (dx / d) * v;
@@ -120,7 +125,7 @@ export function stroll(w: World, a: Actor, h: number, still: boolean): void {
       return;
     }
     a.x = s.x;
-    if (s.leg < STOPS.length) gather(w, a);
+    if (!last) gather(w, a);
     else {
       if (a.tower) dismount(w, a);
       if (a.kind === 'eskil') shape(a, 1);

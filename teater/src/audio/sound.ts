@@ -1,4 +1,5 @@
 import type { Creature } from '../actors/models';
+import type { Place } from '../sim/tour';
 import made from './made.json';
 import type { Antic } from './silly';
 import type { Word } from './synth';
@@ -258,6 +259,19 @@ export class Sound {
       for (const k of Object.keys(FILES[silly(c)] ?? {})) this.bufs.delete(k);
     }
   }
+  /** Off on tour: what the seven places say when one comes there is fetched. */
+  pack(): void {
+    if (this.ctx) this.road ??= this.unpack(silly('road'));
+  }
+  /** Here is one of them. (If it is not there yet, one does not hear it late.) */
+  greet(p: Place): void {
+    this.pack();
+    const t = performance.now();
+    void this.road?.then(() => {
+      if (performance.now() - t < 900) this.start(`road:${p}_0`, 0.75, 1, 0, 0.5);
+    });
+  }
+  private road: Promise<void> | null = null;
   /** One of the files with many sounds in it. */
   private async unpack(file: string): Promise<void> {
     try {

@@ -11,7 +11,7 @@ export const isBoss = (n: number): boolean => n % 5 === 0;
 export const bossOf = (n: number): Boss => BOSSES[(n / 5 - 1) % BOSSES.length]!;
 export const boss = (k: Creature): k is Boss => (BOSSES as readonly Creature[]).includes(k);
 /** How many times all of them have been round before. */
-export const laps = (w: World): number => Math.max(0, Math.floor((w.act.n / 5 - 1) / BOSSES.length));
+export const laps = (w: World): number => Math.max(0, Math.floor((w.like / 5 - 1) / BOSSES.length));
 
 export const plot = (now: Move, T = 0): Plot => ({
   now,

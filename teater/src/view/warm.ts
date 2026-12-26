@@ -139,7 +139,7 @@ export async function warm(th: Theatre, told: ((k: number) => void) | null = nul
     new Smear('#fff', 0.01).mesh,
   ];
   // What is cut out or modelled the first time somebody asks for it.
-  const things = (['sekk', 'pinata', 'gong', 'krone', 'lue'] as const).map(
+  const things = (['sekk', 'pinata', 'gong', 'krone', 'lue', 'spak'] as const).map(
     (kind) =>
       new ThingView(
         {

@@ -3,6 +3,7 @@ import type { SetName } from '../gfx/sets';
 import { asDate } from '../sim/day';
 import { FEAT, FeatId, QuestId } from '../sim/goals';
 import type { Boss } from '../sim/plot';
+import { GIGS, PLACES } from '../sim/tour';
 import type { Label, Mode, Offer, RuseKind, Twist } from '../sim/types';
 
 /** Everything that is written, in Norwegian and English. */
@@ -37,6 +38,8 @@ const W = {
   ways: ['Måte å spille på', 'Way to play'],
   best: ['Rekord', 'Best'],
   act: ['Akt {n}', 'Act {n}'],
+  actOf: ['Akt {n} av {m}', 'Act {n} of {m}'],
+  actLast: ['Siste akt', 'Final act'],
   score: ['Poeng', 'Score'],
   pause: ['Pause', 'Paused'],
   resume: ['Fortsett', 'Resume'],
@@ -92,6 +95,18 @@ const W = {
   hintMoon: [
     'De faller oppover! Treff den nederste, så tar den med seg dem over.',
     'They fall upwards! Hit the lowest one and it takes those above.',
+  ],
+  hintHatch: [
+    'Skyt på spaken når noen står ved bollene. Da åpner luka seg!',
+    'Shoot the lever when somebody is at the buns. It opens the trapdoors!',
+  ],
+  hintSea: [
+    'Skipet gynger. Alle svinger samme vei, og maten går i bue.',
+    'The ship is rolling. They all swing the same way, and your food curves.',
+  ],
+  hintBelt: [
+    'Bollene kjører frem og tilbake. Følg med på hvor de er!',
+    'The buns ride back and forth. Keep an eye on where they are!',
   ],
   hintDeep: [
     'De bakerste er lengst unna. Derfor gir de flest poeng.',
@@ -156,6 +171,46 @@ const W = {
   ],
   dayKit: ['I dag starter du med', 'Today you start with'],
   dayGo: ['Start', 'Start'],
+  tour: ['Turné', 'On tour'],
+  tourWhy: [
+    'Tre akter på hvert sted, og de kan vinnes. Få en sekser overalt!',
+    'Three acts in each place, and they can be won. Get a six everywhere!',
+  ],
+  tourWon: ['Kvelder vunnet', 'Evenings won'],
+  tourSix: ['Seksere', 'Sixes'],
+  tourGo: ['Spill {w}', 'Play {w}'],
+  tourShut: ['Vinn en kveld {w}, så kommer turneen hit.', 'Win an evening {w}, and the tour will come here.'],
+  nightShut: ['Vinn {d} først', 'Win {d} first'],
+  nightNone: ['ikke spilt', 'not played'],
+  wants: ['Publikum roper:', 'The audience shouts:'],
+  wantsMet: ['Publikum har fått viljen sin', 'The audience has got its wish'],
+  back: ['Tilbake', 'Back'],
+  next: ['Neste: {w}', 'Next: {w}'],
+  encore: ['En gang til', 'Once more'],
+  showWon: ['Suksess!', 'A success!'],
+  showDone: ['Alle tre aktene er spilt', 'All three acts were played'],
+  showLost: ['Det ble stopp i akt {n}', 'It came to a halt in act {n}'],
+  bunsAll: ['Alle bollene ligger der ennå', 'Every bun is still there'],
+  bunsLost: ['Monstrene spiste {n} av bollene', 'The monsters ate {n} of the buns'],
+  bunsOne: ['Monstrene spiste én bolle', 'The monsters ate one bun'],
+  townNew: ['Turneen går videre', 'The tour goes on'],
+  slings: ['Spretterter', 'Slingshots'],
+  slingHere: ['Spretterten herfra', 'The slingshot from here'],
+  slingWhy: [
+    'Vinn alle tre kveldene på et sted, så får du spretterten derfra.',
+    'Win all three evenings in a place, and its slingshot is yours.',
+  ],
+  slingNew: ['Ny sprettert', 'New slingshot'],
+  goldNew: ['Gullstempel', 'Gold stamp'],
+  goldWhy: ['Tre seksere {w}', 'Three sixes {w}'],
+  askShow: ['Forestillingen begynner forfra, fra akt 1.', 'The show starts over, from act 1.'],
+  askStay: ['Spill videre', 'Keep playing'],
+  hurry: ['Hurtigstart', 'Quick start'],
+  hurryWhy: ['Begynn der det blir spennende.', 'Begin where it gets exciting.'],
+  hurryFrom: ['Hvor vil du begynne?', 'Where do you want to begin?'],
+  hurryBag: ['Hva har du i sekken?', 'What is in your bag?'],
+  hurryShut: ['Kom til akt {n}, så kan du begynne i akt {m}', 'Reach act {n} to be able to begin in act {m}'],
+  hurryGo: ['Start i akt {n}', 'Start in act {n}'],
   quests: ['Oppdrag', 'Missions'],
   questsWhy: ['Hvert oppdrag gjelder én runde.', 'Each mission is for one run.'],
   questDone: ['Oppdrag fullført', 'Mission complete'],
@@ -202,6 +257,14 @@ const W = {
   how8: [
     'Siktet viser hvor monsteret flyr. Treff det på siden, så tar det med seg en annen. Du kan også skyte av tauet rett over hendene.',
     'The sight shows where the monster will fly. Hit it on the side and it takes another with it. You can also shoot off the rope just above the hands.',
+  ],
+  how13: [
+    'På turné spiller du tre akter på hvert sted. Avisa der kaster terning: fire øyne når du vinner, ett til når alle bollene er igjen, og ett til når publikum får se det de ønsker seg.',
+    'On tour you play three acts in each place. The paper there throws a die: four when you win, one more when every bun is left, and one more when the audience sees what it wants.',
+  ],
+  how14: [
+    'Har du kommet til akt 8, kan du starte rett i akt 6, med en ferdigpakket sekk. Senere kan du starte enda lenger ute.',
+    'Once you have reached act 8 you can start right in act 6, with a bag already packed. Later you can start further on.',
   ],
   privacy: ['Personvern', 'Privacy'],
   privacyWhat: [
@@ -265,6 +328,7 @@ const LABEL: Record<Label, [string, string]> = {
   bluff: ['Gjennomskuet!', 'Seen through!'],
   spared: ['Snilt gjort!', 'How kind!'],
   shame: ['Fy!', 'Shame!'],
+  trap: ['Rett i kjelleren!', 'Down the hatch!'],
 };
 export const label = (l: Label, k?: number): string => {
   const s = LABEL[l][lang === 'no' ? 0 : 1];
@@ -272,7 +336,9 @@ export const label = (l: Label, k?: number): string => {
     ? `${s} ×${k}`
     : l === 'chain' || l === 'air'
       ? `${s}!`
-      : s;
+      : l === 'trap' && k && k > 1
+        ? `${s} ×${k}`
+        : s;
 };
 
 /** The bosses: the card before their act, what is said when they are beaten, and what one ought to know the first time. */
@@ -315,6 +381,11 @@ const SET: Record<SetName, [string, string]> = {
   slott: ['Kongens slott', 'The royal castle'],
   hav: ['På de syv hav', 'On the seven seas'],
   godteri: ['Godterilandet', 'The land of sweets'],
+  hall: ['Samfunnshuset', 'The village hall'],
+  dekk: ['På dekk', 'On deck'],
+  gruve: ['Nede i gruva', 'Down the mine'],
+  fabrikk: ['Karamellfabrikken', 'The toffee factory'],
+  krater: ['På månen', 'On the moon'],
 };
 export const setName = (s: SetName): string => SET[s][lang === 'no' ? 0 : 1];
 /** What is wrong with an act, and what the sign says that dares one to it. */
@@ -322,6 +393,10 @@ const TWIST: Record<Twist | 'both' | 'far', { name: [string, string]; dare: [str
   dark: { name: ['Strømbrudd!', 'Blackout!'], dare: ['Våg mørket!', 'Dare the dark!'] },
   storm: { name: ['Storm!', 'Storm!'], dare: ['Våg stormen!', 'Dare the storm!'] },
   moon: { name: ['Vektløst!', 'Weightless!'], dare: ['Våg alt!', 'Dare it all!'] },
+  // (These three belong to a place on tour, and nobody is dared to them.)
+  hatch: { name: ['Pass på luka!', 'Mind the trapdoor!'], dare: ['Våg alt!', 'Dare it all!'] },
+  sea: { name: ['Høy sjø!', 'High seas!'], dare: ['Våg alt!', 'Dare it all!'] },
+  belt: { name: ['Boller på bånd!', 'Buns on the belt!'], dare: ['Våg alt!', 'Dare it all!'] },
   both: { name: ['Strømbrudd og storm!', 'Blackout and storm!'], dare: ['Våg alt!', 'Dare it all!'] },
   far: { name: ['Vektløst i mørket!', 'Weightless in the dark!'], dare: ['Våg alt!', 'Dare it all!'] },
 };
@@ -556,6 +631,21 @@ const FEAT_SAYS: Record<FeatId, { name: [string, string]; how: [string, string] 
   wise: {
     name: ['Ikke født i går', 'Not born yesterday'],
     how: [`Gjennomsku alle de ${word(FEAT.wise, 0)} knepene`, `See through all ${word(FEAT.wise, 1)} tricks`],
+  },
+  six: { name: ['Terningkast seks', 'Six out of six'], how: ['Få en sekser på turné', 'Get a six on tour'] },
+  road: {
+    name: ['På landeveien', 'On the road'],
+    how: [
+      `Vinn en kveld på alle de ${word(PLACES.length, 0)} stedene på turneen`,
+      `Win an evening in all ${word(PLACES.length, 1)} places on the tour`,
+    ],
+  },
+  gilt: {
+    name: ['Gullturneen', 'The golden tour'],
+    how: [
+      `Få en sekser alle de ${GIGS} kveldene, på én og samme måte å spille på`,
+      `Get a six on all ${GIGS} evenings, in one and the same way of playing`,
+    ],
   },
 };
 export const featName = (id: FeatId): string => two(FEAT_SAYS[id].name);
@@ -801,6 +891,8 @@ type Cry =
   | 'bush'
   | 'wave'
   | 'candy'
+  | 'net'
+  | 'stone'
   | 'found'
   | 'paper'
   | 'truce'
@@ -885,6 +977,14 @@ export const SHOUT: Record<Cry, [string[], string[]]> = {
   candy: [
     ['Bare sukkerspinn.', 'Ikke slikk på meg!', 'Jeg er pynt.', 'Ingen her …'],
     ['Just candyfloss.', "Don't lick me!", 'I am decoration.', 'Nobody here …'],
+  ],
+  net: [
+    ['Bare et garn.', 'Her er det ingen fisk.', 'Jeg er tang.', 'Ikke dra i meg!'],
+    ['Just a net.', 'No fish in here.', 'I am seaweed.', "Don't pull me in!"],
+  ],
+  stone: [
+    ['Bare en stein.', 'Steiner går ikke.', 'Jeg er kjempegammel.', 'Rull, rull …'],
+    ['Just a rock.', "Rocks don't walk.", 'I am ever so old.', 'Rumble, rumble …'],
   ],
   found: [
     ['Øh … hei.', 'Oi.', 'Hvor ble den av?', 'Jeg skulle bare …', 'Dette ser dumt ut.'],
