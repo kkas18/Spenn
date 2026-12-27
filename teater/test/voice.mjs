@@ -56,6 +56,11 @@ const spy = () => {
       window.streams.push(s);
       return s;
     };
+  // (A browser that is told to say yes to everything may call it granted before anybody has asked. This one is somebody's own.)
+  const p = navigator.permissions,
+    may = p?.query?.bind(p);
+  if (may)
+    p.query = async (o) => (o.name === 'microphone' ? { state: window.streams.length ? 'granted' : 'prompt' } : may(o));
 };
 /** How it is just now. */
 const now = (g) =>
