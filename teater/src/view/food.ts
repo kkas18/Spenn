@@ -131,6 +131,8 @@ function coat(p: Prop | null, of: Look | null, line: number, own = 0): THREE.Sha
       l.uC.value.set('#1f6b34');
       l.uPattern.value.set(4, 1, 9, 0);
     }
+    // (Its lamp is out.)
+    if (p === 'mikrofon') l.uA.value.set('#5d2430');
     if (p === 'sprettert') {
       l.uA.value.set('#b06a30');
       l.uC.value.set('#7f4720');
@@ -139,7 +141,7 @@ function coat(p: Prop | null, of: Look | null, line: number, own = 0): THREE.Sha
     return skinMaterial(l);
   };
   if (of) return make();
-  const k = `${p === 'melon' || p === 'sprettert' ? p : ''}${line}${own}`;
+  const k = `${p === 'melon' || p === 'sprettert' || p === 'mikrofon' ? p : ''}${line}${own}`;
   let m = paint.get(k);
   if (!m) paint.set(k, (m = make()));
   return m;

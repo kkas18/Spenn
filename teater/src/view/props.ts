@@ -35,6 +35,7 @@ export class Plate {
   private candle = new Candle();
   private lit = 0;
   private lie = 0;
+  /** Carried off, for as long as somebody else has the stage to himself. */ away = false;
   /** Where its flame is. */ get flame(): THREE.Vector3 {
     return this.candle.at;
   }
@@ -193,7 +194,8 @@ export class Plate {
       }
     }
     this.back = this.back.filter((b) => b.t < 1);
-    if ((this.steam -= dt) < 0 && this.buns.length) {
+    this.group.visible = !this.away;
+    if ((this.steam -= dt) < 0 && this.buns.length && !this.away) {
       this.steam = 0.7;
       bits.steam(v.set(this.at.x + fx.f(-0.25, 0.25), 1.0, this.at.z + 0.2));
     }

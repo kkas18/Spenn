@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, damp, Spring } from '../core/math';
+import { clamp, damp, lerp, Spring } from '../core/math';
 import { Tilt } from './tilt';
 
 /** Where the seat is, and the middle of the picture on the play's own plane (z 0). */
@@ -27,6 +27,9 @@ export class Eye {
   readonly roll = new Spring(0, 90, 9);
   /** On board: how far the ship leans (radians, to the right). One's own seat leans with it, and one feels a little of that. */ heel = 0;
   calm = false;
+  /** Opera glasses: how far up they are (0..1), and what is seen through them: where the middle of the picture lies, how many
+   *  units each way for each unit away from the eye, and half the height it shows. */
+  private glass = { up: 0, on: false, x: 0, y: 0, z: 0, low: 0, t: VIEW.tan };
   constructor() {
     this.cam.updateProjectionMatrix = () => this.lens(0, 0);
   }
@@ -45,9 +48,11 @@ export class Eye {
     const c = this.cam,
       n = c.near,
       d = VIEW.camZ,
-      x = (dx - c.position.x) / d,
-      y = (VIEW.midY + dy - c.position.y) / d,
-      t = this.half;
+      q = this.glass,
+      // (Through the glasses, what one looks at stays where it is, however the head moves.)
+      x = lerp((dx - c.position.x) / d, (q.x + dx - c.position.x) / (d - q.z), q.up),
+      y = lerp((VIEW.midY + dy - c.position.y) / d, (q.y + dy - c.position.y) / (d - q.z) - q.low, q.up),
+      t = lerp(this.half, q.t, q.up);
     c.projectionMatrix.makePerspective(
       n * (x - t * this.a),
       n * (x + t * this.a),
@@ -58,6 +63,19 @@ export class Eye {
       c.coordinateSystem,
     );
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+  }
+  /** Takes a closer look at what is here: so wide and high (all of it is to be seen), so far out on the stage. The picture has only
+   *  this much of the glass, from the top; something else lies over the rest. Null: down with the glasses. */
+  look(at: { x: number; y: number; z: number; w: number; h: number } | null, part = 1): void {
+    const q = this.glass;
+    q.on = !!at;
+    if (!at) return;
+    const d = VIEW.camZ - at.z;
+    q.t = clamp(Math.max(at.h / (2 * d * part), at.w / (2 * d * this.a)), this.half * 0.4, this.half);
+    q.x = at.x;
+    q.y = at.y;
+    q.z = at.z;
+    q.low = q.t * (1 - part);
   }
   aim(x: number, y: number): void {
     this.to.set(x, y);
@@ -88,6 +106,9 @@ export class Eye {
       VIEW.camZ - this.push.step(dt, 0),
     );
     this.cam.rotation.set(0, 0, sway * (this.roll.step(dt, 0) * 0.05 + this.heel * 0.25));
+    const g = this.glass;
+    g.up = this.calm ? Number(g.on) : damp(g.up, Number(g.on), 7, dt);
+    if (Math.abs(g.up - Number(g.on)) < 0.002) g.up = Number(g.on);
     this.cam.updateMatrixWorld();
     this.lens(x.step(dt, 0) * sway, y.step(dt, 0) * sway);
   }

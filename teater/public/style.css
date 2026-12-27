@@ -2288,6 +2288,262 @@ button.night:active {
 .wall .not {
   background: #e9cfa5;
 }
+/* ---- a voice of one's own: the way there, … */
+.lend {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 0.8rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 1.6rem;
+  background: #fff;
+  color: var(--ink);
+  font: 800 1.02rem/1.1 Gluten;
+  text-wrap: balance;
+  box-shadow:
+    0 0 0 0.14rem var(--ink),
+    0 0.24rem 0 0.14rem #4a0d1c40;
+  transition: transform 0.09s;
+}
+.lend:active {
+  transform: translateY(0.14rem);
+}
+.lend svg {
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+}
+.lend .dot {
+  top: -0.4rem;
+  right: 0.7rem;
+  min-width: 0.95rem;
+  height: 0.95rem;
+  padding: 0;
+}
+/* … and the panel under the stage. Nothing lies over the one who stands there. */
+.veil.low {
+  place-items: end center;
+  pointer-events: auto;
+  padding-bottom: calc(var(--bottom) + 0.7rem);
+}
+/* (Only what one needs there.) */
+.lends .menu {
+  visibility: hidden;
+}
+.booth {
+  padding: 0 1.1rem 1rem;
+  max-height: 72%;
+}
+.booth .scroll {
+  margin-top: 0.4rem;
+  padding-bottom: 0.3rem;
+}
+.booth h2 {
+  font-size: min(1.6rem, 7.4vw);
+  margin: 0.1rem 0 0.5rem;
+}
+.booth .seg {
+  width: 100%;
+  margin-bottom: 0.6rem;
+}
+/* (The longest name has twelve letters, and has to go into half of it.) */
+.booth .seg button {
+  flex: 1 1 50%;
+  min-width: 0;
+  padding-inline: 0.2rem;
+  font-size: min(1.12rem, 4.7vw);
+}
+.booth .lead {
+  margin: 0.5rem 0 0;
+  min-height: 2.5em;
+  display: grid;
+  place-content: center;
+  font-size: 0.92rem;
+  line-height: 1.25;
+}
+.booth .lead.news {
+  color: var(--red-ink);
+  font-weight: 800;
+}
+.booth.door .lead {
+  font-size: 1.02rem;
+  margin-bottom: 0.4rem;
+}
+.booth .stack {
+  margin-top: 0.4rem;
+}
+.tapes {
+  display: grid;
+  gap: 0.45rem;
+}
+.take {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.rec {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #ff6a6f, #d3213f 62%, #a81235);
+  box-shadow:
+    0 0 0 0.16rem var(--ink),
+    0 0.22rem 0 0.16rem #4a0d1c40;
+  transition: transform 0.09s;
+}
+.rec:active {
+  transform: translateY(0.14rem) scale(0.97);
+}
+.rec svg {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+.rec:disabled,
+.tape:disabled {
+  opacity: 0.4;
+}
+.tape {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 0.5rem;
+  min-height: 56px;
+  padding: 0.35rem 0.8rem;
+  border-radius: 0.6rem;
+  text-align: left;
+  background: #4a0d1c14;
+  color: var(--ink);
+  overflow: hidden;
+}
+.tape b {
+  font: 800 1.08rem/1.15 Gluten;
+}
+.tape small {
+  grid-column: 1;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink-soft);
+}
+.tape.full {
+  background: #fff;
+  box-shadow: 0 0 0 0.11rem #4a0d1c40;
+}
+.tape.full::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #ffc24766;
+  transform-origin: 0 0;
+  transform: scaleX(var(--p, 0));
+}
+.tape > * {
+  position: relative;
+}
+.tape svg {
+  grid-area: 1 / 2 / span 2;
+  width: 1.7rem;
+  height: 1.7rem;
+}
+.wave {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 1.35rem;
+}
+.wave i {
+  flex: 1;
+  max-width: 0.4rem;
+  height: max(3px, calc(var(--h) * 100%));
+  border-radius: 1rem;
+  background: var(--red);
+}
+.tape.lent .wave i {
+  background: #4a0d1c66;
+}
+.live .rec {
+  animation: listens 0.9s ease-in-out infinite alternate;
+}
+.live .tape {
+  background: #ffdfe0;
+  box-shadow: 0 0 0 0.14rem var(--red);
+}
+@keyframes listens {
+  to {
+    box-shadow:
+      0 0 0 0.16rem var(--ink),
+      0 0 0 0.62rem #ff2f3f59;
+  }
+}
+.bin {
+  flex: none;
+  margin-inline: -0.35rem;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.bin:active {
+  background: #4a0d1c1f;
+}
+.bin svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.bin.away {
+  display: none;
+}
+@media (max-height: 660px) {
+  .booth {
+    max-height: 76%;
+    padding: 0 0.95rem 0.8rem;
+  }
+  .booth .scroll {
+    margin-top: 0.35rem;
+    padding: 0.6rem 0.55rem 0.1rem;
+  }
+  .booth h2 {
+    font-size: min(1.2rem, 5.6vw);
+    margin: 0 0 0.35rem;
+  }
+  .booth h2.long {
+    font-size: min(1.2rem, 4.9vw);
+  }
+  .booth .seg {
+    margin-bottom: 0.35rem;
+  }
+  .tapes {
+    gap: 0.2rem;
+  }
+  .booth.desk .lead {
+    margin-top: 0.25rem;
+    min-height: 0;
+    font-size: 0.8rem;
+  }
+}
+/* (A window that lies down: the three of them side by side.) */
+@media (max-height: 480px) and (min-width: 620px) {
+  .page.booth.desk {
+    width: min(100%, 44rem);
+  }
+  .tapes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.8rem;
+  }
+}
 /* ---- the cookbook (img/retter.webp): a kitchen counter, and two shelves with five on each */
 .portrait.dish {
   background: url(img/retter.webp) var(--x) var(--y) / 500% 200%;
@@ -2368,6 +2624,11 @@ button.night:active {
   padding: 0.62rem 0.66rem;
   color: var(--ink);
   min-width: max(2.8rem, 48px);
+}
+/* (Four of them, in large print, on the smallest screen there is.) */
+.row .seg button:nth-last-child(4),
+.row .seg button:nth-last-child(4) ~ button {
+  padding-inline: min(0.66rem, 1.9vw);
 }
 .row .seg button[aria-checked='true'] {
   background: var(--ink);

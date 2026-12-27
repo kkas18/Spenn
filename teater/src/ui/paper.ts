@@ -20,6 +20,7 @@ export interface Evening {
   fooled: readonly RuseKind[];
   /** So many buns have been eaten in front of everybody (sim/thief.ts). */ feasts?: number;
   /** What the cook has stirred together. */ dishes?: readonly DishId[];
+  /** One of them has used a voice that somebody has lent it (audio/own.ts). */ voice?: boolean;
 }
 export interface Review {
   /** 1 .. 6. */ dice: number;
@@ -296,6 +297,19 @@ const ANGLES = {
       [
         ['Kokken lot seg rive med', 'The cook got carried away'],
         ['Monstrene vil ikke ha oppskriften.', 'The monsters do not want the recipe.'],
+      ],
+    ],
+  },
+  voice: {
+    is: (e) => (e.voice ? 5 : 0),
+    says: [
+      [
+        ['Hvem eier den latteren?', 'Whose voice was that?'],
+        ['Hele salen snudde seg og så på samme person.', 'The whole house turned and looked at the same person.'],
+      ],
+      [
+        ['Kjent stemme på scenen', 'A familiar voice on stage'],
+        ['Vi har hørt den før. På bussen, tror vi.', 'We have heard it before. On the bus, we think.'],
       ],
     ],
   },

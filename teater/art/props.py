@@ -200,8 +200,35 @@ def pinata():
     return one(fn, (-.62, -.56, -.26), (.62, .64, .28), 130, 2600, radius=0.42)
 
 
+def mikrofon():
+    """What they are to sing into: an old fat one with bars before its mouth, that comes down from the ceiling on its cord. The
+    lamp on its brow is lit for as long as somebody listens (P1)."""
+    def fn(f):
+        p = f.p; x, y, z = p[..., 0], p[..., 1], p[..., 2]
+        steel, dark, gold = S('#cdd6e6', fur=METAL, gloss=0.85), S('#3d2a50', gloss=0.3), S('#f2b13c', fur=METAL, gloss=0.75)
+        # What it hangs by: the cord goes into a cap, and the cap sits on a neck.
+        f.add(cone(p, (0, 0.52, 0), (0, 0.62, 0), 0.075, 0.045), 0.01, gold)
+        f.add(cone(p, (0, 0.36, 0), (0, 0.50, 0), 0.085, 0.06), 0.02, steel)
+        # The head: rounder above than below. Inside it is dark.
+        q = p / A(0.29, 0.38, 0.24)
+        d = (ln(q) - 1) * 0.24
+        f.add(d + 0.034, 0.02, dark)
+        # The bars stand up and down before the dark, all the way round.
+        a = np.arctan2(x / 0.29, z / 0.24)
+        gap = 0.034 - np.abs(((a / (2 * np.pi) * 18 + 0.5) % 1.0) - 0.5) * 2 * np.pi * 0.26 / 18
+        f.add(np.maximum(d, -gap), 0.008, steel, line=1)
+        # A cap above, a cup below, and a band across the middle.
+        f.add(np.maximum(d - 0.014, 0.185 - y), 0.01, steel, line=1)
+        f.add(np.maximum(d - 0.014, y + 0.215), 0.01, steel, line=1)
+        f.add(np.maximum(d - 0.022, np.abs(y + 0.02) - 0.058), 0.01, gold, line=1)
+        # The lamp, in a setting of its own.
+        f.add(cone(p, (0, 0.235, 0.09), (0, 0.247, 0.16), 0.138, 0.122), 0.008, gold, line=1)
+        f.add(sphere(p, (0, 0.260, 0.245), 0.110), 0.002, S(SKIN, mask=P1, gloss=0.8), hard=0.9, line=1)
+    return one(fn, (-.36, -.44, -.31), (.36, .72, .42), 170, 3600, fine=0.022, pen=0.013, soft=0.02)
+
+
 ALL = {'tomat': tomat, 'pai': pai, 'iskrem': iskrem, 'melon': melon, 'chili': chili, 'bolle': bolle, 'bolle1': lambda: bolle(1),
-       'bolle2': lambda: bolle(2), 'panne': panne, 'paraply': paraply, 'sekk': sekk, 'gong': gong, 'pinata': pinata}
+       'bolle2': lambda: bolle(2), 'panne': panne, 'paraply': paraply, 'sekk': sekk, 'gong': gong, 'pinata': pinata, 'mikrofon': mikrofon}
 
 
 def sprettert():

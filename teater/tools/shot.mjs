@@ -38,10 +38,16 @@ export async function serve(root = DIST) {
   return { url: `http://localhost:${s.address().port}/`, close: () => s.close() };
 }
 /** CHROME: another browser than the one that belongs to Playwright. */
-export const launch = () =>
+export const launch = (args = []) =>
   chromium.launch({
     executablePath: process.env.CHROME || undefined,
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    args: [
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--ignore-gpu-blocklist',
+      ...args,
+    ],
   });
 if (process.argv[1].endsWith('shot.mjs')) {
   const [, , path, out, w = 900, h = 900] = process.argv;

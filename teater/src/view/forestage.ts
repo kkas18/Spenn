@@ -235,7 +235,7 @@ function kong(h: House, big: boolean, name: () => void, words: readonly string[]
     h.curtain.hit(a.x, 1.2, 0.5);
   };
   const burp = (): void => {
-    h.snd.make('burp', { gain: 1 });
+    h.snd.burp('kong', 'burp', { gain: 1 });
     h.gust();
     h.bang(0.7);
     p.squash.kick(-9);

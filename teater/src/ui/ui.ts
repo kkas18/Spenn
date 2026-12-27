@@ -32,6 +32,8 @@ import {
 } from './dom';
 import type { Review } from './paper';
 import type { Member } from '../actors/cast';
+import type { Creature } from '../actors/models';
+import { type Booth, Studio } from './studio';
 import {
   castPage,
   clipping,
@@ -45,6 +47,7 @@ import {
   Press,
   sheet,
   task,
+  VOICE,
 } from './programme';
 import { nightName, type Notice, paperName, placeAt, placeName, slingName, wishText } from './places';
 import { type Hurry, hurryPage, marks, nextStop, progress, tourPage, townPage, wishTask } from './touring';
@@ -111,6 +114,12 @@ export interface Acts {
   /** What there is to say about this phone, and what has gone wrong on it. */ report(): string;
   copy(text: string): Promise<boolean>;
   /** Good news comes up on the screen: a mission, or a medal. */ told(medal: boolean): void;
+  /** To the microphone, with this one on the stage; and away from there again (nobody). */
+  booth(who: Creature | null): Booth | null;
+  /** So much of the screen there is for the stage then, above the panel (0..1). */ room(part: number): void;
+  /** Somebody puts a finger on the one who stands there. */ poke(): void;
+  /** So many sounds of one's own are there; and away with them all. */ voices(): number;
+  unvoice(): void;
   /** A page is turned up, or put away. */ paper(up: boolean): void;
   /** On the last page the score runs up, the critic's die rolls, and there it lies (`n`). */ reel(
     what: 'count' | 'roll' | 'land',
@@ -135,7 +144,7 @@ const NOSY: readonly Member[] = [
 const News = {
   cloth: (k: string): boolean => /^c\d$/.test(k),
   face: (k: string): boolean => k.startsWith('m:'),
-  /** On the page of the ensemble: faces, and tricks. */ cast: (k: string): boolean => /^[mr]:/.test(k),
+  /** On the page of the ensemble: faces, and tricks. */ cast: (k: string): boolean => /^[mr]:/.test(k) || k === VOICE,
   mode: (k: string): boolean => k === 'vrien',
   /** On the road: a place that has opened, a sling. */ tour: (k: string): boolean => /^[ts]\d$/.test(k),
   /** In the cookbook. */ cook: (k: string): boolean => k.startsWith('d:'),
@@ -385,6 +394,7 @@ export class UI {
     this.acts.reel('land', q.n);
   }
   update(dt: number): void {
+    this.studio?.q.update(dt);
     if (this.reel) this.runReel(dt);
     if (this.shown === this.to) return;
     const d = this.to - this.shown,
@@ -619,7 +629,9 @@ export class UI {
       M.append(b);
     };
     nook('left', featPic('sharp'), 'quests', count(News.cloth), () => this.missions());
-    nook('right', featPic('first'), 'feats', count(News.feat) + count(News.cook), () => this.feats());
+    // (New faces come all the time, and are not told of here. That one can lend them a voice is told once.)
+    const inside = count(News.feat) + count(News.cook) + Number(s.news.includes(VOICE));
+    nook('right', featPic('first'), 'feats', inside, () => this.feats());
     const modes = this.seg<Mode>(
       (['lett', 'vanlig', 'vrien'] as const).map((x) => [x, modeName(x)]),
       m,
@@ -662,15 +674,28 @@ export class UI {
     this.veil?.remove();
     this.veil = null;
     const m = this.stack[this.stack.length - 1];
+    if (this.studio && m !== this.studio.make) {
+      this.studio.q.leave();
+      this.studio = null;
+      this.acts.booth(null);
+    }
     this.root.classList.toggle('paged', !!m);
     this.reel = null;
+    if (!m) this.root.classList.remove('lends');
     if (!m) return;
     const p = m();
     p.classList.add('page');
     p.setAttribute('role', 'dialog');
     p.setAttribute('aria-label', p.querySelector('h2')?.textContent ?? '');
-    this.veil = h('div', `veil${clear ? ' clear' : ''}`, p);
+    // (Before the microphone one wants to see the stage.)
+    this.veil = h('div', `veil${clear || this.studio ? ' clear' : ''}${this.studio ? ' low' : ''}`, p);
     this.root.append(this.veil);
+    if (this.studio)
+      this.veil.addEventListener('pointerdown', (e) => {
+        if (e.target === e.currentTarget) this.acts.poke();
+      });
+    this.root.classList.toggle('lends', !!this.studio);
+    this.room();
     // (Only if there is room for the one who looks over the edge.)
     const who = p.querySelector<HTMLElement>('.peeper');
     if (who && p.offsetTop < who.offsetHeight) who.remove();
@@ -849,10 +874,44 @@ export class UI {
       tab.at === 'feat'
         ? featsPage(s, this.press, tabs(), this.close)
         : tab.at === 'cast'
-          ? castPage(s, this.press, tabs(), this.star, (m) => (this.star = m), this.close)
+          ? castPage(
+              s,
+              this.press,
+              tabs(),
+              this.star,
+              (m) => (this.star = m),
+              (m) => this.voice(m),
+              this.close,
+            )
           : cookPage(s, this.press, tabs(), this.dish, (k) => (this.dish = k), this.close),
     );
     this.seen(News[tab.at]);
+  }
+  /** To the microphone. */
+  private voice(m: Creature | null): void {
+    const b = this.acts.booth(m ?? 'lodden');
+    if (!b) return;
+    const q = new Studio(
+        b,
+        this.press,
+        (items, now, f, name) => this.seg(items, now, f, name),
+        m ?? '*',
+        () => this.draw(),
+        this.close,
+      ),
+      make = (): HTMLElement => q.page();
+    this.studio = { q, make };
+    this.page(make);
+  }
+  private studio: { q: Studio; make: () => HTMLElement } | null = null;
+  /** How much of the screen is left for the stage above it. */
+  room(): void {
+    const p = this.veil?.firstElementChild as HTMLElement | null;
+    if (this.studio && p) this.acts.room(p.offsetTop / this.veil!.offsetHeight);
+  }
+  /** The phone has something else to do. */
+  away(): void {
+    this.studio?.q.rest();
   }
   /** Who stands in the spotlight there, and what is on the counter. */ private star: Member = 'lodden';
   private dish: DishId = 'puffs';
@@ -992,6 +1051,20 @@ export class UI {
     this.tap(b, () => this.acts.other(m));
     return h('div', 'tip', h('p', '', t(m === 'lett' ? 'tipEasy' : m === 'vrien' ? 'tipTough' : 'tipNormal')), b);
   }
+  /** How many sounds of one's own there are, and away with them. (Twice: a finger may have slipped.) */
+  private lent(): HTMLElement {
+    const n = this.acts.voices(),
+      b = h('button', 'try', t('voicesGone', { n }));
+    let sure = false;
+    this.tap(b, () => {
+      if (sure) {
+        this.acts.unvoice();
+        this.draw();
+      } else b.textContent = t('sure');
+      sure = true;
+    });
+    return h('div', 'row', h('span', '', t('voices')), n ? b : h('small', '', t('voicesNone')));
+  }
   /** What the ones we have borrowed from ask us to pass on. */
   private async licences(): Promise<void> {
     const r = await fetch('licenses.txt').catch(() => null),
@@ -1053,6 +1126,7 @@ export class UI {
               'how9',
               'how13',
               'how14',
+              'how15',
               'how5',
               'how6',
               'how7',
@@ -1148,13 +1222,14 @@ export class UI {
               t('gfx'),
             ),
           ),
+          this.lent(),
           how,
           wrong,
           h(
             'details',
             '',
             h('summary', '', t('privacy')),
-            h('div', 'fine', h('p', '', t('privacyWhat')), h('p', '', t('privacyMore'))),
+            h('div', 'fine', h('p', '', t('privacyWhat')), h('p', '', t('privacyMore')), h('p', '', t('privacyMic'))),
           ),
           cr,
         ],

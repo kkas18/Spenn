@@ -547,6 +547,7 @@ it('every story can be told, nothing is told that is not so, and never the same 
   try_({ t: { nabbed: 1 } }, 'nabbed', {});
   try_({ feasts: 1 }, 'feast', {});
   try_({ dishes: ['pizza'] }, 'cook', { dishes: [] });
+  try_({ voice: true }, 'voice', {});
   try_({ t: { shows: 2 } }, 'noise', {});
   try_({ t: { clean: 4 } }, 'clean', {});
   try_({ day: 20000 }, 'day', {});

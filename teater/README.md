@@ -11,8 +11,9 @@ vanlige Spenn-appen. Den rører verken appen, rekordene eller innstillingene der
 ## Spille
 
 - **Android:** [spenn-teater.apk](https://github.com/kkas18/Spenn/releases/download/spenn-teater/spenn-teater.apk)
-  (Android 7 eller nyere). Åpne fila på telefonen og godta installasjonen. Appen ber ikke
-  om nett og har bare lov til å vibrere.
+  (Android 7 eller nyere). Åpne fila på telefonen og godta installasjonen. Appen har ikke
+  tilgang til nettet. Den kan vibrere, og ber om mikrofonen bare hvis du vil gi et monster
+  stemmen din.
 - **I nettleseren:** se «Kjøre fra kildekoden».
 
 | | Lett | Vanlig | Vrien |
@@ -89,8 +90,9 @@ tre ferdige sekker med oppgraderinger.
 - **Knepboka:** de fem knepene, og hva som avslører dem.
 - **Kokeboken:** de ti rettene, hva de er laget av og hvor mange ganger du har laget dem. De du ikke har smakt, er skygger.
 - **Bolleposten:** avisa anmelder hver runde med overskrift og terningkast, etter det som skjedde.
+- **Din egen lyd:** ta opp en latter, et au eller et rap på siden Ensemblet, så bruker monsteret stemmen din når du spiller.
 
-Fremgangen lagres på telefonen og sendes ingen steder.
+Fremgangen og opptakene lagres på telefonen og sendes ingen steder.
 
 ## Kjøre fra kildekoden
 
@@ -114,8 +116,8 @@ brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og 
 | `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet, dukkeførerens bod og skyggen. Det som skjer foran det lukkede teppet: sjefene som presenterer seg (`forestage.ts`), vitsene når spillet åpnes (`prelude.ts`), de som bukker etter en seier (`bows.ts`) og de som titter fram i menyen (`peek.ts`). Det som hører til på turneen: spaken, lukene og båndet (`road.ts`) og sprettertene (`slings.ts`) |
 | `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), lyset (`light.ts`), uværet, kulissene i malte lag (stedene på turneen i `venues.ts`), søl, røyk og kameraet |
 | `src/actors/` | Hvem som er hvem, og hvordan ansikt, armer og bein beveger seg |
-| `src/audio/` | Lyder: stemmene og de lagde lydene ligger ferdige i `public/sfx/made/`, resten er korte opptak. Det tullete ligger for seg (`silly.ts`), og hentes for dem som skal på scenen. Hilsenene fra stedene er i `places.ts`. Endrer du en lyd i `synth.ts`, `silly.ts`, `places.ts` eller `made.ts`, lager `node tools/sounds.mjs` filene på nytt (krever ffmpeg) |
-| `src/ui/` | Meny, innstillinger, sidene om dagens utfordring, turneen (`touring.ts`, og alt som står der i `places.ts`), oppdrag og medaljer, avisa (`paper.ts`), småpraten i menyen (`chat.ts`) og ordene på skjermen, på norsk og engelsk |
+| `src/audio/` | Lyder: stemmene og de lagde lydene ligger ferdige i `public/sfx/made/`, resten er korte opptak. Det tullete ligger for seg (`silly.ts`), og hentes for dem som skal på scenen. Hilsenene fra stedene er i `places.ts`. Spillerens egne opptak: mikrofonen (`mic.ts`), klippingen (`own.ts`) og hvor de ligger (`shelf.ts`). Endrer du en lyd i `synth.ts`, `silly.ts`, `places.ts` eller `made.ts`, lager `node tools/sounds.mjs` filene på nytt (krever ffmpeg) |
+| `src/ui/` | Meny, innstillinger, sidene om dagens utfordring, turneen (`touring.ts`, og alt som står der i `places.ts`), panelet ved mikrofonen (`studio.ts`), oppdrag og medaljer, avisa (`paper.ts`), småpraten i menyen (`chat.ts`) og ordene på skjermen, på norsk og engelsk |
 | `art/` | Figurene og rekvisittene, skrevet som former i Python og bygd i Blender (se `art/README.md`) |
 | `android/` | Appen: én skjerm rundt siden, uten andre biblioteker |
 | `store/` | Siden i Google Play: tekster og bilder på norsk og engelsk, personvernerklæringen, og [veien dit steg for steg](store/README.md) |
@@ -150,12 +152,13 @@ npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, vrie
 | `test/words.ts` | Lagret fremgang tåler skadet innhold, alt er skrevet på begge språk, og avisa skriver bare det som er sant |
 | `test/faults.ts` | Feilloggen i innstillingene: hva som skrives ned, at det aldri blir mye, og at skadet innhold ikke stopper noe |
 | `test/sounds.ts` | Hver av de 456 lagde lydene: ingen klipping, ingen klikk, stemmene like sterke, og filene stemmer med koden |
+| `test/own.ts` | Opptakene: at stemmen blir funnet i et rom med støy, klippes der den skal og blir passe sterk, at støy alene ikke gir noen lyd, og at egen lyd går foran den som er for alle |
 | `test/pace.ts` | Bildene: roligere tegning når telefonen sliter, tilbake til finere når den klarer det, og aldri mer enn omtrent 60 bilder i sekundet |
-| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i ti deler: `run`, `lett`, `goals`, `dare`, `bosses`, `front` (det som skjer foran teppet), `screens`, `colours`, `tour` og `house` (lydene, kulissebyttet, at ingenting hoper seg opp i minnet, og hva som skjer når noe går galt). Alle delene passer også på at ingen skyggelegger lages mens noen spiller, for det gir rykk. `SLOW=6` foran gjør maskinen seks ganger tregere |
+| `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i elleve deler: `run`, `lett`, `goals`, `dare`, `bosses`, `front` (det som skjer foran teppet), `screens`, `colours`, `tour`, `voice` (mikrofonen, med en innspilt latter i stedet for en ekte) og `house` (lydene, kulissebyttet, at ingenting hoper seg opp i minnet, og hva som skjer når noe går galt). Alle delene passer også på at ingen skyggelegger lages mens noen spiller, for det gir rykk. `SLOW=6` foran gjør maskinen seks ganger tregere |
 | `test/colours.mjs` | Delen `colours`: hver drakt målt mot hver kulisse den brukes i, så ingen forsvinner i bakgrunnen |
 | `test/store.ts` | Siden i Google Play: at tekstene får plass, at bildene har riktig størrelse, og at det som står om spillet, stemmer |
 | `test/career.ts` | Ingen test, men en måling: hvor fort oppdrag, tepper og medaljer kommer for den som spiller runde etter runde |
-| `test/phone.sh` | Appen på en telefon (i CI: to simulerte, med Android 14 og 16): installer, start, skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |
+| `test/phone.sh` | Appen på en telefon (i CI: to simulerte, med Android 14 og 16): installer, start, ta opp en lyd (og svar ja på telefonens spørsmål), skyt, Tilbake, hjem og inn igjen. Slutter telefonen selv å svare, sier testen det i stedet for å gi appen skylden |
 
 `.github/workflows/teater.yml` kjører alt dette ved hver endring, bygger appen og legger
 den ut som `spenn-teater` når alt har bestått.

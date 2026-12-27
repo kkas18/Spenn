@@ -61,9 +61,10 @@ Svarene bygger på hva appen gjør i dag. Les spørsmålene selv også: Det er d
 | Personvern | `https://github.com/kkas18/Spenn/blob/main/teater/store/privacy.md` (virker når dette er slått sammen til `main`) |
 | Annonser | Nei |
 | Tilgang til appen | Alt er åpent, uten innlogging |
-| Datasikkerhet | Samler ikke inn og deler ikke data. [Skjemaet må fylles ut likevel](https://support.google.com/googleplay/android-developer/answer/10787469?hl=no) |
+| Datasikkerhet | Samler ikke inn og deler ikke data. [Skjemaet må fylles ut likevel](https://support.google.com/googleplay/android-developer/answer/10787469?hl=no). Lyden fra mikrofonen teller ikke som innsamlet, for den behandles bare på telefonen og sendes aldri |
+| Mikrofonen (hvis du blir spurt om hva den er til) | Spilleren kan ta opp en latter, et au eller et rap som et monster bruker i spillet. Det er frivillig, spillet forklarer det før telefonen spør, og mikrofonen er bare på under opptaket |
 | Annonse-ID | Brukes ikke |
-| Målgruppe | 6–8, 9–12, 13–15, 16–17 og 18+. Da gjelder [reglene for familier](https://support.google.com/googleplay/android-developer/answer/9893335?hl=no). Spillet har verken reklame, kjøp, konto, prat eller lenker ut |
+| Målgruppe | 6–8, 9–12, 13–15, 16–17 og 18+. Da gjelder [reglene for familier](https://support.google.com/googleplay/android-developer/answer/9893335?hl=no). Spillet har verken reklame, kjøp, konto, prat eller lenker ut, og opptakene kan ikke deles med noen |
 | Aldersgrense (IARC) | Kategori: spill. Vold: ja, tegnefilmaktig og komisk, mot fantasifigurer, uten blod og uten at noen dør (det røde er tomat). Grovt språk, sex, rusmidler, gambling og skrekk: nei (noen akter er mørke, men ikke skumle). Humor: en konge som raper. Ingen kontakt mellom spillere, ingen kjøp, ingen deling av posisjon |
 | Nyheter, helse, økonomi, myndigheter | Nei |
 

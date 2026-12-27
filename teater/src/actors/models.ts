@@ -71,6 +71,7 @@ export const PROPS = [
   'sekk',
   'gong',
   'pinata',
+  'mikrofon',
   'sprettert',
 ] as const;
 /** The house: the crest, footlights, moon, audience and title letters. */

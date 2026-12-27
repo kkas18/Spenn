@@ -772,6 +772,9 @@ export class Theatre {
         if (e.label === 'mouth') {
           snd.make('ding', { gain: 0.6, gap: 80 });
           snd.make('munch', { gain: 0.5, delay: 0.1 });
+          // Down it goes; and then what comes after a meal, if it has been lent one.
+          const eats = wd.actors.find((a) => Math.abs(a.x - e.x) < 0.9 && Math.abs(a.y - e.y) < 0.9);
+          if (eats) snd.borrow(eats.kind, 'burp', { gain: 0.8, x: e.x, small: eats.small, delay: 0.5 });
           stage.please(0.25);
         } else if (e.label === 'air') snd.make('ding', { gain: 0.6, rate: 1 + 0.12 * (e.k ?? 1), gap: 40 });
         break;
@@ -1212,7 +1215,7 @@ export class Theatre {
         const a = at(e.id);
         if (!a) return;
         const hot = a.plot?.now === 'breathe' && a.plot.over;
-        snd.make('burp', { gain: 1.1, rate: hot ? 0.86 : 1 });
+        snd.burp(a.kind, 'burp', { gain: 1.1, rate: hot ? 0.86 : 1 });
         snd.play('breach', { gain: 0.4, rate: 0.6 });
         if (hot) snd.make('bang', { gain: 0.6, rate: 0.6, gap: 0 });
         eye.bang(1);

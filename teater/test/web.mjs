@@ -1,5 +1,5 @@
-// node test/web.mjs <run|lett|goals|dare|bosses|front|screens|colours|tour|house> : the real page in a real browser,
-// with a finger on the glass. Needs a built dist/ (npm run build). The ten parts
+// node test/web.mjs <run|lett|goals|dare|bosses|front|screens|colours|tour|voice|house> : the real page in a real browser,
+// with a finger on the glass. Needs a built dist/ (npm run build). The eleven parts
 // have nothing to do with each other and can go at the same time.
 import { lab } from '../tools/lab.mjs';
 import { launch, serve } from '../tools/shot.mjs';
@@ -194,6 +194,7 @@ async function kitchen() {
   await g.close();
 }
 if (part === 'colours') await import('./colours.mjs');
+if (part === 'voice') await (await import('./voice.mjs')).voice({ is, calm, set, words });
 if (part === 'run') {
   const g = await lab({ q: 'low' }),
     clear = () => g.run(() => +getComputedStyle(document.querySelector('.menu .prompt')).opacity);
@@ -941,10 +942,13 @@ if (part === 'goals') {
   const dots = await g.run(() =>
     [...document.querySelectorAll('.nook')].map((e) => e.querySelector('.dot')?.textContent),
   );
-  is(dots[0] === '1' && Number(dots[1]) === Object.keys((await S()).won).length, 'the menu tells what is new', [
-    dots,
-    (await S()).news,
-  ]);
+  // (Whoever has played a few times hears of the microphone as well.)
+  s = await S();
+  is(
+    dots[0] === '1' && s.news.includes('v') && Number(dots[1]) === Object.keys(s.won).length + 1,
+    'the menu tells what is new',
+    [dots, s.news],
+  );
   await click('.nook.left', 0.4);
   is(
     (await words(g, '.cloth[role=radio]')).join() === 'Rød fløyel,Stjernenatt' &&
@@ -978,11 +982,15 @@ if (part === 'goals') {
     await words(g, '.feat.won b'),
   );
   // On the back of the medals is the ensemble: those one has met, and the shadows of the others.
-  const faces = (await S()).news;
+  const told = (await S()).news,
+    faces = told.filter((k) => k.startsWith('m:'));
   is(
-    faces.length && faces.every((k) => k.startsWith('m:')) && (await words(g, '.tabs .dot')).length === 1,
-    'the medals have been seen, the new faces not yet',
-    faces,
+    faces.length &&
+      faces.length + 1 === told.length &&
+      told.includes('v') &&
+      (await words(g, '.tabs .dot')).length === 1,
+    'the medals have been seen, the new faces and the microphone not yet',
+    told,
   );
   await click('.tabs button:nth-child(2)', 0.4);
   const wall = () =>
@@ -2010,6 +2018,14 @@ if (part === 'screens') {
             !/^(way|sr)$/.test(e.className)
           )
             bad.push(`${e.className} cuts «${e.textContent.slice(0, 24)}»`);
+          // (What sticks out on the left cannot be scrolled to, and nobody counts it.)
+          const c = e.closest('.scroll')?.getBoundingClientRect();
+          if (
+            c &&
+            e.matches('button, p, b, small, span, h2, h3, summary') &&
+            (r.left < c.left - 1 || r.right > c.right + 1)
+          )
+            bad.push(`${e.className || e.tagName} is cut off at the side «${e.textContent.slice(0, 24)}»`);
         }
         return bad.slice(0, 4);
       });

@@ -204,7 +204,7 @@ export class Jokes {
         // A pat on the belly, a breath …
         snd.make('inflate', { x, gain: 0.4, rate: 0.95 * deep, gap: 0 });
         then(l.T * BURPS, () => {
-          snd.make('belch', { x, gain: 1, rate: (mode === 'lett' ? 0.9 : 1) * deep, gap: 0 });
+          snd.burp(a.kind, 'belch', { x, gain: 1, rate: (mode === 'lett' ? 0.9 : 1) * deep, gap: 0 });
           this.h.mouth(a, v);
           bits.puff(v, 6, '#d8ffb0', 0.2, 1, { up: 0.9, life: 0.8 });
           bits.crumbs(v, 6, ['#ffe9bd', '#d8903c'], 0.8, 0.05);

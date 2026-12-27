@@ -129,7 +129,7 @@ export async function warm(th: Theatre, told: ((k: number) => void) | null = nul
     g.add(m);
   }
   // (Also the buns somebody has had a bite of.)
-  for (const f of ['bolle', 'bolle1', 'bolle2'] as const) {
+  for (const f of ['bolle', 'bolle1', 'bolle2', 'mikrofon'] as const) {
     const m = propMesh(f);
     m.position.set(0, 3, 0);
     g.add(m);

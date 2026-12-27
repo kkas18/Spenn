@@ -28,7 +28,7 @@ Stabilitet og spillfølelse kommer først, deretter bilde og lyd, så utvidelser
 | 11 | Lys, vekt og tre sjefer i Spenn Teater (v9.2) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 11» |
 | 12 | Alle fem trinnene fra revisjon 9: feil rettet, jevnere flyt, sikting som lønner seg, nye ansikter, dybde og farger, ekte fysikk, «Vrien», klar for Google Play (v9.3–v10.0.1) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 12» |
 | 13 | Skarpt bilde, lurere og tullete fiender, 172 nye lyder og alt det rundt spillet: sjefer foran teppet, åpningsvitser, avisanmeldelse, liv i menyen (v10.1–v11.0) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 13» |
-| 14 | Alle seks forslagene fra desember: turné og hurtigstart, tyven som kommer tilbake, oppskrifter, din egen lyd, to på én telefon, bilde i avisa (v12.0–v12.5) | Turné og hurtigstart (v12.0), tyven (v12.1) og oppskriftene (v12.2) er ferdige. Se «Trinn 14» nederst |
+| 14 | Alle seks forslagene fra desember: turné og hurtigstart, tyven som kommer tilbake, oppskrifter, din egen lyd, to på én telefon, bilde i avisa (v12.0–v12.5) | Turné og hurtigstart (v12.0), tyven (v12.1), oppskriftene (v12.2) og din egen lyd (v12.3) er ferdige. Se «Trinn 14» nederst |
 
 Rekkefølgen følger det du har bedt om underveis. Etter v8.0 ba du om et visuelt løft og
 et spill man vil spille om og om igjen, så det visuelle (trinn 2) og det som får deg til
@@ -1648,7 +1648,7 @@ var «Bygg alle». Hvert av dem blir en egen utgave, så det som er ferdig, kan 
 | 1 | Turné og hurtigstart (v12.0) | Man kan aldri vinne: hver runde slutter med at bollene er borte. Premiene tar fort slutt, og starten er for rolig for gode spillere | Ferdig |
 | 2 | Tyven kommer tilbake (v12.1) | En bolle som er borte, er bare borte | Ferdig |
 | 3 | Oppskrifter og kokebok (v12.2) | Tolv oppgraderinger blir fort kjent | Ferdig |
-| 4 | Din egen lyd (v12.3) | Det morsomste er det man har laget selv | Gjenstår |
+| 4 | Din egen lyd (v12.3) | Det morsomste er det man har laget selv | Ferdig |
 | 5 | To på én telefon (v12.4) | Spillet er bare for én om gangen | Gjenstår |
 | 6 | Bilde i Bolleposten (v12.5) | Det som var morsomt, er borte når runden er over | Gjenstår |
 
@@ -1834,3 +1834,50 @@ går gjennom de tre nye lydene. Til sammen er det 748 sjekker i nettleser og 456
 
 Når hvert eneste skudd er en rett med tre stjerner, blinker høyst 16 % av bildet samtidig (grensen er 25), ingenting nytt
 lages på skjermkortet midt i en akt, og ingenting hoper seg opp i minnet.
+
+### Din egen lyd (v12.3)
+
+På siden «Ensemblet» er det en ny knapp under figuren: «Gi … stemmen din». Den som står der, går inn i lyskasteren, og en
+mikrofon senkes ned. Det er tre ting å ta opp: en latter, et au og et rap. Trykk på den røde knappen og le, så sier
+monsteret det etter deg med en gang.
+
+| Opptak | Brukes når |
+|---|---|
+| Latter | monsteret ler, erter og fniser |
+| Au! | det blir truffet, og når det faller |
+| Rap | Kong Rap raper, tyven har spist opp bollen, eller noen har fått maten rett i munnen |
+
+Det som er bestemt om opptakene:
+
+- **Mikrofonen er på mens noen tar opp, og aldri ellers.** Den slås av når man er ferdig, går ut av siden eller legger
+  bort telefonen, og appen slår den av selv etter sju sekunder uansett hva siden gjør. Lampa på mikrofonen i spillet lyser
+  akkurat så lenge.
+- **Først sier spillet hva den er til, så spør telefonen.** Svarer man nei, blir alt som før, og spillet maser ikke. Er
+  svaret nei for godt, står det hvor man kan ombestemme seg.
+- **Opptakene blir på telefonen.** De ligger i en mappe Android holder utenfor sikkerhetskopien, og appen har fortsatt ikke
+  tilgang til nettet. I nettleseren ligger de i nettleserens egen lagring på maskinen.
+- **Trykk og le.** Man trenger ikke å stoppe selv: opptaket slutter et halvt sekund etter at det er blitt stille, og sier fra
+  hvis det ikke hørte noe på fire sekunder. En lyd blir aldri lengre enn 2,4 sekunder, så monstrene ikke snakker i munnen på
+  hverandre. Dyp dur, som fra vind eller en buss, dempes. Stillheten klippes bort, og lyden gjøres omtrent like sterk som
+  monstrenes egen.
+- **Egen lyd går foran den som er for alle.** Begge spilles litt lysere hos de små og mørkere hos de store, så man hører hvem
+  det er. Man hører det med en gang i panelet, akkurat slik det blir på scenen.
+- **Ingen medalje for det.** Den som ikke vil eller kan bruke mikrofonen, skal ikke gå glipp av noe annet enn dette.
+
+Tillatelsen til å bruke mikrofonen er den første appen ber om ved siden av å vibrere. Personvernerklæringen, teksten i butikken
+og svarene til Google er skrevet om etter det.
+
+### Tester i v12.3
+
+11 tester for opptakene er nye i reglene. De bruker tilberedte opptak i rom med stillhet, vifte, kjøleskap, vind og et
+bank i bordet, og sjekker at stemmen blir funnet, at den klippes der den skal, og at støy alene ikke gir noen lyd. Hele turen
+er prøvd i en ekte nettleser som får en innspilt latter i stedet for en mikrofon: spørsmålet, opptaket, lampa, avspillingen,
+slettingen og hva som skjer når noen sier nei, når det ikke finnes noen mikrofon, og når telefonen er full. Panelet er målt for
+alle femten på seks skjermformer. De to simulerte telefonene i byggemaskinen trykker seg fram til mikrofonen, svarer ja på
+telefonens eget spørsmål og ser at den slår seg av igjen. Ingen har prøvd den på en fysisk telefon ennå.
+
+En måling av blinking fant noe å rette: når noen rapet i flere støt etter hverandre, kom det en lysende ring og et rykk i
+teppet for hvert støt. Nå kommer de én gang per rap, og kroppen sveller rolig i stedet for å riste med. Verst er nå Kong Rap,
+der 15 % av bildet skifter mer enn tre ganger i sekundet. Grensen er 25 %.
+
+Til sammen er det 823 sjekker i nettleser og 456 lyder.

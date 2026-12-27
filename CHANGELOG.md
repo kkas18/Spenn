@@ -4,6 +4,22 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v12.3 – Din egen lyd
+
+- **Gi et monster stemmen din.** På siden «Ensemblet» bak medaljene står det en ny knapp. Monsteret stiller seg i
+  lyskasteren, og en mikrofon senkes ned til det. Ta opp en latter, et au eller et rap, så gjør det lyden etter deg med
+  en gang, og bruker den når du spiller.
+- **Ett monster eller alle:** en lyd kan høre til Klumpen alene, eller deles av alle som ikke har fått sin egen. Stemmen
+  din blir lysere hos de små og mørkere hos de store, så du hører hvem det er.
+- **Bare trykk og le.** Opptaket stopper av seg selv når du er ferdig, stillheten foran og bak klippes bort, og lyden
+  blir omtrent like sterk som de andre. Hører den ingenting, sier den det.
+- **Får noen maten rett i munnen,** raper de med rapet du har lånt dem. Kong Rap og tyven bruker det også.
+- **Mikrofonen er bare på mens du tar opp,** og da lyser den røde lampa på den. Spillet forklarer hva den er til før
+  telefonen spør, og sier du nei, er alt som før. Opptakene blir på telefonen, er ikke med i noen sikkerhetskopi og sendes
+  ikke noe sted. Du sletter dem én og én, eller alle på én gang i innstillingene.
+- **Avisa** har kjent igjen stemmen.
+- **Rettet:** valget «Grafikk» i innstillingene ble kuttet på venstre side med stor skrift på de minste skjermene.
+
 ## v12.2 – Oppskrifter og kokebok
 
 - **To slags mat blir til én ny rett.** Har du for eksempel kremkake og chili, kan kokken foreslå å røre dem sammen.

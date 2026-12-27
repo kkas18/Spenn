@@ -1,6 +1,8 @@
+import { CAST } from '../actors/cast';
 import type { Creature } from '../actors/models';
 import type { Place } from '../sim/tour';
 import made from './made.json';
+import { INSTEAD, type OwnKey, type Slot, tone, type Voices } from './own';
 import type { Antic } from './silly';
 import type { Word } from './synth';
 
@@ -157,6 +159,10 @@ export class Sound {
   private on: Creature[] = [];
   private heard = new Set<Creature>();
   private mouths = new Map<number, { g: GainNode; end: number }>();
+  /** What somebody out there has lent them: it is heard instead of what they would have said. */
+  private lent: Voices | null = null;
+  /** Somebody records: nothing is to be heard but that. */ private still = false;
+  /** One of them has used a voice it has been lent. */ borrowed = false;
   volume = 1;
   musicVolume = 0.7;
   /** Is somebody listening to music of their own? Then ours is left out: starting it would stop theirs. */
@@ -390,11 +396,15 @@ export class Sound {
    *  everybody at once. */
   say(c: Creature, w: Word | Antic, x = 0, gain = 0.8, small = false, who = 0, up = 1): void {
     const now = performance.now(),
-      n = SAYS.get(`${c}:${w}`);
-    if (!n || (!NOW.has(w) && now - this.talk < 160)) return;
+      n = SAYS.get(`${c}:${w}`),
+      [slot, often] = INSTEAD[w] ?? [],
+      own = slot && this.lent?.of(c, slot);
+    if ((!n && !own) || (!NOW.has(w) && now - this.talk < 160)) return;
     if (this.soon(`${c}:${w}`, 140)) return;
     this.talk = now;
     if (who) this.hush(who);
+    if (own && Math.random() < often! && this.borrow(c, slot, { gain, x, small, who, up })) return;
+    if (!n) return;
     this.start(
       `${c}:${w}_${this.take(`${c}:${w}`, n)}`,
       gain,
@@ -404,6 +414,53 @@ export class Sound {
       0,
       who,
     );
+  }
+  /** Somebody burps, in the way that is theirs: `as`, and like this. Or in the way they have been lent. */
+  burp(c: Creature, as: Made, o: { gain?: number; rate?: number; x?: number; gap?: number } = {}): void {
+    if (!this.borrow(c, 'burp', { gain: o.gain ?? 0.8, x: o.x ?? 0 })) this.make(as, o);
+  }
+  /** What this one has been lent for it, in a voice as high or as deep as its own. Says whether there was anything. */
+  borrow(
+    c: Creature,
+    s: Slot,
+    o: { gain: number; x: number; small?: boolean; who?: number; up?: number; delay?: number },
+  ): boolean {
+    const k = this.lent?.of(c, s);
+    // (The same one is funny once at a time.)
+    if (!k || this.soon(`own:${c}:${s}`, 500) || !this.learn(k)) return false;
+    const rate = tone(CAST[c].pitch) * (0.94 + Math.random() * 0.12) * (o.small ? 1.35 : 1) * (o.up ?? 1);
+    this.start(`own:${k}`, o.gain, rate, o.x * 0.24, 0.9, o.delay, o.who);
+    return (this.borrowed = true);
+  }
+  /** The very same, right after it has been made: exactly as it will sound on the stage. For how long (seconds). */
+  sample(c: Creature, k: OwnKey, gain = 0.95): number {
+    const rate = tone(CAST[c].pitch);
+    if (!this.learn(k)) return 0;
+    this.start(`own:${k}`, gain, rate, 0, 0.7);
+    return this.bufs.get(`own:${k}`)!.len / rate;
+  }
+  private learn(k: OwnKey): boolean {
+    const a = this.lent?.get(k),
+      c = this.ctx;
+    if (this.bufs.has(`own:${k}`)) return true;
+    if (!a || !c) return false;
+    const b = c.createBuffer(1, a.length, RATE);
+    b.getChannelData(0).set(a);
+    this.bufs.set(`own:${k}`, { b, at: 0, len: b.duration });
+    return true;
+  }
+  /** From now on they use these, and hear of it when there are others. */
+  lend(v: Voices): void {
+    this.lent = v;
+    v.changed = (k) => this.bufs.delete(`own:${k}`);
+  }
+  /** Not a sound while somebody records, and then all as before. */
+  mute(on: boolean): void {
+    this.still = on;
+    this.level();
+  }
+  private level(slow = 0.008): void {
+    if (this.ctx) this.out.gain.setTargetAtTime(this.still ? 0 : this.volume, this.ctx.currentTime, slow);
   }
   /** A sound that goes round and round, silent to begin with. */
   private round(k: Made): { src: AudioBufferSourceNode; g: GainNode } {
@@ -476,7 +533,7 @@ export class Sound {
   }
   setVolume(v: number): void {
     this.volume = v;
-    if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.03);
+    this.level(0.03);
   }
   setMusic(v: number): void {
     this.musicVolume = v;

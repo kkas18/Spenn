@@ -246,7 +246,7 @@ function caught(h: House, sign: Title): Turn {
       [
         BURP,
         () => {
-          h.snd.make('burp', { gain: 0.8, rate: 1.35 });
+          h.snd.burp('klump', 'burp', { gain: 0.8, rate: 1.35 });
           h.bits.puff(v.set(0.5, f + 0.5, 2.7), 4, '#e9ffb8', 0.13, 0.7, { up: 1.1, life: 0.7, alpha: 0.85 });
           p.squash.kick(-6);
           p.jig.kick(6);

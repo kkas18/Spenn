@@ -1,6 +1,9 @@
 import * as THREE from 'three';
-import { CREATURES, HOUSE, loadModels, PROPS, setDetail } from './actors/models';
+import { type Creature, CREATURES, HOUSE, loadModels, PROPS, setDetail } from './actors/models';
 import type { Member } from './actors/cast';
+import { type Ear, PhoneEar, type PhoneMic, WebEar } from './audio/mic';
+import { type OwnKey, Voices } from './audio/own';
+import { inBrowser, inPhone, type PhoneShelf, type Shelf } from './audio/shelf';
 import { Sound } from './audio/sound';
 import { clamp } from './core/math';
 import { Faults, phoneOf } from './faults';
@@ -78,7 +81,10 @@ import { review } from './ui/paper';
 import { Popups } from './ui/popups';
 import { Chat } from './ui/chat';
 import { nightName, notice, placeName, showName, shout } from './ui/places';
+import type { Booth } from './ui/studio';
+import { VOICE } from './ui/programme';
 import { type Outcome, UI } from './ui/ui';
+import { type Check, check } from './view/booth';
 import { bows, type Three } from './view/bows';
 import { DISH } from './view/food';
 import { mixIcon, perkIcon, PERK_COLOUR, twistIcon } from './view/icons';
@@ -90,7 +96,7 @@ import { JOKES, prelude } from './view/prelude';
 import { warm } from './view/warm';
 
 /** What the phone's own app can do for the page. */
-interface Host {
+interface Host extends Partial<PhoneMic>, Partial<PhoneShelf> {
   buzz?(ms: number): void;
   ready?(): void;
   awake?(on: boolean): void;
@@ -164,6 +170,11 @@ class Game {
   private ui!: UI;
   private air = new Popups(document.getElementById('air')!);
   private chat = new Chat();
+  /** The sounds somebody has made for them, where they are kept, and what they are heard with. */ private voices =
+    new Voices();
+  private shelf: Shelf = host?.voices ? inPhone(host as PhoneShelf) : inBrowser();
+  private ear: Ear = host?.mic ? new PhoneEar(host as PhoneMic) : new WebEar();
+  /** Who stands at the microphone just now. */ private check: Check | null = null;
   private title!: Title;
   private peek!: Peek;
   private signs: Sign[] = [];
@@ -314,6 +325,13 @@ class Game {
         report: () => this.report(),
         copy: (s) => this.copy(s),
         reel: (what, n) => this.reel(what, n),
+        booth: (who) => this.booth(who),
+        room: (part) => this.check && this.th.eye.look(this.check.frame, part),
+        poke: () => this.check?.poke(),
+        voices: () => this.voices.keys.length,
+        unvoice: () => {
+          for (const k of this.voices.keys) this.unvoice(k);
+        },
         told: (medal) => {
           this.snd.play(medal ? 'harp' : 'reveal', { gain: medal ? 0.9 : 0.8 });
           this.th.stage.please(0.5);
@@ -327,6 +345,7 @@ class Game {
         this.saved.won[id] = today();
         this.saved.news.push(id);
       }
+    this.snd.lend(this.voices);
     this.th.stage.curtain.dress(this.saved.cloth);
     this.th.sling.dress(this.saved.sling);
     this.size();
@@ -350,6 +369,8 @@ class Game {
       // The phone's own log: if somebody waits long for the doors to open, it says for what (test/phone.sh shows it).
       if (host) console.info(`start: ${startLog()}`);
       this.opened = performance.now() / 1000;
+      // (Whoever has none of these does not wait for them, and nobody else does either.)
+      void this.shelf.each((k, a) => this.voices.set(k, a)).catch((e: unknown) => this.faults.note(e));
     }, 120);
     (window as unknown as { ready: boolean; game: Game }).ready = true;
     (window as unknown as { game: Game }).game = this;
@@ -469,6 +490,11 @@ class Game {
     this.th.empty();
     this.air.clear();
     this.state = 'menu';
+    // Whoever has played a little may lend them a voice. (That is told once.)
+    if (this.saved.plays >= 3 && !this.saved.seen.includes('voice')) {
+      this.saved.seen.push('voice');
+      this.saved.news.push(VOICE);
+    }
     this.wd = new World(1, this.saved.mode);
     this.wd.idle();
     this.wd.meets = (s) => this.met(s);
@@ -511,6 +537,55 @@ class Game {
         th.stage.please(0.7);
       },
     );
+  }
+  /** One of them comes on to try the microphone, with a voice that somebody lends them; or (nobody) off with it, and all as it
+   *  was. */
+  private booth(who: Creature | null): Booth | null {
+    const { th, snd, saved: s } = this;
+    this.check = null;
+    th.fore.clear();
+    snd.mute(false);
+    th.sling.shown.to = who ? 0 : 1;
+    th.plate.away = !!who;
+    if (!who || this.state !== 'menu') {
+      th.eye.look(null);
+      if (this.state !== 'menu') return null;
+      this.title.show(true);
+      this.peek.start();
+      snd.cast(GUESTS);
+      snd.tune(true);
+      return null;
+    }
+    this.title.show(false);
+    this.peek.clear();
+    snd.tune(false);
+    snd.cast([who, ...GUESTS]);
+    const scene = (this.check = check(th.house, who));
+    th.fore.play(scene, () => {});
+    s.news = s.news.filter((k) => k !== VOICE);
+    return {
+      who,
+      ear: this.ear,
+      get told() {
+        return s.seen.includes('mic');
+      },
+      set told(yes) {
+        if (yes && !s.seen.includes('mic')) s.seen.push('mic');
+      },
+      voices: this.voices,
+      keep: (k, a) => {
+        this.voices.set(k, a);
+        return this.shelf.put(k, a);
+      },
+      drop: (k) => this.unvoice(k),
+      hush: (on) => snd.mute(on),
+      play: (k) => snd.sample(who, k),
+      scene,
+    };
+  }
+  private unvoice(k: OwnKey): void {
+    this.voices.set(k, null);
+    void this.shelf.drop(k);
   }
   private drawMenu(): void {
     turn(this.saved, today());
@@ -623,6 +698,7 @@ class Game {
     this.thief = null;
     this.fooled = [];
     this.feasts = 0;
+    this.snd.borrowed = false;
     this.th.fresh();
     this.ui.shut();
     this.th.fore.clear();
@@ -1066,6 +1142,7 @@ class Game {
         ...{ score: Math.floor(wd.score), before: old, thief, fooled: this.fooled },
         feasts: this.feasts,
         dishes: this.wd.dishes,
+        voice: this.snd.borrowed,
       });
     this.note(true);
     this.down_(rec, () => {
@@ -1333,6 +1410,7 @@ class Game {
   private away(h: boolean): void {
     this.hidden = h;
     if (h) {
+      this.ui?.away();
       this.forget();
       this.pause(true);
       this.snd.sleep();
@@ -1608,6 +1686,7 @@ class Game {
     this.th.resize(w, h);
     const half = this.th.eye.tan * (w / h);
     this.title.fit((16 - this.title.z) * half);
+    this.ui?.room();
     Sign.fit((16 - 2.2) * half, this.drawn[0]);
     this.dirty = true;
   }

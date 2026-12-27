@@ -13,9 +13,11 @@ export async function lab({
   lang = 'nb-NO',
   touch = false,
   date = null,
+  /** Flags for the browser, and what is to be there before the page is (a function, and what it gets). */ args = [],
+  init = null,
 } = {}) {
   const s = await serve(),
-    b = await launch(),
+    b = await launch(args),
     c = await b.newContext({
       viewport: { width: w, height: h },
       deviceScaleFactor: dpr,
@@ -82,6 +84,7 @@ export async function lab({
     };
   });
   if (save) await p.addInitScript((v) => localStorage.setItem('spenn.teater.v1', JSON.stringify(v)), save);
+  if (init) await p.addInitScript(...[init].flat());
   await p.goto(`${s.url}?still&q=${q}${query}`);
   await p.waitForFunction('window.ready===true', null, { timeout: 90000 });
   await p.evaluate(() => {

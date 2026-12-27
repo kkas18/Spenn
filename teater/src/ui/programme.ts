@@ -1,4 +1,5 @@
 import { Member, TROUPE } from '../actors/cast';
+import type { Creature } from '../actors/models';
 import { HELP_LEVEL, kit, LEAD_LEVEL, today } from '../sim/day';
 import { debut } from '../sim/director';
 import { CLOTHS, cloths, counts, FeatId, FEATS, missions, part, QUESTS, Slot, STARS, stars } from '../sim/goals';
@@ -8,8 +9,9 @@ import { type DishId, type Mode, RUSE_KINDS } from '../sim/types';
 import type { World } from '../sim/world';
 import { dish, face, knows, life, met, ruse, Saved, tasted, waits } from '../store';
 import { PERK_COLOUR } from '../view/icons';
-import { bar, dishPic, featPic, h, Kid, perkPic, portrait, poster, questPic, rusePic, sample, tick } from './dom';
+import { bar, dishPic, featPic, h, Kid, perkPic, portrait, poster, questPic, rusePic, sample, svg, tick } from './dom';
 import type { Review } from './paper';
+import { MIC } from './studio';
 import {
   clothName,
   dayName,
@@ -178,6 +180,8 @@ export function featsPage(s: Saved, b: Press, tabs: HTMLElement, close: () => vo
   );
 }
 
+/** How it is noted that one can lend them a voice, till one has been there. */
+export const VOICE = 'v';
 /** So many of the three stars. */
 const three = (n: number): HTMLElement => {
   const e = h('span', 'stars', ...[1, 2, 3].map((i) => h('i', i > n ? 'none' : '', '★')));
@@ -244,6 +248,7 @@ export function castPage(
   tabs: HTMLElement,
   at: Member,
   pick: (m: Member) => void,
+  /** To the microphone: with this one, or (nobody) for all of them. */ voice: (m: Creature | null) => void,
   close: () => void,
 ): HTMLElement {
   const known = TROUPE.filter((m) => met(s, m)),
@@ -284,7 +289,23 @@ export function castPage(
         );
       e.setAttribute('aria-label', yes ? whoName(m) : t('who'));
       return e;
-    };
+    },
+    // Whoever stands there can be lent a voice. (A tower has three, and nobody lends one to a shadow: then it is for all of them.)
+    lend = h('button', 'lend', svg(MIC), h('span'), s.news.includes(VOICE) ? h('b', 'dot') : null),
+    now = { who: null as Creature | null },
+    [spot, wall] = gallery(
+      b,
+      TROUPE,
+      at,
+      (m) => {
+        now.who = m !== 'tower' && known.includes(m) ? m : null;
+        lend.querySelector('span')!.textContent = now.who ? t('voiceGive', { n: whoName(m) }) : t('voiceGiveAll');
+        pick(m);
+      },
+      large,
+      small,
+    );
+  b.tap(lend, () => voice(now.who));
   return sheet(
     'goals troupe',
     [
@@ -296,7 +317,7 @@ export function castPage(
         `${t('troupeMet', { n: known.length, m: TROUPE.length })} · ${t('troupeStars', { n: all, m: TROUPE.length * 3 })}`,
       ),
       // (The little stage stays in sight for as long as there is somebody left on the wall, and no longer.)
-      h('div', '', ...gallery(b, TROUPE, at, pick, large, small)),
+      h('div', '', spot!, lend, wall!),
       ...tricks(s),
     ],
     [b.ticket('close', close, true)],

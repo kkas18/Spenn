@@ -54,12 +54,26 @@ ready() { page | awk '/ opens the page/ { n++; r = 0 } / ready/ { r = n } END { 
 # (Those who are tired of waiting put a finger on the glass, and the phone wants an answer to that within five seconds.)
 await() { for i in $(seq 1 100); do ready && break; [ $i = 5 ] && a shell input tap 300 900; [ $((i % 10)) = 0 ] && { there || gone "while the page was loading"; }; sleep 2; done; ready; }
 changes() { page | grep -cE "though the phone has changed: 0x[89a-f][0-9a-f]{7}"; }  # how often its looks were changed under us
+# About the microphone. The question is put by the phone, and it is the phone that says where the button for "yes" is.
+noted() { page | grep -c "$1"; }
+until_() { for i in $(seq 1 "$2"); do [ "$(noted "$1")" -gt "${3:-0}" ] && return 0; sleep 2; done; return 1; }
+finger() { a shell input tap $((W * $1 / 1000)) $((H * $2 / 1000)); sleep "$3"; }  # in thousandths of the screen
+allow() {  # yes, while the app is in use: found by its name, for it is in another place on every phone
+  local b; for i in $(seq 1 8); do
+    T=30 a shell uiautomator dump /data/local/tmp/window.xml > /dev/null 2>&1
+    b=$(T=20 a shell cat /data/local/tmp/window.xml 2>/dev/null | tr '>' '\n' | sed -nE '/permission_allow_foreground_only_button/s/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p' | head -1)
+    [ -n "$b" ] && { set -- $b; a shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); return 0; }
+    sleep 2
+  done; return 1
+}
 playing() { page | grep -E "stays lit|may go dark" | tail -1 | grep -q "stays lit"; }  # the screen stays lit during an act, and only then
 
 date > "$OUT/began"
 T=120 a wait-for-device || gone "before we began"
 a logcat -c; adb logcat -v time > "$OUT/logcat.txt" 2>/dev/null & LIVE=$!
 T=180 a install -r -g "$APK" && say ok installed || { there || gone "while installing"; say FAIL "not installed"; }
+# (Everything the app asks for has been said yes to now. The microphone it has to ask for itself.)
+a shell pm revoke "$APP" android.permission.RECORD_AUDIO
 a shell wm size; a shell getprop ro.build.version.release; a shell dumpsys package com.google.android.webview | grep -m1 versionName
 a shell settings put secure immersive_mode_confirmations confirmed
 # Another app that is slow, such as the home screen, is not to lay its own box over the game. (Ours is then ended by the phone if it stops
@@ -89,6 +103,18 @@ echo "    the keys go to $(focus)"; a shell input keyevent 4; for i in $(seq 1 8
 [ "$(front)" = 0 ] && say ok "back in the menu leaves the game" || { say FAIL "back in the menu did not leave the game"; lost; }
 a shell am start -n "$APP/.MainActivity" > /dev/null; sleep 6; [ "$(front)" -ge 1 ] && say ok "and one can return to it" || say FAIL "it did not return"
 if [ "$(opened)" -gt "$was" ]; then await && say ok "the page was opened again, and is ready" || say FAIL "the page did not get ready again"; sleep 26; fi
+# Somebody lends the monsters a voice: achievements, the cast, "lend them all your voice", a laugh. First the game says what it is for, then the
+# phone asks. The microphone is on for as long as it listens (nobody laughs here: a few seconds), and then off.
+finger 818 854 5; finger 485 83 5; finger 500 406 9; finger 153 625 5; snap 1_voice; finger 500 841 2
+if until_ "asks for the microphone" 10; then
+  allow && say ok "the phone asks whether the game may use the microphone" || { say FAIL "the phone's question was not found"; covered; }
+  if until_ "the microphone is on" 15; then
+    say ok "yes: it listens"; snap 1_listens
+    until_ "the microphone is off" 20 && say ok "and then it does not any more" || say FAIL "the microphone stays on"
+  else say FAIL "yes was said, and it does not listen"; page | tail -6; T=20 a shell dumpsys package "$APP" 2>/dev/null | grep -m2 RECORD_AUDIO; fi
+  for k in 1 2; do was=$(noted "went back"); a shell input keyevent 4; until_ "went back" 8 "$was" || { say FAIL "back did not leave the page (time $k)"; lost; }; sleep 3; done
+  [ "$(noted "the microphone is on")" = "$(noted "the microphone is off")" ] && [ "$(front)" -ge 1 ] && say ok "back in the menu, and nobody listens" || say FAIL "the microphone is on in the menu, or the game is gone"
+else say FAIL "nobody got as far as the microphone"; page | tail -4; covered; fi
 a shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 80 / 100)) 700
 for i in $(seq 1 20); do playing && break; sleep 2; done
 playing && say ok "a pull and a let go starts the game" || { say FAIL "a pull and a let go did not start the game"; covered; why; }

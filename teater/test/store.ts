@@ -116,8 +116,15 @@ it('nobody can be written to by what lies there, but there is a place to ask', (
   ];
   same(
     uses.map((m) => m[1]),
-    ['android.permission.VIBRATE'],
+    ['android.permission.VIBRATE', 'android.permission.RECORD_AUDIO'],
     'the app asks for something else',
+  );
+  for (const w of ['mikrofonen, hvis du sier ja', 'microphone, if you say yes'])
+    is(p.replace(/\s+/g, ' ').includes(w), `the privacy page does not say «${w}»`);
+  // The recordings stay out of every backup (Voices.java), as it says there.
+  is(
+    readFileSync('android/src/no/kkas18/spenn/teater/Voices.java', 'utf8').includes('getNoBackupFilesDir()'),
+    'the recordings may end up in a backup',
   );
 });
 done();
