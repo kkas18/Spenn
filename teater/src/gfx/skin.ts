@@ -154,7 +154,8 @@ void main() {
   #ifdef PARTS
   at = (modelMatrix * own[3]).xyz; sw = turn * sw;
   #endif
-  vIn.x = at.y < 1.8 && at.z < 2.2 ? min(at.z, 1.0) : at.z;                 // what stands on the front edge of the stage still belongs to it
+  float far = uCard > -900.0 ? uCard : at.z;                                 // what belongs to somebody is seen in the light he stands in
+  vIn.x = (at.y < 1.8 || uCard > -900.0) && far < 2.2 ? min(far, 1.0) : far;  // what stands on the front edge of the stage still belongs to it
   vIn.y = smoothstep(-1.3, 1.0, vIn.x) * step(vIn.x, 1.24) * smoothstep(3.5, 0.3, mvPosition.y + cameraPosition.y);
   float back = -pop;
   if (_ink.w < 0.5) {

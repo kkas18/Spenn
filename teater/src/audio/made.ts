@@ -1,5 +1,6 @@
 import type { Creature } from '../actors/models';
 import { CAST } from '../actors/cast';
+import { thieves } from '../sim/thief';
 import { PLACES } from '../sim/tour';
 import { HELLO } from './places';
 import * as Z from './silly';
@@ -164,6 +165,11 @@ SILLY.push(
 );
 // What each place on tour says when one comes there. (They too are in a file of their own, which only whoever goes on tour fetches.)
 for (const p of PLACES) SILLY.push([`${ROAD}:${p}_0`, HELLO[p]]);
+// What is sung with a stolen bun on one's head, each in its own voice; and the end of that bun (sim/thief.ts).
+for (const c of thieves) SILLY.push([`${c}:taunt_0`, () => Z.antic('taunt', CAST[c].pitch, CAST[c].growl)]);
+for (const i of [0, 1, 2]) SILLY.push([`chomp_${i}`, () => Z.chomp(i)]);
+for (const i of [0, 1, 2]) SILLY.push([`nom_${i}`, () => Z.nom(i)]);
+for (const i of [0, 1, 2, 3]) SILLY.push([`belch_${i}`, () => Z.belch(i)]);
 
 /** Those that go round and round. */
 export const LOOPS = ['applause', 'wind', 'aria', 'hall'];

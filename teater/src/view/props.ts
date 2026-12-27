@@ -9,7 +9,8 @@ import { LAMP, lamps } from '../gfx/light';
 import { shared } from '../gfx/skin';
 import { PLATE } from '../sim/world';
 import type { Thing } from '../sim/types';
-import { propMesh } from './food';
+import { model } from '../actors/models';
+import { bitten, flyingBun, propMesh } from './food';
 import { Lever } from './road';
 import { RopeView } from './rope';
 
@@ -25,8 +26,10 @@ export class Plate {
   private n = -1;
   private wob = new Spring(0, 140, 7);
   private pops: Spring[] = [];
+  /** How much of each has been bitten off, and of those that have just come home. */ private bites: number[] = [];
+  private home: number[] = [];
   /** No two buns lie quite alike. */ private tilt = [fx.f(-0.12, 0.12), fx.f(-0.12, 0.12), fx.f(-0.12, 0.12)];
-  private back: { m: THREE.Mesh; t: number; from: THREE.Vector3; done: () => void }[] = [];
+  private back: { m: THREE.Mesh; t: number; from: THREE.Vector3; n: number; done: () => void }[] = [];
   private steam = 0;
   private t = 0;
   private candle = new Candle();
@@ -101,26 +104,38 @@ export class Plate {
     if (n === this.n) return;
     const grew = n > this.n && this.n >= 0;
     while (this.buns.length < n) {
-      const m = propMesh('bolle');
+      const n = this.home.shift() ?? 0,
+        m = propMesh(bitten(n));
       m.rotation.x = 0.42;
       this.group.add(m);
       this.buns.push(m);
+      this.bites.push(n);
       this.pops.push(new Spring(grew ? 0.2 : 1, 180, 9));
     }
     while (this.buns.length > n) {
-      this.buns.pop()!.removeFromParent();
-      this.pops.pop();
+      // (Nobody wants the one that somebody else has had in his mouth.)
+      const i = Math.max(0, this.bites.lastIndexOf(0)),
+        k = this.bites.includes(0) ? i : this.buns.length - 1;
+      this.buns.splice(k, 1)[0]!.removeFromParent();
+      this.bites.splice(k, 1);
+      this.pops.splice(k, 1);
     }
     if (this.n >= 0) this.wob.kick(grew ? 5 : -7);
     this.n = n;
   }
-  /** A stolen bun comes home through the air. */
-  returnFrom(x: number, y: number, z: number, done: () => void): void {
-    const m = propMesh('bolle');
+  /** A new evening, and new buns. */
+  renew(): void {
+    this.home = [];
+    this.bites.forEach((n, i) => n && (this.buns[i]!.geometry = model('bolle').geo));
+    this.bites.fill(0);
+  }
+  /** A stolen bun comes home through the air, with `n` bites out of it. */
+  returnFrom(x: number, y: number, z: number, done: () => void, n = 0): void {
+    const m = flyingBun(n);
     m.scale.setScalar(0.9);
     m.rotation.x = 0.42;
     this.group.parent!.add(m);
-    this.back.push({ m, t: 0, from: V(x, y, z), done });
+    this.back.push({ m, t: 0, from: V(x, y, z), n, done });
   }
   get coming(): number {
     return this.back.length;
@@ -172,6 +187,7 @@ export class Plate {
       bits.sparks(b.m.position, 0.7, '#ffd98a', 0.8, 0.035, 0);
       if (k >= 1) {
         b.m.removeFromParent();
+        this.home.push(b.n);
         b.done();
         bits.stars(v, 5, 2.4, 0.09);
       }

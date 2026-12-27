@@ -10,10 +10,11 @@ import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
 import type { SetName } from '../gfx/sets';
 import { disc, marks, rect, star, stroke } from '../gfx/shapes';
 import { Look, makeLook, skinMaterial, splat } from '../gfx/skin';
-import type { Actor } from '../sim/types';
+import type { Actor, Mode } from '../sim/types';
 import { dummy } from '../sim/tricks';
 import { AIR } from '../sim/world';
-import { DISH, foodMesh, propMesh } from './food';
+import { bitten, DISH, foodMesh, propMesh } from './food';
+import { gloat, type Held } from './gloat';
 import { iceBlock } from './ice';
 import { acrobat, ball, box, diva, flight, Moment, STANDS, Stance } from './newcomers';
 import { antics, Paper, RuseView } from './tricks';
@@ -105,6 +106,7 @@ export interface Sight {
   busy?: Actor | null;
   /** The acrobats who have somebody on their shoulders. */ under?: ReadonlySet<number>;
   /** Nothing weighs anything (0..1). */ light?: number;
+  /** How one plays: in Lett everybody takes his time. */ mode?: Mode;
 }
 
 /** One creature: turns what the rules say about it into a performance. */
@@ -151,6 +153,7 @@ export class ActorView {
   private paper: Paper | null = null;
   /** The bit it is doing, and how much of it was left. */ private antic: Actor['gag'] = null;
   private left_ = 0;
+  /** It has shown us its bun already. */ private shown = false;
 
   /** What it wears in this set. */ readonly suit: Colours;
 
@@ -295,6 +298,7 @@ export class ActorView {
   /** A doll: nobody is pulling at it. */ private slack = 0;
   private soot = 0;
   /** In which hand a boss holds what it has taken. */ private loot = 0;
+  /** Where somebody who shows off his bun has it just now (gloat.ts). */ private held_: Held | null = null;
   losePan(): void {
     if (this.pan) {
       this.pan.removeFromParent();
@@ -311,6 +315,23 @@ export class ActorView {
       splat(c, 0.1, 0.46, 0.25, 0.44, col);
       c.uFlash.value = 0.28;
     }
+  }
+  /** Where its mouth is, on the stage. */
+  mouth(out = V()): THREE.Vector3 {
+    const { p, a } = this,
+      j = p.bones.jaw ?? p.bones.head;
+    return j ? j.getWorldPosition(out).add(v3.set(0, 0, a.rx)) : out.set(a.x, a.y, a.z + a.rx);
+  }
+  /** So much more than usual a thief needs over its head: there is the bun it shows off, and the face it makes. */
+  get crown(): number {
+    const { kind, loot, bun } = this.a;
+    if (!loot || !bun) return 0;
+    return kind === 'flaks' ? 0.5 : STANDS[kind] === undefined ? 1.02 : 0.2;
+  }
+  /** Teeth through a crust. */
+  crunch(): void {
+    this.p.squash.kick(9);
+    this.p.jig.kick(6);
   }
   /** The top of its head, on the stage. */
   top(out = V()): THREE.Vector3 {
@@ -1027,6 +1048,15 @@ export class ActorView {
         }
         break;
       }
+      case 'prance': {
+        // (The rest of it is in gloat.ts.)
+        const len = Math.abs((p.ex.foot ?? -1) + (R > 0.7 ? 0.7 : 0.45)) + 0.25,
+          was = this.steps;
+        if (a.loot!.leap <= 0)
+          this.steps = (this.steps + (dt * Math.abs(a.vx)) / ((STRIDE[a.kind] ?? len * 2.1) * k)) % 1;
+        this.tap = Math.floor(this.steps * 2) !== Math.floor(was * 2);
+        break;
+      }
       case 'grab': {
         yaw = clamp((s.plate.x - a.x) * 2, -1.1, 1.1);
         nod = 0.42 * hump(a.t / 0.45);
@@ -1089,6 +1119,7 @@ export class ActorView {
     }
     // ---- those who came later, each in its own way; whoever has something up its sleeve; and what is silly
     const own = this.own(froz ? 0 : dt, t, s, goal, a.aimed > 0.12 && !froz && !a.ko, dance);
+    this.held_ = own?.bun ?? null;
     if (own) {
       x += own.x ?? 0;
       y += own.y ?? 0;
@@ -1188,7 +1219,7 @@ export class ActorView {
     p.headTilt.to = ht;
     p.headTurn.to = hturn;
     this.face = f;
-    p.feel(FACES[this.face]);
+    p.feel(own?.open === undefined || froz ? FACES[this.face] : { ...FACES[this.face], open: own.open });
     if (this.lips > 0 && !froz) {
       // Bla, bla, bla.
       this.lips -= dt;
@@ -1260,7 +1291,8 @@ export class ActorView {
     m.beat = a.gag === this.antic && a.gagT <= this.left_ ? Math.max(m.beat + dt, 1e-6) : 0;
     this.left_ = a.gagT;
     if (!acts) this.antic = null;
-    if (!acts && !this.sly && a.kind !== 'eskil' && a.kind !== 'aria' && a.kind !== 'pysen' && !a.tower) return null;
+    if (!acts && !a.loot && !this.sly && a.kind !== 'eskil' && a.kind !== 'aria' && a.kind !== 'pysen' && !a.tower)
+      return null;
     m.s = s;
     m.dt = dt;
     m.t = t;
@@ -1268,6 +1300,7 @@ export class ActorView {
     m.wary = wary;
     m.dance = dance;
     m.step = this.steps;
+    if (a.loot && a.phase === 'prance') return gloat(m, s.mode ?? 'vanlig');
     if (acts) {
       const q = antics(m);
       this.antic = a.gag;
@@ -1388,7 +1421,21 @@ export class ActorView {
       this.bun.removeFromParent();
       this.bun = null;
     }
-    if (this.bun && STANDS[a.kind] !== undefined) {
+    const b = this.held_;
+    if (this.bun && a.loot) {
+      // On show, and with so many bites out of it.
+      const { geo } = model(bitten(a.loot.n)),
+        k = 1 - Math.exp(-(a.frozen > 0 ? 0 : 20) * dt);
+      if (this.bun.geometry !== geo) this.bun.geometry = geo;
+      if (b) {
+        const l = p.lean.x;
+        // (Whatever it does with its body, it keeps it on its head.)
+        this.bun.position.lerp(v1.set(b[0] - Math.sin(l) * b[1], b[1] * Math.cos(l), b[2]), this.shown ? k : 1);
+        this.bun.rotation.set(damp(this.bun.rotation.x, b[3], 16, dt), 0, b[4] + l);
+        this.bun.scale.setScalar((0.95 * b[5]) / a.size);
+        this.shown = true;
+      }
+    } else if (this.bun && STANDS[a.kind] !== undefined) {
       // In both hands, held to the chest: over their heads there is no room for it.
       this.bun.position.set(0, (a.kind === 'aria' ? 0.36 : 0.1) + 0.02 * Math.sin(this.t * 13), 0.52);
       this.bun.rotation.set(0.42, 0, 0.1 * Math.sin(this.t * 9));

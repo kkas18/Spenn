@@ -99,11 +99,17 @@ export type Made =
   | 'gasps'
   | 'boos'
   | 'giggles'
-  | 'roar';
+  | 'roar'
+  | 'chomp'
+  | 'nom'
+  | 'belch';
 /** Those there are several takes of. */
-const MANY: Partial<Record<Made, number>> = { toot: 4, whistle: 2, tip: 2, paper: 3 };
+const MANY: Partial<Record<Made, number>> = {
+  ...{ toot: 4, whistle: 2, tip: 2, paper: 3 },
+  ...{ chomp: 3, nom: 3, belch: 4 },
+};
 /** Said at once, whoever else is talking: these are nothing if they come late. */
-const NOW: ReadonlySet<Word | Antic> = new Set(['fall', 'ouch', 'sneeze', 'hic', 'ham'] as const);
+const NOW: ReadonlySet<Word | Antic> = new Set(['fall', 'ouch', 'sneeze', 'hic', 'ham', 'taunt'] as const);
 /** How much one time may differ in pitch from another. No rope creaks twice on the same note, and no two are as heavy. */
 const LOOSE: Partial<Record<Clip, number>> = { creak: 0.17, whoosh: 0.12, thud: 0.09, splat: 0.09, squish: 0.08 };
 /** How many takes there are of the part of a landing that a phone can play. */
@@ -376,8 +382,9 @@ export class Sound {
     const n = MANY[k];
     this.start(n ? `${k}_${this.take(k, n)}` : k, o.gain ?? 0.8, o.rate ?? 1, (o.x ?? 0) * 0.22, 0.6, o.delay);
   }
-  /** Someone on the stage (`who`, if it is anything long) says something. Not everybody at once. */
-  say(c: Creature, w: Word | Antic, x = 0, gain = 0.8, small = false, who = 0): void {
+  /** Someone on the stage (`who`, if it is anything long) says something, `up` so much higher than it uses to. Not
+   *  everybody at once. */
+  say(c: Creature, w: Word | Antic, x = 0, gain = 0.8, small = false, who = 0, up = 1): void {
     const now = performance.now(),
       n = SAYS.get(`${c}:${w}`);
     if (!n || (!NOW.has(w) && now - this.talk < 160)) return;
@@ -387,7 +394,7 @@ export class Sound {
     this.start(
       `${c}:${w}_${this.take(`${c}:${w}`, n)}`,
       gain,
-      (0.94 + Math.random() * 0.12) * (small ? 1.35 : 1),
+      (w === 'taunt' ? 1 : 0.94 + Math.random() * 0.12) * (small ? 1.35 : 1) * up,
       x * 0.24,
       0.9,
       0,

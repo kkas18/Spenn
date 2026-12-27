@@ -54,6 +54,8 @@ export const PROPS = [
   'melon',
   'chili',
   'bolle',
+  'bolle1',
+  'bolle2',
   'panne',
   'paraply',
   'sekk',

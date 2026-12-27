@@ -99,6 +99,7 @@ import {
   WING,
 } from './place';
 import { mild, packed, type PackId } from './start';
+import { boast, ENTERS, prance, type Rogue, rogue } from './thief';
 import { ACTS, billOf, bossAt, type Gig, seedOf, setAt, showOf, twistAt } from './tour';
 import { revue, room, SALVO, SHOW, SINGED, SPARK, Turn } from './revue';
 import type {
@@ -376,6 +377,7 @@ export interface Snapshot {
   /** Since v9.2: was the act to come asked for harder, and is there a sign to choose before it? */ dared?: boolean;
   pick?: boolean;
   /** Since v12: the act it began with, if that was not the first. */ from?: number;
+  /** Who got away with a bun in the act before, and will be back with it. */ rogue?: Rogue;
 }
 
 /** What is counted in a run for the sake of missions and medals. It never changes how the run goes. */
@@ -398,6 +400,7 @@ export interface Tally {
   /** Golden tomatoes. */ gold: number;
   /** Tricks that were seen through. */ wise: number;
   /** Sent through a trapdoor (only on tour). */ trap: number;
+  /** Buns won back from whoever had got away with them. */ nabbed: number;
 }
 export const noTally = (): Tally => ({
   far: 0,
@@ -418,6 +421,7 @@ export const noTally = (): Tally => ({
   gold: 0,
   wise: 0,
   trap: 0,
+  nabbed: 0,
 });
 
 export class World {
@@ -490,6 +494,8 @@ export class World {
   private gongRest = 0;
   /** Is there singing? Then nobody dawdles. */ private song = false;
   private quiet = 0;
+  /** Who got away with a bun last, and how long it can keep that to itself in this act. */ rogue: Rogue | null = null;
+  private boastIn = 0;
   private cueT = 0;
   private pinataAt = 0;
   /** In front of the closed curtain nothing happens by itself; food can still
@@ -599,6 +605,7 @@ export class World {
     if (this.next === 'tomat') this.next = this.owed();
     if (this.after === 'tomat') this.after = this.owed();
     this.had = this.plate;
+    this.boastIn = lerp(...ENTERS, new Dice(this.seed * 131 + n * 7).f());
     for (const s of [1, -1]) this.things.push(this.thing('sekk', 2.28 * s, 6.12, -0.35, 0.44));
     this.things.push(this.thing('gong', 2.03, 1.21, -0.75, 0.54));
     if (twist.includes('hatch')) this.things.push(this.thing('spak', LEVER.x, LEVER.y, LEVER.z, LEVER.r));
@@ -656,6 +663,7 @@ export class World {
       ...(this.brisk ? { brisk: true } : {}),
       ...(this.gold ? { gold: this.gold } : {}),
       ...(this.from > 1 ? { from: this.from } : {}),
+      ...(this.rogue ? { rogue: { ...this.rogue } } : {}),
     };
   }
   static load(s: Snapshot): World {
@@ -678,6 +686,7 @@ export class World {
     w.brisk = s.brisk === true;
     w.gold = clamp(Number(s.gold) || 0, 0, 4);
     w.from = s.from ?? 1;
+    w.rogue = s.rogue ?? null;
     return w;
   }
   /** Is every bun that was there when the act began there still? */
@@ -853,7 +862,7 @@ export class World {
       a.phase !== 'down' &&
       a.phase !== 'exit' &&
       a.y < 9.9 &&
-      !((a.phase === 'stroll' || a.phase === 'creep' || a.sly) && Math.abs(a.x) > SIDE + 0.2) &&
+      !((a.phase === 'stroll' || a.phase === 'creep' || a.phase === 'prance' || a.sly) && Math.abs(a.x) > SIDE + 0.2) &&
       !(a.ruse && (a.ruse.now === 'climb' || (dummy(a) && a.phase !== 'hang'))) &&
       !(a.phase === 'peek' && a.y < 0.3) &&
       !(a.phase === 'over' && a.t < a.b)
@@ -982,7 +991,7 @@ export class World {
       off = 1;
     } else
       for (const o of this.actors) {
-        if (o === a || o.ko || o.boss || o.doll || o.phase === 'peek' || !this.solid(o)) continue;
+        if (o === a || o.ko || o.boss || o.doll || o.loot || o.phase === 'peek' || !this.solid(o)) continue;
         for (let t = 0.1; t < 1.1; t += 0.04) {
           const y = a.y + f.vy * t - (g * t * t) / 2;
           if (y < 0.4 || y > 9.6) break;
@@ -1354,6 +1363,7 @@ export class World {
       case 'land':
       case 'creep':
       case 'stroll':
+      case 'prance':
         return a.y - a.foot < 0.15;
       case 'hop':
         return a.y - a.foot < 0.08 && a.vy <= 0;
@@ -1431,8 +1441,11 @@ export class World {
   private direct(h: number): void {
     const act = this.act,
       on = this.actors.filter(
-        (a) => a.phase !== 'down' && a.phase !== 'exit' && !a.ko && !a.small && !a.doll && !decoy(a),
+        (a) => a.phase !== 'down' && a.phase !== 'exit' && !a.ko && !a.small && !a.doll && !decoy(a) && !a.loot,
       ).length;
+    // Whoever got away with a bun cannot wait to show it off. (Not when a boss is on: he does not share his stage.)
+    const r = this.rogue;
+    if (r && r.act < act.n && !act.boss && this.show <= 0 && (this.boastIn -= h) <= 0) this.gloat(r);
     if (this.actTime > this.pinataAt && this.show <= 0) {
       this.pinataAt = Infinity;
       const t = this.thing('pinata', this.dice.sign() * 1.35, 10.6, 0.1, 0.44);
@@ -1453,6 +1466,15 @@ export class World {
     else if (c.door) this.door(c);
     else this.enter(c.kind, c.x, c.n, c.row);
     if (act.cues.length) this.cueT = act.cues[0]!.gap;
+  }
+  /** There it is again, with the bun on its head. */
+  private gloat(r: Rogue): void {
+    this.rogue = null;
+    const a = this.make(r.kind, 0, 0, r.small);
+    boast(a, r);
+    this.actors.push(a);
+    this.ev({ t: 'enter', id: a.id, first: false });
+    this.ev({ t: 'loot', id: a.id, now: 'in', n: 0 });
   }
   /** In by the door, one after the other. */
   private door(c: Cue): void {
@@ -2196,6 +2218,8 @@ export class World {
         this.think(a, h);
         if (strolls(a)) stroll(this, a, h, this.still(a));
         return;
+      case 'prance':
+        return prance(this, a, h, this.still(a));
       case 'shoulders':
         a.aimed = this.aimId === a.id ? a.aimed + h : 0;
         return shoulders(this, a, h);
@@ -2361,13 +2385,24 @@ export class World {
     a.bun = false;
     this.plate++;
     this.tally.saved++;
-    const b = this.earn(50 * this.mult);
-    this.please(0.08);
+    // (One that was as good as eaten is worth more. And it does not make up for one that is lost in this act.)
+    const back = !!a.loot,
+      b = this.earn((back ? 100 : 50) * this.mult);
+    if (back) {
+      this.tally.nabbed++;
+      this.stolen = Math.max(0, this.stolen - 1);
+      this.had++;
+    }
+    this.please(back ? 0.12 : 0.08);
     this.ev({ t: 'saved', id: a.id, x: a.x, y: a.y + a.ry, z: a.z });
-    this.ev({ t: 'score', x: a.x, y: a.y + 1.2, z: a.z, n: b, label: 'saved' });
+    this.ev({ t: 'score', x: a.x, y: a.y + 1.2, z: a.z, n: b, label: back ? 'nabbed' : 'saved' });
   }
-  private away(a: Actor): void {
-    if (a.bun) this.eaten(a);
+  /** Out of the picture, with whatever it has got hold of. That is not the last we see of it. */
+  away(a: Actor): void {
+    if (a.bun) {
+      this.eaten(a);
+      if (!a.boss && !a.doll) this.rogue = rogue(a, this.act.n);
+    }
     this.leave(a);
   }
   /** Taken off when this step is over; until then nothing more can happen to it. */
@@ -3380,6 +3415,8 @@ export class World {
   }
   private split(a: Actor, dir: number): void {
     if (a.id < 0) return;
+    // (Neither half of it can hold on to a bun.)
+    if (a.bun) this.free(a);
     this.ev({ t: 'split', id: a.id });
     for (const s of [1, -1]) {
       const b = this.make('gele', a.x + s * 0.3, 0, true);

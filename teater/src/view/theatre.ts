@@ -173,6 +173,7 @@ export class Theatre {
       time: 0,
       plate: V(PLATE.x, PLATE.y, PLATE.z),
       calm: false,
+      mode: 'vanlig',
     };
     this.jokes = new Jokes({
       bits: this.bits,
@@ -181,8 +182,11 @@ export class Theatre {
       cry: (p, text, hue) => this.word(p, text, hue),
       beside: (a, dx, text, hue) => this.beside(a, dx, text, hue),
       talk: (a, k) => this.talk(a, k),
+      unsay: (a) => this.pop.unsay(a.id),
       please: (k) => this.stage.please(k),
       lips: (a, s) => this.actors.get(a.id)?.speak(s),
+      mouth: (a, out) => this.actors.get(a.id)?.mouth(out) ?? out.set(a.x, a.y, a.z),
+      crunch: (a) => this.actors.get(a.id)?.crunch(),
     });
     this.house = {
       ...{ scene: this.scene, curtain: this.stage.curtain, lights: this.stage.lights, bits: this.bits, snd },
@@ -268,6 +272,10 @@ export class Theatre {
     this.snd.sing(0);
   }
 
+  /** Another evening: whole buns on the plate. */
+  fresh(): void {
+    this.plate.renew();
+  }
   hold(s: number): void {
     this.stop = Math.max(this.stop, s);
   }
@@ -314,7 +322,7 @@ export class Theatre {
   private talk(a: Actor, k: Parameters<typeof shout>[0]): void {
     const vw = this.actors.get(a.id);
     if (!vw) return;
-    const [x, y] = this.onScreen(v.set(a.x, vw.at.y + a.ry * 0.9, a.z));
+    const [x, y] = this.onScreen(v.set(a.x, vw.at.y + a.ry * 0.9 + vw.crown, a.z));
     if (y < 30) return;
     const left = x > this.W / 2;
     this.pop.bubble(x + (left ? -1 : 1) * a.rx * this.H * 0.05, y - 8, shout(k), left ? -1 : 1, a.id);
@@ -334,7 +342,7 @@ export class Theatre {
           else snd.say(a.kind, 'wow', a.x, 0.6, a.small);
           return;
         }
-        if (a.under) return; // (whoever carries it speaks for them all)
+        if (a.under || a.loot) return; // (whoever carries it speaks for them all; and a thief has a song of its own)
         if (a.sly) {
           // (The door says what it does not want said.)
           snd.play('creak', { x: a.x, gain: 0.32, rate: 1.45, gap: 700 });
@@ -815,11 +823,24 @@ export class Theatre {
         break;
       }
       case 'saved': {
-        const p = V(e.x, e.y + 0.3, e.z);
-        this.plate.returnFrom(p.x, p.y, p.z, () => {
-          snd.make('pop', { gain: 0.7 });
-          snd.make('ding', { gain: 0.5 });
-        });
+        const p = V(e.x, e.y + 0.3, e.z),
+          caught = at(e.id)?.loot;
+        this.plate.returnFrom(
+          p.x,
+          p.y,
+          p.z,
+          () => {
+            snd.make('pop', { gain: 0.7 });
+            snd.make('ding', { gain: 0.5 });
+          },
+          caught?.n,
+        );
+        if (caught) {
+          // Red-handed, and everybody saw it.
+          snd.make('roar', { gain: 0.7, delay: 0.12, gap: 900 });
+          snd.make('rimshot', { gain: 0.5, delay: 0.5 });
+          stage.please(0.5);
+        }
         snd.make('cheer', { gain: 0.45, gap: 900 });
         stage.please(0.5);
         this.drag(0.22, 0.45);
@@ -1279,6 +1300,11 @@ export class Theatre {
         else if (e.gag === 'yum') snd.make('munch', { gain: 0.9 });
         break;
       }
+      case 'loot': {
+        const a = at(e.id);
+        if (a?.loot) this.jokes.loot(e, a, wd.mode);
+        break;
+      }
       case 'ruse': {
         const a = at(e.id);
         if (a) this.jokes.ruse(e, a, stage.set?.name ?? 'natt');
@@ -1514,6 +1540,7 @@ export class Theatre {
     const party = (stage.party = damp(stage.party, wd.show > 0 ? 1 : 0, 6, dt));
     stage.applause = wd.show > 0 ? clamp(wd.show / SHOW) : wd.applause;
     s.party = party;
+    s.mode = wd.mode;
     s.prey = this.sight.to;
     this.under.clear();
     for (const a of wd.actors) if (a.under) this.under.add(a.under);
@@ -1771,6 +1798,8 @@ export class Theatre {
         (a.phase === 'run' || a.phase === 'grab' || a.phase === 'dive' || a.phase === 'hop' || a.phase === 'eat')
       )
         near = Math.max(near, 1 - clamp(Math.hypot(a.x - wd.buns.x, a.z - PLATE.z) / 3.5) + 0.3);
+      // (They know what has become of the one it has on its head.)
+      else if (a.phase === 'prance' && !a.ko) near = Math.max(near, 0.95 - clamp(Math.abs(a.x - wd.buns.x) / 2.2));
       else if (a.phase === 'swoop' && !a.plot?.over) near = 1;
       else if (a.phase === 'creep' || (a.phase === 'swoon' && a.y < 1.2))
         near = Math.max(near, 0.9 - clamp(Math.hypot(a.x - wd.buns.x, a.z - PLATE.z) / 2.6));

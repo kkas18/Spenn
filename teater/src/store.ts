@@ -17,6 +17,7 @@ import {
   type Wise,
 } from './sim/goals';
 import { STARTS } from './sim/start';
+import { thieves } from './sim/thief';
 import { bestOf, conquered, GIGS, placeOpen, PLACES, type Throws } from './sim/tour';
 import { Mode, MODES, RUSE_KINDS, type RuseKind } from './sim/types';
 import { noTally, Snapshot, Tally } from './sim/world';
@@ -188,10 +189,24 @@ function run(x: unknown): Snapshot | null {
   const tally = noTally(),
     t = obj(r.tally);
   for (const k of Object.keys(tally) as (keyof Tally)[]) tally[k] = int(t[k]);
-  const { from, ...rest } = r;
+  const { from, rogue, ...rest } = r,
+    w = obj(rogue),
+    who = one(w.kind, thieves, null as never);
   return {
     ...rest,
     ...(STARTS.some((k) => k === from && k <= r.act) ? { from: from! } : {}),
+    // Whoever has got a bun of ours: if there is no telling who that was, it is gone for good.
+    ...(who
+      ? {
+          rogue: {
+            kind: who,
+            suit: int(w.suit, 99),
+            small: bool(w.small, false),
+            side: w.side === -1 ? -1 : 1,
+            act: int(w.act, r.act),
+          },
+        }
+      : {}),
     hits: n(r.hits, 0, 1e9, 0),
     shots: n(r.shots, 0, 1e9, 0),
     kos: n(r.kos, 0, 1e9, 0),

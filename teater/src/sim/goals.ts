@@ -5,7 +5,7 @@ import { RUSE_KINDS, type RuseKind } from './types';
 import type { World } from './world';
 
 /** What there is to go for besides the record: three missions at a time, each
- *  for one run, and nineteen medals that are kept for good. Nothing here draws
+ *  for one run, and twenty medals that are kept for good. Nothing here draws
  *  from the run's own dice or changes how it goes. */
 
 // ------------------------------------------------------------ the missions
@@ -194,6 +194,7 @@ export const FEATS = [
   'six',
   'road',
   'gilt',
+  'nabbed',
 ] as const;
 export type FeatId = (typeof FEATS)[number];
 /** How many of each have been sent off, all in all. */
@@ -223,6 +224,7 @@ export const FEAT = {
   stars: 3,
   shots: 40,
   late: 15,
+  nabbed: 3,
   days: 7,
   cast: ENSEMBLE.length,
   wise: RUSE_KINDS.length,
@@ -251,6 +253,7 @@ const IF: Record<Exclude<FeatId, 'nose'>, (w: World, l: Life, end: boolean) => b
   six: (_w, l) => sixes(l) > 0,
   road: (_w, l) => seen(l) >= PLACES.length,
   gilt: (_w, l) => sixes(l) >= GIGS,
+  nabbed: (w) => w.tally.nabbed >= FEAT.nabbed,
 };
 /** Those that are earned now and not had before. `end`: the act is over. */
 export function earned(have: Partial<Record<FeatId, number>>, w: World, l: Life, end: boolean): FeatId[] {

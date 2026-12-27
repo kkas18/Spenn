@@ -37,7 +37,8 @@ export type Phase =
   | 'stroll' // over the floor from the wings, with a stop here and there (floor.ts)
   | 'shoulders' // on top of somebody who does
   | 'creep' // over the floor too, but behind a painted bush, and only when nobody looks (tricks.ts)
-  | 'swoon'; // dead, for as long as anybody looks (tricks.ts)
+  | 'swoon' // dead, for as long as anybody looks (tricks.ts)
+  | 'prance'; // back with the bun it got away with, to make fun of us (thief.ts)
 
 export type Gag =
   | 'wave'
@@ -184,6 +185,22 @@ export interface Stroll {
   /** How far out of his box Eskil is (0 .. 1). */ out: number;
 }
 
+/** Somebody who is back with its loot: running in, singing, chewing, on the way to the next place, full and proud, or on its
+ *  way off; for how long, and how long that is to take; which stop it is, how many bites it has had, where it is going; and
+ *  when it hops: from where, to where, how much of that is left, and how often it has done so here. */
+export interface Loot {
+  now: 'in' | 'sing' | 'bite' | 'skip' | 'burp' | 'off';
+  t: number;
+  T: number;
+  at: number;
+  n: number;
+  x: number;
+  from: number;
+  to: number;
+  leap: number;
+  hops: number;
+}
+
 export interface Actor {
   id: number;
   kind: Creature;
@@ -251,6 +268,7 @@ export interface Actor {
   under?: number;
   /** Bosses only. */ plot?: Plot;
   /** Those with something up their sleeve. */ ruse?: Ruse;
+  /** Those who are back with a bun. */ loot?: Loot;
   /** Dolls only: of wood, so only their threads can be hit to any purpose. */ doll?: Doll;
 }
 
@@ -350,7 +368,8 @@ export type Label =
   | 'bluff'
   | 'spared'
   | 'shame'
-  | 'trap';
+  | 'trap'
+  | 'nabbed';
 
 export type Ev =
   | { t: 'act'; n: number }
@@ -434,6 +453,7 @@ export type Ev =
   | { t: 'laugh'; id: number }
   | { t: 'gag'; id: number; gag: Gag }
   | { t: 'ruse'; id: number; kind: RuseKind; now: Ruse['now'] | 'grab' | 'shame' } // the next part of a trick (and: it got there with it; that was not nice)
+  | { t: 'loot'; id: number; now: Loot['now'] | 'hop' | 'crunch'; n: number } // the next part of a thief's return; a hop, a bite (n: so many it has had)
   | { t: 'gold' } // so many hits in a row: a golden tomato is on its way
   | { t: 'show'; on: true }
   | { t: 'show'; on: false; n: number; score: number } // so many were sent off, for so many points

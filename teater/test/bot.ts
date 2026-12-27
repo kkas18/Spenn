@@ -125,7 +125,8 @@ export class Bot {
       const s =
         // (Whoever wants to see them go down the hatch lets them come.)
         (this.wish === 'trap' && !a.bun && a.y - a.foot < 0.2 && w.hatch.rest < 1 ? -45 : 0) +
-        (a.bun ? 30 : 0) +
+        // (One that is back with a bun is in no hurry; those who are on their way to the others are.)
+        (a.loot ? 12 : a.bun ? 30 : 0) +
         (a.phase === 'run' || a.phase === 'grab' || a.phase === 'hop' ? 20 : 0) +
         (a.phase === 'dive' ? 24 : 0) -
         // (Over the floor: how far they have come. In a tower it is the lowest one that counts.)
@@ -302,6 +303,7 @@ export class Bot {
 
 export interface Played {
   act: number;
+  /** `lost`: so many buns of this act's own; one that is won back from the act before does not hide that. */
   acts: { n: number; secs: number; lost: number; score: number }[];
   w: World;
   events: Record<string, number>;
@@ -324,7 +326,7 @@ export function play(
     d = new Dice(seed + 77);
   bot.wish = wish;
   for (let n = 1; n <= max; n++) {
-    const plate = w.plate,
+    const plate = w.plate - w.tally.nabbed,
       score = w.score;
     w.begin(n);
     let t = 0;
@@ -346,7 +348,7 @@ export function play(
       }
     }
     out.act = n;
-    out.acts.push({ n, secs: t, lost: plate - w.plate, score: w.score - score });
+    out.acts.push({ n, secs: t, lost: plate + w.tally.nabbed - w.plate, score: w.score - score });
     // Between two acts the same happens as in the game (main.ts, offer and open): what is lost there has to be lost here.
     if (w.state === 'over' || w.last) break;
     const o = w.offer();

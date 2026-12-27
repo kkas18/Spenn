@@ -55,6 +55,12 @@ function shape(a: Actor, k: number): void {
   a.foot = lerp(SHUT[0], OUT[0], k) * a.size;
   a.ry = lerp(SHUT[1], OUT[1], k) * a.size;
 }
+/** Already out of the box, or half way over the floor: on its feet like anybody else who has a bun to run with. */
+export function unpack(a: Actor): void {
+  if (a.kind !== 'eskil' && a.kind !== 'aria') return;
+  a.stroll = { now: 'walk', t: 0, T: 0, leg: STOPS.length, x: 0, z: 0, on: 0, out: 0 };
+  shape(a, 1);
+}
 /** Nothing gets at him in there but what is heavy. */
 export const shut = (a: Actor): boolean => a.kind === 'eskil' && !a.ko && a.frozen <= 0 && a.stroll!.out < 0.5;
 /** Is this one singing just now? */

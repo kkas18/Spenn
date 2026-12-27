@@ -14,6 +14,7 @@ import {
   voice,
   crowd,
 } from './synth';
+import { EIGHTH, SONG, TUNE } from './tune';
 
 /** The silly half of what is heard: sneezes, hiccups, giggles and talk that means nothing, and the odd things a small
  *  theatre keeps in a drawer for when somebody falls on his behind. Pure arithmetic, as in synth.ts. */
@@ -33,7 +34,8 @@ export type Antic =
   | 'rasp'
   | 'hum'
   | 'uhoh'
-  | 'relief';
+  | 'relief'
+  | 'taunt';
 type P = [number, number];
 type V = [number, Vowel];
 const VOWELS = ['a', 'æ', 'e', 'i', 'o', 'u', 'ø'] as const;
@@ -437,6 +439,26 @@ export function antic(w: Antic, p: number, growl: number, take = 0): Float32Arra
         ],
         { ...q, growl: growl * 0.5, vib: [8, 0.02] },
       );
+    case 'taunt':
+      // Nyah nyah nyah, nyah nyah nyah: through the nose, and very nearly in tune.
+      return talk(
+        SONG + 0.03,
+        b * j,
+        TUNE.map(([at, long, up], i): Bit => {
+          const k = 1.7 * 2 ** ((up + (rnd() - 0.5) * 0.36) / 12),
+            last = i === TUNE.length - 1;
+          return [
+            at * EIGHTH,
+            long * EIGHTH * (long > 1 ? 0.94 : 0.86),
+            k * 0.97,
+            k * (last ? 0.94 : 1),
+            long > 1 ? 1 : 0.88,
+            'æ',
+            'm',
+          ];
+        }),
+        { ...q, growl: growl * 0.3, vib: [6.4, 0.016], drive: 2 },
+      );
     case 'relief':
       // Puh!
       return voice({
@@ -472,6 +494,242 @@ export function antic(w: Antic, p: number, growl: number, take = 0): Float32Arra
 }
 
 // ------------------------------------------------------------------ out of the drawer
+
+/** Teeth through a crust: they meet, and it crackles. */
+export function chomp(take = 0): Float32Array {
+  reseed(7001 + take * 59);
+  const dur = 0.34,
+    n = Math.floor(dur * RATE),
+    o = new Float32Array(n),
+    snap = noise(0.05, (t) => Math.exp(-t / 0.007));
+  band(snap, () => 1500 + 260 * take, 0.5);
+  // The crumbs that spring: each its own little click.
+  const bits = 15 + 4 * take;
+  for (let k = 0; k < bits; k++) {
+    const at = Math.floor((0.012 + 0.2 * rnd() ** 1.6) * RATE),
+      f = 1700 + rnd() * 3300,
+      g = (0.3 + 0.7 * rnd()) * (1 - at / n),
+      len = Math.floor(RATE * (0.004 + 0.007 * rnd()));
+    for (let i = 0; i < len * 4 && at + i < n; i++)
+      o[at + i]! += Math.sin((2 * Math.PI * f * i) / RATE) * Math.exp(-i / len) * g * 0.75;
+  }
+  // And the soft of it, giving way.
+  const dough = noise(0.26, (t) => Math.sin(Math.PI * Math.min(1, t / 0.24)) ** 2);
+  band(dough, (t) => 620 - 1300 * t, 0.42);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE;
+    ph += (2 * Math.PI * (175 - 330 * Math.min(t, 0.2))) / RATE;
+    o[i] = o[i]! + Math.sin(ph) * Math.exp(-t / 0.045) * Math.min(1, t * 700) * 0.85;
+  }
+  return loud(
+    level(
+      mix(dur, [
+        [level(snap, 1), 0, 0.9],
+        [o, 0, 0.8],
+        [level(dough, 1), 0.03, 0.34],
+      ]),
+      1,
+    ),
+    0.2,
+  );
+}
+/** The mouth full, and shut, and very pleased. */
+export function nom(take = 0): Float32Array {
+  reseed(7103 + take * 83);
+  const steps = [
+      [1.18, 1.36, 1.24, 1.02],
+      [1.0, 1.26, 1.5, 1.12],
+      [1.42, 1.18, 1.3, 0.94],
+    ][take % 3]!,
+    b = 176,
+    beat = 0.17,
+    dur = steps.length * beat + 0.08,
+    parts: [Float32Array, number, number][] = [];
+  steps.forEach((k, i) => {
+    const wet = noise(0.07, (t) => Math.exp(-t / 0.016) * Math.min(1, t * 400));
+    band(wet, (t) => 1150 + 5200 * t + 240 * i, 0.3);
+    parts.push([
+      voice({
+        dur: beat,
+        f0: [
+          [0, b * k * 0.9],
+          [0.06, b * k],
+          [beat, b * k * 0.88],
+        ],
+        amp: [
+          [0, 0],
+          [0.025, 0.8],
+          [0.07, 1],
+          [0.13, 0.5],
+          [beat - 0.005, 0],
+        ],
+        breath: [[0, 0.1]],
+        says: [
+          [0, 'm'],
+          [0.05, 'm'],
+          [0.085, i % 2 ? 'o' : 'ø'],
+          [0.13, 'm'],
+        ],
+        growl: 0.35,
+        head: 0.95,
+      }),
+      i * beat,
+      1,
+    ]);
+    parts.push([level(wet, 1), i * beat + 0.07, 0.3]);
+  });
+  return loud(level(mix(dur, parts), 1), 0.2);
+}
+/** After a whole bun: a long one, one that had to be fetched, one that asks a question, and one with a tune in it. */
+export function belch(take = 0): Float32Array {
+  reseed(7207 + take * 47);
+  const low = 96,
+    roll = (
+      dur: number,
+      f: readonly P[],
+      says: readonly V[],
+      amp: readonly P[] = [
+        [0, 0],
+        [0.03, 1],
+        [dur * 0.55, 0.9],
+        [dur * 0.85, 0.75],
+        [dur - 0.01, 0],
+      ],
+      /** With this much of a tone in it (0 .. 1). */ clear = 0,
+    ): Float32Array =>
+      voice({
+        dur,
+        f0: f.map(([t, k]): P => [t, k * low]),
+        amp: [...amp],
+        breath: [
+          [0, 0.2 - 0.12 * clear],
+          [dur, 0.45 - 0.3 * clear],
+        ],
+        says: [...says],
+        growl: 1 - 0.55 * clear,
+        head: 0.8,
+        vib: [27, 0.15 - 0.105 * clear],
+        drive: 3.4,
+      });
+  switch (take % 4) {
+    case 0:
+      return loud(
+        roll(
+          1.15,
+          [
+            [0, 0.8],
+            [0.12, 1.25],
+            [0.5, 0.95],
+            [0.8, 1.15],
+            [1.14, 0.6],
+          ],
+          [
+            [0, 'u'],
+            [0.12, 'o'],
+            [0.45, 'æ'],
+            [0.8, 'ø'],
+            [1.1, 'u'],
+          ],
+        ),
+        0.24,
+      );
+    case 1:
+      // (Something small first, and a breath.)
+      return loud(
+        mix(1.02, [
+          [
+            roll(
+              0.13,
+              [
+                [0, 1.3],
+                [0.12, 1.8],
+              ],
+              [
+                [0, 'ø'],
+                [0.12, 'u'],
+              ],
+            ),
+            0,
+            0.55,
+          ],
+          [
+            roll(
+              0.74,
+              [
+                [0, 0.9],
+                [0.1, 1.5],
+                [0.4, 1.05],
+                [0.73, 0.55],
+              ],
+              [
+                [0, 'o'],
+                [0.1, 'a'],
+                [0.5, 'o'],
+                [0.72, 'u'],
+              ],
+            ),
+            0.27,
+            1,
+          ],
+        ]),
+        0.24,
+      );
+    case 2:
+      return loud(
+        roll(
+          0.78,
+          [
+            [0, 0.8],
+            [0.2, 1.0],
+            [0.5, 1.35],
+            [0.77, 2.5],
+          ],
+          [
+            [0, 'o'],
+            [0.3, 'ø'],
+            [0.55, 'e'],
+            [0.75, 'i'],
+          ],
+        ),
+        0.24,
+      );
+    default: {
+      // The end of what it has been singing.
+      const beat = 0.19,
+        notes = TUNE.slice(2);
+      return loud(
+        mix(
+          6 * beat + 0.08,
+          notes.map(([at, long, up]): [Float32Array, number, number] => {
+            const d = long * beat * 0.94,
+              k = 1.55 * 2 ** (up / 12);
+            return [
+              roll(
+                d,
+                [
+                  [0, k * 0.92],
+                  [0.04, k],
+                  [d, k * (long > 1 ? 0.9 : 1)],
+                ],
+                [
+                  [0, 'o'],
+                  [d * 0.4, 'ø'],
+                  [d, 'o'],
+                ],
+                undefined,
+                1,
+              ),
+              (at - 2) * beat,
+              1,
+            ];
+          }),
+        ),
+        0.24,
+      );
+    }
+  }
+}
 
 /** Beans. */
 export function toot(take = 0): Float32Array {

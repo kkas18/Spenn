@@ -18,6 +18,7 @@ export interface Evening {
   /** Who made off with the last bun. */ thief: Member | 'dukke' | null;
   /** What this run has been taken in by: the tricks that have cost a bun, cardboard that was shot at, a white flag that was not spared. */
   fooled: readonly RuseKind[];
+  /** So many buns have been eaten in front of everybody (sim/thief.ts). */ feasts?: number;
 }
 export interface Review {
   /** 1 .. 6. */ dice: number;
@@ -246,6 +247,36 @@ const ANGLES = {
       [
         ['Bollene kom hjem igjen', 'The buns came home'],
         ['Familien er samlet, og litt klissete.', 'The family is together again, and a little sticky.'],
+      ],
+    ],
+  },
+  nabbed: {
+    is: (e) => (e.tally.nabbed >= 3 ? 8 : e.tally.nabbed ? 5 : 0),
+    says: [
+      [
+        ['Tyven kunne ikke holde munn', 'Thief could not keep quiet'],
+        ['Den måtte synge om det. Høyt. Det var dumt.', 'It had to sing about it. Out loud. Silly thief.'],
+      ],
+      [
+        ['Stjålet bolle funnet i live', 'Stolen bun found alive'],
+        ['Den ber om å få slippe mer sang.', 'It asks to be spared any more singing.'],
+      ],
+      [
+        ['Tatt med fingrene i bolleboksen', 'Caught with a hand in the bun'],
+        ['«Hvilken bolle?» spurte tyven og tygget.', '“What bun?” asked the thief, chewing.'],
+      ],
+    ],
+  },
+  feast: {
+    is: (e) => (e.feasts ? 5 : 0),
+    says: [
+      [
+        ['Tyven kom tilbake og spiste opp', 'Thief returns to finish the job'],
+        ['Rapet kunne høres i garderoben.', 'The burp could be heard in the cloakroom.'],
+      ],
+      [
+        ['Middag med underholdning', 'Dinner and a show'],
+        ['Tyven sto for begge deler.', 'The thief took care of both.'],
       ],
     ],
   },

@@ -185,6 +185,11 @@ export class Popups {
       w = this.near.find((q) => q.e === e);
     if (w) w.who = who;
   }
+  /** Somebody is not where he was when he said it. */
+  unsay(who: number): void {
+    for (const q of this.near) if (q.kind === 'bubble' && q.who === who) q.e.remove();
+    this.near = this.near.filter((q) => q.kind !== 'bubble' || q.who !== who);
+  }
   /** A word drawn like in a comic; left out where a hit already has a word of its own. */
   bam(x: number, y: number, text: string, hue = 8): void {
     this.cries.push(() => {

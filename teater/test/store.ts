@@ -50,8 +50,8 @@ it('the name and the line below it keep to the rules: no shouting, no prices, no
 
 it('what is said about the game is so', () => {
   const N = {
-    no: { 3: 'tre', 5: 'fem', 7: 'sju', 12: 'tolv', 16: 'seksten', 19: 'nitten' },
-    en: { 3: 'three', 5: 'five', 7: 'seven', 12: 'twelve', 16: 'sixteen', 19: 'nineteen' },
+    no: { 3: 'tre', 5: 'fem', 7: 'sju', 12: 'tolv', 16: 'seksten', 20: 'tjue' },
+    en: { 3: 'three', 5: 'five', 7: 'seven', 12: 'twelve', 16: 'sixteen', 20: 'twenty' },
   } as Record<string, Record<number, string>>;
   for (const [dir, l] of LANGS) {
     setLang(l);

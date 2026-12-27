@@ -4,6 +4,23 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v12.1 – Tyven kommer tilbake
+
+- **Det er ikke over når bollen er borte.** Slipper et monster unna med en bolle, kommer det tilbake i neste akt for å
+  erte deg. Det danser rundt på scenekanten med bollen på hodet, synger, tar en stor bit og hopper videre til neste
+  plass. Etter tredje bit er bollen spist opp, og så raper det.
+- **Treff det, så får du bollen tilbake,** med bitemerker i. Den ligger slik på fatet til forestillingen er over, og de
+  andre monstrene tar heller en hel.
+- **Det ser deg mens det synger,** og hopper unna. Med munnen full ser det ingenting. I «Lett» hopper det aldri, og i
+  «Vrien» gir det seg nesten ikke.
+- **Tolv monstre, tolv måter å vise seg på.** Flaksa kommer flygende med bollen i klørne, Eskil spretter opp av esken
+  med den i hendene, og alle tolv synger erteregla med sin egen stemme.
+- **22 nye lyder:** erteregla på tolv måter, biting, smasking og fire store raper. Den ene av rapene har melodi.
+- **På turné** regnes en bolle du har vunnet tilbake, som om den aldri var borte. Sekseren er altså ikke tapt.
+- **Ny medalje:** «Tatt på fersken». Avisa skriver også om tyven, enten han ble tatt eller spiste i fred.
+- **Rettet:** de høyeste monstrene fikk svarte øyne et øyeblikk når de sto helt framme ved fatet, og tipset «Pass på
+  bollene!» la seg oppå bollene.
+
 ## v12.0 – På turné
 
 - **Turneen.** Teateret pakker vogna og reiser til sju steder. Hvert sted har tre kvelder, fredag til søndag, og hver

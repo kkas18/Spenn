@@ -870,10 +870,10 @@ if (part === 'goals') {
   );
   const won = Object.keys((await S()).won).length;
   is(
-    (await words(g, '.feat')).length === 19 &&
+    (await words(g, '.feat')).length === 20 &&
       (await words(g, '.feat.won')).length === won &&
-      (await words(g, '.page .lead'))[0] === `${won} av 19`,
-    'nineteen medals, those that are won among them',
+      (await words(g, '.page .lead'))[0] === `${won} av 20`,
+    'twenty medals, those that are won among them',
     await words(g, '.feat.won b'),
   );
   // On the back of the medals is the ensemble: those one has met, and the shadows of the others.
@@ -918,7 +918,7 @@ if (part === 'goals') {
   w = await wall();
   is(w.on[0][0] === 'Lodden' && w.at === 'Lodden' && /naboen/i.test(w.on[0].join()), 'one can look at each of them', w);
   await click('.tabs button:nth-child(1)', 0.3);
-  is((await words(g, '.feat')).length === 19 && !(await words(g, '.who')).length, 'and turn the page back');
+  is((await words(g, '.feat')).length === 20 && !(await words(g, '.who')).length, 'and turn the page back');
   await g.run(() => window.spennBack());
   await g.pass(0.1);
   is(
@@ -1128,6 +1128,171 @@ if (part === 'dare') {
   await g.pass(1.2);
   is((await D()).sign.on, 'and so are two tomatoes');
   await calm(g);
+  await g.close();
+  await thief();
+}
+/** Whoever gets away with a bun is back in the next act to show it off: it sings and sees what comes, it bites and does
+ *  not; and the bun comes home as it is by then. */
+async function thief() {
+  const g = await lab({ q: 'low', save: { v: 1, set, seen: ['vanlig', 'lett', 'bun', 'wipe'], plays: 9 } }),
+    T = () =>
+      g.run(() => {
+        const G = window.game,
+          w = G.probe.wd,
+          a = w.actors.find((x) => x.loot),
+          box = (q) => {
+            const r = document.querySelector(q)?.getBoundingClientRect();
+            return r && [r.left, r.top, r.right, r.bottom].map(Math.round);
+          };
+        let on = null;
+        const m = a && G.th.actors.get(a.id)?.bun;
+        if (m) {
+          // Where its bun and its feet are on the glass.
+          const b = m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox),
+            y = [];
+          m.updateWorldMatrix(true, false);
+          for (let i = 0; i < 8; i++) {
+            const p = m.position.clone();
+            p.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z);
+            y.push(G.th.onScreen(p.applyMatrix4(m.matrixWorld))[1]);
+          }
+          const f = m.position.clone().set(a.x, a.y - a.foot, a.z);
+          on = { bun: [Math.min(...y), Math.max(...y)], feet: G.th.onScreen(f)[1], seen: m.visible };
+        }
+        return {
+          state: G.probe.state,
+          act: w.act.n,
+          plate: w.plate,
+          stolen: w.stolen,
+          nabbed: w.tally.nabbed,
+          rogue: w.rogue?.kind ?? null,
+          cast: [...G.snd.on],
+          loot: a ? { ...a.loot, has: a.bun, ko: a.ko } : null,
+          on,
+          feasts: G.feasts,
+          bites: [...G.th.plate.bites],
+          won: { ...G.saved.won },
+          hint: document.querySelector('.hint')?.textContent.replaceAll('\u00a0', ' ') ?? null,
+          hintAt: box('.hint'),
+          bubble: document.querySelector('.pop.bubble')?.textContent ?? null,
+          bubbleAt: box('.pop.bubble'),
+          air: [...document.querySelectorAll('.pop')].map((e) => e.textContent),
+        };
+      }),
+    till = async (ok, most = 9) => {
+      let s = await T();
+      for (let t = 0; t < most && !ok(s); t += 0.1) {
+        await g.pass(0.1);
+        s = await T();
+      }
+      return s;
+    },
+    // Nobody else is on, and nobody comes, but the act is not over either.
+    alone = () =>
+      g.run(() => {
+        const w = window.game.probe.wd;
+        w.act.twist = [];
+        w.act.cues = [{ kind: 'lodden', gap: 9999, x: 0, n: 1, row: 0, peek: false }];
+        w.cueT = 9999;
+        w.actors = [];
+      }),
+    /** A throw at it from where one stands. */
+    shoot = () =>
+      g.run(() => {
+        const w = window.game.probe.wd,
+          a = w.actors.find((x) => x.loot),
+          e = w.eye,
+          s = e.z / (e.z - a.z);
+        w.reload = 0;
+        w.next = 'tomat';
+        w.aim = { ...w.aim, on: true, x: e.x + (a.x - e.x) * s, y: e.y + (a.y - e.y) * s };
+        w.release();
+        w.aim.on = false;
+      }),
+    /** Somebody runs off with a bun; then the act is over, a sign is chosen, and the next one begins. */
+    robbed = async (kind) => {
+      await alone();
+      await g.run((kind) => {
+        const w = window.game.probe.wd,
+          o = w.make(kind, 1.2);
+        Object.assign(o, { phase: 'flee', bun: true, y: o.foot, side: 1, pan: false });
+        w.plate--;
+        w.actors.push(o);
+      }, kind);
+      const s = await till((s) => s.rogue === kind);
+      await g.run(() => {
+        const w = window.game.probe.wd;
+        w.act.cues = [];
+      });
+      await until(g, 'choose', 9);
+      await g.pass(2.4);
+      const q = await g.run(() => window.game.probe.signs[1]);
+      await pull(g, q.x, q.y, q.x + 10, q.y + 10);
+      await until(g, 'act', 9, (t) => g.pass(t / 2));
+      return s;
+    };
+  await g.run(() => window.game.jump(1, {}, 'vanlig', 11));
+  let s = await robbed('dusk');
+  is(s.rogue === 'dusk' && s.stolen === 1, 'who has got away with a bun is remembered', s);
+  s = await T();
+  is(s.act === 2 && s.cast.includes('dusk'), 'its voice is there before the act begins', s);
+  await alone();
+  s = await till((s) => s.loot?.now === 'sing' && s.loot.t > 0.5);
+  is(s.loot?.has && s.on.seen && s.rogue === null, 'and in the next act it is back, with the bun', s);
+  is(s.hint === 'Der er bollen din! Treff tyven.', 'the first time one is told what to do', s.hint);
+  is(s.hintAt[1] >= s.on.feet, 'below the stage, so that one sees who it is about', s);
+  is(s.bubble && s.bubbleAt[3] <= s.on.bun[0] + 6, 'and what it says does not hide what it has on its head', s);
+  await shoot();
+  s = await till((s) => s.loot?.hops === 1, 0.6);
+  is(s.loot?.hops === 1 && s.bubble === null, 'a throw while it sings: it hops, and stops talking', s);
+  s = await till((s) => s.hint?.startsWith('Den ser deg!'), 1);
+  is(s.hint === 'Den ser deg! Vent til den tar en bit.', 'and one is told when to throw', s.hint);
+  s = await till((s) => s.loot?.now === 'bite' && s.loot.n === 1);
+  is(s.loot?.has, 'it takes a bite', s);
+  s = await till((s) => s.loot?.now === 'bite' && s.loot.at === 1 && s.loot.n === 1);
+  const { plate } = s;
+  await shoot();
+  s = await till((s) => s.nabbed === 1, 1);
+  is(s.nabbed === 1 && s.plate === plate + 1 && s.stolen === 0, 'with its mouth full it is hit: the bun is ours', s);
+  is(
+    s.air.some((x) => x.startsWith('Tatt på fersken!')),
+    'and it is said why',
+    s.air,
+  );
+  s = await till((s) => s.bites.some((n) => n > 0), 4);
+  is(s.bites.length === s.plate && s.bites.filter((n) => n > 0).length === 1, 'it lies there with the bites in it', s);
+  await robbed('prikk');
+  await alone();
+  s = await till((s) => s.loot?.now === 'burp' && s.loot.t > 0.6, 25);
+  is(s.loot?.now === 'burp' && !s.loot.has && s.feasts === 1, 'if nobody does anything it eats it all up', s);
+  is(
+    s.air.some((x) => /^(BØØØRP|RAAAAP|BUUURP)!$/.test(x)),
+    'and one hears that it is full',
+    s.air,
+  );
+  s = await till((s) => !s.loot, 6);
+  is(s.stolen === 1 && !s.rogue, 'that was that', s);
+  await g.run(() => (window.game.probe.wd.tally.nabbed = 2));
+  await robbed('lodden');
+  await alone();
+  await till((s) => s.loot?.now === 'bite');
+  await shoot();
+  s = await till((s) => s.won.nabbed > 0, 3);
+  is(s.won.nabbed > 0, 'the third one is a medal', s);
+  is(
+    s.bites.some((n) => n > 0),
+    'a bun that is bitten stays so',
+    s.bites,
+  );
+  await calm(g);
+  await g.run(() => window.game.toMenu());
+  await g.pass(1.2);
+  // (The run that waits would go on with what is left of the buns.)
+  await g.p.click('.menu .go .ticket:has-text("Ny runde")');
+  await g.p.click('.page .ticket:not(.main)');
+  is(await until(g, 'act', 9), 'another evening');
+  s = await T();
+  is(s.act === 1 && s.bites.join() === '0,0,0', 'with three whole buns', s);
   await g.close();
 }
 if (part === 'bosses') {

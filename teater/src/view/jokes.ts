@@ -1,12 +1,16 @@
 import * as THREE from 'three';
+import { CAST } from '../actors/cast';
 import type { Sound } from '../audio/sound';
+import { EIGHTH, pace, SONG, TUNE } from '../audio/tune';
 import { clamp, fx } from '../core/math';
 import { type Bits, K } from '../gfx/bits';
 import type { SetName } from '../gfx/sets';
-import type { Actor, Ev } from '../sim/types';
+import type { Actor, Ev, Mode } from '../sim/types';
+import { BITES, HOP } from '../sim/thief';
 import { dummy } from '../sim/tricks';
 import type { World } from '../sim/world';
 import { shout } from '../ui/text';
+import { BURPS } from './gloat';
 
 /** What is heard and said, and what flies about, when somebody up there is being silly or has something up his sleeve
  *  (sim/tricks.ts, view/tricks.ts); and the small talk when nothing goes on. */
@@ -19,9 +23,13 @@ export interface Lent {
   /** A word drawn like in a comic, at a place or beside somebody. */
   cry(p: THREE.Vector3, text: string, hue?: number): void;
   beside(a: Actor, dx: number, text: string, hue?: number): void;
-  /** Out of somebody's own mouth. */ talk(a: Actor, k: Parameters<typeof shout>[0]): void;
+  /** Out of somebody's own mouth; and what he has said is taken away again. */
+  talk(a: Actor, k: Parameters<typeof shout>[0]): void;
+  unsay(a: Actor): void;
   please(k: number): void;
-  /** His lips move (seconds). */ lips(a: Actor, s: number): void;
+  /** His lips move (seconds); where they are; and what his teeth do to a bun. */ lips(a: Actor, s: number): void;
+  mouth(a: Actor, out: THREE.Vector3): THREE.Vector3;
+  crunch(a: Actor): void;
 }
 /** What a bush is made of, where it stands, and what it takes itself for. */
 const LEAVES: Record<
@@ -42,6 +50,8 @@ const LEAVES: Record<
 /** How long it is quiet on the ropes before somebody says something, and before he gets an answer (seconds). */
 const SMALLTALK = [3.6, 7.4] as const,
   ANSWER = [0.85, 1.15] as const;
+/** Those who hum when they are pleased with themselves. (The others laugh.) */
+const HUMS: readonly Actor['kind'][] = ['lodden', 'klump', 'gele'];
 const v = new THREE.Vector3();
 
 export class Jokes {
@@ -112,6 +122,102 @@ export class Jokes {
         { fall: 5, drag: 1.8, spin: fx.f(-8, 8) },
       );
     this.h.beside(a, a.vx, shout('paper'), 36);
+  }
+  /** The next step in the show of somebody with a stolen bun (sim/thief.ts, view/gloat.ts). */
+  loot(e: Extract<Ev, { t: 'loot' }>, a: Actor, mode: Mode): void {
+    const { bits, snd, talk, beside, please } = this.h,
+      { x } = a,
+      l = a.loot!,
+      say = (w: Parameters<Sound['say']>[1], gain = 0.8, up = 1): void =>
+        snd.say(a.kind, w, a.x, gain, a.small, a.id, up),
+      house = (k: 'giggles' | 'roar' | 'gasps' | 'boos' | 'aww', gain: number, delay = 0): void =>
+        snd.make(k, { gain, delay, gap: 1200 }),
+      /** Later on, if it is still at it. */
+      then = (t: number, f: () => void): void => {
+        const { now, at, hops } = l;
+        this.in(t, () => !a.ko && l.now === now && l.at === at && l.hops === hops && f());
+      },
+      // A small one has a small stomach, too.
+      deep = clamp(CAST[a.kind].pitch ** 0.4 * (a.small ? 1.25 : 1), 0.74, 1.45);
+    switch (e.now) {
+      case 'in':
+        say('laugh', 0.75);
+        house('gasps', 0.35, 0.1);
+        house('boos', 0.4, 0.55);
+        this.h.look(v.set(x * 0.7, 1.4, a.z), 1.6);
+        break;
+      case 'sing': {
+        const k = pace(a.small, l.at);
+        say('taunt', 0.92, k / pace(a.small, 0));
+        this.h.look(v.set(x, 1.4, a.z), 1.8);
+        talk(a, 'gloat');
+        TUNE.forEach(([at], i) => {
+          then((at * EIGHTH) / k, () =>
+            bits.add(
+              K.tone,
+              a.x + (i % 2 ? 0.75 : -0.75) * a.rx + fx.f(-0.1, 0.1),
+              a.y + a.ry * 0.9,
+              a.z + 0.35,
+              (i % 2 ? 0.7 : -0.7) + fx.f(-0.2, 0.2),
+              fx.f(1.0, 1.5),
+              0,
+              fx.f(0.13, 0.17),
+              1.2,
+              fx.pick(['#ffe27a', '#ffb0d8', '#a8ecff']),
+              { turn: 0, spin: fx.f(-0.5, 0.5), drag: 0.8 },
+            ),
+          );
+        });
+        // (Where there is time for it, the tongue has something to add.)
+        if (l.T > SONG / k + 0.6) then(SONG / k + 0.08, () => say('tease', 0.8));
+        if (l.at === 1) house('giggles', 0.3, 0.9);
+        break;
+      }
+      case 'hop':
+        this.h.unsay(a);
+        say(fx.chance(0.5) ? 'wow' : 'yay', 0.75);
+        snd.make('boing', { x, gain: 0.35, rate: 1.25 / deep });
+        bits.puff(v.set(l.from, 0.15, a.z + 0.2), 3, '#fff4e0', 0.16, 0.7, { up: 0.6, life: 0.4 });
+        this.in(HOP.T + 0.04, () => {
+          if (a.ko || l.now === 'bite') return;
+          say('laugh', 0.85);
+          if (fx.chance(0.7)) talk(a, 'dodge');
+        });
+        house('giggles', 0.45, 0.5);
+        break;
+      case 'bite':
+        snd.make('gasp', { x, gain: 0.35, rate: 1.1 * deep, gap: 0 });
+        break;
+      case 'crunch': {
+        const last = e.n >= BITES;
+        this.h.crunch(a);
+        this.h.mouth(a, v);
+        snd.make('chomp', { x, gain: 0.95, rate: clamp(deep, 0.85, 1.2), gap: 0 });
+        snd.make('nom', { x, gain: 0.7, rate: deep, delay: 0.16, gap: 0 });
+        bits.crumbs(v, last ? 26 : 16, ['#ffe9bd', '#d8903c', '#a85a24', '#ffffff'], 0.85, 0.075);
+        bits.dashes(v, 5, '#fff4d0', 0.35, 5);
+        beside(a, a.x < 0 ? -1 : 1, shout('nom'), 34);
+        if (last) house('aww', 0.5, 0.2);
+        break;
+      }
+      case 'burp':
+        // A pat on the belly, a breath …
+        snd.make('inflate', { x, gain: 0.4, rate: 0.95 * deep, gap: 0 });
+        then(l.T * BURPS, () => {
+          snd.make('belch', { x, gain: 1, rate: (mode === 'lett' ? 0.9 : 1) * deep, gap: 0 });
+          this.h.mouth(a, v);
+          bits.puff(v, 6, '#d8ffb0', 0.2, 1, { up: 0.9, life: 0.8 });
+          bits.crumbs(v, 6, ['#ffe9bd', '#d8903c'], 0.8, 0.05);
+          beside(a, a.x < 0 ? -1 : 1, shout('belch'), 88);
+          this.h.look(v.set(a.x, 1.4, a.z), 1.2);
+          house('roar', 0.55, 0.45);
+          please(0.25);
+        });
+        break;
+      case 'off':
+        say(HUMS.includes(a.kind) ? 'hum' : 'laugh', 0.6);
+        break;
+    }
   }
   /** Another step in one of the tricks. */
   ruse(e: Extract<Ev, { t: 'ruse' }>, a: Actor, set: SetName): void {

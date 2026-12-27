@@ -93,6 +93,7 @@ const BEHIND: Record<FeatId | 'kos' | 'score' | 'far' | 'saved' | 'streak' | 'tr
   six: '#2f9c96',
   road: '#3b6bd0',
   gilt: '#8a2f6a',
+  nabbed: '#d8486a',
   kos: '#3b63b8',
   score: '#8a5cd0',
   far: '#3fa05a',

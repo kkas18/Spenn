@@ -40,6 +40,8 @@ export const FACES = {
   yawn: { open: 1.6, smile: -0.1, lid: 0.08, squint: 0.35, mood: 0.6, brow: 1, pupil: 0.5, tongue: 0.35, dizzy: 0 },
   strain: { open: 0.12, smile: -1, lid: 0.1, squint: 0.8, mood: 0.3, brow: -0.4, pupil: 0.3, tongue: 0, dizzy: 0 },
   dazed: { open: 0.6, smile: 0.2, lid: 0.55, squint: 0.1, mood: 0.6, brow: 0.6, pupil: 0.3, tongue: 0.4, dizzy: 0 },
+  // With a mouthful of somebody else's bun (view/gloat.ts).
+  chew: { open: 0.2, smile: 1, lid: 0, squint: 0.55, mood: 0.15, brow: 0.75, pupil: 0.5, tongue: 0, dizzy: 0 },
   grin: { open: 0.48, smile: 1, lid: 1.1, squint: 0, mood: 0, brow: 0.7, pupil: 0.3, tongue: 0, dizzy: 0 },
 } satisfies Record<string, Face>;
 export type FaceName = keyof typeof FACES;

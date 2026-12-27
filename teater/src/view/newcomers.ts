@@ -7,6 +7,7 @@ import { paintMaterial, saw, soft } from '../gfx/boards';
 import { disc, marks } from '../gfx/shapes';
 import type { Actor } from '../sim/types';
 import type { Sight } from './actor';
+import type { Held } from './gloat';
 
 /** The performances of those who came later: a ball full of air, a troll in a box, a diva, and three on each other's
  *  shoulders. What they say about how they stand goes on top of what actor.ts does for everybody. */
@@ -40,6 +41,8 @@ export interface Stance {
   f?: FaceName;
   /** How many hands are on the rope. */ hands?: number;
   /** Round and round. */ spin?: boolean;
+  /** How far the mouth is open, whatever the face says; and where the bun is. */ open?: number;
+  bun?: Held;
 }
 const v = new THREE.Vector3();
 
@@ -240,7 +243,7 @@ export function box(m: Moment): Stance {
     goal(0, lerp(0.5, to * 0.7 + 0.12, q), lerp(0.7, -0.12, q), 0.62);
     goal(1, lerp(-0.5, to * 0.7 - 0.12, q), lerp(0.7, -0.06, q), 0.6);
     out.f = 'wow';
-  } else if (a.phase === 'run' || a.phase === 'flee' || a.phase === 'hop') {
+  } else if (a.phase === 'run' || a.phase === 'flee' || a.phase === 'hop' || a.phase === 'prance') {
     // Off with it, and he comes after as well as he can.
     const u = m.step * TAU;
     p.walk = a.phase === 'hop' ? -1 : m.step;
@@ -340,7 +343,7 @@ export function diva(m: Moment): Stance {
       f: wary ? 'wow' : undefined,
     };
   }
-  if (a.phase === 'run' || a.phase === 'flee' || a.phase === 'hop') {
+  if (a.phase === 'run' || a.phase === 'flee' || a.phase === 'hop' || a.phase === 'prance') {
     const u = m.step * TAU;
     p.neck.to = 0.1 + 0.22 * Math.sin(u * 2);
     for (const [i, sd] of [1, -1].entries())

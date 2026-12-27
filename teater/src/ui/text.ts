@@ -117,6 +117,8 @@ const W = {
   hintWait: ['Bom! Vent til maten ligger i spretterten.', 'Missed! Wait until the food is in the sling.'],
   hintGold: ['Ti på rad! Gulltomaten sprenger alle rundt.', 'Ten in a row! The golden tomato blasts everyone around.'],
   hintBun: ['Pass på bollene! Treff tyven før den rekker ut.', 'Mind the buns! Hit the thief before it gets out.'],
+  hintBack: ['Der er bollen\u00a0din! Treff\u00a0tyven.', 'There is your\u00a0bun! Hit\u00a0the\u00a0thief.'],
+  hintHop: ['Den ser deg! Vent til den tar en bit.', 'It can see you! Wait until it takes a bite.'],
   language: ['Språk', 'Language'],
   sound: ['Lyd', 'Sound'],
   music: ['Musikk i menyen', 'Music in the menu'],
@@ -329,6 +331,7 @@ const LABEL: Record<Label, [string, string]> = {
   spared: ['Snilt gjort!', 'How kind!'],
   shame: ['Fy!', 'Shame!'],
   trap: ['Rett i kjelleren!', 'Down the hatch!'],
+  nabbed: ['Tatt på fersken!', 'Red-handed!'],
 };
 export const label = (l: Label, k?: number): string => {
   const s = LABEL[l][lang === 'no' ? 0 : 1];
@@ -647,6 +650,13 @@ const FEAT_SAYS: Record<FeatId, { name: [string, string]; how: [string, string] 
       `Get a six on all ${GIGS} evenings, in one and the same way of playing`,
     ],
   },
+  nabbed: {
+    name: ['Tatt på fersken', 'Red-handed'],
+    how: [
+      `Treff ${word(FEAT.nabbed, 0)} tyver som viser fram bollen din, i samme runde`,
+      `Hit ${word(FEAT.nabbed, 1)} thieves who show off your bun, in one run`,
+    ],
+  },
 };
 export const featName = (id: FeatId): string => two(FEAT_SAYS[id].name);
 export const featHow = (id: FeatId): string => two(FEAT_SAYS[id].how);
@@ -897,8 +907,29 @@ type Cry =
   | 'paper'
   | 'truce'
   | 'thanks'
-  | 'fooled';
+  | 'fooled'
+  | 'gloat'
+  | 'dodge'
+  | 'nom'
+  | 'belch';
 export const SHOUT: Record<Cry, [string[], string[]]> = {
+  // With somebody else's bun.
+  gloat: [
+    ['Se hva jeg har!', 'Nam! Din bolle!', 'Kom og ta meg!', 'Savner du noe?', 'Takk for bollen!'],
+    ['Look what I have got!', 'Yum! Your bun!', 'Come and get me!', 'Missing something?', 'Thanks for the bun!'],
+  ],
+  dodge: [
+    ['Bom!', 'For treg!', 'Nesten!', 'Den så jeg!'],
+    ['Missed!', 'Too slow!', 'Nearly!', 'I saw that!'],
+  ],
+  nom: [
+    ['NAM!', 'KNAS!', 'GOMLE!'],
+    ['NOM!', 'CRUNCH!', 'MUNCH!'],
+  ],
+  belch: [
+    ['BØØØRP!', 'RAAAAP!', 'BUUURP!'],
+    ['BUUURP!', 'BRAAAP!', 'URRRP!'],
+  ],
   laugh: [
     ['HA HA!', 'HI HI!', 'HÆ HÆ!'],
     ['HA HA!', 'HEE HEE!', 'HEH!'],

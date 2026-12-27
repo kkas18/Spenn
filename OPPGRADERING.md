@@ -28,7 +28,7 @@ Stabilitet og spillfølelse kommer først, deretter bilde og lyd, så utvidelser
 | 11 | Lys, vekt og tre sjefer i Spenn Teater (v9.2) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 11» |
 | 12 | Alle fem trinnene fra revisjon 9: feil rettet, jevnere flyt, sikting som lønner seg, nye ansikter, dybde og farger, ekte fysikk, «Vrien», klar for Google Play (v9.3–v10.0.1) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 12» |
 | 13 | Skarpt bilde, lurere og tullete fiender, 172 nye lyder og alt det rundt spillet: sjefer foran teppet, åpningsvitser, avisanmeldelse, liv i menyen (v10.1–v11.0) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 13» |
-| 14 | Alle seks forslagene fra desember: turné og hurtigstart, tyven som kommer tilbake, oppskrifter, din egen lyd, to på én telefon, bilde i avisa (v12.0–v12.5) | Turné og hurtigstart er ferdig (v12.0). Se «Trinn 14» nederst |
+| 14 | Alle seks forslagene fra desember: turné og hurtigstart, tyven som kommer tilbake, oppskrifter, din egen lyd, to på én telefon, bilde i avisa (v12.0–v12.5) | Turné og hurtigstart (v12.0) og tyven (v12.1) er ferdige. Se «Trinn 14» nederst |
 
 Rekkefølgen følger det du har bedt om underveis. Etter v8.0 ba du om et visuelt løft og
 et spill man vil spille om og om igjen, så det visuelle (trinn 2) og det som får deg til
@@ -1646,7 +1646,7 @@ var «Bygg alle». Hvert av dem blir en egen utgave, så det som er ferdig, kan 
 | | Forslag | Hva det skulle rette på | Status |
 |---|---|---|---|
 | 1 | Turné og hurtigstart (v12.0) | Man kan aldri vinne: hver runde slutter med at bollene er borte. Premiene tar fort slutt, og starten er for rolig for gode spillere | Ferdig |
-| 2 | Tyven kommer tilbake (v12.1) | En bolle som er borte, er bare borte | Gjenstår |
+| 2 | Tyven kommer tilbake (v12.1) | En bolle som er borte, er bare borte | Ferdig |
 | 3 | Oppskrifter og kokebok (v12.2) | Tolv oppgraderinger blir fort kjent | Gjenstår |
 | 4 | Din egen lyd (v12.3) | Det morsomste er det man har laget selv | Gjenstår |
 | 5 | To på én telefon (v12.4) | Spillet er bare for én om gangen | Gjenstår |
@@ -1659,21 +1659,21 @@ en bolle. Lokalavisa kaster terningen: fire for seieren, én til for alle bollen
 roper etter akkurat den kvelden. Den som taper, får så mange øyne som akten hen kom til.
 
 Tallene er fra testspillere (roboter), 60 forsøk for den vanlige og 30 for de andre, i prosent av forsøkene, fredag –
-lørdag – søndag:
+lørdag – søndag. De er målt på nytt i v12.1, for nå kan en bolle vinnes tilbake:
 
 | Sted | Vrien der | Vanlig spiller vinner | … og får en sekser | Barn i «Lett» vinner | Ivrig får en sekser |
 |---|---|---|---|---|---|
-| Samfunnshuset | luker i gulvet og en spak | 100 – 80 – 87 | 40 – 10 – 17 | 100 – 93 – 90 | 63 – 53 – 17 |
-| Skogteateret | vind | 88 – 90 – 73 | 27 – 35 – 15 | 100 – 100 – 97 | 97 – 83 – 80 |
-| Ferga | alt gynger | 70 – 88 – 73 | 17 – 47 – 22 | 97 – 100 – 97 | 83 – 70 – 73 |
-| Gruva | mørkt | 85 – 72 – 63 | 35 – 12 – 7 | 93 – 100 – 90 | 80 – 77 – 37 |
-| Karamellfabrikken | bollene på bånd | 68 – 95 – 78 | 25 – 27 – 15 | 93 – 100 – 93 | 73 – 30 – 40 |
-| Månen | nesten ingen tyngde | 82 – 87 – 67 | 20 – 35 – 10 | 87 – 87 – 93 | 87 – 60 – 17 |
-| Slottet | sjefene | 75 – 68 – 63 | 17 – 13 – 18 | 80 – 97 – 100 | 23 – 60 – 20 |
+| Samfunnshuset | luker i gulvet og en spak | 100 – 88 – 97 | 53 – 22 – 18 | 100 – 100 – 97 | 63 – 57 – 20 |
+| Skogteateret | vind | 92 – 90 – 78 | 37 – 42 – 22 | 100 – 100 – 100 | 97 – 83 – 90 |
+| Ferga | alt gynger | 83 – 90 – 87 | 25 – 60 – 35 | 100 – 100 – 97 | 87 – 70 – 77 |
+| Gruva | mørkt | 88 – 75 – 67 | 45 – 18 – 7 | 93 – 100 – 97 | 80 – 87 – 37 |
+| Karamellfabrikken | bollene på bånd | 85 – 95 – 85 | 45 – 35 – 22 | 100 – 100 – 97 | 73 – 33 – 43 |
+| Månen | nesten ingen tyngde | 85 – 92 – 68 | 25 – 47 – 10 | 93 – 97 – 90 | 90 – 60 – 17 |
+| Slottet | sjefene | 80 – 72 – 63 | 18 – 13 – 18 | 90 – 97 – 100 | 23 – 63 – 20 |
 
-I snitt vinner den vanlige spilleren 79 % av forestillingene og får en sekser i 22 %. Den aktive spilletiden for en
-kveld som vinnes, er rundt 80 sekunder, og for et barn i «Lett» rundt 130. En egen test passer på at hver eneste kveld kan
-gi en sekser.
+I snitt vinner den vanlige spilleren 84 % av forestillingene og får en sekser i 29 %. I v12.0 var det 79 og 22 %. Den
+aktive spilletiden for en kveld som vinnes, er rundt 80 sekunder, og for et barn i «Lett» rundt 130. En egen test passer på
+at hver eneste kveld kan gi en sekser.
 
 Det som er bestemt om turneen:
 
@@ -1691,16 +1691,65 @@ Den som har nådd akt 8, kan begynne en vanlig runde i akt 6, den som har nådd 
 Sekken som følger med, har like mange oppgraderinger som en som hadde spilt seg dit. Poengene begynner på null, så
 rekorden er fortsatt vanskelig å slå.
 
-### Den vanlige runden
+### Den vanlige runden i v12.0
 
 Den er den samme som i v11.0. Tjue runder er spilt av testspillerne i begge utgavene, og alt som skjedde i dem, er likt.
 Det er også manuset til de første 45 aktene i 40 forskjellige runder i hver av de tre måtene. Hvor langt man kommer,
 står i tabellen under «Trinn 13».
 
-### Tester
+### Tester i v12.0
 
 20 tester for turneen og hurtigstarten er nye, og nettlesertestene har fått en egen del der turneen spilles med en finger
 på skjermen: fra billetten i menyen til avisa dagen etter, med seier, tap, ny sprettert og en runde som venter. Alle
 de nye sidene er med i testen av fem skjermformer, og alle draktene er målt mot de fem nye kulissene. Til sammen er
 det 699 sjekker i nettleser og 431 lyder.
 
+### Tyven kommer tilbake (v12.1)
+
+Et monster som slapp unna med en bolle, kommer tilbake i neste akt for å erte. Det danser på scenekanten med bollen på
+hodet, synger ei erteregle, tar en stor bit og hopper videre til neste plass. Treffer du det, får du bollen tilbake på
+fatet. Etter tredje bit er den spist opp, og så raper det.
+
+Det som er bestemt om tyven:
+
+- **Den ser deg mens den synger, og er blind mens den tygger.** Synger den, hopper den unna et skudd som ville truffet.
+  Med munnen full gjør den det ikke. Det er altså et øyeblikk å vente på, ikke flaks. I «Lett» hopper den aldri, i
+  «Vanlig» høyst tre ganger på hver plass, og i «Vrien» gir den seg nesten ikke.
+- **Den kommer én gang.** Bare den siste som slapp unna, kommer tilbake, og bare i neste akt. Er det en sjef der, venter
+  den til akten etter.
+- **Den holder ikke igjen akten.** De andre kommer som før mens den synger.
+- **Bollen har bitemerker resten av runden,** og de andre tyvene tar heller en hel.
+- **På turné** regnes en bolle som er vunnet tilbake, som om den aldri var borte. Sekseren er da fortsatt mulig.
+
+Målt med testspillere (roboter) i «Vanlig»: den vanlige spilleren tar 98 av 100 tyver, og barnet 79.
+Det går i midten 3,3 sekunder fra tyven kommer inn til den vanlige spilleren har truffet den, og 4,7 for barnet.
+
+Hvor langt man kommer i den vanlige runden, målt som under «Trinn 13»: akten runden endte i, for de svakeste 10 %, midt
+på og de beste 10 %. 60 runder av hver, og målingen stopper ved akt 25:
+
+| Spiller | v11.0 og v12.0 | v12.1 |
+|---|---|---|
+| Barn i «Lett» | 16 – 18 – 23 | 17 – 19 – 24 |
+| Barn i «Vanlig» | 2 – 3 – 4 | 2 – 3 – 5 |
+| Vanlig spiller | 5 – 11 – 19 | 6 – 13 – 23 |
+| Skyter fort og vilt | 3 – 8 – 25 | 4 – 11 – 25 |
+| Sikter nøye | 10 – 17 – 23 | 12 – 18 – 25 |
+| Ivrig, rask og nøyaktig | 17 – 24 – 25 | 19 – 25 – 25 |
+| Vanlig spiller i «Vrien» | 3 – 5 – 9 | 3 – 5 – 11 |
+| Ivrig i «Vrien» | 8 – 14 – 20 | 9 – 17 – 24 |
+
+Den som tar tyvene sine, kommer altså litt lenger: midt på er det null til tre akter. Det er meningen, for hver tyv som blir
+truffet, er en bolle til å spille videre med. Manuset til aktene er det samme som før.
+
+To svakheter kom fram da bildene av tyven ble sett på, og begge er rettet:
+
+- Tipset «Pass på bollene!» la seg oppå bollene. Tips som gjelder fatet, står nå på den ledige stripa mellom scenen og
+  spretterten.
+- De høyeste monstrene fikk svarte øyne et øyeblikk når de sto helt framme ved fatet, fordi lyset regnet øynene deres til
+  den mørke salen.
+
+### Tester i v12.1
+
+14 tester for tyven er nye i reglene, og nettlesertestene spiller hele historien: bollen tas, tyven kommer tilbake, synger,
+hopper, tygger, treffes, og bollen kommer hjem. Lydtesten går gjennom alle de 22 nye lydene. Til sammen er det 720
+sjekker i nettleser og 453 lyder.

@@ -31,10 +31,11 @@ tre ganger på rad, eller kommer du langt, foreslår resultatsiden en annen måt
 Du trenger bare å sikte på monsteret slik du ser det. Maten finner selv riktig dybde, og de
 som henger foran, er ikke i veien. Treff lenger bak gir flere poeng.
 
-Et monster som når gulvet, løper etter en bolle. Treffer du tyven før den er ute av
-scenen, kommer bollen tilbake. Når alle lampene foran scenen lyser, er det showtime: resten
-av køen strømmer inn, og du skyter raketter så fort du orker. Etter hver akt skyter du ned
-skiltet med oppgraderingen du vil ha.
+Et monster som når gulvet, løper etter en bolle. Treffer du tyven før den er ute av scenen, kommer
+bollen tilbake. Slipper den unna, viser den seg igjen i neste akt for å erte deg med bollen på
+hodet. Den ser deg mens den synger, men ikke med munnen full, og treffer du den, får du bollen
+igjen. Når alle lampene foran scenen lyser, er det showtime: resten av køen strømmer inn, og du
+skyter raketter så fort du orker. Etter hver akt skyter du ned skiltet med oppgraderingen du vil ha.
 
 Noen av monstrene jukser. De spiller døde, går i dekning bak en busk, vifter med noe hvitt eller setter opp
 en pappfigur. Det er alltid noe som avslører dem, og knepene du har gjennomskuet, står i Knepboka.
@@ -78,7 +79,7 @@ tre ferdige sekker med oppgraderinger.
   med og en egen rekord. En vanlig runde som venter, blir ikke rørt.
 - **Oppdrag:** tre om gangen, og hvert gjelder én runde. De gir nye tepper til scenen, åtte i
   alt. På oppdragssiden velger du hvilket som skal henge der.
-- **Prestasjoner:** nitten medaljer du beholder.
+- **Prestasjoner:** tjue medaljer du beholder.
 - **Ensemblet:** portrett av alle seksten, hva man gjør med dem, og tre stjerner hver. Den du ikke
   har møtt, er en skygge.
 - **Knepboka:** de fem knepene, og hva som avslører dem.
@@ -138,10 +139,11 @@ npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, vrie
 | `test/rules.ts` | Seksti runder med botspillere: ingen setter seg fast eller forsvinner, tallene holder seg der de skal, samme frø gir samme kveld, vanskelighetsgraden passer for et barn, en vanlig spiller og en ivrig, og den som sikter, kommer lenger enn den som bare skyter fort. Rekkene: du treffer den du ser, bare den, og de som gjemmer seg, må hoppe over bakken før bollene er innen rekkevidde. Tempoet: akten slutter med en gang ingen kan gjøre skade, og showtime fyller scenen. Fysikken holder det siktet lover. Hver sjef har sine egne tester |
 | `test/goals.ts` | Dagens utfordring er lik for alle på samme dag. Oppdragene låser seg aldri og rører ikke rundens terninger. Hver medalje kan vinnes, og bare når den er fortjent |
 | `test/tricks.ts` | Knepene: at hvert av dem kan gjennomskues, at ingen av dem låser akten, og at de teller riktig |
+| `test/thief.ts` | Tyven som kommer tilbake: at alle de tolv gjør det, at den synger, biter og går videre slik den skal, at den hopper unna mens den synger og ikke med munnen full, at bollen kommer hjem, og at den ikke kommer sammen med en sjef eller midt i showtime |
 | `test/tour.ts` | Turneen: at samme kveld er den samme hver gang, at spaken, gyngingen og båndet gjør det de skal, at hver kveld kan vinnes og gi en sekser, og at den er passe vanskelig for et barn, en vanlig spiller og en ivrig. Og hurtigstarten: at den som begynner lenger ute, kommer omtrent like langt |
 | `test/words.ts` | Lagret fremgang tåler skadet innhold, alt er skrevet på begge språk, og avisa skriver bare det som er sant |
 | `test/faults.ts` | Feilloggen i innstillingene: hva som skrives ned, at det aldri blir mye, og at skadet innhold ikke stopper noe |
-| `test/sounds.ts` | Hver av de 431 lagde lydene: ingen klipping, ingen klikk, stemmene like sterke, og filene stemmer med koden |
+| `test/sounds.ts` | Hver av de 453 lagde lydene: ingen klipping, ingen klikk, stemmene like sterke, og filene stemmer med koden |
 | `test/pace.ts` | Bildene: roligere tegning når telefonen sliter, tilbake til finere når den klarer det, og aldri mer enn omtrent 60 bilder i sekundet |
 | `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i ti deler: `run`, `lett`, `goals`, `dare`, `bosses`, `front` (det som skjer foran teppet), `screens`, `colours`, `tour` og `house` (lydene, kulissebyttet, at ingenting hoper seg opp i minnet, og hva som skjer når noe går galt). Alle delene passer også på at ingen skyggelegger lages mens noen spiller, for det gir rykk. `SLOW=6` foran gjør maskinen seks ganger tregere |
 | `test/colours.mjs` | Delen `colours`: hver drakt målt mot hver kulisse den brukes i, så ingen forsvinner i bakgrunnen |

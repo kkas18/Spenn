@@ -633,6 +633,37 @@ const PICS: Record<string, (g: THREE.Group) => void> = {
     d.rotation.z = 0.12;
     g.add(w, d, flat(gold(0.12, -0.02, 0.74, 0.8, 0.1)));
   },
+  nabbed: (g) => {
+    // In the middle of a bite, with the light on it and the tomato on its way.
+    somebody(g, 'lodden', 'chew', {
+      s: 1.04,
+      x: 0.1,
+      y: -0.06,
+      suit: 1,
+      look: [-0.7, -0.5],
+      arms: (s, f, a) => [a.x - s * f * 0.02, a.y - f * 0.42, 0.6],
+    });
+    put(g, propMesh('bolle2', false), 1.2, 0.14, -0.46, 1.0, [0.98, 0.9, 0.1]);
+    tomato(g, 0.86, -0.6, -0.36, 1.5, -0.3);
+    const crumb = (x: number, y: number, r: number, a: number): Cut => ({
+      shape: stroke(x, y, r, r * 0.8, a, 0),
+      ...{ top: '#ffd98a', low: '#e09a4a', z: 1.3, line: 0.025 },
+    });
+    g.add(
+      flat(
+        { shape: disc(0.93, 0.08, 0.02, 44), top: '#fff0b4', low: '#ffcf6a', z: -1.0, line: 0, lit: 0 },
+        crumb(0.74, 0.2, 0.09, 0.4),
+        crumb(0.86, 0.02, 0.12, 1.2),
+        crumb(0.7, 0.02, 0.06, 0.2),
+      ),
+      flat(
+        speed([
+          [-0.98, -0.62, 0.3, 0.6],
+          [-0.82, -0.8, 0.26, 0.6],
+        ]),
+      ),
+    );
+  },
   trap: (g) => {
     somebody(g, 'lodden', 'scream', { s: 0.94, y: -0.1, suit: 0, look: [0, 0.75], arms: up });
     const rim = (z: number, low: boolean): Cut[] => [

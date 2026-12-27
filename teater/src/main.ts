@@ -199,6 +199,7 @@ class Game {
   private looked = 0;
   /** Who took a bun last, and what this run has been taken in by. */ private thief: Member | 'dukke' | null = null;
   private fooled: RuseKind[] = [];
+  /** So many buns have been eaten with everybody looking. */ private feasts = 0;
   private aim = { on: false, pull: 0, x: 0, y: 0 };
   private ptr: { id: number; x: number; y: number; far: number; up: boolean; told: boolean; cut: boolean } | null =
     null;
@@ -614,6 +615,8 @@ class Game {
     if (this.state === 'over') this.won = { done: [], feats: [], cloth: null };
     this.thief = null;
     this.fooled = [];
+    this.feasts = 0;
+    this.th.fresh();
     this.ui.shut();
     this.th.fore.clear();
     this.title.show(false);
@@ -758,8 +761,12 @@ class Game {
     this.ui.playing(true);
     const { cues } = this.wd.act;
     this.total = cues.reduce((s, c) => s + heads(c), 0) || 1;
-    // (Their voices are to be there before they are. Snorre brings his dolls.)
-    this.snd.cast(cues.flatMap((c) => (c.kind === 'snorre' ? [c.kind, 'dukke'] : [c.kind])));
+    // (Their voices are to be there before they are. Snorre brings his dolls; and somebody may be back with a bun.)
+    const { rogue } = this.wd;
+    this.snd.cast([
+      ...cues.flatMap((c) => (c.kind === 'snorre' ? ([c.kind, 'dukke'] as const) : [c.kind])),
+      ...(rogue ? [rogue.kind] : []),
+    ]);
     this.hurt = this.wd.plate;
     this.helped = 0;
     const a = this.wd.act;
@@ -1010,6 +1017,7 @@ class Game {
       paper = review({
         ...{ mode: wd.mode, day: wd.day, act: wd.act.n, hits: wd.hits, streak: wd.bestStreak, tally: { ...wd.tally } },
         ...{ score: Math.floor(wd.score), before: old, thief, fooled: this.fooled },
+        feasts: this.feasts,
       });
     this.note(true);
     this.down_(rec, () => {
@@ -1714,6 +1722,15 @@ class Game {
         if (e.now === 'grab' || e.now === 'shame' || (e.now === 'torn' && this.wd.shots.length))
           this.fooled.push(e.kind);
         break;
+      case 'loot': {
+        // The first time only: what it is that comes back, and how to get at somebody who hops.
+        if (e.now === 'burp') this.feasts++;
+        const k = e.now === 'sing' ? 'back' : e.now === 'hop' ? 'hop' : null;
+        if (!k || this.state !== 'act' || this.saved.seen.includes(k)) break;
+        this.saved.seen.push(k);
+        this.say(t(k === 'back' ? 'hintBack' : 'hintHop'), 3.6, 'rail');
+        break;
+      }
       case 'grab':
       case 'stolen':
       case 'scorch': {
@@ -1728,7 +1745,7 @@ class Game {
         const a = this.wd.find(e.id);
         if (a && !a.ko && !a.boss && !this.saved.seen.includes('bun')) {
           this.saved.seen.push('bun');
-          this.say(t('hintBun'), 3.2);
+          this.say(t('hintBun'), 3.2, 'rail');
         }
         break;
       }

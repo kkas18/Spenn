@@ -85,8 +85,11 @@ def chili():
     return one(fn, (-.24, -.42, -.18), (.20, .50, .18), 90, 800, radius=0.2)
 
 
-def bolle():
-    """A cinnamon bun, the thing it is all about."""
+BITES = [(-42, 0.42, 0.215), (12, 0.345, 0.235)]          # where (degrees, seen from above), how far out, how wide
+
+
+def bolle(bites=0):
+    """A cinnamon bun, the thing it is all about; with so many bites taken out of it."""
     def fn(f):
         p = f.p; a = np.arctan2(p[..., 2], p[..., 0]); r = np.sqrt(p[..., 0] ** 2 + p[..., 2] ** 2)
         b = 0.105 / (2 * np.pi)
@@ -105,7 +108,21 @@ def bolle():
             q, u = rr.rand() * 2 * np.pi, 0.05 + 0.29 * np.sqrt(rr.rand())
             y = 0.205 * np.sqrt(max(1 - (u / 0.40) ** 2, 0)) - 0.004
             f.add(box(p, (u * np.cos(q), y, u * np.sin(q)), (0.02, 0.016, 0.02), 0.008, rot(*(rr.rand(3) * 90))), 0.004, S('#fffdf6', gloss=0.5), hard=0.9)
-    return one(fn, (-.46, -.16, -.46), (.46, .28, .46), 150, 3600, radius=0.38)
+        if bites:
+            rim = None
+            for v, out, wide in BITES[:bites]:
+                v = np.radians(v); cx, cz = out * np.cos(v), out * np.sin(v)
+                q = np.sqrt((p[..., 0] - cx) ** 2 + (p[..., 2] - cz) ** 2) - (wide - 0.055)
+                for i in range(-2, 3):                                   # one tooth beside the other
+                    t = v + np.pi + i * 0.80
+                    e = np.sqrt((p[..., 0] - cx - (wide - 0.085) * np.cos(t)) ** 2 + (p[..., 2] - cz - (wide - 0.085) * np.sin(t)) ** 2) - 0.085
+                    q = smin(q, e, 0.012)[0]
+                rim = q if rim is None else smin(rim, q, 0.012)[0]
+            if bites > 1:                                                # (nothing is left hanging between the two)
+                rim = smin(rim, np.maximum(0.245 - p[..., 0], np.abs(p[..., 2] + 0.03) - 0.14), 0.03)[0]
+            # Slanting: from above one sees the light dough.
+            f.cut((rim - 0.36 * (p[..., 1] + 0.02)) * 0.94, 0.008, S('#ffe9bd', gloss=0.1), line=3)
+    return one(fn, (-.46, -.16, -.46), (.46, .28, .46), 150, 2800 if bites else 3600, radius=0.38)
 
 
 def panne():
@@ -183,8 +200,8 @@ def pinata():
     return one(fn, (-.62, -.56, -.26), (.62, .64, .28), 130, 2600, radius=0.42)
 
 
-ALL = {'tomat': tomat, 'pai': pai, 'iskrem': iskrem, 'melon': melon, 'chili': chili, 'bolle': bolle, 'panne': panne,
-       'paraply': paraply, 'sekk': sekk, 'gong': gong, 'pinata': pinata}
+ALL = {'tomat': tomat, 'pai': pai, 'iskrem': iskrem, 'melon': melon, 'chili': chili, 'bolle': bolle, 'bolle1': lambda: bolle(1),
+       'bolle2': lambda: bolle(2), 'panne': panne, 'paraply': paraply, 'sekk': sekk, 'gong': gong, 'pinata': pinata}
 
 
 def sprettert():

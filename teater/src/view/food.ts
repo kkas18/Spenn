@@ -99,6 +99,16 @@ export function propMesh(p: Prop, shadow = true, of: Look | null = null, line = 
   return m;
 }
 
+/** The bun with so many bites out of it. */
+export const bitten = (n: number): Prop => (n <= 0 ? 'bolle' : n === 1 ? 'bolle1' : 'bolle2');
+
+/** The same on its way through the air: seen in its own light, as what is thrown is. */
+export function flyingBun(n: number): THREE.Mesh {
+  const m = propMesh(bitten(n));
+  m.material = coat(null, null, LINE * 0.85, 1);
+  return m;
+}
+
 /** The golden tomato: the same one, with everything that is red on it in gold. */
 let gold: THREE.BufferGeometry | null = null;
 function goldGeo(): THREE.BufferGeometry {
