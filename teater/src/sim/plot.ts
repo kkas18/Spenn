@@ -11,8 +11,28 @@ export const isBoss = (n: number): boolean => n % 5 === 0;
 export const bossOf = (n: number): Boss => BOSSES[(n / 5 - 1) % BOSSES.length]!;
 export const boss = (k: Creature): k is Boss => (BOSSES as readonly Creature[]).includes(k);
 /** How many times all of them have been round before. */
-export const laps = (w: World): number => Math.max(0, Math.floor((w.act.n / 5 - 1) / BOSSES.length));
+export const laps = (w: World): number => Math.max(0, Math.floor((w.like / 5 - 1) / BOSSES.length));
 
-export const plot = (now: Move, T = 0): Plot => ({ now, t: 0, T, need: 0, n: 0, x: 0, y: 0, z: 0, over: false, burn: 0, twins: [] });
+export const plot = (now: Move, T = 0): Plot => ({
+  now,
+  t: 0,
+  T,
+  need: 0,
+  n: 0,
+  x: 0,
+  y: 0,
+  z: 0,
+  over: false,
+  burn: 0,
+  twins: [],
+});
 /** On to the next part. */
-export function go(a: Actor, now: Move, T: number, need = 0): Plot { const p = a.plot!; p.now = now; p.t = 0; p.T = T; p.need = need; p.over = false; return p; }
+export function go(a: Actor, now: Move, T: number, need = 0): Plot {
+  const p = a.plot!;
+  p.now = now;
+  p.t = 0;
+  p.T = T;
+  p.need = need;
+  p.over = false;
+  return p;
+}

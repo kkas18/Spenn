@@ -7,16 +7,17 @@ import { inkMaterial, makeLook, SHADOWS, shared } from './skin';
 /** The eight curtains of the house: the cloth, its shadow, its streak of light
  *  and its pen line, and after those the colours of the print. */
 export const LOOKS: readonly (readonly string[])[] = [
-  ['#d3213f', '#8f1238', '#ff6470', '#3d0820'],                                                     // red velvet
-  ['#2b3c9c', '#1a2164', '#5673e2', '#0c0e34', '#ffd257', '#fff3cf', '#93a9ff'],                    // starry night
-  ['#ff6f9f', '#c4356f', '#ffb4cb', '#5a0f36', '#ffe3da', '#de2f5c'],                               // candy stripes
-  ['#7a3192', '#4a1a63', '#b86fd0', '#22082f', '#f6a22e', '#ffe6c2', '#dd4560', '#ffd257'],         // harlequin
-  ['#17659c', '#0c3a69', '#4bafd4', '#06203f', '#1a83a6', '#7fded6', '#ffc247'],                    // the deep sea
-  ['#ff9828', '#c75b14', '#ffcd7c', '#39120b', '#4a1b12'],                               // the tiger
-  ['#d9474f', '#8f2650', '#ff9288', '#3a1030', '#2b86a3', '#f7ad33', '#7a4cb2', '#fff0d6'],         // patchwork
-  ['#f9b92c', '#c0730f', '#fff0a0', '#4d1f06', '#b01a40', '#ffe08c', '#fffbe0'],                    // cloth of gold
+  ['#d3213f', '#8f1238', '#ff6470', '#3d0820'], // red velvet
+  ['#2b3c9c', '#1a2164', '#5673e2', '#0c0e34', '#ffd257', '#fff3cf', '#93a9ff'], // starry night
+  ['#ff6f9f', '#c4356f', '#ffb4cb', '#5a0f36', '#ffe3da', '#de2f5c'], // candy stripes
+  ['#7a3192', '#4a1a63', '#b86fd0', '#22082f', '#f6a22e', '#ffe6c2', '#dd4560', '#ffd257'], // harlequin
+  ['#17659c', '#0c3a69', '#4bafd4', '#06203f', '#1a83a6', '#7fded6', '#ffc247'], // the deep sea
+  ['#ff9828', '#c75b14', '#ffcd7c', '#39120b', '#4a1b12'], // the tiger
+  ['#d9474f', '#8f2650', '#ff9288', '#3a1030', '#2b86a3', '#f7ad33', '#7a4cb2', '#fff0d6'], // patchwork
+  ['#f9b92c', '#c0730f', '#fff0a0', '#4d1f06', '#b01a40', '#ffe08c', '#fffbe0'], // cloth of gold
 ];
-const N = 8, colours = (k: number): THREE.Color[] => Array.from({ length: N }, (_, i) => new THREE.Color(LOOKS[k]![i] ?? '#fff'));
+const N = 8,
+  colours = (k: number): THREE.Color[] => Array.from({ length: N }, (_, i) => new THREE.Color(LOOKS[k]![i] ?? '#fff'));
 
 /** Velvet as one draws it: the flat colour, a shadow on the far side of each
  *  fold, a streak of light on the near side, a pen line down the deepest
@@ -106,14 +107,27 @@ void main() {
   #include <colorspace_fragment>
 }`;
 /** All of it hangs together: both halves and the pelmet are of the same cloth. */
-const velvet = { uPal: { value: [...colours(0), ...colours(0)] }, uPrint: { value: 0 }, uWas: { value: 0 }, uSweep: { value: 1 } };
-const common = () => ({ ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), tNoise: shared.tNoise, uShadow: shared.uShadow, uDim: shared.uDim, uTime: shared.uTime, ...lamps, ...velvet });
+const velvet = {
+  uPal: { value: [...colours(0), ...colours(0)] },
+  uPrint: { value: 0 },
+  uWas: { value: 0 },
+  uSweep: { value: 1 },
+};
+const common = () => ({
+  ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
+  tNoise: shared.tNoise,
+  uShadow: shared.uShadow,
+  uDim: shared.uDim,
+  uTime: shared.uTime,
+  ...lamps,
+  ...velvet,
+});
 
 const CLOTH = /* glsl */ `
 #include <common>
 #include <shadowmap_pars_vertex>
 uniform float uOpen, uTime, uLag, uSide, uW, uH, uIn;
-uniform vec4 uHit[4];
+uniform vec4 uHit[4], uWho;
 varying vec3 vCloth; varying vec2 vAt;
 void main() {
   vec2 q = vec2(position.x + 0.5, 0.5 - position.y); float o = uOpen, d = q.y, f = q.x * 9.0 * 6.2831853;
@@ -124,6 +138,9 @@ void main() {
   for (int i = 0; i < 4; i++) {
     vec4 h = uHit[i]; if (h.w <= 0.0) continue; vec2 g = vec2(x * uSide - h.x, y - h.y); float r = length(g), a = h.w * exp(-h.z * 2.4), w = sin(r * 5.0 - h.z * 15.0) * exp(-r * 0.7) * smoothstep(h.z * 7.0 + 0.6, h.z * 7.0, r);
     push += a * (2.6 * w - 3.2 * exp(-r * r * 2.6) * cos(h.z * 12.0)); g *= a * w * 0.22 / max(r, 0.1); x += g.x * uSide; y += g.y;
+  }
+  if (uWho.w > 0.0) {                                                             // somebody behind it: the folds part over him, lit towards the middle
+    vec2 g = vec2(x * uSide - uWho.x, (y - uWho.y) * uWho.z); float a = uWho.w * exp(-1.7 * dot(g, g)); push += a * (0.25 - 2.3 * dot(g, vec2(clamp(uWho.x, -1.0, 1.0), -0.75))); x += g.x * uSide * a * 0.55; y += max(0.0, 0.35 - y) * a * 0.35;
   }
   vCloth = vec3(q.x * 9.0, d, push); vec3 transformed = vec3(x * uSide, y, z); vAt = transformed.xy;
   #include <project_vertex>
@@ -138,68 +155,182 @@ export class Curtain {
   readonly open = new Spring(0, 30, 9.6);
   private lag = [new Spring(0, 34, 3.6), new Spring(0, 34, 3.6)];
   private hits = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 9, 0));
+  /** Somebody behind it: where, how high up, one over how tall for his width, and how hard he presses (0: nobody). */
+  readonly who = new THREE.Vector4(0, 1, 0.7, 0);
   private u: { uOpen: { value: number }; uLag: { value: number } }[] = [];
-  private was = 0; private sweep = 0; private swept = 0;
+  private was = 0;
+  private sweep = 0;
+  private swept = 0;
 
   constructor(w = 4.6, h = 10.4, inner = 2.62) {
-    const g = new THREE.PlaneGeometry(1, 1, 110, 24); g.deleteAttribute('normal');
+    const g = new THREE.PlaneGeometry(1, 1, 110, 24);
+    g.deleteAttribute('normal');
     for (const side of [1, -1]) {
-      const u = { ...common(), uOpen: { value: 0 }, uLag: { value: 0 }, uSide: { value: side }, uW: { value: w }, uH: { value: h }, uIn: { value: inner }, uHit: { value: this.hits }, uHem: { value: 1 } };
-      const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: CLOTH, fragmentShader: VELVET, uniforms: u, lights: true, side: THREE.DoubleSide })); mesh.frustumCulled = false; mesh.receiveShadow = true;
-      this.u.push(u); this.group.add(mesh);
+      const u = {
+        ...common(),
+        uOpen: { value: 0 },
+        uLag: { value: 0 },
+        uSide: { value: side },
+        uW: { value: w },
+        uH: { value: h },
+        uIn: { value: inner },
+        uHit: { value: this.hits },
+        uWho: { value: this.who },
+        uHem: { value: 1 },
+      };
+      const mesh = new THREE.Mesh(
+        g,
+        new THREE.ShaderMaterial({
+          vertexShader: CLOTH,
+          fragmentShader: VELVET,
+          uniforms: u,
+          lights: true,
+          side: THREE.DoubleSide,
+        }),
+      );
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      this.u.push(u);
+      this.group.add(mesh);
     }
   }
 
   /** Something soft and wet arrives. */
   hit(x: number, y: number, power = 1): void {
-    let k = 0; this.hits.forEach((h, i) => { if (h.z > this.hits[k]!.z) k = i; });
+    let k = 0;
+    this.hits.forEach((h, i) => {
+      if (h.z > this.hits[k]!.z) k = i;
+    });
     this.hits[k]!.set(x, y, 0, 0.55 * power);
-    const s = x > 0 ? 0 : 1; this.lag[s]!.kick(-0.7 * power * Math.sign(x || 1));
+    const s = x > 0 ? 0 : 1;
+    this.lag[s]!.kick(-0.7 * power * Math.sign(x || 1));
   }
   /** Which of the eight hangs there. */
-  get cloth(): number { return velvet.uPrint.value; }
+  get cloth(): number {
+    return velvet.uPrint.value;
+  }
   /** Another one: at once, or it comes down over the old one in so many seconds. */
   dress(n: number, secs = 0): void {
-    n = clamp(Math.floor(n), 0, LOOKS.length - 1); const p = velvet.uPal.value; for (let i = 0; i < N; i++) p[N + i]!.copy(p[i]!); velvet.uWas.value = velvet.uPrint.value; colours(n).forEach((c, i) => p[i]!.copy(c)); velvet.uPrint.value = n; this.sweep = secs; this.swept = 0; velvet.uSweep.value = secs > 0 ? 0 : 1;
+    n = clamp(Math.floor(n), 0, LOOKS.length - 1);
+    const p = velvet.uPal.value;
+    for (let i = 0; i < N; i++) p[N + i]!.copy(p[i]!);
+    velvet.uWas.value = velvet.uPrint.value;
+    colours(n).forEach((c, i) => p[i]!.copy(c));
+    velvet.uPrint.value = n;
+    this.sweep = secs;
+    this.swept = 0;
+    velvet.uSweep.value = secs > 0 ? 0 : 1;
   }
   /** How high up the edge of the new one is just now, or null. */
-  get edge(): number | null { const s = velvet.uSweep.value; return s < 1 ? 11.2 + (-0.9 - 11.2) * s : null; }
-  get shut(): boolean { return this.open.x < 0.04; }
-  get wide(): boolean { return this.open.x > 0.93; }
+  get edge(): number | null {
+    const s = velvet.uSweep.value;
+    return s < 1 ? 11.2 + (-0.9 - 11.2) * s : null;
+  }
+  /** Together, a little past the middle: a spring that only aims for "shut" leaves a chink for long. */
+  close(): void {
+    this.open.to = -0.04;
+  }
+  /** Not a chink left. */
+  get shut(): boolean {
+    return this.open.x <= 0;
+  }
+  get wide(): boolean {
+    return this.open.x > 0.93;
+  }
 
   update(dt: number): void {
-    if (velvet.uSweep.value < 1) { this.swept = Math.min(1, this.swept + dt / this.sweep); velvet.uSweep.value = this.swept < 1 ? this.swept * this.swept * (3 - 2 * this.swept) * 0.999 : 1; } else this.swept = 0;
-    const o = clamp(this.open.step(dt), -0.02, 1.03), v = (o - this.was) / Math.max(dt, 1e-3); this.was = o;
-    this.u.forEach((u, i) => { u.uOpen.value = o; u.uLag.value = this.lag[i]!.step(dt, -v * 0.34); });
-    for (const h of this.hits) if (h.w > 0) { h.z += dt; if (h.z > 2.4) h.w = 0; }
+    if (velvet.uSweep.value < 1) {
+      this.swept = Math.min(1, this.swept + dt / this.sweep);
+      velvet.uSweep.value = this.swept < 1 ? this.swept * this.swept * (3 - 2 * this.swept) * 0.999 : 1;
+    } else this.swept = 0;
+    const o = clamp(this.open.step(dt), -0.02, 1.03),
+      v = (o - this.was) / Math.max(dt, 1e-3);
+    this.was = o;
+    this.u.forEach((u, i) => {
+      u.uOpen.value = o;
+      u.uLag.value = this.lag[i]!.step(dt, -v * 0.34);
+    });
+    for (const h of this.hits)
+      if (h.w > 0) {
+        h.z += dt;
+        if (h.z > 2.4) h.w = 0;
+      }
   }
 }
 
 /** The pelmet: swags of the same velvet with a gold fringe and tassels. */
 export function pelmet(width = 11, top = 10.2): THREE.Group {
-  const g = new THREE.Group(), swag = 1.72, n = Math.ceil(width / swag) | 1, U = 20, V = 28;
-  const pos: number[] = [], cl: number[] = [], idx: number[] = [], fp: number[] = [], fc: number[] = [], fi: number[] = [];
+  const g = new THREE.Group(),
+    swag = 1.72,
+    n = Math.ceil(width / swag) | 1,
+    U = 20,
+    V = 28;
+  const pos: number[] = [],
+    cl: number[] = [],
+    idx: number[] = [],
+    fp: number[] = [],
+    fc: number[] = [],
+    fi: number[] = [];
   for (let k = 0; k < n; k++) {
-    const x0 = (k - n / 2) * swag, b = pos.length / 3, fb = fp.length / 3, z0 = k % 2 ? 0.02 : 0;
-    for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
-      const s = i / U, v = j / V, dip = Math.sin(Math.PI * s), h = 1.18 + 0.58 * dip;
-      pos.push(x0 + s * swag, top - v * h, z0); cl.push(k + s, v * 0.9, Math.sin(v * Math.PI * 7.0) * Math.min(1, dip * 1.15) - (1 - dip) * 0.55 - 0.18 * Math.cos(Math.PI * s));
-      if (i < U && j < V) { const a = b + j * (U + 1) + i; idx.push(a, a + U + 1, a + 1, a + 1, a + U + 1, a + U + 2); }
-    }
-    for (let i = 0; i <= U; i++) for (let j = 0; j < 2; j++) {
-      const s = i / U, y = top - (1.18 + 0.58 * Math.sin(Math.PI * s)) + 0.05 - j * 0.20; fp.push(x0 + s * swag, y, z0 + 0.01); fc.push((k + s) * 0.62, 0.95 + j * 0.05, 1);
-      if (i < U && j === 0) { const a = fb + i * 2; fi.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
-    }
+    const x0 = (k - n / 2) * swag,
+      b = pos.length / 3,
+      fb = fp.length / 3,
+      z0 = k % 2 ? 0.02 : 0;
+    for (let j = 0; j <= V; j++)
+      for (let i = 0; i <= U; i++) {
+        const s = i / U,
+          v = j / V,
+          dip = Math.sin(Math.PI * s),
+          h = 1.18 + 0.58 * dip;
+        pos.push(x0 + s * swag, top - v * h, z0);
+        cl.push(
+          k + s,
+          v * 0.9,
+          Math.sin(v * Math.PI * 7.0) * Math.min(1, dip * 1.15) - (1 - dip) * 0.55 - 0.18 * Math.cos(Math.PI * s),
+        );
+        if (i < U && j < V) {
+          const a = b + j * (U + 1) + i;
+          idx.push(a, a + U + 1, a + 1, a + 1, a + U + 1, a + U + 2);
+        }
+      }
+    for (let i = 0; i <= U; i++)
+      for (let j = 0; j < 2; j++) {
+        const s = i / U,
+          y = top - (1.18 + 0.58 * Math.sin(Math.PI * s)) + 0.05 - j * 0.2;
+        fp.push(x0 + s * swag, y, z0 + 0.01);
+        fc.push((k + s) * 0.62, 0.95 + j * 0.05, 1);
+        if (i < U && j === 0) {
+          const a = fb + i * 2;
+          fi.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+        }
+      }
   }
   const make = (p: number[], c: number[], ix: number[], hem: number): THREE.Mesh => {
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('cloth', new THREE.Float32BufferAttribute(c, 3)); geo.setIndex(ix);
-    const m = new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, defines: { SWAG: '' }, uniforms: { ...common(), uHem: { value: hem }, uSide: { value: 1 } }, fragmentShader: VELVET,
-      vertexShader: '#include <common>\n#include <shadowmap_pars_vertex>\nattribute vec3 cloth; varying vec3 vCloth; varying vec2 vAt; void main() { vCloth = cloth; vec3 transformed = position; vAt = position.xy;\n#include <project_vertex>\n#include <worldpos_vertex>\n#include <shadowmap_vertex>\n}' });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    geo.setAttribute('cloth', new THREE.Float32BufferAttribute(c, 3));
+    geo.setIndex(ix);
+    const m = new THREE.ShaderMaterial({
+      lights: true,
+      side: THREE.DoubleSide,
+      defines: { SWAG: '' },
+      uniforms: { ...common(), uHem: { value: hem }, uSide: { value: 1 } },
+      fragmentShader: VELVET,
+      vertexShader:
+        '#include <common>\n#include <shadowmap_pars_vertex>\nattribute vec3 cloth; varying vec3 vCloth; varying vec2 vAt; void main() { vCloth = cloth; vec3 transformed = position; vAt = position.xy;\n#include <project_vertex>\n#include <worldpos_vertex>\n#include <shadowmap_vertex>\n}',
+    });
     return new THREE.Mesh(geo, m);
   };
   g.add(make(pos, cl, idx, 0), make(fp, fc, fi, 1));
-  const gold = inkMaterial(makeLook('#ffb52e', '#ffb52e', '#ffb52e', 0.030), { paint: 'plain', gloss: 0.6 });
-  const balls = new THREE.InstancedMesh(inkShape(new THREE.SphereGeometry(0.095, 14, 10)), gold, n + 1), skirts = new THREE.InstancedMesh(inkShape(new THREE.CylinderGeometry(0.05, 0.115, 0.32, 14, 1)), gold, n + 1), M = new THREE.Matrix4();
-  for (let k = 0; k <= n; k++) { const x = (k - n / 2) * swag; balls.setMatrixAt(k, M.makeTranslation(x, top - 1.22, 0.16)); skirts.setMatrixAt(k, M.makeTranslation(x, top - 1.44, 0.14)); }
-  g.add(balls, skirts); return g;
+  const gold = inkMaterial(makeLook('#ffb52e', '#ffb52e', '#ffb52e', 0.03), { paint: 'plain', gloss: 0.6 });
+  const balls = new THREE.InstancedMesh(inkShape(new THREE.SphereGeometry(0.095, 14, 10)), gold, n + 1),
+    skirts = new THREE.InstancedMesh(inkShape(new THREE.CylinderGeometry(0.05, 0.115, 0.32, 14, 1)), gold, n + 1),
+    M = new THREE.Matrix4();
+  for (let k = 0; k <= n; k++) {
+    const x = (k - n / 2) * swag;
+    balls.setMatrixAt(k, M.makeTranslation(x, top - 1.22, 0.16));
+    skirts.setMatrixAt(k, M.makeTranslation(x, top - 1.44, 0.14));
+  }
+  g.add(balls, skirts);
+  return g;
 }

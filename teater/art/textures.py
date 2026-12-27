@@ -7,11 +7,11 @@ from scipy.ndimage import gaussian_filter, zoom
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'img')
 
 
-def splats(cell=256):
+def splats(cell=512):
     """Four blots in a sheet: how thick the juice lies (white is thick)."""
     sheet = np.zeros((cell * 2, cell * 2))
     for i in range(4):
-        r = np.random.RandomState(70 + i); s = 3; n = cell * s
+        r = np.random.RandomState(70 + i); s = 2; n = cell * s
         y, x = (np.mgrid[0:n, 0:n] / n - 0.5) * 2
         f = 0.36 ** 2 / (x ** 2 + y ** 2 + 1e-4)
         arms = r.randint(11, 15)
@@ -25,7 +25,7 @@ def splats(cell=256):
             f += 1.1 * w ** 2 / ((x - np.cos(a) * L) ** 2 + (y - np.sin(a) * L) ** 2 + 1e-5)
         h = np.clip((f - 1.0) / 1.6, 0, 1) ** 0.5
         h *= np.clip((1.0 - np.maximum(np.abs(x), np.abs(y))) / 0.05, 0, 1)
-        h = gaussian_filter(h, 1.6 * s)
+        h = gaussian_filter(h, n / 200)
         h = h * (0.86 + 0.14 * zoom(r.rand(12, 12), n / 12, order=3))
         h = np.clip(h, 0, 1).reshape(cell, s, cell, s).mean((1, 3))
         sheet[(i // 2) * cell:(i // 2 + 1) * cell, (i % 2) * cell:(i % 2 + 1) * cell] = h

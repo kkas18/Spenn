@@ -102,10 +102,13 @@ def lin(hexcol):
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 
 
+METAL = -1.0
+
+
 class Skin:
     """What a surface point is made of. `mask`: how much of the creature's
     first, second and third colour it takes (what is left is `col`);
-    `fur`: hair length 0..1; `gloss`: 0 matte .. 1 wet; `w`: bone weights."""
+    `fur`: hair length 0..1, or METAL; `gloss`: 0 matte .. 1 wet; `w`: bone weights."""
 
     def __init__(self, col='#ffffff', mask=(0, 0, 0), fur=0.0, gloss=0.25, w=None):
         self.col, self.mask, self.fur, self.gloss, self.w = lin(col), A(*mask), fur, gloss, w or {}
@@ -118,16 +121,23 @@ class Field:
         if self.props:
             n = len(p)
             self.col = np.zeros((n, 3)); self.mask = np.zeros((n, 3))
-            self.fur = np.zeros(n); self.gloss = np.zeros(n)
+            self.fur = np.zeros(n); self.gloss = np.zeros(n); self.metal = np.zeros(n)
             self.w = np.zeros((n, len(bones)))
+            self.sep = np.zeros(n)
 
-    def _mix(self, h, s):
-        h1 = h[:, None]
-        self.col = self.col * (1 - h1) + s.col * h1
-        self.mask = self.mask * (1 - h1) + s.mask * h1
-        fur = s.fur(self.p) if callable(s.fur) else s.fur
+    def _mix(self, h, s, k=1.0, line=None):
+        """Bones and hair melt into each other. Colours do not: a new one begins
+        where there is more of it than of what was there (`k`: how well it
+        covers). `line`: a number of its own, for what is to have a line round it."""
+        on, h1 = h > 0.5, h[:, None]
+        self.col[on] = self.col[on] * (1 - k) + s.col * k
+        self.mask[on] = self.mask[on] * (1 - k) + s.mask * k
+        self.gloss[on] = s.gloss
+        self.metal[on] = 1.0 if not callable(s.fur) and s.fur == METAL else 0.0
+        if line is not None:
+            self.sep[on] = line
+        fur = s.fur(self.p) if callable(s.fur) else max(s.fur, 0.0)
         self.fur = self.fur * (1 - h) + fur * h
-        self.gloss = self.gloss * (1 - h) + s.gloss * h
         if s.w:
             w = np.zeros_like(self.w)
             for b, v in s.w.items():
@@ -135,31 +145,31 @@ class Field:
             w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
             self.w = self.w * (1 - h1) + w * h1
 
-    def add(self, d, k=0.05, skin=None, hard=0.0):
+    def add(self, d, k=0.05, skin=None, hard=0.0, line=0):
         """Unite with a solid; `k`: how far they melt together. `hard`
-        sharpens the change of colour (0 melts it as wide as the shape)."""
+        sharpens the change of bones (0 melts it as wide as the shape)."""
         if self.d is None:
             self.d = d
             if self.props:
-                self._mix(np.ones(len(d)), skin)
+                self._mix(np.ones(len(d)), skin, line=line)
             return
         raw = np.clip(0.5 + 0.5 * (self.d - d) / k, 0, 1)
         self.d = self.d * (1 - raw) + d * raw - k * raw * (1 - raw)
         if self.props and skin is not None:
             h = raw if hard <= 0 else step(0.5 - 0.5 * (1 - hard), 0.5 + 0.5 * (1 - hard) + 1e-6, raw)
-            self._mix(h, skin)
+            self._mix(h, skin, line=line)
 
-    def cut(self, d, k=0.03, skin=None):
+    def cut(self, d, k=0.03, skin=None, line=None):
         raw = np.clip(0.5 - 0.5 * (self.d + d) / k, 0, 1)
         self.d = self.d * (1 - raw) - d * raw + k * raw * (1 - raw)
         if self.props and skin is not None:
-            self._mix(step(0.25, 0.75, raw), skin)
+            self._mix(step(0.25, 0.75, raw), skin, line=line)
 
-    def paint(self, amount, skin, keep_w=True):
-        """Colours the surface where `amount` (0..1) says so."""
+    def paint(self, amount, skin, keep_w=True, k=1.0, line=None):
+        """Colours the surface where `amount` (0..1) is more than a half; `k`: how well it covers."""
         if self.props:
             w = self.w
-            self._mix(np.clip(amount, 0, 1), skin)
+            self._mix(np.clip(amount, 0, 1), skin, k, line)
             if keep_w:
                 self.w = w
 
