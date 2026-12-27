@@ -57,12 +57,16 @@ changes() { page | grep -cE "though the phone has changed: 0x[89a-f][0-9a-f]{7}"
 # About the microphone. The question is put by the phone, and it is the phone that says where the button for "yes" is.
 noted() { page | grep -c "$1"; }
 until_() { for i in $(seq 1 "$2"); do [ "$(noted "$1")" -gt "${3:-0}" ] && return 0; sleep 2; done; return 1; }
-finger() { a shell input tap $((W * $1 / 1000)) $((H * $2 / 1000)); sleep "$3"; }  # in thousandths of the screen
-allow() {  # yes, while the app is in use: found by its name, for it is in another place on every phone
-  local b; for i in $(seq 1 8); do
+finger() { a shell input tap $((W * $1 / 1000)) $((H * $2 / 1000)); }  # in thousandths of the screen
+press() {  # a finger here, until this page is up. (One that is lifted too late by a phone that has much to do was no tap. People then try again.)
+  local k n; for k in 1 2 3; do n=$(noted "$3"); finger "$1" "$2"; until_ "$3" 6 "$n" && { [ $k = 1 ] || echo "    it took $k taps to get to: $3"; sleep 4; return 0; }; done
+  echo "    no tap led to: $3"; return 1
+}
+allow() {  # yes, while the app is in use: found by its name, for it is in another place on every phone; until the app has its answer
+  local b n k; n=$(noted "the microphone: "); for k in $(seq 1 8); do
     T=30 a shell uiautomator dump /data/local/tmp/window.xml > /dev/null 2>&1
     b=$(T=20 a shell cat /data/local/tmp/window.xml 2>/dev/null | tr '>' '\n' | sed -nE '/permission_allow_foreground_only_button/s/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/p' | head -1)
-    [ -n "$b" ] && { set -- $b; a shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); return 0; }
+    [ -n "$b" ] && { set -- $b; a shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); until_ "the microphone: " 4 "$n" && return 0; }
     sleep 2
   done; return 1
 }
@@ -105,8 +109,8 @@ a shell am start -n "$APP/.MainActivity" > /dev/null; sleep 6; [ "$(front)" -ge 
 if [ "$(opened)" -gt "$was" ]; then await && say ok "the page was opened again, and is ready" || say FAIL "the page did not get ready again"; sleep 26; fi
 # Somebody lends the monsters a voice: achievements, the cast, "lend them all your voice", a laugh. First the game says what it is for, then the
 # phone asks. The microphone is on for as long as it listens (nobody laughs here: a few seconds), and then off.
-finger 818 854 5; finger 485 83 5; finger 500 406 9; finger 153 625 5; snap 1_voice; finger 500 841 2
-if until_ "asks for the microphone" 10; then
+press 818 854 "page: goals" && press 485 83 "page: goals troupe" && press 500 406 "page: desk" && press 153 625 "page: door"; snap 1_voice
+if press 500 841 "asks for the microphone"; then
   allow && say ok "the phone asks whether the game may use the microphone" || { say FAIL "the phone's question was not found"; covered; }
   if until_ "the microphone is on" 15; then
     say ok "yes: it listens"; snap 1_listens
@@ -114,7 +118,9 @@ if until_ "asks for the microphone" 10; then
   else say FAIL "yes was said, and it does not listen"; page | tail -6; T=20 a shell dumpsys package "$APP" 2>/dev/null | grep -m2 RECORD_AUDIO; fi
   for k in 1 2; do was=$(noted "went back"); a shell input keyevent 4; until_ "went back" 8 "$was" || { say FAIL "back did not leave the page (time $k)"; lost; }; sleep 3; done
   [ "$(noted "the microphone is on")" = "$(noted "the microphone is off")" ] && [ "$(front)" -ge 1 ] && say ok "back in the menu, and nobody listens" || say FAIL "the microphone is on in the menu, or the game is gone"
-else say FAIL "nobody got as far as the microphone"; page | tail -4; covered; fi
+else say FAIL "nobody got as far as the microphone"; page | tail -8; covered; fi
+# (Whatever happened there: what comes now is about the game, and begins in the menu.)
+for k in 1 2 3; do case "$(page | grep " page: " | tail -1)" in "" | *"page: none"*) break;; esac; a shell input keyevent 4; sleep 5; done
 a shell input swipe $((W / 2)) $((H * 62 / 100)) $((W / 2)) $((H * 80 / 100)) 700
 for i in $(seq 1 20); do playing && break; sleep 2; done
 playing && say ok "a pull and a let go starts the game" || { say FAIL "a pull and a let go did not start the game"; covered; why; }

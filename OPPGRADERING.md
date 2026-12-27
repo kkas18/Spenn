@@ -1880,4 +1880,4 @@ En måling av blinking fant noe å rette: når noen rapet i flere støt etter hv
 teppet for hvert støt. Nå kommer de én gang per rap, og kroppen sveller rolig i stedet for å riste med. Verst er nå Kong Rap,
 der 15 % av bildet skifter mer enn tre ganger i sekundet. Grensen er 25 %.
 
-Til sammen er det 823 sjekker i nettleser og 456 lyder.
+Til sammen er det 824 sjekker i nettleser og 456 lyder.

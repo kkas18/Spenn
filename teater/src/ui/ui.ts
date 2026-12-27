@@ -121,6 +121,7 @@ export interface Acts {
   /** So many sounds of one's own are there; and away with them all. */ voices(): number;
   unvoice(): void;
   /** A page is turned up, or put away. */ paper(up: boolean): void;
+  /** This page is the one that is up now ('none': there is none any more). */ shows(page: string): void;
   /** On the last page the score runs up, the critic's die rolls, and there it lies (`n`). */ reel(
     what: 'count' | 'roll' | 'land',
     n: number,
@@ -671,6 +672,7 @@ export class UI {
   }
   private draw(clear = false): void {
     if (this.same) this.read.set(this.same, this.veil?.querySelector('.scroll')?.scrollTop ?? 0);
+    if (this.veil && !this.stack.length) this.acts.shows('none');
     this.veil?.remove();
     this.veil = null;
     const m = this.stack[this.stack.length - 1];
@@ -684,6 +686,7 @@ export class UI {
     if (!m) this.root.classList.remove('lends');
     if (!m) return;
     const p = m();
+    this.acts.shows(p.className || 'plain');
     p.classList.add('page');
     p.setAttribute('role', 'dialog');
     p.setAttribute('aria-label', p.querySelector('h2')?.textContent ?? '');

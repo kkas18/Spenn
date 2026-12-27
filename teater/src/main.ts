@@ -302,6 +302,8 @@ class Game {
           this.buzz(8);
         },
         paper: (up) => this.snd.make(up ? 'paper' : 'lay', { gain: up ? 0.5 : 0.42, gap: 120 }),
+        // (In the phone's own log. There test/phone.sh sees where its finger has brought it.)
+        shows: (page) => host && console.info(`page: ${page}`),
         goOn: () => this.start(true),
         anew: () => this.start(false),
         hurry: (from, bag) => this.hurry(from, bag),

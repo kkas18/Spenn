@@ -457,8 +457,15 @@ const app = ([pcm, had]) => {
       t: 0,
       stops: 99,
       log: [],
+      pages: [],
       files: new Map(had),
-    });
+    }),
+    info = console.info;
+  // (What the page says goes into the phone's own log. test/phone.sh reads there which page its finger has led to.)
+  console.info = (...l) => {
+    P.pages.push(...l.filter((s) => /^page: /.test(s)));
+    info(...l);
+  };
   window.SpennHost = {
     ready() {},
     awake() {},
@@ -551,6 +558,8 @@ async function phone({ is, calm, set, words }) {
     (await log()) === '' && /Får Klumpen/.test((await now(g)).title),
     'the phone is not asked before one has been told',
   );
+  const up = await g.run(() => window.phone.pages.join());
+  is(up === 'page: desk booth,page: door booth', 'and its own log says which page is up', up);
   await button(g, 'Greit');
   s = await till((q) => q.rows[0]?.live, 1);
   is((await log()) === 'ask,on' && s.lamp !== null && s.still, 'then it is, and there it listens', s);
