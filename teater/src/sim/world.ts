@@ -98,11 +98,30 @@ import {
   wide,
   WING,
 } from './place';
+import {
+  apart,
+  COOKS,
+  DISH_IDS,
+  fan,
+  girth,
+  has,
+  inDish,
+  isDish,
+  large,
+  often,
+  type Raw,
+  RAWS,
+  RECIPES,
+  spice,
+  spread,
+  stout,
+} from './recipes';
 import { mild, packed, type PackId } from './start';
 import { boast, ENTERS, prance, type Rogue, rogue } from './thief';
 import { ACTS, billOf, bossAt, type Gig, seedOf, setAt, showOf, twistAt } from './tour';
 import { revue, room, SALVO, SHOW, SINGED, SPARK, Turn } from './revue';
 import type {
+  DishId,
   Actor,
   Ev,
   Food,
@@ -289,7 +308,19 @@ export const FOOD: Record<Food, { r: number; dmg: number; kg: number }> = {
   chili: { r: 0.18, dmg: 1, kg: 0.8 },
   rakett: { r: 0.2, dmg: 1, kg: 1.2 },
   gull: { r: 0.27, dmg: 2, kg: 1.6 },
+  puffs: { r: 0.16, dmg: 1, kg: 0.6 },
+  scoops: { r: 0.16, dmg: 1, kg: 0.6 },
+  salad: { r: 0.24, dmg: 2, kg: 1.6 },
+  salsa: { r: 0.15, dmg: 1, kg: 0.5 },
+  icecake: { r: 0.27, dmg: 1, kg: 1.2 },
+  roll: { r: 0.42, dmg: 2, kg: 2.4 },
+  pizza: { r: 0.3, dmg: 1, kg: 1 },
+  sorbet: { r: 0.48, dmg: 2, kg: 2.8 },
+  alaska: { r: 0.24, dmg: 1, kg: 0.9 },
+  grill: { r: 0.5, dmg: 2, kg: 3 },
 };
+/** Which of the special ones goes first when several have waited for the same time. */
+const HEAVIEST: readonly Raw[] = ['melon', 'chili', 'ice', 'pie', 'cherry'];
 /** What they weigh, with Lodden as one. */
 export const MASS: Record<Creature, number> = {
   lodden: 1,
@@ -377,6 +408,8 @@ export interface Snapshot {
   /** Since v9.2: was the act to come asked for harder, and is there a sign to choose before it? */ dared?: boolean;
   pick?: boolean;
   /** Since v12: the act it began with, if that was not the first. */ from?: number;
+  /** Since v12.2: what has been stirred together, and what comes straight from the stove. */ dishes?: DishId[];
+  hot?: DishId;
   /** Who got away with a bun in the act before, and will be back with it. */ rogue?: Rogue;
 }
 
@@ -464,6 +497,9 @@ export class World {
   reload = 0;
   private wantShot = false;
   private since: Record<string, number> = {};
+  /** What the cook has stirred together of what there is, and what is in the book already. */ dishes: DishId[] = [];
+  book: readonly DishId[] = [];
+  /** Straight from the stove: it lies in the sling when the curtain goes up. */ private hot: DishId | null = null;
   /** Did the last one that landed hit anything? */ private good = true;
   private twice = 0;
   private echo: { t: number; x: number; y: number; not: number } | null = null;
@@ -601,7 +637,12 @@ export class World {
     this.actTime = 0;
     this.echo = null;
     this.reload = 0;
-    // What is owed lies ready in the sling and beside it.
+    // What is owed lies ready in the sling and beside it. (First what the cook has just made.)
+    if (this.hot) {
+      this.next = this.hot;
+      this.since[this.hot] = 0;
+      this.hot = null;
+    }
     if (this.next === 'tomat') this.next = this.owed();
     if (this.after === 'tomat') this.after = this.owed();
     this.had = this.plate;
@@ -630,7 +671,8 @@ export class World {
     this.echo = null;
     this.show = 0;
     this.gold += Number(this.next === 'gull') + Number(this.after === 'gull');
-    this.next = this.after = 'tomat';
+    this.next = this.hot ?? 'tomat';
+    this.after = 'tomat';
     this.aim.on = false;
   }
   /** The ship lies still, the buns are where they should be, and the trapdoors are shut. */
@@ -663,6 +705,8 @@ export class World {
       ...(this.brisk ? { brisk: true } : {}),
       ...(this.gold ? { gold: this.gold } : {}),
       ...(this.from > 1 ? { from: this.from } : {}),
+      ...(this.dishes.length ? { dishes: [...this.dishes] } : {}),
+      ...(this.hot ? { hot: this.hot } : {}),
       ...(this.rogue ? { rogue: { ...this.rogue } } : {}),
     };
   }
@@ -686,6 +730,8 @@ export class World {
     w.brisk = s.brisk === true;
     w.gold = clamp(Number(s.gold) || 0, 0, 4);
     w.from = s.from ?? 1;
+    w.dishes = [...(s.dishes ?? [])];
+    w.hot = s.hot ?? null;
     w.rogue = s.rogue ?? null;
     return w;
   }
@@ -751,10 +797,25 @@ export class World {
 
   /** Three to choose from (never one that is full; when there are too few left, something for the next act instead). */
   offer(): Offer[] {
-    const out: Offer[] = this.upgrades(),
+    const dish = this.recipe(),
+      out: Offer[] = dish ? [...this.upgrades().slice(0, 2), dish] : this.upgrades(),
       n = this.act.n;
     for (let i = 0; out.length < 3; i++) out.push(TREAT_IDS[(n + i) % TREAT_IDS.length]!);
     return out;
+  }
+  /** What the cook suggests: two kinds of food that are not in any dish yet, stirred together; if there is a choice, something
+   *  nobody has tasted. (In the challenge of the day it is the same for everybody who has the same.) */
+  private recipe(): DishId | null {
+    const loose = this.loose,
+      can = DISH_IDS.filter((k) => RECIPES[k].every((s) => loose.includes(s))),
+      d = new Dice(this.seed * 53 + this.act.n * 389);
+    if (!can.length || !d.chance(COOKS)) return null;
+    const fresh = this.day ? [] : can.filter((k) => !this.book.includes(k));
+    return d.pick(fresh.length ? fresh : can);
+  }
+  /** The kinds of special food that still come by themselves. */
+  private get loose(): Raw[] {
+    return RAWS.filter((s) => this.perks[s] > 0 && !inDish(s, this.dishes));
   }
   private upgrades(): PerkId[] {
     const d = new Dice(this.seed * 31 + this.act.n * 977),
@@ -782,6 +843,11 @@ export class World {
       if (k === 'gilt') this.gold += TREAT.gilt;
       if (k === 'clap') this.applause = Math.min(0.95, this.applause + TREAT.clap);
       if (k === 'purse') this.score += TREAT.purse * this.act.n;
+      return;
+    }
+    if (isDish(k)) {
+      this.dishes.push(k);
+      this.hot = this.next = k;
       return;
     }
     this.perks[k]++;
@@ -1029,16 +1095,17 @@ export class World {
     if (!a || a.ko || a.boss || a.pan || a.gag === 'shield' || shut(a) || (a.kind === 'gele' && !a.small)) return null;
     // Nor does it say anything about one with a trick up its sleeve: whoever has an eye for that has seen through it.
     if (!plain(a)) return null;
-    const F = FOOD[this.next];
+    const F = FOOD[this.next],
+      r = F.r * girth(this.next, this.perks);
     if (a.hp - F.dmg - (a.frozen > 0 ? 1 : 0) > 0) return null;
     // Where it will be by the time the food is there.
     const T = this.flight(Math.hypot(tx - SLING.x, ty - SLING.y, tz - SLING.z)),
       home = this.homing('tomat'),
       p = this.at(S.x, S.y, a.z),
-      off = (at: number, v: number, r: number): number => (at - v * T * (1 - home)) / r;
+      off = (at: number, v: number, half: number): number => (at - v * T * (1 - home)) / half;
     const hx = this.mode === 'lett' ? (p[0] - a.x) / a.rx : off(tx - a.x, a.vx, a.rx),
       hy = this.mode === 'lett' ? (p[1] - a.y) / a.ry : off(ty - a.y, a.vy, a.ry);
-    if (this.mode !== 'lett' && Math.hypot(hx / (1 + F.r / a.rx), hy / (1 + F.r / a.ry)) > 1) return null;
+    if (this.mode !== 'lett' && Math.hypot(hx / (1 + r / a.rx), hy / (1 + r / a.ry)) > 1) return null;
     return { who: a, f: this.course(a, clamp(hx, -1, 1), clamp(hy, -1, 1), F.kg) };
   }
   private homing(food: Food): number {
@@ -1075,26 +1142,27 @@ export class World {
         this.echo = { t: 0.13, x, y, not: prey || cut };
       }
     }
-    const fan = food === 'cherry' ? (this.perks.cherry >= 3 ? [-2, -1, 0, 1, 2] : [-1, 0, 1]) : [0];
-    const a = this.mode === 'lett' && prey ? this.find(prey) : undefined,
+    const all = fan(food, this.perks),
+      a = this.mode === 'lett' && prey ? this.find(prey) : undefined,
       p = this.at(x, y, tz),
-      crew = { n: fan.length, hit: false };
-    for (const f of fan) {
-      const s = this.launch(
-        food,
-        SLING.x,
-        SLING.y,
-        SLING.z,
-        tx + f * 0.42 * wide(tz),
-        ty + (f ? 0.12 : 0),
-        tz,
-        f ? 0 : prey,
-        prey > 0 || cut > 0,
-      );
+      crew = { n: all.length, hit: false };
+    for (const [f, up] of all) {
+      const mid = !f && !up,
+        s = this.launch(
+          food,
+          SLING.x,
+          SLING.y,
+          SLING.z,
+          tx + f * apart(food) * wide(tz),
+          ty + up,
+          tz,
+          mid ? prey : 0,
+          prey > 0 || cut > 0,
+        );
       s.crew = crew;
-      if (a && !f) s.lean = [clamp((p[0] - a.x) / a.rx, -1, 1), clamp((p[1] - a.y) / a.ry, -1, 1)];
-      if (vow?.f.to && !f) s.vow = [vow.who.id, vow.f.to];
-      if (cut && !f) s.cut = cut;
+      if (a && mid) s.lean = [clamp((p[0] - a.x) / a.rx, -1, 1), clamp((p[1] - a.y) / a.ry, -1, 1)];
+      if (vow?.f.to && mid) s.vow = [vow.who.id, vow.f.to];
+      if (cut && mid) s.cut = cut;
     }
     if (food === 'rakett') this.salvo(x, y, prey);
   }
@@ -1126,7 +1194,7 @@ export class World {
     prey: number,
     aimed: boolean,
   ): Shot {
-    const T = this.flight(Math.hypot(tx - x, ty - y, tz - z)) * (food === 'melon' ? 1.12 : 1),
+    const T = this.flight(Math.hypot(tx - x, ty - y, tz - z)) * (large(food) ? 1.12 : 1),
       f = FOOD[food],
       p = this.perks,
       ax = food === 'rakett' ? 0 : this.bend;
@@ -1141,10 +1209,10 @@ export class World {
       vy: (ty - y) / T + (this.pull * T) / 2,
       vz: (tz - z) / T,
       t: 0,
-      r: f.r,
+      r: f.r * girth(food, p),
       dmg: f.dmg,
-      pierce: food === 'melon' ? 99 : 0,
-      bounce: food === 'melon' || food === 'rakett' ? 0 : p.bounce,
+      pierce: has(food, 'melon') ? 99 : 0,
+      bounce: has(food, 'melon') || food === 'rakett' ? 0 : p.bounce,
       home: this.homing(food),
       prey,
       hit: [],
@@ -1163,12 +1231,11 @@ export class World {
   private draw(): Food {
     const gilt = this.owed();
     if (gilt === 'gull') return gilt;
-    let best: PerkId | null = null,
+    let best: Raw | DishId | null = null,
       over = -1;
-    for (const k of ['melon', 'chili', 'ice', 'pie', 'cherry'] as const) {
-      const lv = this.perks[k];
-      if (!lv) continue;
-      const n = PERKS[k].every![lv - 1]!,
+    const loose = this.loose;
+    for (const k of [...this.dishes, ...HEAVIEST.filter((s) => loose.includes(s))]) {
+      const n = often(k, this.perks),
         c = (this.since[k] = (this.since[k] ?? n - 2) + (this.good ? 1 : 0));
       if (c >= n && c - n > over) {
         over = c - n;
@@ -1177,7 +1244,7 @@ export class World {
     }
     if (!best) return 'tomat';
     this.since[best] = 0;
-    return PERKS[best].food!;
+    return isDish(best) ? best : PERKS[best].food!;
   }
 
   // ------------------------------------------------------------ one step
@@ -2709,7 +2776,7 @@ export class World {
       }
     }
     if (s.y < 0.02 && s.vy < 0) {
-      if (s.food === 'melon' && Math.abs(s.vy) > 3) {
+      if (large(s.food) && Math.abs(s.vy) > 3) {
         s.vy *= -0.45;
         s.y = 0.02;
         return;
@@ -2867,14 +2934,14 @@ export class World {
       }
     }
     this.cruel = pitiless(a, s.t);
-    if (a.umbrella && a.gag === 'shield' && s.food !== 'melon' && s.food !== 'rakett' && !gilt && a.phase === 'float') {
+    if (a.umbrella && a.gag === 'shield' && !stout(s.food) && s.food !== 'rakett' && !gilt && a.phase === 'float') {
       this.ev({ t: 'block', id: a.id, food: s.food, x: s.x, y: s.y, z: s.z, by: 'umbrella' });
       this.gone(s);
       this.ev({ t: 'laugh', id: a.id });
       return;
     }
     // On the lid of a box: whoever is in it wants to know who that was.
-    if (shut(a) && s.food !== 'melon' && s.food !== 'rakett' && !gilt) {
+    if (shut(a) && !stout(s.food) && s.food !== 'rakett' && !gilt) {
       const one = knock(this, a);
       a.hurt = 0;
       this.ev({ t: 'block', id: a.id, food: s.food, x: s.x, y: s.y, z: s.z, by: 'box' });
@@ -2948,11 +3015,11 @@ export class World {
       s.vow?.[0] === a.id ? s.vow[1] : 0,
     );
     this.cruel = false;
-    if (s.food === 'pai') this.blast(s, SPLASH[this.perks.pie]!, a);
+    if (has(s.food, 'pie')) this.blast(s, SPLASH[this.perks.pie]! * spread(s.food), a);
     if (s.food === 'rakett') this.blast(s, 1.15, a);
     if (gilt) this.blast(s, GILT, a);
-    if (s.food === 'iskrem') {
-      const r = FROST[this.perks.ice]!;
+    if (has(s.food, 'ice')) {
+      const r = FROST[this.perks.ice]! * spread(s.food);
       for (const o of this.actors)
         if ((o !== a || o.doll) && this.solid(o) && !o.ko && this.gap(o, s.x, s.y, s.z) < r + o.rx) this.chill(o);
     }
@@ -3125,7 +3192,7 @@ export class World {
     }
     // A doll is of wood: that only sets it swinging. What is heavy enough tears it off, threads and all. (But some of them are not of wood.)
     if (a.kind === 'dukke' && a.doll) {
-      if (food !== 'melon' && food !== 'rakett' && food !== 'gull') {
+      if (!stout(food) && food !== 'rakett' && food !== 'gull') {
         a.hurt = 0;
         a.doll.held = Math.max(a.doll.held, 0.35);
         this.push(a, dir, 0.35, kg);
@@ -3234,8 +3301,8 @@ export class World {
       this.split(a, dir);
       return;
     }
-    if (food === 'chili' && !a.boss) {
-      a.hot = HEAT[Math.min(3, this.perks.chili)]!;
+    if (has(food, 'chili') && !a.boss) {
+      a.hot = HEAT[Math.min(3, this.perks.chili)]! * spice(food);
       a.b = 0;
       this.ev({ t: 'heat', id: a.id });
     }

@@ -4,6 +4,20 @@ Kort oversikt over hva som er endret i den helhetlige oppgraderingen (v8). Plane
 og målingene står i [OPPGRADERING.md](OPPGRADERING.md). Historikken før v8 står i
 [PLAN.md](PLAN.md).
 
+## v12.2 – Oppskrifter og kokebok
+
+- **To slags mat blir til én ny rett.** Har du for eksempel kremkake og chili, kan kokken foreslå å røre dem sammen.
+  Skiltet sier bare hva som skal oppi. Skyt det ned, så rører kokken, bjella ringer, skiltet snur, og du får vite hva
+  det ble. Den første ligger klar i spretterten når teppet går opp.
+- **Ti retter,** én for hvert par av cherrytomater, kremkake, iskrem, vannmelon og chili: vannbakkels, kuleis, fruktsalat,
+  salsa, iskake, rullekake, pizza, melonsorbet, flambert is og grillmelon. Retten gjør det begge kunne, kommer oftere
+  enn hver av dem, og tar plassen til de to.
+- **Mer av det som er i retten, gjør den bedre:** flere på én gang, større, kaldere eller hetere. Skiltet sier hva.
+- **Kokeboken** er den tredje siden bak medaljene. Der står rettene du har smakt, og skyggen av dem du ikke har funnet,
+  med det de er laget av.
+- **Ny medalje:** «Full kokebok». Avisa skriver også om maten.
+- **Tre nye lyder:** sleiva i bollen, bjella på disken, og salen som kjenner lukta.
+
 ## v12.1 – Tyven kommer tilbake
 
 - **Det er ikke over når bollen er borte.** Slipper et monster unna med en bolle, kommer det tilbake i neste akt for å

@@ -2,8 +2,9 @@ import { Member, TROUPE } from '../actors/cast';
 import { kit } from '../sim/day';
 import { CLOTHS, FEATS, FeatId, QuestId } from '../sim/goals';
 import { PERK_IDS } from '../sim/perks';
+import { DISH_IDS } from '../sim/recipes';
 import { type Place, PLACES, type WishId } from '../sim/tour';
-import { type PerkId, RUSE_KINDS, type RuseKind } from '../sim/types';
+import { type DishId, type PerkId, RUSE_KINDS, type RuseKind } from '../sim/types';
 
 /** Small helpers for the pages, and the drawings that are used on them. */
 export type Kid = Node | string | null | undefined | false;
@@ -94,6 +95,7 @@ const BEHIND: Record<FeatId | 'kos' | 'score' | 'far' | 'saved' | 'streak' | 'tr
   road: '#3b6bd0',
   gilt: '#8a2f6a',
   nabbed: '#d8486a',
+  cook: '#3b63b8',
   kos: '#3b63b8',
   score: '#8a5cd0',
   far: '#3fa05a',
@@ -153,6 +155,15 @@ export function portrait(m: Member): HTMLElement {
     e = h('i', 'portrait');
   e.style.setProperty('--x', `${((i % ROW) / (ROW - 1)) * 100}%`);
   e.style.setProperty('--y', `${(Math.floor(i / ROW) / (Math.ceil(TROUPE.length / ROW) - 1)) * 100}%`);
+  return e;
+}
+/** The dishes stand on two shelves on public/img/retter.webp, five on each, in the order of the cookbook. */
+export const SHELF = 5;
+export function dishPic(k: DishId): HTMLElement {
+  const i = DISH_IDS.indexOf(k),
+    e = h('i', 'portrait dish');
+  e.style.setProperty('--x', `${((i % SHELF) / (SHELF - 1)) * 100}%`);
+  e.style.setProperty('--y', `${(Math.floor(i / SHELF) / (Math.ceil(DISH_IDS.length / SHELF) - 1)) * 100}%`);
   return e;
 }
 /** A sample of a curtain, from public/img/tepper.webp. */

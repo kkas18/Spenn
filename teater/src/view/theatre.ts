@@ -17,10 +17,11 @@ import { Storm } from '../gfx/storm';
 import { WALL } from '../gfx/boxes';
 import { Stage } from '../gfx/stage';
 import type { Actor, Ev, Food, Rope, Scenery, Twist } from '../sim/types';
+import { has, large } from '../sim/recipes';
 import { SHOW } from '../sim/revue';
 import { dummy } from '../sim/tricks';
 import { LEVER, TRAP } from '../sim/place';
-import { BACK, MASS, PLATE, TOP, World } from '../sim/world';
+import { BACK, FOOD, MASS, PLATE, TOP, World } from '../sim/world';
 import type { Popups } from '../ui/popups';
 import { beaten, label, shout, t as T } from '../ui/text';
 import { ActorView, air, knot, Sight } from './actor';
@@ -61,6 +62,8 @@ interface Fling {
  *  worth looking at. */
 /** Nothing is wrong with it. */
 const NONE: readonly Twist[] = [];
+/** Those that are thrown flat, and turn more slowly in the air. */
+const FLAT: ReadonlySet<Food> = new Set<Food>(['pai', 'pizza', 'icecake']);
 /** The glitter of what is golden. */
 const GOLD = ['#ffe27a', '#fff6c8', '#ffb52e'],
   /** Ropes are ropes: the colours are for those who hang in them. */ HEMP = ['#dcb884', '#e6cda0', '#cda470'];
@@ -371,7 +374,7 @@ export class Theatre {
         eye.push.kick(1.4);
         snd.play(e.food === 'rakett' ? 'whoosh' : 'release', {
           gain: 0.8,
-          rate: e.food === 'melon' ? 0.72 : e.food === 'cherry' ? 1.2 : 1,
+          rate: large(e.food) ? 0.72 : has(e.food, 'cherry') ? 1.2 : 1,
           gap: 30,
         });
         if (e.food === 'rakett') snd.make('fizz', { gain: 0.35, gap: 90 });
@@ -393,9 +396,8 @@ export class Theatre {
         this.jokes.hit();
         vw?.hit(e.x, e.y, e.dx, e.power, D.juice, D.splat * 0.62, !rocket);
         d.set(e.dx, 0.3, 0.6);
-        if (!rocket)
-          bits.splash(p, d, e.ko ? 26 : 16, D.juice, e.food === 'melon' ? 1.5 : 1.1, e.food === 'melon' ? 0.1 : 0.075);
-        if (D.crumbs) bits.crumbs(p, 9, D.crumbs, 1, e.food === 'tomat' || e.food === 'cherry' ? 0.042 : 0.07);
+        if (!rocket) bits.splash(p, d, e.ko ? 26 : 16, D.juice, large(e.food) ? 1.5 : 1.1, large(e.food) ? 0.1 : 0.075);
+        if (D.crumbs) bits.crumbs(p, 9, D.crumbs, 1, e.food === 'tomat' || has(e.food, 'cherry') ? 0.042 : 0.07);
         if (vw && vw.p.ex.furIndex > 0 && (vw.p.ex.fur ?? 0) > 0.02)
           bits.tufts(p, rocket ? 3 : e.ko ? 9 : 4, vw.colour, e.dx);
         if (a.kind === 'gele') bits.splash(p, d, rocket ? 5 : 10, vw?.colour ?? '#5fdc3a', 0.9, 0.09);
@@ -410,10 +412,10 @@ export class Theatre {
         if (e.ko && lit) bits.ring(b, R + 1.25, '#fff2d0', 0.34, 0.9, 0.62);
         this.post.u.uAt.value.set(...this.inPicture(p));
         this.hits++;
-        snd.play(e.food === 'chili' || e.food === 'rakett' ? 'squish' : 'splat', {
+        snd.play(has(e.food, 'chili') || e.food === 'rakett' ? 'squish' : 'splat', {
           x: e.x,
           gain: 0.85,
-          rate: e.food === 'melon' ? 0.75 : 1,
+          rate: large(e.food) ? 0.75 : 1,
         });
         snd.play('squish', { x: e.x, gain: 0.5, delay: 0.02 });
         // (He who dies on the spot has more to say than «ow».)
@@ -528,9 +530,9 @@ export class Theatre {
           stage.lights.flare(
             p,
             e.r * 1.7,
-            e.food === 'chili' ? '#ffb45a' : '#fff0d8',
-            e.food === 'chili' ? 0.95 : 0.4,
-            e.food === 'chili' ? 0.5 : 0.24,
+            has(e.food, 'chili') ? '#ffb45a' : '#fff0d8',
+            has(e.food, 'chili') ? 0.95 : 0.4,
+            has(e.food, 'chili') ? 0.5 : 0.24,
           );
           const gilt = e.food === 'gull',
             c = gilt ? '#ffe27a' : '#fff6e0';
@@ -1517,10 +1519,10 @@ export class Theatre {
   }
 
   private addShot(id: number, food: Food): void {
-    const m = flyMesh(food);
+    const m = flyMesh(food, id);
     m.position.copy(this.sling.pouchAt);
     this.scene.add(m);
-    const tail = new Smear(DISH[food].juice, food === 'melon' ? 0.4 : food === 'cherry' ? 0.13 : 0.22);
+    const tail = new Smear(DISH[food].juice, large(food) ? 0.4 : has(food, 'cherry') ? 0.13 : 0.22);
     this.scene.add(tail.mesh);
     this.shots.set(id, { m, food, age: 0, seen: [0, 0], tail });
   }
@@ -1674,6 +1676,7 @@ export class Theatre {
       if (!sv) {
         this.addShot(q.id, q.food);
         sv = this.shots.get(q.id)!;
+        sv.m.scale.multiplyScalar(q.r / FOOD[q.food].r);
       }
       sv.age += wdt;
       const m = sv.m;
@@ -1697,18 +1700,19 @@ export class Theatre {
           bits.sparks(m.position, 1.2, '#ffe27a', 1.4, 0.05, 2);
           if (fx.chance(wdt * 22)) bits.stars(m.position, 1, 1.2, 0.1, GOLD);
         }
-        m.rotation.z -= wdt * (q.food === 'melon' ? 9 : q.food === 'pai' ? 7 : 13) * (q.vx < 0 ? -1 : 1);
+        m.rotation.z -= wdt * (large(q.food) ? 9 : FLAT.has(q.food) ? 7 : 13) * (q.vx < 0 ? -1 : 1);
         const J = DISH[q.food].juice;
-        if (fx.chance(wdt * 40))
+        // (Three trails of fire side by side would hide what is in front of them.)
+        if (fx.chance(wdt * (q.food === 'salsa' ? 15 : 40)))
           bits.add(
-            q.food === 'chili' ? 10 : 0,
+            has(q.food, 'chili') ? 10 : 0,
             v.x + fx.f(-0.08, 0.08),
             v.y + fx.f(-0.08, 0.08),
             v.z,
             q.vx * 0.12,
             q.vy * 0.12,
             q.vz * 0.1,
-            fx.f(0.03, 0.06) * (q.food === 'melon' ? 1.7 : q.food === 'chili' ? 3 : 1),
+            fx.f(0.03, 0.06) * (has(q.food, 'chili') ? 3 : large(q.food) ? 1.7 : 1),
             0.45,
             J,
             { fall: 8 },

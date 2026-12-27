@@ -170,6 +170,8 @@ for (const c of thieves) SILLY.push([`${c}:taunt_0`, () => Z.antic('taunt', CAST
 for (const i of [0, 1, 2]) SILLY.push([`chomp_${i}`, () => Z.chomp(i)]);
 for (const i of [0, 1, 2]) SILLY.push([`nom_${i}`, () => Z.nom(i)]);
 for (const i of [0, 1, 2, 3]) SILLY.push([`belch_${i}`, () => Z.belch(i)]);
+// What is heard from the kitchen when two kinds of food become one (sim/recipes.ts).
+SILLY.push(['stir', Z.stir], ['bell', Z.bellhop], ['mmm', Z.mmm]);
 
 /** Those that go round and round. */
 export const LOOPS = ['applause', 'wind', 'aria', 'hall'];

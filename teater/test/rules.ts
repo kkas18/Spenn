@@ -18,6 +18,7 @@ import {
 import { boss, strength } from '../src/sim/bosses';
 import { LANES, ROWS } from '../src/sim/place';
 import { isTreat, PERK_IDS, PERKS, TREAT } from '../src/sim/perks';
+import { isDish } from '../src/sim/recipes';
 import { SHOW, SINGED } from '../src/sim/revue';
 import { Actor, Ev, Food, Mode, MODES, Shot } from '../src/sim/types';
 import { BACK, HILL, MASS, STEP, TOP, World } from '../src/sim/world';
@@ -163,16 +164,22 @@ it('three different things to choose from, never one that is full; when nearly a
       const o = w.offer();
       is(new Set(o).size === o.length, 'the same twice');
       is(o.length <= 3, 'more than three');
-      const room = PERK_IDS.filter((k) => w.perks[k] < PERKS[k].max && !(k === 'bun' && w.plate >= 5)).length;
-      same([o.length, o.filter((k) => !isTreat(k)).length], [3, Math.min(3, room)], `offered, with room for ${room}`);
+      const room = PERK_IDS.filter((k) => w.perks[k] < PERKS[k].max && !(k === 'bun' && w.plate >= 5)).length,
+        dish = o.some(isDish) ? 1 : 0; // (Something from the cook does not take up any room.)
+      same(
+        [o.length, o.filter((k) => !isTreat(k)).length],
+        [3, Math.min(3, room + dish)],
+        `offered, with room for ${room}`,
+      );
       same(w.offer(), o, 'asked twice');
-      for (const k of o) if (!isTreat(k)) is(w.perks[k] < PERKS[k].max, `${k} is full`);
+      for (const k of o) if (!isTreat(k) && !isDish(k)) is(w.perks[k] < PERKS[k].max, `${k} is full`);
       w.take(o[n % o.length]!);
       w.plate = Math.min(w.plate, 5);
     }
   }
   const w = new World(4);
   for (const k of PERK_IDS) w.perks[k] = PERKS[k].max;
+  w.dishes = ['puffs', 'sorbet'];
   for (let n = 40; n < 44; n++) {
     w.act.n = n;
     same([...w.offer()].sort(), ['clap', 'gilt', 'purse'], `act ${n}`);

@@ -340,6 +340,8 @@ const scrap = (g: THREE.Object3D): void =>
     drop(o.material as THREE.Material);
   });
 
+/** So long it takes to turn round (seconds). */
+const TURN = 0.4;
 export class Sign {
   /** Larger letters, for those who have asked for it. */
   static big = false;
@@ -353,6 +355,10 @@ export class Sign {
   private icon: THREE.Object3D;
   private out = 0;
   private pick = -1;
+  private stay = 0;
+  /** How far round it has turned (0..1; below nought: it hangs as it should), and what is on the other side. */ private turn =
+    -1;
+  private back: Offer | null = null;
   private glow = 0;
   private tex: THREE.CanvasTexture | null = null;
   private face: THREE.MeshBasicMaterial;
@@ -367,7 +373,7 @@ export class Sign {
   }
   constructor(
     scene: THREE.Object3D,
-    readonly o: Offer,
+    private o: Offer,
     readonly i: number,
     readonly y: number,
     delay: number,
@@ -399,9 +405,7 @@ export class Sign {
     const face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.face);
     face.position.z = 0.02;
     this.group.add(face);
-    this.icon = o.icon;
-    this.icon.position.set(-W / 2 + 0.76, 0, 0.12);
-    this.group.add(this.icon);
+    this.icon = this.show(o.icon);
     this.group.position.set(0, y + 9, 2.05);
     scene.add(this.group);
     this.ropes = [-1, 1].map(() => {
@@ -409,6 +413,11 @@ export class Sign {
       scene.add(q.mesh);
       return q;
     });
+  }
+  private show(icon: THREE.Object3D): THREE.Object3D {
+    icon.position.set(-Sign.W / 2 + 0.76, 0, 0.12);
+    this.group.add(icon);
+    return icon;
   }
   private paint(): THREE.CanvasTexture {
     const W = WIDE,
@@ -505,9 +514,11 @@ export class Sign {
     this.swing.kick((x > this.group.position.x ? -1 : 1) * 2);
     this.tip.kick(-4);
   }
-  choose(mine: boolean, x = 0): void {
+  /** `stay`: so much longer than usual before it leaves. */
+  choose(mine: boolean, x = 0, stay = 0): void {
     if (mine) {
       this.pick = 0;
+      this.stay = stay;
       this.nudge(x);
       this.tip.kick(-7);
     } else this.leave(0.05);
@@ -515,8 +526,17 @@ export class Sign {
   leave(delay = 0): void {
     this.out = 1e-4 + delay;
   }
+  /** Turns round, and says something else on the other side. */
+  become(o: Offer): void {
+    this.back = o;
+    this.turn = 0;
+  }
   hover(on: boolean): void {
     this.glow = on ? 1 : 0;
+  }
+  /** What stands on it, on the side one sees. */
+  get says(): string[] {
+    return [this.o.title, this.o.level, this.o.text];
   }
   get gone(): boolean {
     return this.drop.x > 0.97 && this.out < 0;
@@ -542,7 +562,22 @@ export class Sign {
     }
     if (this.pick >= 0) {
       this.pick += dt;
-      if (this.pick > 0.45 && this.out === 0) this.leave();
+      if (this.pick > 0.45 + this.stay && this.out === 0) this.leave();
+    }
+    let wide = 1;
+    if (this.turn >= 0) {
+      this.turn += dt / TURN;
+      if (this.back && this.turn >= 0.5) {
+        this.icon.removeFromParent();
+        scrap(this.icon);
+        this.o = this.back;
+        this.back = null;
+        this.icon = this.show(this.o.icon);
+        this.repaint();
+        this.tip.kick(-6);
+      }
+      wide = Math.max(0.02, Math.abs(Math.cos(Math.PI * Math.min(1, this.turn))));
+      if (this.turn >= 1) this.turn = -1;
     }
     this.drop.step(dt);
     if (up) this.bump(up);
@@ -556,7 +591,7 @@ export class Sign {
       2.05 + (this.pick >= 0 ? 0.25 * ease.out(this.pick * 3) : 0),
     );
     this.group.rotation.set(0, 0, s * 0.055);
-    this.group.scale.set(pop * (1 + p * 0.008), pop * (1 - p * 0.03), pop);
+    this.group.scale.set(pop * (1 + p * 0.008) * wide, pop * (1 - p * 0.03), pop);
     const hop = this.pick >= 0 ? Math.abs(Math.sin(Math.min(this.pick, 0.9) * 7.0)) : 0;
     this.icon.rotation.z =
       0.13 * Math.sin(this.t * 2.1 + this.i) +

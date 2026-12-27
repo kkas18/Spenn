@@ -92,6 +92,107 @@ const twice = (g, x, y) =>
     [x, y],
   );
 
+/** Two kinds of food are stirred together: what comes out of it is a surprise, and goes into the book. */
+async function kitchen() {
+  const g = await lab({ q: 'low' }),
+    D = () =>
+      g.run(() => {
+        const p = window.game.probe,
+          w = p.wd,
+          s = JSON.parse(localStorage.getItem('spenn.teater.v1'));
+        return {
+          ...{ state: p.state, signs: p.signs, next: w.next, dishes: [...w.dishes], act: w.act.n },
+          ...{ book: s?.dishes, news: s?.news, run: s?.runs.vanlig },
+        };
+      }),
+    /** The act is over, and pizza is what the cook thinks of (or whatever there is). */
+    end = (n, perks, dishes = []) =>
+      g.run(
+        ([n, perks, dishes]) => {
+          window.game.jump(n, perks, 'vanlig', 11);
+          const w = window.game.probe.wd;
+          w.dishes = dishes;
+          w.recipe = () => (dishes.length ? null : 'pizza');
+          w.upgrades = () => ['chili', 'ice', 'quick'];
+          w.actors = [];
+          w.act.cues = [];
+        },
+        [n, perks, dishes],
+      ),
+    hit = async (i) => {
+      const q = (await D()).signs[i];
+      await pull(g, q.x, q.y, q.x + 10, q.y + 10);
+    },
+    /** What stands on the lowest sign for as long as anything does, and what lies in the sling meanwhile. */
+    watch = async (i) => {
+      const l = [];
+      for (let t = 0; t < 7; t += 0.1) {
+        const d = await D();
+        if (d.state !== 'choose' && d.state !== 'opening') break;
+        const at = `${d.signs[i]?.says[0]}|${d.next}`;
+        if (l.at(-1)?.at !== at) l.push({ at, t, says: d.signs[i]?.says });
+        await g.pass(0.1);
+      }
+      return l;
+    };
+  await end(2, { pie: 1, chili: 1 });
+  is(await until(g, 'choose', 9), 'there are signs after act 2', await D());
+  await g.pass(1.4);
+  let s = await D();
+  is(
+    s.signs[2].says.join('|') === 'Kremkake og chili|Ny!|Rør dem sammen til én ny rett, og se hva det blir',
+    'the cook has an idea, and does not say what it will be',
+    s.signs[2].says,
+  );
+  await hit(2);
+  let l = await watch(2);
+  const turned = l.find((q) => q.at === 'Pizza|pizza');
+  is(
+    l[0].at === 'Kremkake og chili|tomat' && turned?.t > 0.8 && turned.t < 2 && l.length <= 4,
+    'it is stirred before the sign turns round, and not until then is it in the sling',
+    l,
+  );
+  is(turned?.says[1] === 'Kokebok 1/10', 'it says how far one has come in the book', turned);
+  s = await D();
+  is(
+    s.state === 'act' && s.act === 3 && s.next === 'pizza' && s.dishes.join() === 'pizza',
+    'and it lies ready when the curtain goes up',
+    s,
+  );
+  is(
+    s.book.pizza === 1 && s.news.includes('d:pizza') && s.run.act === 3 && s.run.dishes.join() === 'pizza',
+    'it is in the book, and in the run that waits',
+    [s.book, s.news, s.run],
+  );
+  // The next time everybody knows what it is.
+  await end(2, { pie: 1, chili: 1 });
+  await until(g, 'choose', 9);
+  await g.pass(1.4);
+  s = await D();
+  is(s.signs[2].says[0] === 'Pizza' && !s.signs[2].says[1], 'what one knows is called by its name', s.signs[2].says);
+  await hit(2);
+  l = await watch(2);
+  s = await D();
+  is(
+    l.every((q) => q.at.startsWith('Pizza') || q.at.startsWith('undefined')) &&
+      s.book.pizza === 2 &&
+      s.next === 'pizza',
+    'and is there at once',
+    [l, s.book],
+  );
+  // More chilli, for somebody who has put it in the pizza.
+  await end(3, { pie: 1, chili: 1 }, ['pizza']);
+  await until(g, 'choose', 9);
+  await g.pass(1.4);
+  s = await D();
+  is(
+    s.signs[0].says.join('|') === 'Chili|★★|Pizza: rakettene flyr lenger',
+    'more of what is in a dish says what that does for the dish',
+    s.signs[0].says,
+  );
+  await calm(g);
+  await g.close();
+}
 if (part === 'colours') await import('./colours.mjs');
 if (part === 'run') {
   const g = await lab({ q: 'low' }),
@@ -870,10 +971,10 @@ if (part === 'goals') {
   );
   const won = Object.keys((await S()).won).length;
   is(
-    (await words(g, '.feat')).length === 20 &&
+    (await words(g, '.feat')).length === 21 &&
       (await words(g, '.feat.won')).length === won &&
-      (await words(g, '.page .lead'))[0] === `${won} av 20`,
-    'twenty medals, those that are won among them',
+      (await words(g, '.page .lead'))[0] === `${won} av 21`,
+    'twenty-one medals, those that are won among them',
     await words(g, '.feat.won b'),
   );
   // On the back of the medals is the ensemble: those one has met, and the shadows of the others.
@@ -917,8 +1018,26 @@ if (part === 'goals') {
   await click('.wall button:first-child', 0.3);
   w = await wall();
   is(w.on[0][0] === 'Lodden' && w.at === 'Lodden' && /naboen/i.test(w.on[0].join()), 'one can look at each of them', w);
+  // And on the last page is the cookbook: ten dishes nobody has tasted yet.
+  await click('.tabs button:nth-child(3)', 0.4);
+  const book = async () => ({
+    ...(await wall()),
+    lead: (await words(g, '.page .lead'))[0],
+    mix: await words(g, '.who.on .more'),
+  });
+  w = await book();
+  is(
+    w.all === 10 &&
+      w.not === 10 &&
+      w.lead === 'Du har smakt 0 av 10 retter' &&
+      w.on[0][0] === 'Hva blir det?' &&
+      !w.wide,
+    'the cookbook is empty: ten shadows, and what each of them is made of',
+    w,
+  );
+  is(w.mix.join() === 'Cherrytomater og kremkake', 'and what one has to stir together', w.mix);
   await click('.tabs button:nth-child(1)', 0.3);
-  is((await words(g, '.feat')).length === 20 && !(await words(g, '.who')).length, 'and turn the page back');
+  is((await words(g, '.feat')).length === 21 && !(await words(g, '.who')).length, 'and turn the page back');
   await g.run(() => window.spennBack());
   await g.pass(0.1);
   is(
@@ -971,6 +1090,7 @@ if (part === 'goals') {
   );
   await calm(g);
   await g.close();
+  await kitchen();
 }
 if (part === 'dare') {
   // The red sign between two acts: more monsters, a blackout or a storm, and double points.
@@ -1936,6 +2056,23 @@ if (part === 'screens') {
       return bad;
     });
     is(!heaped.length, `${name}: nothing in the menu lies on anything else`, heaped);
+    // Everybody on the wall, one after the other: is there room for what is said about them?
+    const room = () =>
+      g.run(async () => {
+        const bad = [],
+          s = document.querySelector('.spot');
+        for (const b of document.querySelectorAll('.wall button')) {
+          b.click();
+          const on = s.querySelector('.who.on'),
+            box = s.getBoundingClientRect();
+          for (const e of on.querySelectorAll('h3, p, small, .stars')) {
+            const r = e.getBoundingClientRect();
+            if (e.scrollWidth > e.clientWidth + 2 || r.right > box.right || r.top < box.top || r.bottom > box.bottom)
+              bad.push(`${b.ariaLabel}: ${e.textContent}`);
+          }
+        }
+        return bad;
+      });
     for (const [q, what] of [
       ['.daily', 'the poster'],
       ['.nook.left', 'the missions'],
@@ -1951,23 +2088,27 @@ if (part === 'screens') {
       await g.p.click('.tabs button:nth-child(2)');
       await g.pass(0.3);
       await page('the ensemble');
-      const cut = await g.run(async () => {
-        const bad = [],
-          s = document.querySelector('.spot');
-        for (const b of document.querySelectorAll('.wall button')) {
-          b.click();
-          const on = s.querySelector('.who.on'),
-            box = s.getBoundingClientRect();
-          for (const e of on.querySelectorAll('h3, p, small, .stars')) {
-            const r = e.getBoundingClientRect();
-            if (e.scrollWidth > e.clientWidth + 2 || r.right > box.right || r.top < box.top || r.bottom > box.bottom)
-              bad.push(`${b.ariaLabel}: ${e.textContent}`);
-          }
-        }
-        return bad;
-      });
+      const cut = await room();
       is(!cut.length, `${name}: there is room for what is said about each of them`, cut);
-      await g.run(() => window.spennBack());
+      // The cookbook, with everything in it.
+      await g.run(() => {
+        const s = window.game.saved;
+        s.dishes = Object.fromEntries(
+          ['puffs', 'scoops', 'salad', 'salsa', 'icecake', 'roll', 'pizza', 'sorbet', 'alaska', 'grill'].map((k, i) => [
+            k,
+            i + 1,
+          ]),
+        );
+      });
+      await g.p.click('.tabs button:nth-child(3)');
+      await g.pass(0.3);
+      await page('the cookbook');
+      const burnt = await room();
+      is(!burnt.length, `${name}: there is room for each of the dishes`, burnt);
+      await g.run(() => {
+        window.game.saved.dishes = {};
+        window.spennBack();
+      });
     }
     // The road, one of the places there, and the bags for whoever is in a hurry.
     await g.p.click('.menu .trip');

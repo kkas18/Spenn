@@ -246,7 +246,7 @@ it('the song is over before the mouth is full, and each verse is a little quicke
     }
 });
 it('three of them caught in one run is a medal, and two are not', () => {
-  const life = { off: {}, wise: {}, days: 0, tour: [] },
+  const life = { off: {}, wise: {}, days: 0, tour: [], dishes: 0 },
     { w } = back(),
     has = (): boolean => earned({}, w, life, false).includes('nabbed');
   w.tally.nabbed = FEAT.nabbed - 1;

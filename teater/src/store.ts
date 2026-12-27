@@ -16,10 +16,11 @@ import {
   SLOTS,
   type Wise,
 } from './sim/goals';
+import { DISH_IDS, RECIPES } from './sim/recipes';
 import { STARTS } from './sim/start';
 import { thieves } from './sim/thief';
 import { bestOf, conquered, GIGS, placeOpen, PLACES, type Throws } from './sim/tour';
-import { Mode, MODES, RUSE_KINDS, type RuseKind } from './sim/types';
+import { type DishId, Mode, MODES, RUSE_KINDS, type RuseKind } from './sim/types';
 import { noTally, Snapshot, Tally } from './sim/world';
 import type { Lang } from './ui/text';
 
@@ -66,6 +67,7 @@ export interface Saved {
   /** The medals, and the day each was won. */ won: Partial<Record<FeatId, number>>;
   /** How many of each have been sent off. */ off: Sent;
   /** How many times each trick has been seen through. */ wise: Wise;
+  /** The cookbook: what has been stirred together, and how many times. */ dishes: Partial<Record<DishId, number>>;
   /** Which curtain hangs there. */ cloth: number;
   /** The evenings on tour, and which of them one was at last. */ tour: Record<Mode, Tour>;
   gig: number;
@@ -110,6 +112,7 @@ export const fresh = (): Saved => ({
   won: {},
   off: {},
   wise: {},
+  dishes: {},
   cloth: 0,
   tour: each(noTour),
   gig: 0,
@@ -133,11 +136,15 @@ export const face = (m: Member): string => `m:${m}`;
 /** … and one of their tricks that one has seen. */
 export const ruse = (k: RuseKind): string => `r:${k}`;
 export const knows = (s: Saved, k: RuseKind): boolean => s.seen.includes(ruse(k)) || !!s.wise[k];
+/** … and a dish that is new in the cookbook. */
+export const dish = (k: DishId): string => `d:${k}`;
+export const tasted = (s: Saved, k: DishId): boolean => !!s.dishes[k];
 /** What the medals that take time go by. */
 export const life = (s: Saved): Life => ({
   off: s.off,
   wise: s.wise,
   days: s.day.days,
+  dishes: DISH_IDS.filter((k) => tasted(s, k)).length,
   tour: MODES.map((m) => s.tour[m].dice),
 });
 /** What is open on tour goes by the best there is, whichever way it was played. */
@@ -189,12 +196,22 @@ function run(x: unknown): Snapshot | null {
   const tally = noTally(),
     t = obj(r.tally);
   for (const k of Object.keys(tally) as (keyof Tally)[]) tally[k] = int(t[k]);
-  const { from, rogue, ...rest } = r,
+  const { from, rogue, dishes, hot, ...rest } = r,
+    // Each kind of food is in one dish at most, and one has to have had it.
+    cooked = list(dishes).filter(
+      (k, i, all): k is DishId =>
+        DISH_IDS.includes(k as DishId) &&
+        RECIPES[k as DishId].every(
+          (s) => r.perks[s] > 0 && !all.slice(0, i).some((q) => RECIPES[q as DishId]?.includes(s)),
+        ),
+    ),
     w = obj(rogue),
     who = one(w.kind, thieves, null as never);
   return {
     ...rest,
     ...(STARTS.some((k) => k === from && k <= r.act) ? { from: from! } : {}),
+    ...(cooked.length ? { dishes: cooked } : {}),
+    ...(hot && cooked.includes(hot) ? { hot } : {}),
     // Whoever has got a bun of ours: if there is no telling who that was, it is gone for good.
     ...(who
       ? {
@@ -310,6 +327,11 @@ export function mend(x: unknown): Saved {
     const k = int(v_[r]);
     if (k) d.wise[r] = k;
   }
+  const b_ = obj(s.dishes);
+  for (const r of DISH_IDS) {
+    const k = int(b_[r]);
+    if (k) d.dishes[r] = k;
+  }
   d.cloth = Math.min(int(s.cloth, CLOTHS.length - 1), cloths(missions(Object.values(d.quests))) - 1);
   for (const m of MODES) {
     const o = obj(obj(s.tour)[m]),
@@ -330,7 +352,8 @@ export function mend(x: unknown): Saved {
             (p, i) => (q === opened(i) && placeOpen(throws(d), p)) || (q === given(i + 1) && slung(d, i + 1)),
           ) ||
           TROUPE.some((m) => q === face(m) && met(d, m)) ||
-          RUSE_KINDS.some((k) => q === ruse(k) && knows(d, k))),
+          RUSE_KINDS.some((k) => q === ruse(k) && knows(d, k)) ||
+          DISH_IDS.some((k) => q === dish(k) && tasted(d, k))),
     )
     .slice(0, 40);
   // (Whoever had been past the King before there was a hard way finds it open.)

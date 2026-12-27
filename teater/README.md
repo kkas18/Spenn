@@ -37,6 +37,10 @@ hodet. Den ser deg mens den synger, men ikke med munnen full, og treffer du den,
 igjen. Når alle lampene foran scenen lyser, er det showtime: resten av køen strømmer inn, og du
 skyter raketter så fort du orker. Etter hver akt skyter du ned skiltet med oppgraderingen du vil ha.
 
+Har du to slags mat, foreslår kokken noen ganger å røre dem sammen. Hva det blir, får du først vite når skiltet snur.
+Retten kommer i stedet for de to, gjør det begge kunne, og blir bedre når du velger mer av det som er i den. Det er ti
+av dem, én for hvert par av cherrytomater, kremkake, iskrem, vannmelon og chili.
+
 Noen av monstrene jukser. De spiller døde, går i dekning bak en busk, vifter med noe hvitt eller setter opp
 en pappfigur. Det er alltid noe som avslører dem, og knepene du har gjennomskuet, står i Knepboka.
 
@@ -79,10 +83,11 @@ tre ferdige sekker med oppgraderinger.
   med og en egen rekord. En vanlig runde som venter, blir ikke rørt.
 - **Oppdrag:** tre om gangen, og hvert gjelder én runde. De gir nye tepper til scenen, åtte i
   alt. På oppdragssiden velger du hvilket som skal henge der.
-- **Prestasjoner:** tjue medaljer du beholder.
+- **Prestasjoner:** tjueén medaljer du beholder.
 - **Ensemblet:** portrett av alle seksten, hva man gjør med dem, og tre stjerner hver. Den du ikke
   har møtt, er en skygge.
 - **Knepboka:** de fem knepene, og hva som avslører dem.
+- **Kokeboken:** de ti rettene, hva de er laget av og hvor mange ganger du har laget dem. De du ikke har smakt, er skygger.
 - **Bolleposten:** avisa anmelder hver runde med overskrift og terningkast, etter det som skjedde.
 
 Fremgangen lagres på telefonen og sendes ingen steder.
@@ -105,7 +110,7 @@ brukes når spillet skal deles som en nettside som bare deler ut bilder, lyd og 
 
 | Mappe | Innhold |
 |---|---|
-| `src/sim/` | Reglene: tau, kast, vekt og fall (`body.ts`: lovene for det som faller, spretter og ruller), akter og vrier, monstrenes oppførsel, knepene (`tricks.ts`), sjefene (`kong.ts`, `snorre.ts`, `lusken.ts`), oppgraderinger, turneen (`tour.ts`), hurtigstarten (`start.ts`), dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
+| `src/sim/` | Reglene: tau, kast, vekt og fall (`body.ts`: lovene for det som faller, spretter og ruller), akter og vrier, monstrenes oppførsel, knepene (`tricks.ts`), sjefene (`kong.ts`, `snorre.ts`, `lusken.ts`), oppgraderinger og hva som kan røres sammen (`recipes.ts`), turneen (`tour.ts`), hurtigstarten (`start.ts`), dagens utfordring, oppdrag og medaljer. Ren kode uten grafikk, 120 steg i sekundet, med fast frø |
 | `src/view/` | Alt som viser reglene: figurene, tauene, spretterten, rekvisittene, siktet, dukkeførerens bod og skyggen. Det som skjer foran det lukkede teppet: sjefene som presenterer seg (`forestage.ts`), vitsene når spillet åpnes (`prelude.ts`), de som bukker etter en seier (`bows.ts`) og de som titter fram i menyen (`peek.ts`). Det som hører til på turneen: spaken, lukene og båndet (`road.ts`) og sprettertene (`slings.ts`) |
 | `src/gfx/` | Tegnestilen (flate farger, strek, tuster av pels), lyset (`light.ts`), uværet, kulissene i malte lag (stedene på turneen i `venues.ts`), søl, røyk og kameraet |
 | `src/actors/` | Hvem som er hvem, og hvordan ansikt, armer og bein beveger seg |
@@ -140,10 +145,11 @@ npm run test:page     # hele turen i en nettleser: skudd, valg, pause, tap, vrie
 | `test/goals.ts` | Dagens utfordring er lik for alle på samme dag. Oppdragene låser seg aldri og rører ikke rundens terninger. Hver medalje kan vinnes, og bare når den er fortjent |
 | `test/tricks.ts` | Knepene: at hvert av dem kan gjennomskues, at ingen av dem låser akten, og at de teller riktig |
 | `test/thief.ts` | Tyven som kommer tilbake: at alle de tolv gjør det, at den synger, biter og går videre slik den skal, at den hopper unna mens den synger og ikke med munnen full, at bollen kommer hjem, og at den ikke kommer sammen med en sjef eller midt i showtime |
+| `test/recipes.ts` | Oppskriftene: at hvert par av mat blir én rett, at den gjør det begge kunne, at hver stjerne betyr noe for den, at ingen mat er i to retter, og at den som nettopp er laget, ligger klar når teppet går opp, også når spillet har vært lukket |
 | `test/tour.ts` | Turneen: at samme kveld er den samme hver gang, at spaken, gyngingen og båndet gjør det de skal, at hver kveld kan vinnes og gi en sekser, og at den er passe vanskelig for et barn, en vanlig spiller og en ivrig. Og hurtigstarten: at den som begynner lenger ute, kommer omtrent like langt |
 | `test/words.ts` | Lagret fremgang tåler skadet innhold, alt er skrevet på begge språk, og avisa skriver bare det som er sant |
 | `test/faults.ts` | Feilloggen i innstillingene: hva som skrives ned, at det aldri blir mye, og at skadet innhold ikke stopper noe |
-| `test/sounds.ts` | Hver av de 453 lagde lydene: ingen klipping, ingen klikk, stemmene like sterke, og filene stemmer med koden |
+| `test/sounds.ts` | Hver av de 456 lagde lydene: ingen klipping, ingen klikk, stemmene like sterke, og filene stemmer med koden |
 | `test/pace.ts` | Bildene: roligere tegning når telefonen sliter, tilbake til finere når den klarer det, og aldri mer enn omtrent 60 bilder i sekundet |
 | `test/web.mjs` | Hele spillet i en ekte nettleser med finger på skjermen, i ti deler: `run`, `lett`, `goals`, `dare`, `bosses`, `front` (det som skjer foran teppet), `screens`, `colours`, `tour` og `house` (lydene, kulissebyttet, at ingenting hoper seg opp i minnet, og hva som skjer når noe går galt). Alle delene passer også på at ingen skyggelegger lages mens noen spiller, for det gir rykk. `SLOW=6` foran gjør maskinen seks ganger tregere |
 | `test/colours.mjs` | Delen `colours`: hver drakt målt mot hver kulisse den brukes i, så ingen forsvinner i bakgrunnen |

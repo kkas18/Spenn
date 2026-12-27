@@ -34,7 +34,8 @@ import {
 import { Dice } from '../src/core/math';
 import { noPerks, PERK_IDS, PERKS } from '../src/sim/perks';
 import { GIGS, WON } from '../src/sim/tour';
-import { Mode, MODES, PerkId, RUSE_KINDS } from '../src/sim/types';
+import { isDish, RECIPES } from '../src/sim/recipes';
+import { type DishId, Mode, MODES, type Offer, PerkId, RUSE_KINDS } from '../src/sim/types';
 import { CAST, ENSEMBLE, TROUPE } from '../src/actors/cast';
 import type { Creature } from '../src/actors/models';
 import { noTally, World } from '../src/sim/world';
@@ -117,7 +118,9 @@ it('the evening of a day is the same for everybody, however they play', () => {
       same(a.act, b.act, `${m} ${d}, act 7`);
     }
 });
-it('the signs of a day are the same for everybody, but for those that are full', () => {
+it('the signs of a day are the same for everybody, but for those that are full, and what the cook makes of what one has', () => {
+  // (What the cook thinks of comes instead of the third.)
+  const plain = (w: World): Offer[] => (w as unknown as { upgrades(): Offer[] }).upgrades();
   for (const m of MODES)
     for (const d of DAYS.slice(0, 60))
       for (let n = 1; n <= 9; n++) {
@@ -129,14 +132,20 @@ it('the signs of a day are the same for everybody, but for those that are full',
         b.perks.fans = 1;
         b.perks.quick = 2;
         b.perks.pie = Math.max(1, Math.min(2, b.perks.pie));
-        const x = a.offer(),
-          y = b.offer();
+        const x = plain(a),
+          y = plain(b);
         same(x, y, `${m} ${d}, act ${n}`);
-        is(x.length === 3 && new Set(x).size === 3, 'three of them');
+        for (const w of [a, b]) {
+          const o = w.offer(),
+            k = o[2]!;
+          is(o.length === 3 && new Set(o).size === 3, 'three of them');
+          same(o.slice(0, 2), x.slice(0, 2), `${m} ${d}, act ${n}: the first two`);
+          is(isDish(k) ? RECIPES[k].every((s) => w.perks[s] > 0) : k === x[2], `${m} ${d}, act ${n}: ${k}`);
+        }
         const c = World.of(d, m);
         c.act.n = n;
         c.perks[x[0] as PerkId] = 99;
-        const z = c.offer();
+        const z = plain(c);
         same(z.slice(0, 2), x.slice(1), `${m} ${d}, act ${n}: the full one steps aside`);
         is(!z.includes(x[0]!), 'it is not offered');
       }
@@ -231,7 +240,7 @@ it('missions and medals never change how the run goes', () => {
             w,
             e.some((x) => x.t === 'over'),
           );
-          earned(won, w, { off: {}, wise: {}, days: 0, tour: [] }, false);
+          earned(won, w, { off: {}, wise: {}, days: 0, tour: [], dishes: 0 }, false);
           nearest(q, w);
         });
       same([with_.w.score, with_.act, with_.acts], [plain.w.score, plain.act, plain.acts], `seed ${s} ${m}`);
@@ -460,7 +469,7 @@ it('curtains: one from the start, and each new one takes more', () => {
 // ------------------------------------------------------------ the medals
 
 it('each medal is won by just what it says, and by no less', () => {
-  const life: Life = { off: {}, wise: {}, days: 0, tour: [] },
+  const life: Life = { off: {}, wise: {}, days: 0, tour: [], dishes: 0 },
     get = (f: (w: World) => void, end = false, l = life, m: Mode = 'vanlig'): FeatId[] => {
       const w = new World(1, m);
       w.act.n = 1;
@@ -569,28 +578,34 @@ it('each medal is won by just what it says, and by no less', () => {
     'chef',
   );
   same(
-    get(() => {}, false, { off: all, wise: {}, days: 0, tour: [] }),
+    get(() => {}, false, { off: all, wise: {}, days: 0, tour: [], dishes: 0 }),
     ['cast'],
     'cast',
   );
   same(
-    get(() => {}, false, { off: { ...all, aria: 0, tower: 9, snorre: 9 }, wise: {}, days: FEAT.days - 1, tour: [] }),
+    get(() => {}, false, {
+      off: { ...all, aria: 0, tower: 9, snorre: 9 },
+      wise: {},
+      days: FEAT.days - 1,
+      tour: [],
+      dishes: 0,
+    }),
     [],
     'one of them never, six days',
   );
   same(
-    get(() => {}, false, { off: {}, wise: {}, days: FEAT.days, tour: [] }),
+    get(() => {}, false, { off: {}, wise: {}, days: FEAT.days, tour: [], dishes: 0 }),
     ['guest'],
     'guest',
   );
   const tricks = Object.fromEntries(RUSE_KINDS.map((k) => [k, 1]));
   same(
-    get(() => {}, false, { off: {}, wise: tricks, days: 0, tour: [] }),
+    get(() => {}, false, { off: {}, wise: tricks, days: 0, tour: [], dishes: 0 }),
     ['wise'],
     'wise',
   );
   same(
-    get(() => {}, false, { off: {}, wise: { ...tricks, bluff: 0, swoon: 9 }, days: 0, tour: [] }),
+    get(() => {}, false, { off: {}, wise: { ...tricks, bluff: 0, swoon: 9 }, days: 0, tour: [], dishes: 0 }),
     [],
     'one of the tricks never',
   );
@@ -613,9 +628,15 @@ it('each medal is won by just what it says, and by no less', () => {
     ],
   ] as [number[][], FeatId[], string][])
     same(
-      get(() => {}, false, { off: {}, wise: {}, days: 0, tour }),
+      get(() => {}, false, { off: {}, wise: {}, days: 0, tour, dishes: 0 }),
       want,
       why,
+    );
+  for (const n of [FEAT.dishes - 1, FEAT.dishes])
+    same(
+      get(() => {}, false, { ...life, dishes: n }),
+      n < FEAT.dishes ? [] : ['cook'],
+      `${n} dishes`,
     );
   const aim =
     (a: number, b: number) =>
@@ -658,10 +679,14 @@ it('what the old records show is not asked for again', () => {
 it('somebody good wins all that can be won by shooting in a dozen runs', () => {
   const won: Partial<Record<FeatId, number>> = {},
     off: Sent = {},
-    wise: Wise = {};
+    wise: Wise = {},
+    book = new Set<DishId>();
   for (let i = 1; i <= 12; i++)
-    // (One who is quick, and one who takes the time: the quick one is done with the king before he can burp.)
-    play(i + 900, i % 2 ? HANDS.keen : HANDS.sure, 'vanlig', 16, (w, e) => {
+    // (One who is quick, one who takes the time, and one who loses a bun now and then: the quick one is done with the king
+    // before he can burp, and nobody comes back to tease somebody who has all of them.)
+    play(i + 900, [HANDS.casual, HANDS.keen, HANDS.sure][i % 3]!, 'vanlig', 16, (w, e) => {
+      for (const k of w.dishes) book.add(k);
+      w.book = [...book];
       for (const [m, n] of w.felled) off[m] = (off[m] ?? 0) + n;
       w.felled.clear();
       for (const [k, n] of w.wise) wise[k] = (wise[k] ?? 0) + n;
@@ -669,7 +694,7 @@ it('somebody good wins all that can be won by shooting in a dozen runs', () => {
       for (const f of earned(
         won,
         w,
-        { off, wise, days: 0, tour: [] },
+        { off, wise, days: 0, tour: [], dishes: book.size },
         e.some((x) => x.t === 'clear' || x.t === 'over'),
       ))
         won[f] = i;
@@ -679,9 +704,9 @@ it('somebody good wins all that can be won by shooting in a dozen runs', () => {
       .map(([k, v]) => `${k} ${v}`)
       .join('  ')}`,
   );
-  // (Those of the road are won on the road.)
+  // (Those of the road are won on the road, and the cookbook takes the time it takes: test/recipes.ts.)
   for (const f of FEATS)
-    if (!['nose', 'sharp', 'guest', 'six', 'road', 'gilt'].includes(f)) is(won[f], `${f} was not won`);
+    if (!['nose', 'sharp', 'guest', 'six', 'road', 'gilt', 'cook'].includes(f)) is(won[f], `${f} was not won`);
 });
 it('everybody on the page of the ensemble has three stars to win, one after the other', () => {
   for (const m of TROUPE) {

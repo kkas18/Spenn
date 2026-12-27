@@ -1,5 +1,6 @@
 import { clamp } from '../core/math';
 import { EDGE, SIDE, WING } from './place';
+import { has, stout } from './recipes';
 import type { Actor, Food, Ruse, RuseKind } from './types';
 import type { World } from './world';
 
@@ -157,7 +158,7 @@ export function unmask(w: World, a: Actor): void {
 
 /** Hit for good, or so it seems: is this one to have his great moment? Not when it is something that would fell an ox. */
 export function dies(w: World, a: Actor, food: Food): boolean {
-  if (!ready(a, 'swoon') || food === 'melon' || food === 'rakett' || food === 'gull' || food === 'chili') return false;
+  if (!ready(a, 'swoon') || stout(food) || food === 'rakett' || food === 'gull' || has(food, 'chili')) return false;
   a.hp = 1;
   now(w, a, 'act');
   w.setGag(a, 'ham', SWOON.act);

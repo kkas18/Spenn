@@ -5,6 +5,7 @@ import { TROUPE } from '../src/actors/cast';
 import { FEATS } from '../src/sim/goals';
 import { PERK_IDS } from '../src/sim/perks';
 import { BOSSES } from '../src/sim/plot';
+import { DISH_IDS } from '../src/sim/recipes';
 import { NIGHTS, PLACES } from '../src/sim/tour';
 import { RUSE_KINDS } from '../src/sim/types';
 import { placeName } from '../src/ui/places';
@@ -50,8 +51,8 @@ it('the name and the line below it keep to the rules: no shouting, no prices, no
 
 it('what is said about the game is so', () => {
   const N = {
-    no: { 3: 'tre', 5: 'fem', 7: 'sju', 12: 'tolv', 16: 'seksten', 20: 'tjue' },
-    en: { 3: 'three', 5: 'five', 7: 'seven', 12: 'twelve', 16: 'sixteen', 20: 'twenty' },
+    no: { 3: 'tre', 5: 'fem', 7: 'sju', 10: 'ti', 12: 'tolv', 16: 'seksten', 21: 'tjueén' },
+    en: { 3: 'three', 5: 'five', 7: 'seven', 10: 'ten', 12: 'twelve', 16: 'sixteen', 21: 'twenty-one' },
   } as Record<string, Record<number, string>>;
   for (const [dir, l] of LANGS) {
     setLang(l);
@@ -77,6 +78,7 @@ it('what is said about the game is so', () => {
       [RUSE_KINDS.length, l === 'no' ? 'knep' : 'tricks'],
       [PLACES.length, l === 'no' ? 'steder' : 'places'],
       [NIGHTS.length, l === 'no' ? 'kvelder' : 'evenings'],
+      [DISH_IDS.length, l === 'no' ? 'retter' : 'dishes'],
     ] as const)
       is(all.includes(`${N[l]![n]} ${what}`), `${dir}: there are ${n} ${what}`);
   }

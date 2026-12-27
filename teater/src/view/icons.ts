@@ -4,8 +4,9 @@ import { Cut, hard, paintMaterial, saw, soft } from '../gfx/boards';
 import { looksWith } from '../gfx/made';
 import { disc, marks, star, stroke } from '../gfx/shapes';
 import { Eyes } from '../gfx/eyes';
-import type { Offer, Twist } from '../sim/types';
-import { foodMesh, propMesh } from './food';
+import { isDish, RECIPES } from '../sim/recipes';
+import type { DishId, Offer, Twist } from '../sim/types';
+import { DISH, dishMesh, foodMesh, propMesh } from './food';
 
 /** The thing on each sign, and the sign's colour. */
 export const PERK_COLOUR: Record<Offer, string> = {
@@ -24,6 +25,16 @@ export const PERK_COLOUR: Record<Offer, string> = {
   gilt: '#d9971c',
   clap: '#c8742e',
   purse: '#2f8f7a',
+  puffs: '#d08a2a',
+  scoops: '#e0559a',
+  salad: '#3fa552',
+  salsa: '#dd3f22',
+  icecake: '#2f9fc4',
+  roll: '#c9395c',
+  pizza: '#d9602a',
+  sorbet: '#d8527a',
+  alaska: '#8a5cd0',
+  grill: '#b23a2a',
 };
 /** Each drawing is cut out once, and shared by all the signs it ever hangs on. */
 const cut = new Map<string, THREE.BufferGeometry>();
@@ -50,6 +61,32 @@ const blob = (x: number, y: number, r: number, a: string, b: string, z: number):
     z + 0.012,
   ),
 ];
+const bowl = (): Cut[] => {
+  const rim = 0.56,
+    side: [number, number][] = [];
+  for (let i = 0; i <= 18; i++) {
+    const a = Math.PI + (i / 18) * Math.PI;
+    side.push([Math.cos(a) * rim * 0.96, Math.sin(a) * 0.42 * (Math.abs(Math.sin(a)) > 0.92 ? 0.94 : 1)]);
+  }
+  return [
+    { shape: soft(side, 2), top: '#59c3e8', low: '#1f6fb0' },
+    marks([stroke(-0.3, -0.17, 0.2, 0.055, 1.15, 0.22)], '#d8f4ff', 0.012),
+    {
+      shape: soft(
+        [
+          [-rim, -0.03],
+          [-rim, 0.055],
+          [rim, 0.055],
+          [rim, -0.03],
+        ],
+        5,
+      ),
+      top: '#8fe0f8',
+      low: '#3f9fd4',
+      z: 0.02,
+    },
+  ];
+};
 const lamp = (): Cut[] => {
   const n = 5,
     fan: [number, number][] = [
@@ -236,6 +273,34 @@ export function twistIcon(l: readonly Twist[]): THREE.Object3D {
   o.add(g);
   return o;
 }
+/** How large each dish is on its sign, and how it is held up: tipped, turned, leaning. */
+const SHOWN: Record<DishId, [number, number, number, number]> = {
+  puffs: [1.0, 0.42, 0.3, 0],
+  scoops: [1.0, 0.2, 0, 0],
+  salad: [0.98, 0.12, 0.2, 0],
+  salsa: [0.98, 0, 0.2, 0],
+  icecake: [1.5, 0.6, 0.2, 0],
+  roll: [1.15, 0.05, 0.4, 0.1],
+  pizza: [1.42, 1.02, 0.2, 0.1],
+  sorbet: [1.02, 0.45, 0.2, -0.08],
+  alaska: [1.0, 0.1, 0, 0.12],
+  grill: [1.04, 0.05, 0.4, 0.12],
+};
+/** Two kinds of food in a bowl, and a spoon: what will it be? */
+export function mixIcon(k: DishId): THREE.Object3D {
+  const g = new THREE.Group();
+  RECIPES[k].forEach((s, i) => {
+    const o = perkIcon(s);
+    o.scale.multiplyScalar(0.62);
+    o.position.set(i ? 0.24 : -0.22, i ? 0.2 : 0.18, -0.05);
+    o.rotation.z = i ? -0.18 : 0.2;
+    g.add(o);
+  });
+  const b = flat('mix', bowl);
+  b.position.set(0, -0.14, 0.34);
+  g.add(b);
+  return g;
+}
 export function perkIcon(k: Offer): THREE.Object3D {
   const g = new THREE.Group(),
     put = (o: THREE.Object3D, s: number, x = 0, y = 0, z = 0): THREE.Object3D => {
@@ -248,6 +313,22 @@ export function perkIcon(k: Offer): THREE.Object3D {
   const pose = (o: THREE.Object3D, x: number, y: number, z: number): void => {
     o.rotation.set(x, y, z, 'ZXY');
   };
+  if (isDish(k)) {
+    const p = DISH[k].prop,
+      [s, x, y, z] = SHOWN[k];
+    // Those that come three at a time are shown so, as the small tomatoes are.
+    if (RECIPES[k][0] === 'cherry')
+      [0, 1, 2].forEach((i) =>
+        pose(
+          put(dishMesh(k, i, false), s, [0, -0.235, 0.235][i], [0.2, -0.15, -0.16][i], i * 0.13 - 0.12),
+          x,
+          y,
+          z + (i - 1) * 0.22,
+        ),
+      );
+    else pose(put(propMesh(p, false), s, 0, k === 'alaska' ? -0.05 : 0), x, y, z);
+    return g;
+  }
   switch (k) {
     case 'cherry':
       pose(put(propMesh('tomat', false), 0.92, 0, 0.21, -0.12), 0.35, 0.3, 0);

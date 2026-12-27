@@ -1,8 +1,8 @@
 import type { Member } from '../actors/cast';
 import { Dice } from '../core/math';
-import type { Mode, RuseKind } from '../sim/types';
+import type { DishId, Mode, RuseKind } from '../sim/types';
 import type { Tally } from '../sim/world';
-import { getLang, whoName } from './text';
+import { getLang, perkName, whoName } from './text';
 
 /** The morning after: what the paper has to say about the evening. It throws a die, as papers do here, finds the one thing about the run
  *  that was worth a headline, and never says the same twice running. */
@@ -19,6 +19,7 @@ export interface Evening {
   /** What this run has been taken in by: the tricks that have cost a bun, cardboard that was shot at, a white flag that was not spared. */
   fooled: readonly RuseKind[];
   /** So many buns have been eaten in front of everybody (sim/thief.ts). */ feasts?: number;
+  /** What the cook has stirred together. */ dishes?: readonly DishId[];
 }
 export interface Review {
   /** 1 .. 6. */ dice: number;
@@ -28,7 +29,8 @@ export interface Review {
   by: string;
 }
 type Two = readonly [string, string];
-/** A headline and what is below it, in both languages. {w}: the thief; {p}: how many in a hundred have hit. */
+/** A headline and what is below it, in both languages. {w}: the thief; {d}: the last dish; {p}: how many in a hundred
+ *  have hit. */
 type Story = readonly [head: Two, text: Two];
 
 const hit = (e: Evening): number => (e.tally.aimed ? 1 - e.tally.missed / e.tally.aimed : 0);
@@ -280,6 +282,23 @@ const ANGLES = {
       ],
     ],
   },
+  cook: {
+    is: (e) => (e.dishes?.length ? 5 : 0),
+    says: [
+      [
+        ['Fem stjerner for maten', 'Five stars for the food'],
+        ['Ingen fikk spist den. Alle fikk den på seg.', 'Nobody got to eat it. Everybody got to wear it.'],
+      ],
+      [
+        ['{d} overalt', '{d} everywhere'],
+        ['Rengjøringen er ferdig en gang i mars.', 'The cleaners hope to be done by March.'],
+      ],
+      [
+        ['Kokken lot seg rive med', 'The cook got carried away'],
+        ['Monstrene vil ikke ha oppskriften.', 'The monsters do not want the recipe.'],
+      ],
+    ],
+  },
   noise: {
     is: (e) => (e.tally.shows >= 2 ? 4 : 0),
     says: [
@@ -456,7 +475,10 @@ export function review(e: Evening, d = new Dice(Math.floor(Math.random() * 1e9))
     l = fresh.length ? fresh : all,
     n = getLang() === 'no' ? 0 : 1,
     fill = (s: string): string =>
-      s.replace('{p}', String(Math.round(hit(e) * 100))).replace('{w}', e.thief ? whoName(e.thief) : '');
+      s
+        .replace('{p}', String(Math.round(hit(e) * 100)))
+        .replace('{w}', e.thief ? whoName(e.thief) : '')
+        .replace('{d}', e.dishes?.length ? perkName(e.dishes[e.dishes.length - 1]!) : '');
   let r = d.f(l.reduce((s, x) => s + x.w, 0));
   const { angle, story } = l.find((x) => (r -= x.w) < 0) ?? l[0]!;
   old.push(story[0][0]);

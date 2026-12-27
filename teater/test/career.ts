@@ -13,7 +13,7 @@ import {
   QUEST_IDS,
   reach,
 } from '../src/sim/goals';
-import type { Mode } from '../src/sim/types';
+import type { DishId, Mode } from '../src/sim/types';
 import { World } from '../src/sim/world';
 import { HANDS, play } from './bot';
 /** Not a test: how fast the missions, the curtains and the medals come to
@@ -26,7 +26,9 @@ const [, , mode = 'vanlig', who = 'casual', count = '40', first = '1'] = process
   roll = new Dice(Number(first) * 97 + 3);
 const q = newQuests(),
   won: Partial<Record<FeatId, number>> = {},
-  life: Life = { off: {}, wise: {}, days: 0, tour: [] },
+  life: Life = { off: {}, wise: {}, days: 0, tour: [], dishes: 0 },
+  book = new Set<DishId>(),
+  tasted: number[] = [],
   tries: Record<string, number> = {},
   done: Record<string, number> = {},
   at: number[] = [],
@@ -44,6 +46,9 @@ for (let i = 1; i <= N; i++) {
     for (const [k, n] of w.wise) life.wise[k] = (life.wise[k] ?? 0) + n;
     w.wise.clear();
     w.felled.clear();
+    for (const k of w.dishes) book.add(k);
+    w.book = [...book];
+    life.dishes = book.size;
     for (const f of earned(won, w, life, end)) won[f] = i;
   };
   const r = play(w.seed, hand, mode as Mode, 25, (_, e) => look(e.some((x) => x.t === 'clear' || x.t === 'over')), w);
@@ -53,6 +58,7 @@ for (let i = 1; i <= N; i++) {
   stale += q.slots.filter((s, k) => s.id !== was[k]).length;
   for (const d of here) done[d.id] = (done[d.id] ?? 0) + 1;
   per.push(here.length);
+  tasted.push(book.size);
   while (at.length < cloths(missions([q]))) at.push(i);
 }
 console.log(
@@ -69,4 +75,5 @@ console.log(
 );
 console.log(`  curtains after run: ${CLOTHS.map((c, i) => `${c}→${at[i] ?? '–'}`).join('  ')}`);
 console.log(`  done/tried: ${QUEST_IDS.map((k) => `${k} ${done[k] ?? 0}/${tries[k] ?? 0}`).join('  ')}`);
+console.log(`  dishes after run: ${[1, 2, 5, 10, 15, 20, 30, 40].flatMap((n) => tasted[n - 1] ?? []).join(' ')}`);
 console.log(`  medals in run: ${FEATS.map((f) => `${f} ${won[f] ?? '–'}`).join('  ')}`);

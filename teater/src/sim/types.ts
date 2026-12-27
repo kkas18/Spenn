@@ -4,7 +4,10 @@ import type { Creature } from '../actors/models';
 /** The rules of the play, without a picture. Lengths are metres on the
  *  stage, the floor is y 0, the slingshot stands at z 7 and the monsters come
  *  down in three rows further in, with painted scenery between them. */
-export type Food = 'tomat' | 'cherry' | 'pai' | 'iskrem' | 'melon' | 'chili' | 'rakett' | 'gull';
+/** What two kinds of special food become when they are stirred together (recipes.ts). */
+export type DishId =
+  'puffs' | 'scoops' | 'salad' | 'salsa' | 'icecake' | 'roll' | 'pizza' | 'sorbet' | 'alaska' | 'grill';
+export type Food = 'tomat' | 'cherry' | 'pai' | 'iskrem' | 'melon' | 'chili' | 'rakett' | 'gull' | DishId;
 export type Mode = 'vanlig' | 'lett' | 'vrien';
 export const MODES: readonly Mode[] = ['vanlig', 'lett', 'vrien'];
 /** What can go wrong with an act: the lamps go out, there is a storm, or nothing weighs anything. And only on tour (tour.ts):
@@ -342,7 +345,7 @@ export type PerkId =
   'cherry' | 'pie' | 'ice' | 'melon' | 'chili' | 'bounce' | 'quick' | 'calm' | 'bun' | 'fans' | 'nose' | 'twice';
 /** For the next act only: what there is to choose from when one has nearly everything. */
 export type TreatId = 'gilt' | 'clap' | 'purse';
-export type Offer = PerkId | TreatId;
+export type Offer = PerkId | TreatId | DishId;
 
 export type Label =
   | 'far'

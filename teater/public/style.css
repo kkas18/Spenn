@@ -2122,8 +2122,8 @@ button.night:active {
 }
 .tabs button {
   position: relative;
-  padding: 0.66rem min(0.95rem, 3.6vw) 0.74rem;
-  font-size: min(1.12rem, 4.5vw);
+  padding: 0.66rem min(0.8rem, 2.6vw) 0.74rem;
+  font-size: min(1.08rem, 4vw);
   white-space: nowrap;
   color: var(--ink);
 }
@@ -2158,6 +2158,8 @@ button.night:active {
 }
 /* A little stage of its own, with the lamp on whoever it is about. It stays while the wall slides past. */
 .spot {
+  /* How wide the picture is. Beside it, where the words are, it is dark. */
+  --w: min(8.2rem, 32vw);
   position: sticky;
   z-index: 2;
   top: 0.15rem;
@@ -2168,7 +2170,7 @@ button.night:active {
   color: var(--paper);
   background:
     radial-gradient(ellipse 5rem 0.9rem at 4.5rem calc(100% - 1.5rem), #ffe9b8 0 55%, #ffe9b800 100%),
-    linear-gradient(90deg, #0000 7rem, #2a0610d9 11.5rem),
+    linear-gradient(90deg, #2a061000 calc(var(--w) * 0.72), #2a0610d9 calc(var(--w) + 1.3rem)),
     linear-gradient(#0000 calc(100% - 2.6rem), #3c1410 calc(100% - 2.6rem), #7c3f26 calc(100% - 2.45rem), #54271a),
     radial-gradient(ellipse 6.4rem 11rem at 4.5rem 62%, #ffd98a 0, #ff9f5a66 48%, #0000 100%),
     repeating-linear-gradient(90deg, #7d0f2c 0, #b3203f 0.9rem, #8e1534 1.5rem, #5f0a22 2.1rem);
@@ -2178,7 +2180,6 @@ button.night:active {
 }
 /* (All of them lie on top of each other, so that the stage is as high as the one that needs most.) */
 .who {
-  --w: min(8.2rem, 32vw);
   /* What is left for the words: the page, less its edges, the picture and the gaps. (`--n`: letters in the longest word.) */
   --c: calc(min(25rem, 100vw - 1.6rem) - var(--w) - 4.65rem);
   grid-area: 1 / 1;
@@ -2286,6 +2287,55 @@ button.night:active {
 }
 .wall .not {
   background: #e9cfa5;
+}
+/* ---- the cookbook (img/retter.webp): a kitchen counter, and two shelves with five on each */
+.portrait.dish {
+  background: url(img/retter.webp) var(--x) var(--y) / 500% 200%;
+}
+.dishes .spot {
+  background:
+    radial-gradient(ellipse 4.4rem 0.62rem at 4.5rem calc(100% - 1.35rem), #3c141099 0 40%, #3c141000 100%),
+    linear-gradient(90deg, #0a2f3a00 calc(var(--w) * 0.72), #0a2f3ae6 calc(var(--w) + 1.3rem)),
+    linear-gradient(#0000 calc(100% - 2.2rem), #4a1f14 calc(100% - 2.2rem), #c98246 calc(100% - 2.05rem), #8f4f2a),
+    radial-gradient(ellipse 6.4rem 10rem at 4.5rem 58%, #fff1c4b0 0, #ffe1a03d 52%, #0000 100%),
+    repeating-linear-gradient(#0a2f3a59 0 0.09rem, #0000 0.09rem 1.5rem),
+    repeating-linear-gradient(90deg, #0a2f3a59 0 0.09rem, #0000 0.09rem 1.5rem), linear-gradient(#2f97a0, #1c6b7c);
+}
+.dishes .wall {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: min(0.5rem, 1.1vw);
+}
+/* (Five abreast, each wide enough for a thumb, also with large print on the narrowest of them all.) */
+@media (max-width: 360px) {
+  .dishes .wall {
+    margin-inline: -0.25rem;
+  }
+}
+.dishes .wall button {
+  min-height: 48px;
+  padding: 0.3rem;
+}
+.dishes + .lead {
+  margin-top: 0.9rem;
+}
+.mix {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.4rem 0 0.1rem;
+}
+.mix .medal {
+  --d: 2.1rem;
+}
+.mix > b {
+  font: 800 1.15rem Gluten;
+  color: var(--gold);
+}
+.dishes .who .mix + .more {
+  margin: 0.25rem 0 0.4rem;
+}
+.dishes .who p + small {
+  margin-top: 0.45rem;
 }
 .wall .dot {
   top: -0.3rem;

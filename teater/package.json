@@ -1,7 +1,7 @@
 {
   "name": "spenn-teater",
   "private": true,
-  "version": "12.1.0",
+  "version": "12.2.0",
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
@@ -11,7 +11,7 @@
     "icon": "node art/icon.mjs",
     "pictures": "node art/pictures.mjs",
     "cards": "node art/cards.mjs",
-    "test:rules": "node tools/run.mjs test/words.ts && node tools/run.mjs test/faults.ts && node tools/run.mjs test/body.ts && node tools/run.mjs test/rules.ts && node tools/run.mjs test/newcomers.ts && node tools/run.mjs test/tricks.ts && node tools/run.mjs test/tour.ts && node tools/run.mjs test/thief.ts && node tools/run.mjs test/goals.ts && node tools/run.mjs test/sounds.ts && node tools/run.mjs test/pace.ts && node tools/run.mjs test/store.ts",
+    "test:rules": "node tools/run.mjs test/words.ts && node tools/run.mjs test/faults.ts && node tools/run.mjs test/body.ts && node tools/run.mjs test/rules.ts && node tools/run.mjs test/newcomers.ts && node tools/run.mjs test/tricks.ts && node tools/run.mjs test/tour.ts && node tools/run.mjs test/thief.ts && node tools/run.mjs test/recipes.ts && node tools/run.mjs test/goals.ts && node tools/run.mjs test/sounds.ts && node tools/run.mjs test/pace.ts && node tools/run.mjs test/store.ts",
     "test:page": "node test/web.mjs run && node test/web.mjs lett && node test/web.mjs goals && node test/web.mjs dare && node test/web.mjs bosses && node test/web.mjs front && node test/web.mjs screens && node test/web.mjs colours && node test/web.mjs tour && node test/web.mjs house"
   },
   "dependencies": {

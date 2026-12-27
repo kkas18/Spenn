@@ -5,9 +5,10 @@ import { Cut, paintMaterial, saw, soft } from '../gfx/boards';
 import { VIEW } from '../gfx/camera';
 import { disc, marks, stroke } from '../gfx/shapes';
 import { FROST, SPLASH } from '../sim/perks';
+import { girth, has, large, spread } from '../sim/recipes';
 import type { Food } from '../sim/types';
 import { EYE, GILT, SLING, World } from '../sim/world';
-import { DISH, foodMesh, propMesh } from './food';
+import { DISH, handful, propMesh } from './food';
 import { Strand } from './rope';
 import { trinkets, wear, WEARS } from './slings';
 
@@ -107,13 +108,13 @@ export class Sling {
   private at = REST.clone();
   private vel = V();
   private goal = REST.clone();
-  private load: THREE.Mesh | null = null;
+  private load: THREE.Object3D | null = null;
   private loadKind: Food | null = null;
   private pop = new Spring(1, 260, 14);
   private bend = new Spring(0, 160, 8);
   private lean = new Spring(0, 120, 10);
   private near = new Spring(0, 160, 16);
-  private tray: { m: THREE.Mesh; kind: Food; pop: Spring } | null = null;
+  private tray: { m: THREE.Object3D; kind: Food; pop: Spring } | null = null;
   private cushion = cushion();
   /** The wait it began with, while what comes next is on its way over from the cushion (0: it is not). */ private trip = 0;
   private twang = 0;
@@ -256,8 +257,7 @@ export class Sling {
       this.load = null;
     }
     if (!this.load && ready) {
-      this.load = foodMesh(now);
-      this.load.castShadow = false;
+      this.load = handful(now);
       this.loadKind = now;
       this.pop.set(own);
       this.group.add(this.load);
@@ -266,7 +266,7 @@ export class Sling {
       const p = this.pop.step(dt, 1);
       v.set(0, now === 'rakett' ? 0.2 : 0.075, 0).applyAxisAngle(FRONT, turn);
       this.load.position.set(this.at.x + v.x * big, this.at.y + v.y * big, Z + 0.1);
-      this.load.scale.setScalar(foodSize(now) * p * big);
+      this.load.scale.setScalar(foodSize(now) * girth(now, wd.perks) * p * big);
       this.load.rotation.z = turn + (now === 'rakett' ? 0 : Math.sin(this.t * 1.3) * 0.06);
     }
     const next: Food | null = show > 0 || wd.lobby ? null : ready ? wd.after : wd.next;
@@ -279,8 +279,7 @@ export class Sling {
       this.tray = null;
     }
     if (next && !this.tray) {
-      this.tray = { m: foodMesh(next), kind: next, pop: new Spring(0.2, 200, 12) };
-      this.tray.m.castShadow = false;
+      this.tray = { m: handful(next), kind: next, pop: new Spring(0.2, 200, 12) };
       this.group.add(this.tray.m);
     }
     if (this.tray && next) {
@@ -308,7 +307,7 @@ export class Sling {
 }
 /** So near the end of the wait it lies in the leather. */
 const READY = 0.17,
-  ROLLS = new Set<Food>(['tomat', 'cherry', 'gull', 'melon', 'pai']);
+  ROLLS = new Set<Food>(['tomat', 'cherry', 'gull', 'melon', 'pai', 'roll', 'pizza', 'sorbet', 'grill', 'icecake']);
 const FRONT = V(0, 0, 1),
   SITS: Record<Food, number> = {
     tomat: 0.2,
@@ -319,8 +318,18 @@ const FRONT = V(0, 0, 1),
     chili: 0.24,
     rakett: 0.3,
     gull: 0.22,
+    puffs: 0.17,
+    scoops: 0.17,
+    salad: 0.2,
+    salsa: 0.18,
+    icecake: 0.2,
+    roll: 0.29,
+    pizza: 0.2,
+    sorbet: 0.3,
+    alaska: 0.35,
+    grill: 0.3,
   };
-const foodSize = (f: Food): number => DISH[f].size * (f === 'melon' ? 0.72 : 1);
+const foodSize = (f: Food): number => DISH[f].size * (large(f) ? 0.72 : 1);
 
 /** The dotted way through the air, and the mark on what will be hit; and, if
  *  that one will fall, arrows the way it will fly, and a mark on whoever it
@@ -415,7 +424,10 @@ export class Sight3 {
     this.a.setXYZW(DOTS, a ? lerp(tx, c.x, 0.7) : c.x, a ? lerp(ty, c.y, 0.7) : c.y, c.z, r);
     this.b.setXYZW(DOTS, 1, this.on * (1 - this.snip), this.lock, this.t * 0.9);
     const wide =
-      food === 'pai' ? SPLASH[wd.perks.pie]! : food === 'iskrem' ? FROST[wd.perks.ice]! : food === 'gull' ? GILT : 0;
+      food === 'gull'
+        ? GILT
+        : Math.max(has(food, 'pie') ? SPLASH[wd.perks.pie]! : 0, has(food, 'ice') ? FROST[wd.perks.ice]! : 0) *
+          spread(food);
     this.a.setXYZW(DOTS + 1, this.at.x, this.at.y, this.at.z, Math.max(wide, 0.001));
     this.b.setXYZW(DOTS + 1, 2, wide ? this.on : 0, 0, 0);
     this.a.setXYZW(DOTS + 2, this.at.x, this.at.y, this.at.z, 0.3 + 0.02 * Math.sin(this.t * 9));

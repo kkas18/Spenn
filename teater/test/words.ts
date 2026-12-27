@@ -1,6 +1,7 @@
 import { done, is, it, same } from './check';
 Object.assign(globalThis, { matchMedia: undefined });
 import {
+  dish,
   fresh,
   given,
   knows,
@@ -22,9 +23,10 @@ import { CLOTHS, FEATS, newQuests, QUEST_IDS, QUESTS } from '../src/sim/goals';
 import { noPerks, PERK_IDS, PERKS } from '../src/sim/perks';
 import { Dice } from '../src/core/math';
 import { noTally } from '../src/sim/world';
-import { MODES, RUSE_KINDS } from '../src/sim/types';
+import { type DishId, MODES, RUSE_KINDS } from '../src/sim/types';
 import { gigAt, gigNo, GIGS, NIGHTS, PLACES, wishOf, WON } from '../src/sim/tour';
 import { PACK_IDS } from '../src/sim/start';
+import { DISH_IDS, RECIPES } from '../src/sim/recipes';
 import {
   beaten,
   bossHint,
@@ -36,6 +38,8 @@ import {
   featName,
   KEYS,
   label,
+  mixName,
+  moreText,
   num,
   perkName,
   perkText,
@@ -308,6 +312,22 @@ it('nothing in the new parts can be made up or broken', () => {
     );
   }
   same(bad({ news: [opened(1), given(1), opened(99), given(99)] }).news, [], 'news of what is still shut');
+  // The cookbook, and what is on the stove in a run that waits.
+  const book = bad({
+    dishes: { pizza: 3, roll: -1, grill: 'x', tull: 4 },
+    news: [dish('pizza'), dish('roll'), 'd:tull'],
+  });
+  same([book.dishes, book.news, life(book).dishes], [{ pizza: 3 }, ['d:pizza'], 1], 'the cookbook');
+  const stove = (x: object) =>
+    bad({ runs: { vanlig: { ...run, perks: { ...noPerks(), pie: 1, chili: 2, melon: 1 }, ...x } } }).runs.vanlig!;
+  same(
+    stove({ dishes: ['tull', 'pizza', 'roll', 'scoops', 7] }).dishes,
+    ['pizza'],
+    'each food in one dish, and only what there is',
+  );
+  same(stove({ dishes: ['pizza'], hot: 'pizza' }).hot, 'pizza', 'straight from the stove');
+  for (const x of [{ hot: 'pizza' }, { dishes: ['pizza'], hot: 'roll' }, { dishes: 'pizza' }])
+    is(!('hot' in stove(x)), JSON.stringify(x));
   const nobody = { vanlig: null, lett: null, vrien: null },
     day = (d: number) => ({ day: { on: 20261223, runs: { vanlig: { ...run, day: d } } } });
   same(bad({ runs: { vanlig: { ...run, day: 20261223 } } }).runs, nobody, 'a run of the day is no ordinary run');
@@ -390,6 +410,23 @@ it('everything is said in both languages', () => {
         is(s.length > 5 && s.length <= 54 && !/undefined/.test(s), `${l} ${k} ${i}: «${s}»`);
       }
     }
+    for (const k of DISH_IDS) {
+      is(perkName(k).length > 3 && perkName(k).length <= 18, `${l} ${k}: «${perkName(k)}»`);
+      is(perkText(k, 1).length > 20 && perkText(k, 1).length <= 54, `${l} ${k}: «${perkText(k, 1)}»`);
+      const both = mixName(k).toLowerCase();
+      is(
+        RECIPES[k].every((s) => both.includes(perkName(s).toLowerCase())) && both.length <= 28,
+        `${l} ${k}: «${mixName(k)}»`,
+      );
+    }
+    for (const k of DISH_IDS)
+      for (const s of RECIPES[k])
+        for (const n of [2, 3]) {
+          const more = moreText(s, n, k);
+          is(more.startsWith(`${perkName(k)}: `) && more.length <= 54, `${l} ${k} ${s}: «${more}» (${more.length})`);
+        }
+    for (const f of [perkName, (k: DishId) => perkText(k, 1), mixName])
+      same(new Set(DISH_IDS.map(f)).size, DISH_IDS.length, 'every dish has words of its own');
     for (let n = 1; n <= 20; n++) is(setName(setOf(n)).length > 3, `${l} set ${n}`);
     is(shout('laugh') && label('chain', 3).includes('3'), 'shouts');
     for (const k of BOSSES) {
@@ -456,7 +493,8 @@ it('the paper has something to say about every evening, in both languages, that 
     for (const two of [head, text]) {
       is(two[0].trim() && two[1].trim(), `${angle}: nothing is said`);
       is(two[0] !== two[1], `${angle}: «${two[0]}» is the same in both`);
-      for (const s of two) is(!/\{(?!p\})/.test(s), `${angle}: «${s}» has a gap that nobody fills`);
+      for (const s of two)
+        is(!(angle === 'cook' ? /\{(?!d\})/ : /\{(?!p\})/).test(s), `${angle}: «${s}» has a gap that nobody fills`);
     }
     for (const s of head) is(s.length <= 32, `${angle}: «${s}» is too long to be shouted (${s.length})`);
     for (const s of text) is(s.length <= 64, `${angle}: «${s}» is too long (${s.length})`);
@@ -508,6 +546,7 @@ it('every story can be told, nothing is told that is not so, and never the same 
   try_({ t: { saved: 2 } }, 'saved', {});
   try_({ t: { nabbed: 1 } }, 'nabbed', {});
   try_({ feasts: 1 }, 'feast', {});
+  try_({ dishes: ['pizza'] }, 'cook', { dishes: [] });
   try_({ t: { shows: 2 } }, 'noise', {});
   try_({ t: { clean: 4 } }, 'clean', {});
   try_({ day: 20000 }, 'day', {});
@@ -520,7 +559,10 @@ it('every story can be told, nothing is told that is not so, and never the same 
     let last = '';
     for (let i = 0; i < 400; i++) {
       const r = review(
-        evening({ hits: i % 9, act: 1 + (i % 14), thief: TROUPE[i % TROUPE.length]!, t: { mouth: i % 5 } }),
+        evening({
+          ...{ hits: i % 9, act: 1 + (i % 14), thief: TROUPE[i % TROUPE.length]!, t: { mouth: i % 5 } },
+          dishes: i % 3 ? [DISH_IDS[i % DISH_IDS.length]!] : [],
+        }),
         d,
       );
       is(r.head !== last, `«${r.head}» twice running`);

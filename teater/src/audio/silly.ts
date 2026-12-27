@@ -1254,3 +1254,96 @@ export function roar(): Float32Array {
   parts.push([s[1], 1.12, 0.55], [s[0], 1.62, 0.42]);
   return level(mix(2.4, parts), 0.6);
 }
+
+// ------------------------------------------------------------------ in the kitchen
+
+/** A wooden spoon goes round in a bowl five times, faster and faster, and is knocked clean on the rim. */
+export function stir(): Float32Array {
+  reseed(6801);
+  const o = noise(1.02, (t) => {
+      const turn = (t / 0.8) ** 1.25 * 5;
+      return t < 0.8 ? (0.28 + 0.72 * Math.sin(Math.PI * turn) ** 2) * Math.min(1, t * 25) : 0;
+    }),
+    // What is in it is thick: a low sound under the scraping.
+    thick = Float32Array.from(o);
+  band(o, (t) => 1500 + 700 * Math.sin(2 * Math.PI * ((t / 0.8) ** 1.25 * 5)), 0.5);
+  band(thick, (t) => 360 + 160 * Math.sin(2 * Math.PI * ((t / 0.8) ** 1.25 * 5) + 1), 0.35);
+  for (let i = 0; i < o.length; i++) o[i] = o[i]! * 0.75 + thick[i]! * 0.8;
+  const p: [Float32Array, number, number][] = [[level(o, 0.5), 0, 1]],
+    clink = (f: number, d: number): Float32Array =>
+      bell(
+        0.22,
+        [
+          [f, 1, d],
+          [f * 2.43, 0.5, d * 0.5],
+          [f * 4.1, 0.2, d * 0.3],
+        ],
+        0.25,
+      );
+  for (let k = 0; k < 5; k++) p.push([clink(1500 + rnd() * 300, 0.025), 0.8 * ((k + 0.5) / 5) ** 0.8, 0.22]);
+  p.push([clink(1720, 0.06), 0.84, 0.75], [clink(1720, 0.06), 0.935, 0.85]);
+  return level(mix(1.1, p), 0.5);
+}
+/** The bell on the counter, struck twice: it is ready. */
+export function bellhop(): Float32Array {
+  reseed(6811);
+  const one = (): Float32Array =>
+    bell(
+      1.1,
+      [
+        [2093, 1, 0.34],
+        [2093 * 1.005, 0.6, 0.3],
+        [2093 * 2.71, 0.42, 0.12],
+        [2093 * 4.9, 0.2, 0.04],
+      ],
+      0.2,
+    );
+  return level(
+    mix(1.3, [
+      [one(), 0, 0.8],
+      [one(), 0.17, 1],
+    ]),
+    0.45,
+  );
+}
+/** Ten people have caught the smell of it. */
+export function mmm(): Float32Array {
+  const parts: [Float32Array, number, number][] = [];
+  for (let k = 0; k < 10; k++) {
+    reseed(6820 + k * 131);
+    const kid = rnd() < 0.55,
+      b = kid ? 270 + rnd() * 130 : 120 + rnd() * 80,
+      d = 0.85 + rnd() * 0.3;
+    parts.push([
+      voice({
+        dur: d,
+        f0: [
+          [0, b * 0.95],
+          [0.22, b * 1.32],
+          [0.45, b * 1.18],
+          [d, b * 0.84],
+        ],
+        amp: [
+          [0, 0],
+          [0.09, 0.75],
+          [0.3, 1],
+          [d * 0.75, 0.75],
+          [d, 0],
+        ],
+        breath: [
+          [0, 0.1],
+          [d, 0.2],
+        ],
+        says: [
+          [0, 'm'],
+          [d, 'm'],
+        ],
+        head: kid ? 1.22 : 0.98,
+        vib: [5.2, 0.012],
+      }),
+      rnd() * 0.16,
+      0.5 + 0.5 * rnd(),
+    ]);
+  }
+  return level(mix(1.35, parts), 0.5);
+}

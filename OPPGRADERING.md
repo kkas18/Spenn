@@ -28,7 +28,7 @@ Stabilitet og spillfølelse kommer først, deretter bilde og lyd, så utvidelser
 | 11 | Lys, vekt og tre sjefer i Spenn Teater (v9.2) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 11» |
 | 12 | Alle fem trinnene fra revisjon 9: feil rettet, jevnere flyt, sikting som lønner seg, nye ansikter, dybde og farger, ekte fysikk, «Vrien», klar for Google Play (v9.3–v10.0.1) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 12» |
 | 13 | Skarpt bilde, lurere og tullete fiender, 172 nye lyder og alt det rundt spillet: sjefer foran teppet, åpningsvitser, avisanmeldelse, liv i menyen (v10.1–v11.0) | Ferdig, men ikke prøvd på en fysisk telefon. Se «Trinn 13» |
-| 14 | Alle seks forslagene fra desember: turné og hurtigstart, tyven som kommer tilbake, oppskrifter, din egen lyd, to på én telefon, bilde i avisa (v12.0–v12.5) | Turné og hurtigstart (v12.0) og tyven (v12.1) er ferdige. Se «Trinn 14» nederst |
+| 14 | Alle seks forslagene fra desember: turné og hurtigstart, tyven som kommer tilbake, oppskrifter, din egen lyd, to på én telefon, bilde i avisa (v12.0–v12.5) | Turné og hurtigstart (v12.0), tyven (v12.1) og oppskriftene (v12.2) er ferdige. Se «Trinn 14» nederst |
 
 Rekkefølgen følger det du har bedt om underveis. Etter v8.0 ba du om et visuelt løft og
 et spill man vil spille om og om igjen, så det visuelle (trinn 2) og det som får deg til
@@ -1647,7 +1647,7 @@ var «Bygg alle». Hvert av dem blir en egen utgave, så det som er ferdig, kan 
 |---|---|---|---|
 | 1 | Turné og hurtigstart (v12.0) | Man kan aldri vinne: hver runde slutter med at bollene er borte. Premiene tar fort slutt, og starten er for rolig for gode spillere | Ferdig |
 | 2 | Tyven kommer tilbake (v12.1) | En bolle som er borte, er bare borte | Ferdig |
-| 3 | Oppskrifter og kokebok (v12.2) | Tolv oppgraderinger blir fort kjent | Gjenstår |
+| 3 | Oppskrifter og kokebok (v12.2) | Tolv oppgraderinger blir fort kjent | Ferdig |
 | 4 | Din egen lyd (v12.3) | Det morsomste er det man har laget selv | Gjenstår |
 | 5 | To på én telefon (v12.4) | Spillet er bare for én om gangen | Gjenstår |
 | 6 | Bilde i Bolleposten (v12.5) | Det som var morsomt, er borte når runden er over | Gjenstår |
@@ -1753,3 +1753,84 @@ To svakheter kom fram da bildene av tyven ble sett på, og begge er rettet:
 14 tester for tyven er nye i reglene, og nettlesertestene spiller hele historien: bollen tas, tyven kommer tilbake, synger,
 hopper, tygger, treffes, og bollen kommer hjem. Lydtesten går gjennom alle de 22 nye lydene. Til sammen er det 720
 sjekker i nettleser og 453 lyder.
+
+### Oppskrifter og kokebok (v12.2)
+
+Fem slags mat kan røres sammen to og to, og det gir ti retter. Når man har to av dem, foreslår kokken ofte en rett på
+det tredje skiltet. Skiltet viser bare hva som skal oppi. Skyt det ned, så rører kokken, bjella ringer, skiltet snur, og
+man får vite hva det ble. Den første ligger klar i spretterten når teppet går opp.
+
+Det som er bestemt om rettene:
+
+- **En rett gjør det begge kunne, og tar plassen til de to.** Den kommer oftere enn hver av dem. Ingen mat er i to
+  retter, så man kan ha to retter på én gang.
+- **Den skal friste, men ikke være det eneste fornuftige valget.** De fleste rettene er verdt litt mer enn et
+  «Dobbeltskudd» på skiltet ved siden av, og to av dem litt mindre. Den som vil ha begge slagene hver for seg, kan la
+  skiltet henge.
+- **Kokken foreslår helst noe man ikke har smakt,** og 7 av 10 ganger når det er noe å røre sammen. I dagens utfordring
+  er forslaget det samme for alle som har samme mat.
+- **Mer av det som er i retten, gjør den alltid bedre.** Tomater gir flere på én gang, melon gjør den større, og kremkake,
+  iskrem og chili gjør det de pleier. Skiltet sier hva det blir til for akkurat den retten.
+- **Rettene følger runden** når den settes til side, og kokeboken følger spilleren.
+
+Hva hver rett er verdt, målt med testspillere (roboter) i «Vanlig». Den vanlige spilleren begynner med begge slagene mat,
+48 runder av hver, og tallet er akten runden i snitt endte i. (Det er usikkert med rundt en akt.) Til høyre står det hvor
+langt den samme spilleren kom med oppgraderingen «Dobbeltskudd» i stedet for retten:
+
+| Rett | Av | Uten retten | Med retten | Med «Dobbeltskudd» i stedet |
+|---|---|---|---|---|
+| Vannbakkels | cherrytomater og kremkake | 14,9 | 18,6 | 15,9 |
+| Kuleis | cherrytomater og iskrem | 15,1 | 18,1 | 17,1 |
+| Fruktsalat | cherrytomater og vannmelon | 17,1 | 17,3 | 18,1 |
+| Salsa | cherrytomater og chili | 14,3 | 20,5 | 16,8 |
+| Iskake | kremkake og iskrem | 15,2 | 17,0 | 16,9 |
+| Rullekake | kremkake og vannmelon | 15,3 | 16,4 | 18,0 |
+| Pizza | kremkake og chili | 15,6 | 19,3 | 17,4 |
+| Melonsorbet | iskrem og vannmelon | 16,9 | 18,4 | 17,8 |
+| Flambert is | iskrem og chili | 14,9 | 18,9 | 18,2 |
+| Grillmelon | vannmelon og chili | 14,5 | 20,4 | 16,1 |
+| **I snitt** | | **15,4** | **18,5** | **17,2** |
+
+En rett er altså i snitt verdt rundt tre akter, og «Dobbeltskudd» rundt to. Salsa, grillmelon og vannbakkels er de sterkeste.
+Fruktsalat og rullekake er bedre på papiret enn i hendene på en vanlig spiller: der er «Dobbeltskudd» et bedre valg. Den som
+skyter fort og vilt, har mer igjen for fruktsalaten (fra 15,1 til 17,9), for den tar en hel rad.
+
+Hvor fort kokeboken fylles: hvor mange av de ti rettene som står i den etter så mange runder, i snitt av 200 spillere i
+«Vanlig»:
+
+| Spiller | 1 runde | 3 runder | 5 runder | 10 runder | 20 runder | 30 runder |
+|---|---|---|---|---|---|---|
+| Kommer til akt 13, og tar en ny rett når den kommer | 1,3 | 3,4 | 5,3 | 8,3 | 9,8 | 10 |
+| Kommer til akt 13, og velger på måfå | 0,8 | 2,5 | 4,0 | 6,7 | 9,3 | 9,9 |
+| Kommer til akt 7, og tar en ny rett når den kommer | 0,6 | 1,7 | 2,7 | 4,8 | 7,6 | 9,0 |
+| Kommer til akt 7, og velger på måfå | 0,3 | 0,8 | 1,5 | 2,7 | 4,8 | 6,4 |
+
+Den som vil ha en rett, får altså som regel den første allerede i den første runden, og det tar 20 til 30 runder å finne alle.
+
+Hvor langt man kommer i den vanlige runden, målt som før (60 runder av hver, og målingen stopper ved akt 25). Testspillerne
+velger skilt på måfå, og får altså rettene når det faller seg slik:
+
+| Spiller | v12.1 | v12.2 |
+|---|---|---|
+| Barn i «Lett» | 17 – 19 – 24 | 18 – 23 – 25 |
+| Barn i «Vanlig» | 2 – 3 – 5 | 2 – 3 – 5 |
+| Vanlig spiller | 6 – 13 – 23 | 6 – 14 – 23 |
+| Skyter fort og vilt | 4 – 11 – 25 | 4 – 15 – 25 |
+| Sikter nøye | 12 – 18 – 25 | 11 – 21 – 25 |
+| Ivrig, rask og nøyaktig | 19 – 25 – 25 | 21 – 25 – 25 |
+| Vanlig spiller i «Vrien» | 3 – 5 – 11 | 3 – 5 – 11 |
+| Ivrig i «Vrien» | 9 – 17 – 24 | 10 – 18 – 25 |
+
+I snitt kommer de rundt en akt lenger, og barnet i «Lett» og den ivrige i «Vrien» to. Barnet i «Vanlig» får sjelden to slag
+mat før runden er over, og merker ingenting. Turneen er som før: Den vanlige spilleren vinner 83 % av kveldene (84 før) og
+får en sekser på 28 % (29 før).
+
+### Tester i v12.2
+
+13 tester for oppskriftene er nye i reglene: at hvert par av mat blir én rett, at den gjør det begge kunne og kommer minst like
+ofte, at hver stjerne betyr noe for den, at forslaget er det samme når runden hentes fram igjen, og at ingen blir sittende
+fast. Nettlesertestene rører sammen en rett, leser skiltet, og blar i kokeboken på alle skjermformer og begge språk. Lydtesten
+går gjennom de tre nye lydene. Til sammen er det 748 sjekker i nettleser og 456 lyder.
+
+Når hvert eneste skudd er en rett med tre stjerner, blinker høyst 16 % av bildet samtidig (grensen er 25), ingenting nytt
+lages på skjermkortet midt i en akt, og ingenting hoper seg opp i minnet.

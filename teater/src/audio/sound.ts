@@ -102,7 +102,11 @@ export type Made =
   | 'roar'
   | 'chomp'
   | 'nom'
-  | 'belch';
+  | 'belch'
+  // … and from the kitchen.
+  | 'stir'
+  | 'bell'
+  | 'mmm';
 /** Those there are several takes of. */
 const MANY: Partial<Record<Made, number>> = {
   ...{ toot: 4, whistle: 2, tip: 2, paper: 3 },

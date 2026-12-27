@@ -12,7 +12,8 @@ import { heads, twists } from './sim/director';
 import type { Boss } from './sim/plot';
 import { cloths, Done, earned, FeatId, mark, missions, nearest, owed, reach } from './sim/goals';
 import { isTreat } from './sim/perks';
-import type { Ev, Mode, Offer, PerkId, Ruse, RuseKind, Shot, Twist } from './sim/types';
+import { DISH_IDS, inDish, isDish, type Raw } from './sim/recipes';
+import type { DishId, Ev, Mode, Offer, PerkId, Ruse, RuseKind, Shot, Twist } from './sim/types';
 import type { PackId } from './sim/start';
 import {
   conquered,
@@ -32,6 +33,7 @@ import {
 import { BODY, Snapshot, World } from './sim/world';
 import {
   Best,
+  dish,
   face,
   given,
   life,
@@ -42,6 +44,7 @@ import {
   Runs,
   Saved,
   store,
+  tasted,
   throws,
   tough,
   turn,
@@ -55,6 +58,8 @@ import {
   coming,
   dareName,
   getLang,
+  mixName,
+  moreText,
   newTrick,
   num,
   perkName,
@@ -76,11 +81,11 @@ import { nightName, notice, placeName, showName, shout } from './ui/places';
 import { type Outcome, UI } from './ui/ui';
 import { bows, type Three } from './view/bows';
 import { DISH } from './view/food';
-import { perkIcon, PERK_COLOUR, twistIcon } from './view/icons';
+import { mixIcon, perkIcon, PERK_COLOUR, twistIcon } from './view/icons';
 import { GUESTS, Peek } from './view/peek';
 import { entrance } from './view/forestage';
 import { Theatre } from './view/theatre';
-import { Dare, Sign, Title } from './view/title';
+import { Dare, Sign, Title, type Offer as Told } from './view/title';
 import { JOKES, prelude } from './view/prelude';
 import { warm } from './view/warm';
 
@@ -100,6 +105,8 @@ type State = 'boot' | 'menu' | 'opening' | 'act' | 'clear' | 'choose' | 'bows' |
 const REST = 3 * 3600e3;
 /** Whoever has reached this act before knows how it is done: the first acts lose no time. */
 const KNOWN = 6;
+/** So much longer it takes when the cook has something new on the stove: to stir, to turn the sign, and to read it. */
+const COOKING = 3.1;
 /** A run that ends in one of the first acts was a short one, and one that gets here has been far. */
 const EARLY = 3,
   FAR = 10;
@@ -818,8 +825,9 @@ class Game {
     this.later(2.0, () => (this.hang() ? this.later(2.0, () => this.offer()) : this.offer()));
   }
   private offer(): void {
-    const wd = this.wd,
-      list = wd.offer(),
+    const wd = this.wd;
+    wd.book = DISH_IDS.filter((k) => tasted(this.saved, k));
+    const list = wd.offer(),
       more = wd.daresFor(wd.act.n + 1);
     this.th.empty();
     this.set(wd.setFor(wd.act.n + 1));
@@ -831,22 +839,16 @@ class Game {
     wd.meets = (s) => this.met(s);
     this.offers = list;
     const Y = more ? [7.1, 5.47, 3.84] : [6.95, 5.2, 3.45];
-    this.signs = list.map((k, i) => {
-      const l = isTreat(k) ? 1 : wd.perks[k] + 1;
-      return new Sign(
-        this.th.scene,
-        {
-          title: perkName(k),
-          text: perkText(k, l),
-          level: l > 1 && k !== 'bun' ? `${'★'.repeat(Math.min(l, 3))}` : '',
-          colour: PERK_COLOUR[k],
-          icon: perkIcon(k),
-        },
-        i,
-        Y[i]!,
-        0.12 + (list.length - 1 - i) * 0.14,
-      );
-    });
+    this.signs = list.map(
+      (k, i) =>
+        new Sign(
+          this.th.scene,
+          this.told(k, !isDish(k) || tasted(this.saved, k)),
+          i,
+          Y[i]!,
+          0.12 + (list.length - 1 - i) * 0.14,
+        ),
+    );
     this.signs.forEach((_, i) => this.snd.play('creak', { gain: 0.5, delay: 0.15 + i * 0.16, gap: 0 }));
     this.snd.play('reveal', { gain: 0.7, delay: 0.3 });
     this.later(1.3, () => {
@@ -880,6 +882,20 @@ class Game {
       this.snd.play('creak', { gain: 0.5, delay: 0.85, gap: 0 });
     }
   }
+  /** What a sign says. Of a dish nobody has tasted it only says what goes into it. */
+  private told(k: Offer, known: boolean): Told {
+    const l = isTreat(k) || isDish(k) ? 1 : this.wd.perks[k] + 1,
+      d = inDish(k, this.wd.dishes);
+    return isDish(k) && !known
+      ? { title: mixName(k), text: t('mixWhat'), level: t('mixNew'), colour: PERK_COLOUR[k], icon: mixIcon(k) }
+      : {
+          title: perkName(k),
+          text: d ? moreText(k as Raw, l, d) : perkText(k, l),
+          level: l > 1 && k !== 'bun' ? `${'★'.repeat(Math.min(l, 3))}` : '',
+          colour: PERK_COLOUR[k],
+          icon: perkIcon(k),
+        };
+  }
   /** The red sign was hit: harder, please, or perhaps not after all. */
   private wager(x: number): void {
     const on = (this.wd.dared = !this.wd.dared),
@@ -905,21 +921,52 @@ class Game {
   }
   private choose(g: Sign, x: number): void {
     if (this.state !== 'choose') return;
-    const k = this.offers[g.i]!;
+    const k = this.offers[g.i]!,
+      fresh = isDish(k) && !tasted(this.saved, k),
+      wait = fresh ? COOKING : 0,
+      p = new THREE.Vector3(0, g.y, 2.6);
     this.state = 'opening';
+    this.ui.hint(null);
+    for (const q of this.signs) q.choose(q === g, x, wait);
+    this.dare?.leave(this.wd.dared ? 0.5 : 0.12);
+    if (fresh) this.stir(g, k, p);
+    else this.have(k, p);
+    this.later(0.85 + wait, () => this.open(this.wd.act.n + 1));
+    this.later(2.1 + wait, () => this.clearSigns());
+  }
+  /** Somebody has got what they wanted. (What the cook has made goes into the cookbook.) */
+  private have(k: Offer, p: THREE.Vector3): void {
+    const s = this.saved;
     this.wd.take(k);
     this.wd.drain();
-    this.ui.hint(null);
-    for (const q of this.signs) q.choose(q === g, x);
-    this.dare?.leave(this.wd.dared ? 0.5 : 0.12);
+    if (isDish(k)) {
+      if (!tasted(s, k)) s.news.push(dish(k));
+      s.dishes[k] = (s.dishes[k] ?? 0) + 1;
+      write(s);
+    }
     this.snd.play('record', { gain: 0.8 });
     this.snd.make('cheer', { gain: 0.5, gap: 0 });
     this.th.stage.please(0.6);
-    const p = new THREE.Vector3(0, g.y, 2.6);
     this.th.bits.confetti(p, new THREE.Vector3(0, 0.5, 0.4), 40, 7, 1.2);
     this.th.bits.stars(p, 10, 5, 0.16);
-    this.later(0.85, () => this.open(this.wd.act.n + 1));
-    this.later(2.1, () => this.clearSigns());
+  }
+  /** What will it be? The cook stirs, a bell rings, and the sign turns round. */
+  private stir(g: Sign, k: DishId, p: THREE.Vector3): void {
+    this.snd.make('stir', { gain: 0.8, gap: 0 });
+    for (const [i, at] of [0, 0.3, 0.6].entries())
+      this.later(at, () => {
+        g.nudge(i % 2 ? 1 : -1);
+        this.th.bits.puff(p, 4, '#fff4de', 0.3, 1.6);
+      });
+    this.later(0.95, () => {
+      this.have(k, p);
+      const n = DISH_IDS.filter((d) => tasted(this.saved, d)).length;
+      g.become({ ...this.told(k, true), level: t('cookNo', { n, m: DISH_IDS.length }) });
+      this.snd.make('bell', { gain: 0.8, gap: 0 });
+      this.snd.make('mmm', { gain: 0.7, delay: 0.35, gap: 0 });
+      this.buzz(30);
+      this.reap();
+    });
   }
   private clearSigns(): void {
     this.signs.forEach((s) => s.dispose());
@@ -1018,6 +1065,7 @@ class Game {
         ...{ mode: wd.mode, day: wd.day, act: wd.act.n, hits: wd.hits, streak: wd.bestStreak, tally: { ...wd.tally } },
         ...{ score: Math.floor(wd.score), before: old, thief, fooled: this.fooled },
         feasts: this.feasts,
+        dishes: this.wd.dishes,
       });
     this.note(true);
     this.down_(rec, () => {
@@ -1795,7 +1843,7 @@ class Game {
     tier: string;
     actors: number;
     title: boolean;
-    signs: { x: number; y: number; at: number; tall: number }[];
+    signs: { x: number; y: number; at: number; tall: number; says: string[] }[];
     dare: { x: number; y: number; on: boolean } | null;
   } {
     return {
@@ -1807,7 +1855,7 @@ class Game {
       title: this.title.up,
       signs: this.signs.map((s) => {
         const [x, y] = this.th.onScreen(new THREE.Vector3(0, s.y, 2.2));
-        return { x, y, at: s.group.position.y, tall: Sign.H * Sign.k };
+        return { x, y, at: s.group.position.y, tall: Sign.H * Sign.k, says: s.says };
       }),
       dare: this.dare
         ? {

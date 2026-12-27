@@ -4,7 +4,7 @@ import type { Done, FeatId, Slot } from '../sim/goals';
 import type { Boss } from '../sim/plot';
 import { type PackId, startsFor } from '../sim/start';
 import { type Gig, type Place, PLACES, type Verdict, type WishId, wishOf } from '../sim/tour';
-import type { Mode } from '../sim/types';
+import type { DishId, Mode } from '../sim/types';
 import type { World } from '../sim/world';
 import { Best, met, Saved, Settings, tough, waits } from '../store';
 import { PERK_COLOUR } from '../view/icons';
@@ -35,6 +35,7 @@ import type { Member } from '../actors/cast';
 import {
   castPage,
   clipping,
+  cookPage,
   featsPage,
   got,
   missionsPage,
@@ -137,7 +138,8 @@ const News = {
   /** On the page of the ensemble: faces, and tricks. */ cast: (k: string): boolean => /^[mr]:/.test(k),
   mode: (k: string): boolean => k === 'vrien',
   /** On the road: a place that has opened, a sling. */ tour: (k: string): boolean => /^[ts]\d$/.test(k),
-  feat: (k: string): boolean => !News.cloth(k) && !News.cast(k) && !News.mode(k) && !News.tour(k),
+  /** In the cookbook. */ cook: (k: string): boolean => k.startsWith('d:'),
+  feat: (k: string): boolean => !News.cloth(k) && !News.cast(k) && !News.mode(k) && !News.tour(k) && !News.cook(k),
 };
 /** Where the two eyes on the page one waits at look, one after the other. */
 const GLANCES = ['left', 'left', 'right', 'shut', 'you', 'you', 'shut', 'right'];
@@ -221,7 +223,7 @@ export class UI {
   static bootDone(): void {
     UI.rest();
     document.getElementById('boot')!.classList.add('done');
-    for (const f of ['tegn', 'tepper', 'trupp', 'sprett', poster(today()), ...PLACES.map(placePic)])
+    for (const f of ['tegn', 'tepper', 'trupp', 'retter', 'sprett', poster(today()), ...PLACES.map(placePic)])
       new Image().src = `img/${f}.webp`;
   }
   static bootFail(k: Key, retry: boolean): void {
@@ -617,7 +619,7 @@ export class UI {
       M.append(b);
     };
     nook('left', featPic('sharp'), 'quests', count(News.cloth), () => this.missions());
-    nook('right', featPic('first'), 'feats', count(News.feat), () => this.feats());
+    nook('right', featPic('first'), 'feats', count(News.feat) + count(News.cook), () => this.feats());
     const modes = this.seg<Mode>(
       (['lett', 'vanlig', 'vrien'] as const).map((x) => [x, modeName(x)]),
       m,
@@ -807,40 +809,53 @@ export class UI {
     );
     this.seen(News.cloth);
   }
-  /** The achievements, and on the back of them everybody in the ensemble. */
-  feats(tab: 'feats' | 'cast' = 'feats'): void {
+  /** The achievements: the medals, everybody in the ensemble, and the cookbook. It is opened where there is something new to win. */
+  feats(): void {
     const s = this.saved,
       // Whoever is new stands in the spotlight first.
-      fresh = s.news.find(News.face)?.slice(2) as Member | undefined,
-      turn = (to: typeof tab): void => {
-        tab = to;
-        if (fresh) this.star = fresh;
-        this.veil?.querySelector('.scroll')?.scrollTo(0, 0);
-        this.draw();
-        this.seen(to === 'feats' ? News.feat : News.cast);
+      face = s.news.find(News.face)?.slice(2) as Member | undefined,
+      dish = s.news.find(News.cook)?.slice(2) as DishId | undefined,
+      tab: { at: 'feat' | 'cast' | 'cook' } = { at: !s.news.some(News.feat) && dish ? 'cook' : 'feat' },
+      show = (): void => {
+        if (tab.at === 'cast' && face) this.star = face;
+        if (tab.at === 'cook' && dish) this.dish = dish;
       },
       tabs = (): HTMLElement => {
-        const g = this.seg(
-          [
-            ['feats', t('feats')],
+        const on = [
+            ['feat', t('medals')],
             ['cast', t('troupe')],
-          ],
-          tab,
-          turn,
-          t('feats'),
-        );
+            ['cook', t('cook')],
+          ] as const,
+          g = this.seg<typeof tab.at>(
+            on.map((q) => [...q]),
+            tab.at,
+            (to) => {
+              tab.at = to;
+              show();
+              this.veil?.querySelector('.scroll')?.scrollTo(0, 0);
+              this.draw();
+              this.seen(News[to]);
+            },
+            t('feats'),
+          );
         g.classList.add('tabs');
-        if (tab === 'feats' && s.news.some(News.cast)) g.lastElementChild!.append(h('b', 'dot'));
+        on.forEach(([k], i) => {
+          if (k !== tab.at && s.news.some(News[k])) g.children[i]!.append(h('b', 'dot'));
+        });
         return g;
       };
+    show();
     this.page(() =>
-      tab === 'feats'
+      tab.at === 'feat'
         ? featsPage(s, this.press, tabs(), this.close)
-        : castPage(s, this.press, tabs(), this.star, (m) => (this.star = m), this.close),
+        : tab.at === 'cast'
+          ? castPage(s, this.press, tabs(), this.star, (m) => (this.star = m), this.close)
+          : cookPage(s, this.press, tabs(), this.dish, (k) => (this.dish = k), this.close),
     );
-    this.seen(tab === 'feats' ? News.feat : News.cast);
+    this.seen(News[tab.at]);
   }
-  /** Who stands in the spotlight there. */ private star: Member = 'lodden';
+  /** Who stands in the spotlight there, and what is on the counter. */ private star: Member = 'lodden';
+  private dish: DishId = 'puffs';
   pause(w: World): void {
     const who = this.nosy(STOPPED);
     this.page(() =>

@@ -4,7 +4,8 @@ import { asDate } from '../sim/day';
 import { FEAT, FeatId, QuestId } from '../sim/goals';
 import type { Boss } from '../sim/plot';
 import { GIGS, PLACES } from '../sim/tour';
-import type { Label, Mode, Offer, RuseKind, Twist } from '../sim/types';
+import { type Raw, RECIPES } from '../sim/recipes';
+import type { DishId, Label, Mode, Offer, RuseKind, Twist } from '../sim/types';
 
 /** Everything that is written, in Norwegian and English. */
 export type Lang = 'no' | 'en';
@@ -16,6 +17,20 @@ export const getLang = (): Lang => lang;
 const W = {
   start: ['Dra og slipp for å starte', 'Pull and let go to start'],
   startEasy: ['Trykk for å starte', 'Tap to start'],
+  mix: ['{a} og {b}', '{a} & {b}'],
+  mixWhat: ['Rør dem sammen til én ny rett, og se hva det blir', 'Stir them into one new dish, and see what you get'],
+  mixNew: ['Ny!', 'New!'],
+  cookNo: ['Kokebok {n}/{m}', 'Cookbook {n}/{m}'],
+  cook: ['Kokebok', 'Cookbook'],
+  cookWhy: [
+    'Har du to slags mat, vil kokken noen ganger røre dem sammen. Retten kommer i stedet for de to, og gjør det begge kunne.',
+    'With two kinds of food, the cook sometimes offers to stir them together. The dish comes instead of the two, and does what both could.',
+  ],
+  cookMet: ['Du har smakt {n} av {m} retter', 'You have tasted {n} of {m} dishes'],
+  cookNot: ['Ikke smakt ennå', 'Not tasted yet'],
+  cookWho: ['Hva blir det?', 'What will it be?'],
+  cookN: ['Laget {n} ganger', 'Made {n} times'],
+  cookOne: ['Laget én gang', 'Made once'],
   on: ['Dra og slipp for å fortsette', 'Pull and let go to continue'],
   onEasy: ['Trykk for å fortsette', 'Tap to continue'],
   goOn: ['Fortsett fra akt {n}', 'Continue from act {n}'],
@@ -227,6 +242,7 @@ const W = {
   clothAll: ['Alle teppene er dine', 'All the curtains are yours'],
   clothAt: ['Etter {n} oppdrag', 'After {n} missions'],
   feats: ['Prestasjoner', 'Achievements'],
+  medals: ['Medaljer', 'Medals'],
   featNew: ['Ny prestasjon', 'New achievement'],
   featOn: ['Vunnet {d}', 'Won {d}'],
   troupe: ['Ensemblet', 'The cast'],
@@ -517,9 +533,67 @@ const PERK: Record<Offer, { name: [string, string]; text: (l: number) => [string
       'Points at once, and more the further you have come',
     ],
   },
+  puffs: {
+    name: ['Vannbakkels', 'Cream puffs'],
+    text: () => [
+      'Tre på én gang, og kremen spruter av hver av dem',
+      'Three at once, and cream flies from each of them',
+    ],
+  },
+  scoops: {
+    name: ['Kuleis', 'Ice scoops'],
+    text: () => ['Tre kuler på én gang, og hver av dem fryser', 'Three scoops at once, and each of them freezes'],
+  },
+  salad: {
+    name: ['Fruktsalat', 'Fruit salad'],
+    text: () => ['Tre frukter som feier hele raden, tvers igjennom', 'Three fruits that sweep the row, right through'],
+  },
+  salsa: {
+    name: ['Salsa', 'Salsa'],
+    text: () => ['Tre på én gang, og alle de treffer, tar av', 'Three at once, and whoever they hit takes off'],
+  },
+  icecake: {
+    name: ['Iskake', 'Ice cream cake'],
+    text: () => ['Krem til alle rundt, og de som tåler det, fryser', 'Cream for all nearby, and those still up freeze'],
+  },
+  roll: {
+    name: ['Rullekake', 'Swiss roll'],
+    text: () => ['Ruller tvers igjennom, og spruter krem på veien', 'Rolls right through, and splashes on the way'],
+  },
+  pizza: {
+    name: ['Pizza', 'Pizza'],
+    text: () => ['Treffer alle rundt, og de tar av som raketter', 'Hits all nearby, and they take off like rockets'],
+  },
+  sorbet: {
+    name: ['Melonsorbet', 'Melon sorbet'],
+    text: () => ['Ruller tvers igjennom, og fryser alt på veien', 'Rolls right through, and freezes on the way'],
+  },
+  alaska: {
+    name: ['Flambert is', 'Flaming ice cream'],
+    text: () => ['Én tar av som en rakett, og de rundt fryser', 'One takes off like a rocket, those nearby freeze'],
+  },
+  grill: {
+    name: ['Grillmelon', 'Grilled melon'],
+    text: () => ['Ruller tvers igjennom, og alle blir raketter', 'Rolls right through, and makes rockets of them all'],
+  },
 };
 export const perkName = (p: Offer): string => PERK[p].name[lang === 'no' ? 0 : 1];
 export const perkText = (p: Offer, level: number): string => PERK[p].text(level)[lang === 'no' ? 0 : 1];
+/** More of something that has gone into a dish: what that does for the dish, for each star there is. */
+const MORE: Record<Raw, (l: number) => [string, string]> = {
+  cherry: (l) => (l === 2 ? ['fire på én gang', 'four at once'] : ['fem på én gang', 'five at once']),
+  pie: () => ['når flere rundt den du treffer', 'reaches more of those around'],
+  ice: () => ['fryser flere, og lenger', 'freezes more of them, for longer'],
+  melon: () => ['større, og treffer flere', 'larger, and hits more of them'],
+  chili: () => ['rakettene flyr lenger', 'the rockets fly for longer'],
+};
+export const moreText = (k: Raw, l: number, d: DishId): string =>
+  `${perkName(d)}: ${MORE[k](l)[lang === 'no' ? 0 : 1]}`;
+/** What a dish is made of: «Iskrem og chili». */
+export const mixName = (k: DishId): string => {
+  const [a, b] = RECIPES[k].map(perkName) as [string, string];
+  return t('mix', { a, b: b.toLowerCase() });
+};
 
 export const two = (s: readonly [string, string]): string => s[lang === 'no' ? 0 : 1];
 const QUEST: Record<QuestId, (n: number) => [string, string]> = {
@@ -655,6 +729,13 @@ const FEAT_SAYS: Record<FeatId, { name: [string, string]; how: [string, string] 
     how: [
       `Treff ${word(FEAT.nabbed, 0)} tyver som viser fram bollen din, i samme runde`,
       `Hit ${word(FEAT.nabbed, 1)} thieves who show off your bun, in one run`,
+    ],
+  },
+  cook: {
+    name: ['Full kokebok', 'Full cookbook'],
+    how: [
+      `Smak på alle de ${word(FEAT.dishes, 0)} rettene i kokeboken`,
+      `Taste all ${word(FEAT.dishes, 1)} dishes in the cookbook`,
     ],
   },
 };

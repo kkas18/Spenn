@@ -3,11 +3,12 @@ import { HELP_LEVEL, kit, LEAD_LEVEL, today } from '../sim/day';
 import { debut } from '../sim/director';
 import { CLOTHS, cloths, counts, FeatId, FEATS, missions, part, QUESTS, Slot, STARS, stars } from '../sim/goals';
 import { boss } from '../sim/plot';
-import { type Mode, RUSE_KINDS } from '../sim/types';
+import { DISH_IDS, RECIPES } from '../sim/recipes';
+import { type DishId, type Mode, RUSE_KINDS } from '../sim/types';
 import type { World } from '../sim/world';
-import { face, knows, life, met, ruse, Saved, waits } from '../store';
+import { dish, face, knows, life, met, ruse, Saved, tasted, waits } from '../store';
 import { PERK_COLOUR } from '../view/icons';
-import { bar, featPic, h, Kid, perkPic, portrait, poster, questPic, rusePic, sample, tick } from './dom';
+import { bar, dishPic, featPic, h, Kid, perkPic, portrait, poster, questPic, rusePic, sample, tick } from './dom';
 import type { Review } from './paper';
 import {
   clothName,
@@ -15,6 +16,7 @@ import {
   featHow,
   featName,
   Key,
+  mixName,
   modeName,
   num,
   perkName,
@@ -29,7 +31,7 @@ import {
 } from './text';
 
 /** The pages about what there is to go for: the challenge of the day, the
- *  missions with the curtains they bring, the medals, and the ensemble. */
+ *  missions with the curtains they bring, the medals, the ensemble, and the cookbook. */
 
 /** Buttons, made by the interface that shows the page. */
 export interface Press {
@@ -209,8 +211,33 @@ const tricks = (s: Saved): HTMLElement[] => [
     }),
   ),
 ];
-/** Everybody in the ensemble: small ones on the wall, and one of them on a stage of its own, with what there is to know
- *  about it. Whoever one has not met is only a shadow. `at`: who stands there; `pick`: it is somebody else's turn. */
+/** Small ones on the wall, and one of them on a stage of its own. `at`: which one it is; `pick`: it is another one's turn. */
+function gallery<T>(
+  b: Press,
+  all: readonly T[],
+  at: T,
+  pick: (k: T) => void,
+  large: (k: T) => HTMLElement,
+  small: (k: T) => HTMLElement,
+): HTMLElement[] {
+  const on = new Map(all.map((k) => [k, large(k)])),
+    off = new Map(all.map((k) => [k, small(k)])),
+    show = (m: T): void => {
+      for (const [k, e] of on) e.classList.toggle('on', k === m);
+      for (const [k, e] of off) e.setAttribute('aria-pressed', String(k === m));
+      pick(m);
+    };
+  for (const [k, e] of off) b.tap(e, () => show(k));
+  show(at);
+  return [h('div', 'spot', ...on.values()), h('div', 'wall', ...off.values())];
+}
+/** What it is called there, as large as there is room for. */
+const title = (s: string): HTMLElement => {
+  const e = h('h3', '', s);
+  e.style.setProperty('--n', String(Math.max(...s.split(' ').map((w) => w.length))));
+  return e;
+};
+/** Everybody in the ensemble, with what there is to know about them. Whoever one has not met is only a shadow. */
 export function castPage(
   s: Saved,
   b: Press,
@@ -221,25 +248,10 @@ export function castPage(
 ): HTMLElement {
   const known = TROUPE.filter((m) => met(s, m)),
     all = known.reduce((n, m) => n + stars(m, s.off), 0),
-    on = new Map<Member, HTMLElement>(),
-    small = new Map<Member, HTMLElement>(),
-    show = (m: Member): void => {
-      for (const [k, e] of on) e.classList.toggle('on', k === m);
-      for (const [k, e] of small) e.setAttribute('aria-pressed', String(k === m));
-      pick(m);
-    };
-  const name = (s: string): HTMLElement => {
-    const e = h('h3', '', s);
-    e.style.setProperty('--n', String(Math.max(...s.split(' ').map((w) => w.length))));
-    return e;
-  };
-  for (const m of TROUPE) {
-    const yes = known.includes(m),
-      n = s.off[m] ?? 0,
-      next = STARS[m].find((k) => k > n);
-    on.set(
-      m,
-      yes
+    large = (m: Member): HTMLElement => {
+      const n = s.off[m] ?? 0,
+        next = STARS[m].find((k) => k > n);
+      return known.includes(m)
         ? h(
             'div',
             'who',
@@ -247,7 +259,7 @@ export function castPage(
             h(
               'div',
               '',
-              name(whoName(m)),
+              title(whoName(m)),
               three(stars(m, s.off)),
               h('p', '', whoTip(m)),
               h('p', 'more', whoMore(m)),
@@ -259,20 +271,20 @@ export function castPage(
               next ? h('small', '', t('starAt', { n: num(next) })) : null,
             ),
           )
-        : h('div', 'who not', portrait(m), h('div', '', name(t('who')), h('p', '', t('whoFrom', { n: debut(m) })))),
-    );
-    const e = h(
-      'button',
-      yes ? '' : 'not',
-      portrait(m),
-      yes ? three(stars(m, s.off)) : null,
-      s.news.includes(face(m)) ? h('b', 'dot') : null,
-    );
-    e.setAttribute('aria-label', yes ? whoName(m) : t('who'));
-    b.tap(e, () => show(m));
-    small.set(m, e);
-  }
-  show(at);
+        : h('div', 'who not', portrait(m), h('div', '', title(t('who')), h('p', '', t('whoFrom', { n: debut(m) }))));
+    },
+    small = (m: Member): HTMLElement => {
+      const yes = known.includes(m),
+        e = h(
+          'button',
+          yes ? '' : 'not',
+          portrait(m),
+          yes ? three(stars(m, s.off)) : null,
+          s.news.includes(face(m)) ? h('b', 'dot') : null,
+        );
+      e.setAttribute('aria-label', yes ? whoName(m) : t('who'));
+      return e;
+    };
   return sheet(
     'goals troupe',
     [
@@ -284,8 +296,55 @@ export function castPage(
         `${t('troupeMet', { n: known.length, m: TROUPE.length })} · ${t('troupeStars', { n: all, m: TROUPE.length * 3 })}`,
       ),
       // (The little stage stays in sight for as long as there is somebody left on the wall, and no longer.)
-      h('div', '', h('div', 'spot', ...on.values()), h('div', 'wall', ...small.values())),
+      h('div', '', ...gallery(b, TROUPE, at, pick, large, small)),
       ...tricks(s),
+    ],
+    [b.ticket('close', close, true)],
+  );
+}
+
+/** The cookbook: the dishes on their shelves, and one of them on the counter. Of what one has not tasted there is only the
+ *  shadow, and what goes into it. */
+export function cookPage(
+  s: Saved,
+  b: Press,
+  tabs: HTMLElement,
+  at: DishId,
+  pick: (k: DishId) => void,
+  close: () => void,
+): HTMLElement {
+  const known = DISH_IDS.filter((k) => tasted(s, k)),
+    large = (k: DishId): HTMLElement => {
+      const n = s.dishes[k] ?? 0;
+      return h(
+        'div',
+        `who${n ? '' : ' not'}`,
+        dishPic(k),
+        h(
+          'div',
+          '',
+          title(n ? perkName(k) : t('cookWho')),
+          h('div', 'mix', ...RECIPES[k].flatMap((r, i) => [i ? h('b', '', '+') : null, perkPic(r, PERK_COLOUR[r])])),
+          h('p', 'more', mixName(k)),
+          n ? h('p', '', perkText(k, 1)) : null,
+          h('small', '', n > 1 ? t('cookN', { n: num(n) }) : t(n ? 'cookOne' : 'cookNot')),
+        ),
+      );
+    },
+    small = (k: DishId): HTMLElement => {
+      const yes = known.includes(k),
+        e = h('button', yes ? '' : 'not', dishPic(k), s.news.includes(dish(k)) ? h('b', 'dot') : null);
+      e.setAttribute('aria-label', yes ? perkName(k) : `${t('cookWho')} ${mixName(k)}`);
+      return e;
+    };
+  return sheet(
+    'goals troupe',
+    [
+      h('h2', 'sr', t('cook')),
+      tabs,
+      h('p', 'lead', t('cookMet', { n: known.length, m: DISH_IDS.length })),
+      h('div', 'dishes', ...gallery(b, DISH_IDS, at, pick, large, small)),
+      h('p', 'lead', t('cookWhy')),
     ],
     [b.ticket('close', close, true)],
   );

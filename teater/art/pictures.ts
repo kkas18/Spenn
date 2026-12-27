@@ -1,5 +1,5 @@
 /** The small pictures on the pages: what each medal, mission and upgrade shows,
- *  a sample of each curtain, and a portrait of everybody in the ensemble, drawn
+ *  a sample of each curtain, and a portrait of everybody in the ensemble and of every dish, drawn
  *  with the game's own figures and its own cloth. art/pictures.mjs saves them in
  *  public/img. */
 import * as THREE from 'three';
@@ -16,7 +16,8 @@ import { disc, marks, star, stroke } from '../src/gfx/shapes';
 import { initShared, makeLook, shared, skinMaterial } from '../src/gfx/skin';
 import { LEADS } from '../src/sim/day';
 import { PERK_IDS } from '../src/sim/perks';
-import { ACROSS, ROW, SHEET } from '../src/ui/dom';
+import { DISH_IDS } from '../src/sim/recipes';
+import { ACROSS, ROW, SHEET, SHELF } from '../src/ui/dom';
 import { propMesh, rocketMesh } from '../src/view/food';
 import { perkIcon, PERK_COLOUR } from '../src/view/icons';
 import { Plate } from '../src/view/props';
@@ -1222,6 +1223,57 @@ const PICS: Record<string, (g: THREE.Group) => void> = {
     tomato(g, 1.24, 0.44, 0.34, 0.4, 0.2);
   },
 };
+/** The cookbook: well used, with a ribbon in it, and what it is about in front. */
+PICS.cook = (g) => {
+  // (Its corners are only a little round.)
+  const block = (w: number, h: number, x: number, y: number, r = 0.09): THREE.Shape =>
+      hard(
+        [0, 1, 2, 3].flatMap((c) =>
+          [0, 1, 2, 3, 4].map((i): P2 => {
+            const a = ((c + i / 4) * Math.PI) / 2,
+              sx = c === 0 || c === 3 ? 1 : -1,
+              sy = c < 2 ? 1 : -1;
+            return [x + sx * (w - r) + Math.cos(a) * r, y + sy * (h - r) + Math.sin(a) * r];
+          }),
+        ),
+      ),
+    book = flat(
+      { shape: block(0.6, 0.72, 0.09, -0.07), top: '#b3213a', low: '#7a1233', z: -0.12 },
+      { shape: block(0.57, 0.69, 0.08, -0.04, 0.04), top: '#fff8e4', low: '#e6cb9c', z: -0.06, line: 0.02 },
+      {
+        shape: hard([
+          [0.2, 0.6],
+          [0.38, 0.6],
+          [0.38, 0.97],
+          [0.29, 0.87],
+          [0.2, 0.97],
+        ]),
+        top: '#ffd34d',
+        low: '#e8941f',
+        z: -0.04,
+        line: 0.03,
+      },
+      { shape: block(0.6, 0.72, 0, 0.04), top: '#ff6a48', low: '#d42f44', z: 0 },
+      { shape: block(0.085, 0.7, -0.5, 0.04, 0.05), top: '#c42a44', low: '#8f1a3c', z: 0.02, line: 0, lit: 0 },
+      { shape: disc(0.35, 0.09, 0.2, 36), top: '#fff8e4', low: '#f3dcae', z: 0.03, line: 0.028 },
+      // A spoon and a fork.
+      marks(
+        [
+          block(0.026, 0.17, -0.02, 0.09, 0.026),
+          disc(0.08, -0.02, 0.33, 20),
+          block(0.026, 0.17, 0.2, 0.09, 0.026),
+          block(0.08, 0.03, 0.2, 0.26, 0.03),
+          ...[0.138, 0.2, 0.262].map((x) => block(0.018, 0.08, x, 0.34, 0.018)),
+        ],
+        '#a01c3c',
+        0.05,
+      ),
+    );
+  book.rotation.z = 0.1;
+  book.position.set(-0.08, 0.1, 0);
+  g.add(book);
+  put(g, perkIcon('pizza'), 1.06, 0.36, -0.46, 0.7);
+};
 for (const k of PERK_IDS)
   PICS[`p-${k}`] = (g) => {
     put(g, perkIcon(k), k === 'quick' || k === 'calm' ? 1.4 : k === 'fans' ? 1.38 : 1.62, 0, 0, 0);
@@ -1759,19 +1811,22 @@ void (async () => {
     r.render(scene, cam);
     c.drawImage(r.domElement, (i % COLS) * CELL, Math.floor(i / COLS) * CELL, CELL, CELL);
   }
-  // The ensemble, in rows of four and large enough to stand in the spotlight.
+  // The ensemble and the dishes, large enough to stand in the spotlight.
   const BIG = Number(ask.get('big') ?? 320),
-    troupe = document.createElement('canvas'),
-    e = troupe.getContext('2d')!;
-  troupe.width = ROW * BIG;
-  troupe.height = Math.ceil(TROUPE.length / ROW) * BIG;
-  e.imageSmoothingQuality = 'high';
-  const L = BIG * 3,
+    L = BIG * 3,
     look = Object.assign(document.createElement('canvas'), { width: L, height: L }).getContext('2d', {
       willReadFrequently: true,
     })!;
   r.setSize(L, L);
-  for (const [i, m] of TROUPE.entries()) {
+  const cards = <T>(all: readonly T[], across: number, draw: (k: T, g: THREE.Group) => void): HTMLCanvasElement => {
+    const on = document.createElement('canvas');
+    on.width = across * BIG;
+    on.height = Math.ceil(all.length / across) * BIG;
+    all.forEach((k, i) => card(on.getContext('2d')!, i % across, Math.floor(i / across), (g) => draw(k, g)));
+    return on;
+  };
+  function card(e: CanvasRenderingContext2D, col: number, row: number, draw: (g: THREE.Group) => void): void {
+    e.imageSmoothingQuality = 'high';
     const scene = new THREE.Scene(),
       g = new THREE.Group(),
       cam = new THREE.PerspectiveCamera(16, 1, 0.1, 60);
@@ -1786,7 +1841,7 @@ void (async () => {
     key.shadow.normalBias = 0.03;
     scene.add(key);
     shared.uTime.value = 1;
-    COMPANY[m](g);
+    draw(g);
     r.render(scene, cam);
     // Whatever size they are, they fill the card, and stand on its lower edge.
     look.clearRect(0, 0, L, L);
@@ -1795,18 +1850,12 @@ void (async () => {
       k = Math.min((BIG * 0.95) / (x1 - x0), (BIG * 0.95) / (y1 - y0)),
       w = (x1 - x0) * k,
       hh = (y1 - y0) * k;
-    e.drawImage(
-      r.domElement,
-      x0,
-      y0,
-      x1 - x0,
-      y1 - y0,
-      ((i % ROW) + 0.5) * BIG - w / 2,
-      (Math.floor(i / ROW) + 0.975) * BIG - hh,
-      w,
-      hh,
-    );
+    e.drawImage(r.domElement, x0, y0, x1 - x0, y1 - y0, (col + 0.5) * BIG - w / 2, (row + 0.975) * BIG - hh, w, hh);
   }
+  const troupe = cards(TROUPE, ROW, (m, g) => COMPANY[m](g)),
+    dishes = cards(DISH_IDS, SHELF, (k, g) => {
+      put(g, perkIcon(k), 2.7, 0, 0.3, 0);
+    });
   // The samples: the lower end of the closed curtain, where the two halves meet.
   const W = 176,
     H = 220,
@@ -1900,6 +1949,7 @@ void (async () => {
     cloth: cloth.toDataURL(ask.has('png') ? 'image/png' : 'image/webp', 0.88),
     arms: arms.toDataURL(ask.has('png') ? 'image/png' : 'image/webp', 0.88),
     troupe: troupe.toDataURL(ask.has('png') ? 'image/png' : 'image/webp', 0.88),
+    dishes: dishes.toDataURL(ask.has('png') ? 'image/png' : 'image/webp', 0.88),
     ready: true,
   });
 })();

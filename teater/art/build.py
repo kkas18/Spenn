@@ -221,8 +221,8 @@ def make(name, spec):
 
 
 if __name__ == '__main__':
-    import creatures, props, scene
-    everything = {**creatures.ALL, **props.ALL, **scene.ALL}
+    import creatures, dishes, props, scene
+    everything = {**creatures.ALL, **props.ALL, **dishes.ALL, **scene.ALL}
     for n in sys.argv[1:] or [*everything, 'tittel']:
         if n == 'tittel':
             parts, bones, extras = scene.title()

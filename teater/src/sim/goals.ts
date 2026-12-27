@@ -1,11 +1,12 @@
 import { ENSEMBLE, Member } from '../actors/cast';
 import { PERK_IDS } from './perks';
+import { DISH_IDS } from './recipes';
 import { bestOf, gigNo, GIGS, NIGHTS, PLACES, type Throws, WON } from './tour';
 import { RUSE_KINDS, type RuseKind } from './types';
 import type { World } from './world';
 
 /** What there is to go for besides the record: three missions at a time, each
- *  for one run, and twenty medals that are kept for good. Nothing here draws
+ *  for one run, and twenty-one medals that are kept for good. Nothing here draws
  *  from the run's own dice or changes how it goes. */
 
 // ------------------------------------------------------------ the missions
@@ -195,17 +196,19 @@ export const FEATS = [
   'road',
   'gilt',
   'nabbed',
+  'cook',
 ] as const;
 export type FeatId = (typeof FEATS)[number];
 /** How many of each have been sent off, all in all. */
 export type Sent = Partial<Record<Member, number>>;
 /** … and how many times each trick has been seen through. */
 export type Wise = Partial<Record<RuseKind, number>>;
-/** What is remembered from run to run: those two, and on how many days the challenge of the day has been played. */
+/** What is remembered from run to run: those two, on how many days the challenge of the day has been played, and how many dishes one has tasted. */
 export interface Life {
   off: Sent;
   wise: Wise;
   days: number;
+  dishes: number;
   /** What the papers on tour have thrown, for each way of playing. */ tour: readonly Throws[];
 }
 const gone = (l: Life): number => ENSEMBLE.filter((k) => l.off[k as Member]).length,
@@ -228,6 +231,7 @@ export const FEAT = {
   days: 7,
   cast: ENSEMBLE.length,
   wise: RUSE_KINDS.length,
+  dishes: DISH_IDS.length,
 } as const;
 const IF: Record<Exclude<FeatId, 'nose'>, (w: World, l: Life, end: boolean) => boolean> = {
   first: (w) => w.state === 'clear' || w.act.n > 1,
@@ -254,6 +258,7 @@ const IF: Record<Exclude<FeatId, 'nose'>, (w: World, l: Life, end: boolean) => b
   road: (_w, l) => seen(l) >= PLACES.length,
   gilt: (_w, l) => sixes(l) >= GIGS,
   nabbed: (w) => w.tally.nabbed >= FEAT.nabbed,
+  cook: (_w, l) => l.dishes >= FEAT.dishes,
 };
 /** Those that are earned now and not had before. `end`: the act is over. */
 export function earned(have: Partial<Record<FeatId, number>>, w: World, l: Life, end: boolean): FeatId[] {
@@ -280,6 +285,8 @@ export function part(id: FeatId, l: Life): [number, number] | null {
       return [seen(l), PLACES.length];
     case 'gilt':
       return [sixes(l), GIGS];
+    case 'cook':
+      return [l.dishes, FEAT.dishes];
     default:
       return null;
   }
